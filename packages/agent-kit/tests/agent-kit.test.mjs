@@ -50,6 +50,16 @@ describe('brief', () => {
     const brief = renderBrief(enriched, '/');
     expect(brief).toContain('NEVER inside a white box');
     expect(brief).toContain('1920×600 wide banner — render full-width');
+    expect(brief).toContain('## Post-Generation Self-Check');
+    expect(brief).toContain('provided reference asset');
+  });
+  test('falls back to logo sourceUrl when imageUrl is absent', () => {
+    const enriched = {
+      ...profile,
+      logos: { onLight: { surface: 'light', sourceUrl: 'https://cdn.example/logo-dark.svg' } },
+    };
+    const brief = renderBrief(enriched, '/');
+    expect(brief).toContain('https://cdn.example/logo-dark.svg');
   });
 });
 

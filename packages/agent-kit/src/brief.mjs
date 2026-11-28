@@ -9,7 +9,7 @@ function describeLogo(logo, label) {
       : logo.surface === 'light'
         ? 'dark logo for white/light backgrounds — place on light surface, NEVER on a dark bar'
         : 'check contrast against header background before placing';
-  const ref = logo.imageUrl ? logo.imageUrl : 'inline SVG via `qontext retrieve "logo"`';
+  const ref = logo.imageUrl || logo.sourceUrl || 'inline SVG via `qontext retrieve "logo"`';
   return `- ${label} (${surfaceHint}): ${ref}`;
 }
 
@@ -59,10 +59,10 @@ export function renderBrief(profile, treePath = '/') {
     ...master.intent.voiceRules.map((r) => `- ${r}`),
   ];
   const logoLines = [];
-  if (profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.svgMarkup) {
+  if (profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.sourceUrl || profile.logos?.onDark?.svgMarkup) {
     logoLines.push(describeLogo(profile.logos.onDark, 'On-dark / brand-bar logo'));
   }
-  if (profile.logos?.onLight?.imageUrl || profile.logos?.onLight?.svgMarkup) {
+  if (profile.logos?.onLight?.imageUrl || profile.logos?.onLight?.sourceUrl || profile.logos?.onLight?.svgMarkup) {
     logoLines.push(describeLogo(profile.logos.onLight, 'On-light logo'));
   }
   if (logoLines.length) {
@@ -82,6 +82,14 @@ export function renderBrief(profile, treePath = '/') {
     lines.push('', '## Catalog (get code with `qontext retrieve "<what you need>"`)',
       ...assets.map((a) => `- ${a.id} [${a.category}] ${a.title}: ${a.description}`));
   }
+  lines.push(
+    '',
+    '## Post-Generation Self-Check',
+    'After generating UI or visual media, visually inspect the rendered output against the tokens and reference assets above (using a VLM or screenshot check when available) before delivering:',
+    '- Logo fidelity: verify the rendered logo matches the provided reference asset and surface polarity — never approximate or hallucinate logos from memory.',
+    '- Spec fidelity: verify colors, corner radii, shadows, typography, and casing match the extracted tokens with no unrequested visual effects (such as extra rounding or text drop-shadows) that contradict the spec.',
+    '- Targeted revision: if any mismatch is detected, run one focused revision pass to fix the specific deviations before returning the final output.'
+  );
   return `${lines.join('\n')}\n`;
 }
 

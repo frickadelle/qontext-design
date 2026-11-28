@@ -86,6 +86,13 @@ describe('check', () => {
     const bad = '.cta{background:#9333ea}';
     expect(checkText(bad, profile).ok).toBe(false);
   });
+  test('catches off-brand Tailwind color utilities and formal/informal German pronoun drift', () => {
+    const twDrift = '<button class="bg-purple-600 text-white">Prüfen Sie Ihr Abo!</button>';
+    const result = checkText(twDrift, profile);
+    expect(result.ok).toBe(false);
+    expect(result.violations.some((v) => v.value === 'bg-purple-600')).toBe(true);
+    expect(result.violations.some((v) => v.kind === 'voice' && /Du/.test(v.fix))).toBe(true);
+  });
 });
 
 describe('hooks', () => {

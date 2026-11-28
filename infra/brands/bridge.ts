@@ -430,34 +430,61 @@ export function extractedToBrandProfile(
   return profile;
 }
 
+function isDirectAssetUrl(raw?: string): boolean {
+  if (!raw) return false;
+  return /\.(?:svg|png|webp|jpe?g|avif|gif)(?:[?#].*)?$/i.test(raw) || raw.startsWith("/api/brands/");
+}
+
 function formatLogoLine(
   label: string,
-  logo?: { surface: string; imageUrl?: string; sourceUrl?: string; svgMarkup?: string }
+  logo: { surface: string; imageUrl?: string; sourceUrl?: string; svgMarkup?: string; dataUri?: string } | undefined,
+  apiAssetUrl?: string
 ): string | null {
-  if (!logo || (!logo.imageUrl && !logo.sourceUrl && !logo.svgMarkup)) return null;
+  if (!logo || (!logo.imageUrl && !logo.sourceUrl && !logo.svgMarkup && !logo.dataUri)) return null;
   const polarity =
     logo.surface === "dark"
       ? "for dark or saturated brand backgrounds — place directly on dark/brand surface, never inside a white box"
       : logo.surface === "light"
         ? "for light/white backgrounds — place on light surface with clear contrast"
         : "verify contrast against the target background before placing";
-  const ref = logo.imageUrl || logo.sourceUrl || "inline SVG available in the brand profile JSON";
+  const directUrl = isDirectAssetUrl(logo.imageUrl)
+    ? logo.imageUrl
+    : isDirectAssetUrl(logo.sourceUrl)
+      ? logo.sourceUrl
+      : undefined;
+  const ref =
+    directUrl ||
+    (logo.svgMarkup || logo.dataUri ? apiAssetUrl : undefined) ||
+    logo.imageUrl ||
+    logo.sourceUrl ||
+    "inline SVG available in the brand profile JSON";
   return `- **${label}** (${polarity}): ${ref}`;
 }
 
-export function serializeProfileToDesignMd(profile: BrandSystemProfile): string {
+export function serializeProfileToDesignMd(
+  profile: BrandSystemProfile,
+  opts: { origin?: string } = {}
+): string {
   const { master, subLayers } = profile;
   const signals = master.intent.signals;
+  const baseUrl = (opts.origin || "").replace(/\/+$/, "");
+  const slug = encodeURIComponent(profile.id || slugifyBrandId(master.brandName));
+  const logoApi = (variant: "dark" | "light" | "mark") =>
+    `${baseUrl}/api/brands/${slug}/logos/${variant}.svg`;
   const primaryHex =
     master.colors.find((c) => /primary|accent|action/i.test(`${c.role} ${c.name}`))?.hex ??
     master.colors[0]?.hex ??
     "";
   const headingFont = master.typography[0]?.family ?? "";
   const logoLines = [
-    formatLogoLine("On-dark / brand-bar logo", profile.logos?.onDark),
-    formatLogoLine("On-light logo", profile.logos?.onLight),
-    formatLogoLine("Brand mark", profile.logos?.mark),
+    formatLogoLine("On-dark / brand-bar logo", profile.logos?.onDark, logoApi("dark")),
+    formatLogoLine("On-light logo", profile.logos?.onLight, logoApi("light")),
+    formatLogoLine("Brand mark", profile.logos?.mark, logoApi("mark")),
   ].filter((line): line is string => Boolean(line));
+  const axesLine =
+    signals?.axes && signals.axes.length > 0
+      ? signals.axes.map((a) => `${a.left}↔${a.right} ${a.value}/5`).join(" · ")
+      : "";
 
   const lines: string[] = [
     `---`,
@@ -472,6 +499,7 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     `  voice_tone: "${master.intent.toneKeywords.join(", ")}"`,
     ...(signals?.pronoun ? [`  pronoun: "${signals.pronoun}"`] : []),
     ...(signals?.headingCase ? [`  heading_case: "${signals.headingCase}"`] : []),
+    ...(axesLine ? [`  voice_spectrum: "${axesLine}"`] : []),
     `---`,
     ``,
     `# ${master.brandName} — DESIGN.md`,
@@ -499,11 +527,19 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     ``,
     `## Voice & Copy`,
     `- **Tone:** ${master.intent.toneKeywords.join(" · ")}`,
+    ...(axesLine ? [`- **Voice spectrum:** ${axesLine}`] : []),
     ...(signals?.pronoun ? [`- **Pronoun:** ${signals.pronoun}`] : []),
     ...(signals?.headingCase ? [`- **Headings:** ${signals.headingCase}`] : []),
     ...(signals?.ctaVerbs?.length ? [`- **Top CTA verbs:** ${signals.ctaVerbs.join(" · ")}`] : []),
     ...(signals?.avoid?.length ? [`- **Avoid:** ${signals.avoid.join(" · ")}`] : []),
     ...master.intent.voiceRules.map((r) => `- ${r}`),
+    ...(signals?.examples?.length
+      ? [
+          ``,
+          `### Copy Calibration (Do / Don't)`,
+          ...signals.examples.slice(0, 4).map((ex) => `- **${ex.context}** — Say: "${ex.say}" · Avoid: "${ex.avoid}"`),
+        ]
+      : []),
     ``,
     `## Visual & Anti-Slop Guidelines`,
     `- Preserve the brand's actual light/dark canvas balance; never force a dark SaaS hero onto a light-mode brand.`,

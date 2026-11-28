@@ -5,13 +5,18 @@
 import type { ExtractedBrandData } from "../../packages/schema/src/index";
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import { renderBrandBookHtml } from "../../apps/web/src/lib/brandExports";
+import type { GeminiClient } from "../ai/gemini";
 import type { BrandRagService } from "../rag/service";
+import type { ClickHouseTelemetry } from "../telemetry/clickhouse";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
+import { runBrandPlayground } from "./playground";
 import type { BrandStore } from "./store";
 
 export interface BrandRouteDeps {
   store: BrandStore;
   rag: BrandRagService;
+  gemini?: GeminiClient;
+  telemetry?: ClickHouseTelemetry;
   jsonHeaders: (extra?: Record<string, string>) => Record<string, string>;
   securityHeaders: Record<string, string>;
 }
@@ -33,7 +38,7 @@ export async function handleBrandRoute(
   const { store, rag, jsonHeaders, securityHeaders } = deps;
 
   if (url.pathname === "/api/brands" && req.method === "GET") {
-    return Response.json({ brands: store.listBrands() }, { headers: jsonHeaders() });
+    return Response.json({ brands: await store.listBrandsAsync() }, { headers: jsonHeaders() });
   }
 
   // Convert ExtractedBrandData -> BrandSystemProfile, persist & auto-index RAG
@@ -116,7 +121,7 @@ export async function handleBrandRoute(
     if (!profile) {
       return new Response(`Brand "${brandId}" not found.\n`, { status: 404, headers: securityHeaders });
     }
-    const md = profile.designMd || serializeProfileToDesignMd(profile);
+    const md = serializeProfileToDesignMd(profile, { origin: url.origin });
     return new Response(md, {
       headers: {
         ...securityHeaders,
@@ -124,6 +129,83 @@ export async function handleBrandRoute(
         "Cache-Control": "no-store",
       },
     });
+  }
+
+  if (sub === "logos" && subId && req.method === "GET") {
+    const profile = await store.getBrand(brandId);
+    if (!profile) {
+      return new Response("Brand not found", { status: 404, headers: securityHeaders });
+    }
+    const cleanVariant = decodeURIComponent(subId).replace(/\.(svg|png|webp|jpg|jpeg)$/i, "").toLowerCase();
+    const logo =
+      cleanVariant === "dark"
+        ? profile.logos?.onDark ?? profile.logos?.onLight
+        : cleanVariant === "light"
+          ? profile.logos?.onLight ?? profile.logos?.onDark
+          : profile.logos?.mark ?? profile.logos?.onDark ?? profile.logos?.onLight;
+    if (!logo) {
+      return new Response("Logo not found", { status: 404, headers: securityHeaders });
+    }
+    if (logo.svgMarkup) {
+      return new Response(logo.svgMarkup, {
+        headers: {
+          ...securityHeaders,
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    if (logo.dataUri) {
+      const m = logo.dataUri.match(/^data:([^;]+);base64,(.+)$/i);
+      if (m) {
+        return new Response(Buffer.from(m[2], "base64"), {
+          headers: {
+            ...securityHeaders,
+            "Content-Type": m[1],
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+    }
+    return new Response("Logo binary unavailable", { status: 404, headers: securityHeaders });
+  }
+
+  if (sub === "playground" && !subId && req.method === "POST") {
+    if (!deps.gemini) {
+      return Response.json(
+        { error: { code: "gemini_unavailable", message: "Gemini client unavailable." } },
+        { status: 503, headers: jsonHeaders() }
+      );
+    }
+    try {
+      const body = (await req.json()) as { prompt?: string; treePath?: string };
+      const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
+      if (!prompt) {
+        return Response.json(
+          { error: { code: "invalid_request", message: "Field 'prompt' is required." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const overrideGeminiKey = req.headers.get("x-gemini-api-key") || undefined;
+      const result = await runBrandPlayground(
+        {
+          brandId,
+          prompt,
+          treePath: typeof body.treePath === "string" ? body.treePath : "/customer-web",
+          overrideGeminiKey,
+          origin: url.origin,
+        },
+        { store, rag, gemini: deps.gemini, telemetry: deps.telemetry }
+      );
+      return Response.json(result, { headers: jsonHeaders() });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Playground run failed.";
+      const status = /not found/i.test(message) ? 404 : 500;
+      return Response.json(
+        { error: { code: "playground_failed", message } },
+        { status, headers: jsonHeaders() }
+      );
+    }
   }
 
   if (sub === "brand-book.html" && req.method === "GET") {
@@ -150,7 +232,7 @@ export async function handleBrandRoute(
   }
 
   if (sub === "reviews" && !subId && req.method === "GET") {
-    return Response.json({ reviews: store.listReviews(brandId) }, { headers: jsonHeaders() });
+    return Response.json({ reviews: await store.listReviewsAsync(brandId) }, { headers: jsonHeaders() });
   }
 
   if (sub === "reviews" && !subId && req.method === "POST") {
@@ -176,6 +258,9 @@ export async function handleBrandRoute(
           ? body.violations.map((v) => String(v))
           : undefined,
         proposedRule: typeof body.proposedRule === "string" ? body.proposedRule : undefined,
+        previewHtml:
+          typeof body.previewHtml === "string" ? body.previewHtml.slice(0, 12_000) : undefined,
+        score: typeof body.score === "number" && Number.isFinite(body.score) ? body.score : undefined,
       });
       return Response.json(review, { status: 201, headers: jsonHeaders() });
     } catch {
@@ -202,12 +287,31 @@ export async function handleBrandRoute(
           { status: 404, headers: jsonHeaders() }
         );
       }
-      // If a proposed rule was approved, append it to the brand's voice rules and persist.
+      // If a proposed rule was approved, attach it to the matching sub-layer (or master voice rules),
+      // regenerate DESIGN.md, persist, and re-index RAG so every agent gets the update immediately.
       if (updated.status === "approved" && updated.proposedRule) {
         const profile = await store.getBrand(brandId);
-        if (profile && !profile.master.intent.voiceRules.includes(updated.proposedRule)) {
-          profile.master.intent.voiceRules.push(updated.proposedRule);
-          await store.saveBrand(brandId, profile);
+        if (profile) {
+          const targetSub =
+            updated.treePath && updated.treePath !== "/"
+              ? profile.subLayers.find(
+                  (s) =>
+                    s.treePath === updated.treePath || updated.treePath.startsWith(`${s.treePath}/`)
+                )
+              : undefined;
+          let changed = false;
+          if (targetSub && !targetSub.rules.includes(updated.proposedRule)) {
+            targetSub.rules.push(updated.proposedRule);
+            changed = true;
+          } else if (!profile.master.intent.voiceRules.includes(updated.proposedRule)) {
+            profile.master.intent.voiceRules.push(updated.proposedRule);
+            changed = true;
+          }
+          if (changed) {
+            const saved = await store.saveBrand(brandId, profile);
+            const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+            await indexProfileInRag(rag, saved.profile, overrideKey);
+          }
         }
       }
       return Response.json(updated, { headers: jsonHeaders() });

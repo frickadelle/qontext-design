@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import {
+  fetchF13Status,
+  getStoredEspressoApiKey,
+  setStoredEspressoApiKey,
+} from '../lib/f13';
+import { hasEnvGeminiKey, setStoredGeminiApiKey } from '../lib/gemini';
+import { QButton } from './QButton';
+
+interface ChatKeyDrawerProps {
+  f13ServerConfigured: boolean;
+  geminiConfigured: boolean;
+  onClose: () => void;
+}
+
+export function ChatKeyDrawer({
+  f13ServerConfigured,
+  geminiConfigured,
+  onClose,
+}: ChatKeyDrawerProps) {
+  const [espressoDraft, setEspressoDraft] = useState('');
+  const [geminiDraft, setGeminiDraft] = useState('');
+  const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (espressoDraft.trim()) {
+      setStoredEspressoApiKey(espressoDraft);
+      setEspressoDraft('');
+    }
+    if (geminiDraft.trim()) {
+      setStoredGeminiApiKey(geminiDraft);
+      setGeminiDraft('');
+    }
+    setVerifyNotice(null);
+    onClose();
+  };
+
+  const handleVerifyF13 = async () => {
+    setVerifying(true);
+    setVerifyNotice(null);
+    try {
+      const res = await fetchF13Status({
+        verify: true,
+        overrideKey: espressoDraft.trim() || undefined,
+      });
+      setVerifyNotice(
+        res.verified
+          ? `Connected (${res.models?.join(', ') || 'espresso'})`
+          : res.error || 'Key verification failed'
+      );
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={handleSave}
+      className="mx-3 mb-2 p-3 rounded-[10px] bg-[#18181b] border border-white/10 space-y-3"
+    >
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[12px]">
+          <span className="font-medium text-[#fafafa]">F13 Espresso key</span>
+          <span className="text-[#9f9fa9]">
+            {f13ServerConfigured
+              ? 'Server secret active'
+              : getStoredEspressoApiKey()
+                ? 'Stored locally (48h)'
+                : 'Not set'}
+          </span>
+        </div>
+        <div className="flex gap-1.5">
+          <input
+            type="password"
+            value={espressoDraft}
+            onChange={(e) => setEspressoDraft(e.target.value)}
+            placeholder="ESPRESSO_API_KEY (proxied via server)"
+            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[#111114] border border-white/15 text-[12px] text-[#fafafa] placeholder:text-[#71717b] outline-none focus:border-white/30"
+          />
+          <QButton
+            variant="outline"
+            size="sm"
+            onClick={handleVerifyF13}
+            disabled={verifying}
+          >
+            {verifying ? '…' : 'Test'}
+          </QButton>
+        </div>
+        {verifyNotice && <div className="text-[11px] text-[#9f9fa9]">{verifyNotice}</div>}
+      </div>
+
+      <div className="h-px bg-white/[0.08]" />
+
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between text-[12px]">
+          <span className="font-medium text-[#fafafa]">Gemini API key</span>
+          <span className="text-[#9f9fa9]">
+            {hasEnvGeminiKey()
+              ? 'Loaded from .env.local'
+              : geminiConfigured
+                ? 'Stored locally'
+                : 'Not set'}
+          </span>
+        </div>
+        <input
+          type="password"
+          value={geminiDraft}
+          onChange={(e) => setGeminiDraft(e.target.value)}
+          placeholder="AIza... (optional override)"
+          className="w-full h-8 px-2.5 rounded-[7px] bg-[#111114] border border-white/15 text-[12px] text-[#fafafa] placeholder:text-[#71717b] outline-none focus:border-white/30"
+        />
+      </div>
+
+      <div className="flex justify-end gap-1.5">
+        <QButton variant="ghost" size="sm" onClick={onClose}>
+          Cancel
+        </QButton>
+        <QButton variant="primary" size="sm" type="submit">
+          Save keys
+        </QButton>
+      </div>
+    </form>
+  );
+}

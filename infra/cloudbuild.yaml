@@ -84,6 +84,7 @@ steps:
         SECRET_PAIRS=()
         for entry in \
           "GEMINI_API_KEY:gemini-api-key" \
+          "ESPRESSO_API_KEY:espresso-api-key" \
           "CLICKHOUSE_URL:clickhouse-url" \
           "CLICKHOUSE_USER:clickhouse-user" \
           "CLICKHOUSE_PASSWORD:clickhouse-password"; do
@@ -145,7 +146,7 @@ steps:
             --cpu=1 \
             --memory=512Mi \
             --concurrency=80 \
-            --timeout=30 \
+            --timeout=300 \
             --min-instances=1 \
             --max-instances=10 \
             --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID},GCP_REGION=${_REGION},GCS_ASSETS_BUCKET=$${ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${_CLOUD_TASKS_QUEUE},EXTRACTOR_URL=$${EXTRACTOR_URL},EXTRACTOR_SA=$${EXTRACTOR_SA},GEMINI_LOCATION=${_GEMINI_LOCATION}" \

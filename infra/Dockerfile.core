@@ -26,6 +26,7 @@ ENV PORT=8080
 COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/infra/server.core.ts ./infra/server.core.ts
+COPY --from=build /app/infra/ai ./infra/ai
 COPY --from=build /app/infra/telemetry ./infra/telemetry
 COPY --from=build /app/services ./services
 COPY --from=build /app/packages ./packages

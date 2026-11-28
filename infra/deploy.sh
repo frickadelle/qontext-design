@@ -104,6 +104,7 @@ secret_flag_if_ready() {
   local pairs=()
   local mappings=(
     "GEMINI_API_KEY:gemini-api-key"
+    "ESPRESSO_API_KEY:espresso-api-key"
     "CLICKHOUSE_URL:clickhouse-url"
     "CLICKHOUSE_USER:clickhouse-user"
     "CLICKHOUSE_PASSWORD:clickhouse-password"
@@ -186,7 +187,7 @@ deploy_core() {
     --cpu=1 \
     --memory=512Mi \
     --concurrency=80 \
-    --timeout=30 \
+    --timeout=300 \
     --min-instances=1 \
     --max-instances=10 \
     --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCS_ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},EXTRACTOR_URL=${extractor_url},EXTRACTOR_SA=${EXTRACTOR_SA},GEMINI_LOCATION=${GEMINI_LOCATION}" \

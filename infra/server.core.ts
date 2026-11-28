@@ -5,6 +5,7 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
+import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
 import { getTelemetry, type TelemetryEventInput } from "./telemetry/clickhouse";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -12,6 +13,7 @@ const DIST_DIR = resolve(process.cwd(), "apps/web/dist");
 const INDEX_FILE = join(DIST_DIR, "index.html");
 
 const telemetry = getTelemetry();
+const f13 = getF13Client();
 
 const SECURITY_HEADERS: Record<string, string> = {
   "X-Content-Type-Options": "nosniff",
@@ -54,6 +56,8 @@ function parseEventsBody(payload: unknown): TelemetryEventInput[] {
 const server = Bun.serve({
   port: PORT,
   hostname: "0.0.0.0",
+  // F13 Espresso SVG drawings can take up to 300s; raise idleTimeout to Bun's max (255s).
+  idleTimeout: 255,
   async fetch(req) {
     const url = new URL(req.url);
 
@@ -64,9 +68,103 @@ const server = Bun.serve({
           service: "qontext-core",
           mode: "web-and-telemetry",
           telemetry: telemetry.getHealth(),
+          f13: {
+            configured: f13.isConfigured(),
+            model: ESPRESSO_MODEL,
+          },
         },
         { headers: jsonHeaders() }
       );
+    }
+
+    if (url.pathname === "/api/f13/status" && req.method === "GET") {
+      const overrideKey = req.headers.get("x-espresso-api-key") || undefined;
+      const shouldVerify = url.searchParams.get("verify") === "1";
+      const configured = f13.isConfigured();
+      if (shouldVerify) {
+        const verification = await f13.verifyKey(overrideKey);
+        return Response.json(
+          {
+            configured,
+            source: configured ? "server-env" : overrideKey ? "request-header" : "none",
+            model: ESPRESSO_MODEL,
+            verified: verification.ok,
+            models: verification.models,
+            error: verification.error ?? null,
+          },
+          { status: verification.ok ? 200 : verification.status, headers: jsonHeaders() }
+        );
+      }
+      return Response.json(
+        {
+          configured,
+          source: configured ? "server-env" : "none",
+          model: ESPRESSO_MODEL,
+        },
+        { headers: jsonHeaders() }
+      );
+    }
+
+    if (url.pathname === "/api/f13/draw" && req.method === "POST") {
+      const startedAt = Date.now();
+      let workspaceId = "finn";
+      try {
+        const body = (await req.json()) as Record<string, unknown>;
+        if (typeof body.workspaceId === "string" && body.workspaceId.trim()) {
+          workspaceId = body.workspaceId.trim();
+        }
+        const overrideKey = req.headers.get("x-espresso-api-key") || undefined;
+        const result = await f13.draw(
+          {
+            prompt: typeof body.prompt === "string" ? body.prompt : "",
+            labels: body.labels === true,
+            language:
+              typeof body.language === "string" && body.language.trim()
+                ? body.language.trim()
+                : undefined,
+            photo: body.photo === true,
+          },
+          overrideKey
+        );
+
+        telemetry.track({
+          company_id: workspaceId,
+          event_type: "mcp_tool_call",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "f13_espresso_draw",
+          latency_ms: result.durationMs,
+        });
+
+        return Response.json(result, { headers: jsonHeaders() });
+      } catch (err) {
+        const latencyMs = Math.max(1, Date.now() - startedAt);
+        if (err instanceof F13ApiError) {
+          telemetry.track({
+            company_id: workspaceId,
+            event_type: "mcp_tool_call",
+            agent_client: "qontext-web",
+            decision: "error",
+            tool_name: "f13_espresso_draw",
+            rule_key: err.code,
+            latency_ms: latencyMs,
+          });
+          return Response.json(
+            {
+              error: {
+                code: err.code,
+                message: err.message,
+                retryAfter: err.retryAfter,
+              },
+            },
+            { status: err.status, headers: jsonHeaders() }
+          );
+        }
+        return Response.json(
+          { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
     }
 
     if (url.pathname === "/api/telemetry/events" && req.method === "POST") {

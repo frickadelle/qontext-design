@@ -9,7 +9,11 @@
 export const ESPRESSO_DEFAULT_BASE_URL = "https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1";
 export const ESPRESSO_MODEL = "espresso";
 export const ESPRESSO_MAX_PROMPT_CHARS = 8_000;
+export const ESPRESSO_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const ESPRESSO_MAX_BODY_BYTES = 8 * 1024 * 1024;
 export const ESPRESSO_DEFAULT_TIMEOUT_MS = 300_000;
+
+const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\r\n]+)$/i;
 
 export const ESPRESSO_SUPPORTED_LANGUAGES = new Set([
   "en", "fr", "de", "es", "it", "pt-PT", "pt-BR", "nl", "ca", "eu", "gl", "cy",
@@ -20,7 +24,8 @@ export const ESPRESSO_SUPPORTED_LANGUAGES = new Set([
 ]);
 
 export interface F13DrawRequest {
-  prompt: string;
+  prompt?: string;
+  referenceImage?: string;
   labels?: boolean;
   language?: string;
   photo?: boolean;
@@ -109,6 +114,31 @@ function normalizeBaseUrl(raw?: string): string {
   return (raw?.trim() || ESPRESSO_DEFAULT_BASE_URL).replace(/\/+$/, "");
 }
 
+function validateReferenceImage(raw?: string): string | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const trimmed = raw.trim();
+  const match = DATA_IMAGE_RE.exec(trimmed);
+  if (!match) {
+    throw new F13ApiError(
+      "Reference image must be a base64 data URL (PNG, JPEG, or WebP). Remote links are not supported.",
+      400,
+      "invalid_request"
+    );
+  }
+  const mimeSubtype = match[1].toLowerCase() === "jpg" ? "jpeg" : match[1].toLowerCase();
+  const cleanB64 = match[2].replace(/\s+/g, "");
+  const padding = cleanB64.endsWith("==") ? 2 : cleanB64.endsWith("=") ? 1 : 0;
+  const estimatedBytes = Math.floor((cleanB64.length * 3) / 4) - padding;
+  if (estimatedBytes <= 0 || estimatedBytes > ESPRESSO_MAX_IMAGE_BYTES) {
+    throw new F13ApiError(
+      "Reference image exceeds the 5 MB F13 Espresso limit.",
+      413,
+      "request_too_large"
+    );
+  }
+  return `data:image/${mimeSubtype};base64,${cleanB64}`;
+}
+
 export class F13EspressoClient {
   private readonly apiKey: string;
   readonly baseUrl: string;
@@ -191,8 +221,13 @@ export class F13EspressoClient {
 
   async draw(request: F13DrawRequest, overrideKey?: string): Promise<F13DrawResult> {
     const prompt = (request.prompt ?? "").trim();
-    if (!prompt) {
-      throw new F13ApiError("Prompt must not be empty.", 400, "invalid_request");
+    const referenceImage = validateReferenceImage(request.referenceImage);
+    if (!prompt && !referenceImage) {
+      throw new F13ApiError(
+        "Provide a text prompt or a reference image (PNG, JPEG, or WebP).",
+        400,
+        "invalid_request"
+      );
     }
     if (prompt.length > ESPRESSO_MAX_PROMPT_CHARS) {
       throw new F13ApiError(
@@ -210,9 +245,16 @@ export class F13EspressoClient {
     }
 
     const key = this.resolveKey(overrideKey);
+    const userContent: unknown = referenceImage
+      ? [
+          ...(prompt ? [{ type: "text", text: prompt }] : []),
+          { type: "image_url", image_url: { url: referenceImage } },
+        ]
+      : prompt;
+
     const payload: Record<string, unknown> = {
       model: ESPRESSO_MODEL,
-      messages: [{ role: "user", content: prompt }],
+      messages: [{ role: "user", content: userContent }],
     };
     if (request.labels) {
       payload.labels = true;
@@ -222,6 +264,15 @@ export class F13EspressoClient {
     }
     if (request.photo) {
       payload.photo = true;
+    }
+
+    const serializedBody = JSON.stringify(payload);
+    if (Buffer.byteLength(serializedBody, "utf8") > ESPRESSO_MAX_BODY_BYTES) {
+      throw new F13ApiError(
+        "Request body exceeds the 8 MB F13 Espresso limit. Use a smaller image.",
+        413,
+        "request_too_large"
+      );
     }
 
     const startedAt = Date.now();
@@ -234,7 +285,7 @@ export class F13EspressoClient {
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify(payload),
+        body: serializedBody,
         signal: AbortSignal.timeout(this.timeoutMs),
       });
     } catch (err) {

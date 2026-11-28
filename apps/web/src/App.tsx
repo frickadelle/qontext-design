@@ -7,15 +7,15 @@ import { ClientsView } from './components/ClientsView';
 import { BillingView } from './components/BillingView';
 import { DesignView } from './components/DesignView';
 import { ChatPanel } from './components/ChatPanel';
+import { InsetPanel } from './components/PageShell';
 
 const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
 import {
   INITIAL_API_KEYS,
   INITIAL_CONTEXT_TREE,
-  INITIAL_DESIGN_BOARDS,
   INITIAL_SOURCES,
 } from './data/mockWorkspace';
-import type { ContextNode, DesignBoard, DesignCanvasNode, NavSection } from './types';
+import type { ContextNode, NavSection } from './types';
 
 export function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('design');
@@ -24,10 +24,6 @@ export function App() {
   const [chatOpen, setChatOpen] = useState(false);
 
   const [contextTree, setContextTree] = useState<ContextNode[]>(INITIAL_CONTEXT_TREE);
-  const [boards, setBoards] = useState<DesignBoard[]>(INITIAL_DESIGN_BOARDS);
-  const [activeBoardId, setActiveBoardId] = useState<string>(INITIAL_DESIGN_BOARDS[0].id);
-
-  const activeBoard = boards.find((b) => b.id === activeBoardId) ?? boards[0];
 
   const handleAddContextFile = (folderId: string, fileName: string) => {
     setContextTree((prev) =>
@@ -59,72 +55,61 @@ export function App() {
     );
   };
 
-  const handleCreateBoard = () => {
-    const num = boards.length + 1;
-    const newBoard: DesignBoard = {
-      id: `board-${Date.now()}`,
-      name: `Canvas ${num}`,
-      description: 'Fresh design workspace canvas.',
-      updatedAt: 'Created just now',
-      linkedContext: ['/baam/brand-system.md'],
-      nodes: [
-        {
-          id: `node-${Date.now()}`,
-          kind: 'artboard',
-          title: `Starter Frame · Canvas ${num}`,
-          subtitle: 'Grounded in FINN workspace context',
-          tag: 'Artboard',
-          x: 72,
-          y: 72,
-          width: 360,
-          height: 220,
-          content:
-            'Drag this frame, drop new blocks from the toolbar, or prompt Design Chat to generate frames.',
-          bullets: ['Qontext dark theme tokens applied'],
-        },
-      ],
-    };
-    setBoards((prev) => [...prev, newBoard]);
-    setActiveBoardId(newBoard.id);
-  };
-
-  const handleUpdateBoardNodes = (
-    boardId: string,
-    updater: (prev: DesignCanvasNode[]) => DesignCanvasNode[]
-  ) => {
-    setBoards((prev) =>
-      prev.map((b) =>
-        b.id === boardId
-          ? { ...b, nodes: updater(b.nodes), updatedAt: 'Edited just now' }
-          : b
-      )
-    );
-  };
-
-  const handleAddGeneratedNode = (spec: Omit<DesignCanvasNode, 'id' | 'x' | 'y'>) => {
-    setBoards((prev) =>
-      prev.map((b) => {
-        if (b.id !== activeBoardId) return b;
-        const offset = (b.nodes.length % 5) * 32;
-        const generated: DesignCanvasNode = {
-          ...spec,
-          id: `node-gen-${Date.now()}`,
-          x: 110 + offset,
-          y: 110 + offset,
+  const handlePublishBrandToContext = (fileName: string, content: string) => {
+    setContextTree((prev) => {
+      const folderId = 'folder-design-system';
+      const existingFolder = prev.find((f) => f.id === folderId);
+      if (!existingFolder) {
+        return [
+          {
+            id: folderId,
+            name: 'design-system',
+            type: 'folder',
+            children: [
+              {
+                id: `doc-brand-${Date.now()}`,
+                name: fileName,
+                type: 'file',
+                updatedAt: 'Synced just now',
+                content,
+              },
+            ],
+          },
+          ...prev,
+        ];
+      }
+      return prev.map((folder) => {
+        if (folder.id !== folderId) return folder;
+        const children = folder.children ?? [];
+        const hasFile = children.some((f) => f.name === fileName);
+        return {
+          ...folder,
+          children: hasFile
+            ? children.map((f) =>
+                f.name === fileName ? { ...f, content, updatedAt: 'Synced just now' } : f
+              )
+            : [
+                ...children,
+                {
+                  id: `doc-brand-${Date.now()}`,
+                  name: fileName,
+                  type: 'file',
+                  updatedAt: 'Synced just now',
+                  content,
+                },
+              ],
         };
-        return { ...b, nodes: [...b.nodes, generated], updatedAt: 'Edited just now' };
-      })
-    );
+      });
+    });
   };
 
   const showChat =
     chatOpen &&
-    (activeSection === 'context' ||
-      activeSection === 'changes' ||
-      activeSection === 'design');
+    (activeSection === 'context' || activeSection === 'changes');
 
   return (
-    <div className="h-screen w-screen overflow-hidden bg-[#0d0d10] text-[#fafafa] flex">
+    /* Outer Qontext #0d0d10 shell hosting the borderless sidebar + floating inset #111114 boxes */
+    <div className="h-screen w-screen overflow-hidden bg-[#0f0f10] text-[#ededed] flex">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -134,8 +119,9 @@ export function App() {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
 
-      <main className="flex-1 flex min-w-0 h-full overflow-hidden">
-        <div className="flex-1 flex min-w-0 h-full overflow-hidden">
+      <main className="flex-1 flex min-w-0 h-full p-2 pl-0 gap-2 bg-[#0f0f10] overflow-hidden">
+        {/* Primary floating inset paper surface */}
+        <InsetPanel className="flex-1">
           {activeSection === 'context' && (
             <ContextView
               tree={contextTree}
@@ -172,34 +158,20 @@ export function App() {
           )}
 
           {activeSection === 'design' && (
-            <DesignView
-              boards={boards}
-              activeBoardId={activeBoardId}
-              onSelectBoard={setActiveBoardId}
-              onCreateBoard={handleCreateBoard}
-              onUpdateNodes={handleUpdateBoardNodes}
-              onOpenContextDoc={() => setActiveSection('context')}
-              chatOpen={chatOpen}
-              onToggleChat={() => setChatOpen((o) => !o)}
-              onOpenChat={() => setChatOpen(true)}
-            />
+            <DesignView onPublishBrandToContext={handlePublishBrandToContext} />
           )}
-        </div>
+        </InsetPanel>
 
-        {/* Floating-gutter right Chat Panel matching Qontext */}
+        {/* Secondary floating inset paper surface for Chat */}
         {showChat && (
-          <div className="pl-[8px] bg-[#0d0d10] h-full shrink-0 flex">
+          <InsetPanel className="w-[356px] shrink-0">
             <ChatPanel
-              mode={activeSection === 'design' ? 'design' : 'context'}
+              mode="context"
               workspaceId={workspaceId}
               contextTree={contextTree}
-              activeBoard={activeBoard}
               onClose={() => setChatOpen(false)}
-              onAddGeneratedNode={
-                activeSection === 'design' ? handleAddGeneratedNode : undefined
-              }
             />
-          </div>
+          </InsetPanel>
         )}
       </main>
     </div>

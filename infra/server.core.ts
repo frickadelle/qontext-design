@@ -53,10 +53,11 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy": [
     "default-src 'self'",
     "script-src 'self'",
-    "style-src 'self'",
-    "font-src 'self' data:",
-    "img-src 'self' data: blob:",
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob: https:",
     "connect-src 'self' https://generativelanguage.googleapis.com",
+    "frame-src 'self' data: blob:",
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
@@ -68,6 +69,64 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
 };
+
+const MCP_CORS_HEADERS: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, X-Qontext-Brand, X-Qontext-Client",
+};
+
+const AGENT_KIT_FILES = [
+  "brief.mjs",
+  "check.mjs",
+  "cli.mjs",
+  "hooks.mjs",
+  "init.mjs",
+  "measure.mjs",
+  "render.mjs",
+  "scope.mjs",
+  "source.mjs",
+  "state.mjs",
+  "verify.mjs",
+] as const;
+
+const AGENT_KIT_DIR = resolve(process.cwd(), "packages/agent-kit/src");
+
+function buildAgentKitInstallScript(origin: string): string {
+  const fileList = AGENT_KIT_FILES.join(" ");
+  return `#!/usr/bin/env sh
+set -eu
+ORIGIN="${origin}"
+KIT_DIR=".qontext/kit"
+mkdir -p "$KIT_DIR"
+for f in ${fileList}; do
+  curl -fsSL "$ORIGIN/api/agent-kit/files/$f" -o "$KIT_DIR/$f"
+done
+chmod +x "$KIT_DIR/cli.mjs"
+if command -v node >/dev/null 2>&1; then
+  node "$KIT_DIR/cli.mjs" init "$@"
+elif command -v bun >/dev/null 2>&1; then
+  bun "$KIT_DIR/cli.mjs" init "$@"
+else
+  echo "qontext: Node.js (>=18) or Bun is required." >&2
+  exit 1
+fi
+`;
+}
+
+// Non-blocking startup warm-up: hydrate persisted brands/reviews from Firestore and index RAG.
+void (async () => {
+  try {
+    await Promise.all([brandStore.hydrateBrands(), brandStore.hydrateReviews()]);
+    for (const profile of brandStore.getAllProfiles()) {
+      if (profile.assets.length > 0) {
+        await rag.index({ companyId: profile.id, assets: profile.assets });
+      }
+    }
+  } catch {
+    // Non-fatal: startup continues cleanly in memory mode when offline.
+  }
+})();
 
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
   if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) {
@@ -137,11 +196,60 @@ const server = Bun.serve({
       );
     }
 
+    if (url.pathname === "/api/agent-kit/install.sh" && req.method === "GET") {
+      return new Response(buildAgentKitInstallScript(url.origin), {
+        headers: {
+          ...SECURITY_HEADERS,
+          "Content-Type": "text/x-shellscript; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    if (url.pathname.startsWith("/api/agent-kit/files/") && req.method === "GET") {
+      const requested = url.pathname.slice("/api/agent-kit/files/".length);
+      if (!(AGENT_KIT_FILES as readonly string[]).includes(requested)) {
+        return new Response("Not Found", { status: 404, headers: SECURITY_HEADERS });
+      }
+      const target = resolve(AGENT_KIT_DIR, requested);
+      if (!target.startsWith(`${AGENT_KIT_DIR}${sep}`) || !existsSync(target)) {
+        return new Response("Not Found", { status: 404, headers: SECURITY_HEADERS });
+      }
+      return new Response(Bun.file(target), {
+        headers: {
+          ...SECURITY_HEADERS,
+          "Content-Type": "text/javascript; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    if (url.pathname === "/mcp" && req.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, ...MCP_CORS_HEADERS } });
+    }
+
+    if (url.pathname === "/mcp" && req.method !== "POST") {
+      return Response.json(
+        {
+          jsonrpc: "2.0",
+          id: null,
+          error: { code: -32600, message: "Use POST /mcp with application/json (JSON-RPC 2.0)." },
+        },
+        { status: 405, headers: jsonHeaders({ ...MCP_CORS_HEADERS, Allow: "POST, OPTIONS" }) }
+      );
+    }
+
     if (url.pathname === "/mcp" && req.method === "POST") {
       const startedAt = Date.now();
       try {
         const body = (await req.json()) as Record<string, unknown>;
-        const result = await handleMcpRequest(body, { store: brandStore, rag });
+        const headerBrand = req.headers.get("x-qontext-brand")?.trim() || undefined;
+        const result = await handleMcpRequest(body, {
+          store: brandStore,
+          rag,
+          defaultBrandId: headerBrand,
+          origin: url.origin,
+        });
         if (body.method === "tools/call") {
           const params = (
             body.params && typeof body.params === "object" ? body.params : {}
@@ -151,7 +259,9 @@ const server = Bun.serve({
             params.arguments && typeof params.arguments === "object" ? params.arguments : {}
           ) as Record<string, unknown>;
           const companyId =
-            typeof args.brandId === "string" && args.brandId.trim() ? args.brandId.trim() : "finn";
+            typeof args.brandId === "string" && args.brandId.trim()
+              ? args.brandId.trim()
+              : headerBrand || "finn";
           const agentClient = req.headers.get("x-qontext-client") || "mcp-client";
           const latencyMs = Math.max(1, Date.now() - startedAt);
           const rpcResult = (
@@ -198,11 +308,11 @@ const server = Bun.serve({
             }
           }
         }
-        return Response.json(result, { headers: jsonHeaders() });
+        return Response.json(result, { headers: jsonHeaders(MCP_CORS_HEADERS) });
       } catch {
         return Response.json(
           { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
-          { status: 400, headers: jsonHeaders() }
+          { status: 400, headers: jsonHeaders(MCP_CORS_HEADERS) }
         );
       }
     }
@@ -211,6 +321,8 @@ const server = Bun.serve({
       const brandRes = await handleBrandRoute(req, url, {
         store: brandStore,
         rag,
+        gemini,
+        telemetry,
         jsonHeaders,
         securityHeaders: SECURITY_HEADERS,
       });

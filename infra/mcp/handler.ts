@@ -89,11 +89,11 @@ function textResult(text: string, isError = false) {
   return { content: [{ type: "text", text }], isError };
 }
 
-function formatScopedBrief(profile: BrandSystemProfile, treePath: string): string {
+function formatScopedBrief(profile: BrandSystemProfile, treePath: string, origin?: string): string {
   const sub = profile.subLayers.find(
     (s) => s.treePath === treePath || treePath.startsWith(`${s.treePath}/`)
   );
-  const designMd = profile.designMd || serializeProfileToDesignMd(profile);
+  const designMd = serializeProfileToDesignMd(profile, { origin });
   if (!sub) return designMd;
   return [
     designMd,
@@ -106,15 +106,16 @@ function formatScopedBrief(profile: BrandSystemProfile, treePath: string): strin
 
 export async function handleMcpRequest(
   reqBody: JsonRpcRequest,
-  deps: { store: BrandStore; rag: BrandRagService }
+  deps: { store: BrandStore; rag: BrandRagService; defaultBrandId?: string; origin?: string }
 ): Promise<Record<string, unknown>> {
   const { id, method, params = {} } = reqBody;
+  const fallbackBrand = (deps.defaultBrandId || "finn").trim() || "finn";
 
   if (method === "initialize") {
     return ok(id, {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "qontext-design", version: "0.2.0" },
+      serverInfo: { name: "qontext-design", version: "0.3.0" },
     });
   }
 
@@ -133,17 +134,17 @@ export async function handleMcpRequest(
       : {}) as Record<string, unknown>;
 
     if (name === "get_brand_brief") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
       if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
-      return ok(id, textResult(formatScopedBrief(profile, treePath)));
+      return ok(id, textResult(formatScopedBrief(profile, treePath, deps.origin)));
     }
 
     if (name === "retrieve_brand_assets") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const profile = await deps.store.getBrand(brandId);
-      if (profile && deps.rag.getStatus().memoryIndexedCount === 0) {
+      if (profile && profile.assets.length > 0 && deps.rag.getStatus().memoryIndexedCount === 0) {
         await deps.rag.index({ companyId: profile.id, assets: profile.assets });
       }
       const res = await deps.rag.retrieve({
@@ -158,7 +159,7 @@ export async function handleMcpRequest(
     }
 
     if (name === "check_brand_compliance") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const content = String(args.content || "");
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
@@ -168,7 +169,7 @@ export async function handleMcpRequest(
     }
 
     if (name === "propose_brand_update") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const title = String(args.title || "").trim();
       const summary = String(args.summary || "").trim();
       if (!title || !summary) {

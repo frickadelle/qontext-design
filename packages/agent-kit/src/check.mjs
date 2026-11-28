@@ -8,6 +8,26 @@ const GENERIC_FONTS = ['inherit', 'initial', 'unset', 'sans-serif', 'serif', 'mo
 const HEX = /(?<![&\w])#([0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})\b/g;
 const RGB = /rgba?\(\s*(\d{1,3})[\s,]+(\d{1,3})[\s,]+(\d{1,3})/g;
 const FONT = /font-family\s*:\s*["']?([^,;}{"'<>]+)/gi; // first family in the stack
+const TW_COLOR = /\b(?:bg|text|border|from|to|via|ring|fill|stroke)-(purple|violet|fuchsia|pink|rose|indigo|cyan|teal|emerald|lime|amber|orange|yellow|red|blue|sky|green)-(400|500|600|700|800|900)\b/g;
+const TW_PALETTE_HEX = {
+  purple: '#9333EA',
+  violet: '#7C3AED',
+  fuchsia: '#C026D3',
+  pink: '#DB2777',
+  rose: '#E11D48',
+  indigo: '#4F46E5',
+  cyan: '#0891B2',
+  teal: '#0D9488',
+  emerald: '#059669',
+  lime: '#65A30D',
+  amber: '#D97706',
+  orange: '#EA580C',
+  yellow: '#CA8A04',
+  red: '#DC2626',
+  blue: '#2563EB',
+  sky: '#0284C7',
+  green: '#16A34A',
+};
 
 export function normalizeHex(raw) {
   const h = raw.replace('#', '');
@@ -53,10 +73,17 @@ function colorViolations(line, lineNo, palette) {
     ...[...line.matchAll(HEX)].filter((m) => !/(href|id|for)=["']$/.test(line.slice(0, m.index))).map((m) => normalizeHex(m[0])),
     ...[...line.matchAll(RGB)].map((m) => normalizeHex(m.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, '0')).join(''))),
   ];
-  return found.filter((hex) => !isAllowedColor(hex, palette)).map((hex) => {
+  const hexIssues = found.filter((hex) => !isAllowedColor(hex, palette)).map((hex) => {
     const nearest = [...palette].sort((a, b) => distance(hex, a) - distance(hex, b))[0];
     return { line: lineNo, kind: 'color', value: hex, fix: `use ${nearest}` };
   });
+  const twIssues = [...line.matchAll(TW_COLOR)].flatMap((m) => {
+    const familyHex = TW_PALETTE_HEX[m[1]];
+    if (!familyHex || isAllowedColor(familyHex, palette)) return [];
+    const nearest = [...palette].sort((a, b) => distance(familyHex, a) - distance(familyHex, b))[0];
+    return [{ line: lineNo, kind: 'color', value: m[0], fix: `replace off-brand Tailwind class with ${nearest}` }];
+  });
+  return [...hexIssues, ...twIssues];
 }
 
 function fontViolations(line, lineNo, families) {
@@ -68,21 +95,33 @@ function fontViolations(line, lineNo, families) {
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 
-function voiceViolations(line, lineNo, voiceRules = []) {
+function voiceViolations(line, lineNo, voiceRules = [], signals = undefined) {
   const out = [];
-  const bansExclamation = voiceRules.some((r) => /no exclamation|zero exclamation|avoid exclamation|keine ausrufezeichen|never use !/i.test(r));
-  const bansEmoji = voiceRules.some((r) => /no emoji|zero emoji|avoid emoji|keine emoji/i.test(r));
-  if (bansExclamation) {
-    // Match visible HTML/JSX text nodes containing '!' while ignoring code expressions and '!important'.
-    const textMatch = line.match(/>([^<>{}]*![^<>{}]*)</);
-    if (textMatch && !/!important/i.test(textMatch[1])) {
-      out.push({ line: lineNo, kind: 'voice', value: `"${textMatch[1].trim().slice(0, 48)}"`, fix: 'remove exclamation mark per brand voice rules' });
-    }
+  const avoidList = Array.isArray(signals?.avoid) ? signals.avoid : [];
+  const rulesAndAvoid = [...voiceRules, ...avoidList];
+  const bansExclamation = rulesAndAvoid.some((r) => /no exclamation|zero exclamation|avoid exclamation|exclamation mark|keine ausrufezeichen|never use !/i.test(r));
+  const bansEmoji = rulesAndAvoid.some((r) => /no emoji|zero emoji|avoid emoji|^emojis?$|keine emoji/i.test(String(r).trim()));
+  const textMatch = line.match(/>([^<>{}]*)</);
+  const visibleText = textMatch?.[1]?.trim() ?? '';
+
+  if (bansExclamation && visibleText.includes('!') && !/!important/i.test(visibleText)) {
+    out.push({ line: lineNo, kind: 'voice', value: `"${visibleText.slice(0, 48)}"`, fix: 'remove exclamation mark per brand voice rules' });
   }
   if (bansEmoji) {
     const emojiMatch = line.match(EMOJI);
     if (emojiMatch) {
       out.push({ line: lineNo, kind: 'voice', value: emojiMatch[0], fix: 'remove emoji per brand voice rules' });
+    }
+  }
+  if (visibleText && signals?.pronoun) {
+    const wantsDu = /\bdu\b/i.test(signals.pronoun) && !/\bsie\b/i.test(signals.pronoun);
+    const wantsSie = /\bsie\b/i.test(signals.pronoun) && !/\bdu\b/i.test(signals.pronoun);
+    const formalMatch = wantsDu ? visibleText.match(/\b(Sie|Ihnen|Ihr|Ihre|Ihren)\b/) : null;
+    const informalMatch = wantsSie ? visibleText.match(/\b(du|dir|dich|dein|deine|deinen)\b/i) : null;
+    if (formalMatch) {
+      out.push({ line: lineNo, kind: 'voice', value: `formal "${formalMatch[1]}"`, fix: 'use informal "Du" instead of formal "Sie"' });
+    } else if (informalMatch) {
+      out.push({ line: lineNo, kind: 'voice', value: `informal "${informalMatch[1]}"`, fix: 'use formal "Sie" instead of informal "Du"' });
     }
   }
   return out;
@@ -92,12 +131,13 @@ export function checkText(content, profile, treePath = '/') {
   const palette = allowedColors(profile, treePath);
   const families = [...new Set(profile.master.typography.map((t) => fontKey(t.family)))];
   const voiceRules = profile.master.intent?.voiceRules ?? [];
+  const signals = profile.master.intent?.signals;
   const all = content.split('\n').flatMap((line, i) => [
     ...colorViolations(line, i + 1, palette),
     ...fontViolations(line, i + 1, families),
-    ...voiceViolations(line, i + 1, voiceRules),
+    ...voiceViolations(line, i + 1, voiceRules, signals),
   ]);
-  const unique = all.filter((v, i) => all.findIndex((o) => o.kind === v.kind && o.value === v.value) === i);
+  const unique = all.filter((v, i) => all.findIndex((o) => o.kind === v.kind && o.value === v.value && o.fix === v.fix) === i);
   return { ok: unique.length === 0, total: unique.length, violations: unique.slice(0, MAX_VIOLATIONS), palette };
 }
 

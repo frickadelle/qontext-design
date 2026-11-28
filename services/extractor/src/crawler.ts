@@ -292,7 +292,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
           }
           if (fetched.dataUri) logo.dataUri = fetched.dataUri;
         }),
-        ...aggregated.images.slice(0, 4).map(async (img) => {
+        ...aggregated.images.slice(0, 8).map(async (img) => {
           img.dataUri = await fetchSafeDataUri(img.url);
         }),
       ]);

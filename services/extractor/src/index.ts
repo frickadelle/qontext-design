@@ -1,6 +1,7 @@
 import type { ExtractRequest, FigmaExtractRequest, SocialExtractRequest } from "@qontext/schema";
 import { runBrandExtraction } from "./crawler";
 import { runFigmaExtraction } from "./figmaConnector";
+import { extractBrandFromPdf } from "./pdfExtract";
 import { runInstagramGraphExtraction } from "./socialConnector";
 import { parseTokensJsonToBrandData } from "./tokensConnector";
 
@@ -101,6 +102,55 @@ const server = Bun.serve({
       } catch (err) {
         const message = err instanceof Error ? err.message : "Tokens JSON extraction failed";
         return Response.json({ error: { code: "tokens_extract_failed", message } }, { status: 400, headers: HEADERS });
+      }
+    }
+
+    if ((url.pathname === "/extract/pdf" || url.pathname === "/api/extract/pdf") && req.method === "POST") {
+      try {
+        const contentType = req.headers.get("content-type") ?? "";
+        let pdfBytes: Uint8Array;
+        let brandName: string | undefined;
+        let maxPages: number | undefined;
+        let maxImages: number | undefined;
+
+        if (contentType.includes("application/pdf")) {
+          pdfBytes = new Uint8Array(await req.arrayBuffer());
+          brandName = url.searchParams.get("brandName") ?? undefined;
+        } else {
+          const body = (await req.json()) as {
+            pdfBase64?: string;
+            brandName?: string;
+            maxPages?: number;
+            maxImages?: number;
+          };
+          const rawB64 = (body?.pdfBase64 ?? "").replace(/^data:application\/pdf;base64,/i, "").trim();
+          if (!rawB64) {
+            return Response.json(
+              { error: { code: "invalid_request", message: "Field 'pdfBase64' or raw application/pdf body is required." } },
+              { status: 400, headers: HEADERS }
+            );
+          }
+          pdfBytes = new Uint8Array(Buffer.from(rawB64, "base64"));
+          brandName = body.brandName;
+          maxPages = body.maxPages;
+          maxImages = body.maxImages;
+        }
+
+        if (pdfBytes.byteLength === 0 || pdfBytes.byteLength > 15 * 1024 * 1024) {
+          return Response.json(
+            { error: { code: "invalid_request", message: "PDF must be between 1 byte and 15 MB." } },
+            { status: 400, headers: HEADERS }
+          );
+        }
+
+        const data = await extractBrandFromPdf(pdfBytes, { brandName, maxPages, maxImages });
+        return Response.json(data, { headers: HEADERS });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "PDF extraction failed";
+        return Response.json(
+          { error: { code: "pdf_extract_failed", message } },
+          { status: 422, headers: HEADERS }
+        );
       }
     }
 

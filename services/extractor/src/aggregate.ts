@@ -11,34 +11,49 @@ import type {
   LogoSurface,
   OnboardingQuestion,
 } from "@qontext/schema";
+import { converter, differenceCiede2000, formatHex, parse, wcagLuminance } from "culori";
 import type { RawPageExtraction } from "./domExtract";
 import { ensureStandaloneSvg, inferSurfaceFromSvg, svgToDataUri } from "./logoSvg";
 
+const toRgb = converter("rgb");
+const toHsv = converter("hsv");
+const ciede2000 = differenceCiede2000();
+
 export function parseCssColorToRgb(css: string): [number, number, number] | null {
-  const m = css.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)/i);
-  if (!m) return null;
-  if (m[4] !== undefined && Number(m[4]) < 0.15) return null;
-  return [Math.round(Number(m[1])), Math.round(Number(m[2])), Math.round(Number(m[3]))];
+  const parsed = parse(css.trim());
+  if (!parsed) return null;
+  if (parsed.alpha !== undefined && parsed.alpha < 0.15) return null;
+  const c = toRgb(parsed);
+  if (!c) return null;
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  return [clamp(c.r), clamp(c.g), clamp(c.b)];
 }
 
 export function rgbToHex([r, g, b]: [number, number, number]): string {
-  const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0").toUpperCase();
-  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+  const hex = formatHex({
+    mode: "rgb",
+    r: Math.max(0, Math.min(255, r)) / 255,
+    g: Math.max(0, Math.min(255, g)) / 255,
+    b: Math.max(0, Math.min(255, b)) / 255,
+  });
+  return (hex ?? "#000000").toUpperCase();
 }
 
 export function relativeLuminance([r, g, b]: [number, number, number]): number {
-  const toLin = (c: number) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+  return wcagLuminance({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
 }
 
 export function colorSaturation([r, g, b]: [number, number, number]): number {
-  const max = Math.max(r, g, b) / 255;
-  const min = Math.min(r, g, b) / 255;
-  if (max === min) return 0;
-  return (max - min) / (max === 0 ? 1 : max);
+  const hsv = toHsv({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
+  return hsv?.s ?? 0;
+}
+
+export function areColorsPerceptuallyClose(hexA: string, hexB: string, maxDeltaE = 3.5): boolean {
+  if (hexA.toUpperCase() === hexB.toUpperCase()) return true;
+  const a = parse(hexA);
+  const b = parse(hexB);
+  if (!a || !b) return false;
+  return ciede2000(a, b) <= maxDeltaE;
 }
 
 export function classifySurfaceFromBg(bgCss: string): { surface: LogoSurface; backgroundHex?: string } {
@@ -119,14 +134,16 @@ export function aggregateExtractions(
     });
 
   const colors: ExtractedColor[] = [];
-  const usedHex = new Set<string>();
+  const usedHex: string[] = [];
+  const isUsedOrClose = (hex: string) =>
+    usedHex.some((existing) => areColorsPerceptuallyClose(existing, hex));
   const pushColor = (
     item: (typeof allEntries)[number] | undefined,
     role: ExtractedColor["role"],
     sampleUsage: string
   ) => {
-    if (!item || usedHex.has(item[0])) return;
-    usedHex.add(item[0]);
+    if (!item || isUsedOrClose(item[0])) return;
+    usedHex.push(item[0]);
     colors.push({
       hex: item[0],
       role,
@@ -137,12 +154,12 @@ export function aggregateExtractions(
   };
 
   pushColor(bgSorted[0], "background", "Primary page background");
-  pushColor(textSorted.find(([h]) => !usedHex.has(h)), "foreground", "Primary body text");
-  pushColor(accentSorted.find(([h]) => !usedHex.has(h)), "primary", "Primary brand & CTA accent");
-  pushColor(accentSorted.find(([h]) => !usedHex.has(h)), "accent", "Secondary brand highlight");
-  pushColor(bgSorted.find(([h]) => !usedHex.has(h)), "surface", "Card / section surface");
+  pushColor(textSorted.find(([h]) => !isUsedOrClose(h)), "foreground", "Primary body text");
+  pushColor(accentSorted.find(([h]) => !isUsedOrClose(h)), "primary", "Primary brand & CTA accent");
+  pushColor(accentSorted.find(([h]) => !isUsedOrClose(h)), "accent", "Secondary brand highlight");
+  pushColor(bgSorted.find(([h]) => !isUsedOrClose(h)), "surface", "Card / section surface");
   const borderCandidate = allEntries
-    .filter(([h, v]) => !usedHex.has(h) && v.usages.has("border"))
+    .filter(([h, v]) => !isUsedOrClose(h) && v.usages.has("border"))
     .sort((a, b) => b[1].occurrences - a[1].occurrences)[0];
   pushColor(borderCandidate, "border", "Hairline dividers & inputs");
 

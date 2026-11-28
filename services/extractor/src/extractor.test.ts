@@ -1,10 +1,11 @@
 import { describe, expect, it } from "bun:test";
 import type { BrandingResult } from "dembrandt/types";
-import { aggregateExtractions, classifySurfaceFromBg, parseCssColorToRgb, rgbToHex } from "./aggregate";
+import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg, parseCssColorToRgb, rgbToHex } from "./aggregate";
 import { selectRepresentativeSubpages } from "./archetypes";
 import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
 import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
+import { encodeRawPixelsToPng, extractHexColorsFromText } from "./pdfExtract";
 import { isBlockedIp, normalizeAndValidateUrl } from "./urlSafety";
 
 describe("urlSafety (SSRF protection)", () => {
@@ -342,5 +343,31 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
     expect(enriched.logos.onLight?.kind).toBe("svg");
     expect(enriched.logos.onLight?.svgMarkup).toContain('xmlns="http://www.w3.org/2000/svg"');
     expect(enriched.logos.mark?.dataUri).toContain("data:image/svg+xml");
+  });
+
+  it("parses modern CSS colors via culori, strips XSS via SVGO, and encodes raw PDF images to PNG", () => {
+    // culori: modern oklch / hsl + perceptual Delta-E dedupe
+    expect(parseCssColorToRgb("hsl(248 65% 49%)")).not.toBeNull();
+    expect(parseCssColorToRgb("oklch(0.55 0.2 260)")).not.toBeNull();
+    expect(parseCssColorToRgb("rgba(65, 43, 207, 0.05)")).toBeNull();
+    expect(areColorsPerceptuallyClose("#412BCF", "#422CD0")).toBe(true);
+    expect(areColorsPerceptuallyClose("#412BCF", "#FF5F00")).toBe(false);
+
+    // svgo: strips scripts & event handlers while preserving viewBox & xmlns
+    const dirtySvg =
+      '<svg viewBox="0 0 24 24" onload="alert(1)"><script>evil()</script><path fill="#FF5F00" d="M0 0h24v24H0z"/></svg>';
+    const cleanSvg = ensureStandaloneSvg(dirtySvg);
+    expect(cleanSvg).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(cleanSvg).toContain('viewBox="0 0 24 24"');
+    expect(cleanSvg).not.toContain("<script");
+    expect(cleanSvg).not.toContain("onload");
+
+    // pdfExtract: raw RGB pixel buffer -> valid PNG signature & hex color dedupe
+    const rgbPixels = Uint8Array.from([255, 95, 0, 17, 17, 20, 255, 255, 255, 65, 43, 207]);
+    const png = encodeRawPixelsToPng(rgbPixels, 2, 2, 3);
+    expect(Array.from(png.subarray(0, 8))).toEqual([137, 80, 78, 71, 13, 10, 26, 10]);
+
+    const pdfColors = extractHexColorsFromText("Primary #412BCF, hover #422CD0, accent #FF5F00");
+    expect(pdfColors).toEqual(["#412BCF", "#FF5F00"]);
   });
 });

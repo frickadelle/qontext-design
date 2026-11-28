@@ -1,66 +1,67 @@
 import type { LogoSurface } from "@qontext/schema";
+import { converter, parse, wcagLuminance } from "culori";
+import { optimize as optimizeSvg } from "svgo";
 
 const HEX_OR_RGB_RE =
   /#(?:[0-9a-f]{3}|[0-9a-f]{6})\b|rgba?\(\s*\d+(?:\.\d+)?\s*[,\s]\s*\d+(?:\.\d+)?\s*[,\s]\s*\d+(?:\.\d+)?(?:\s*[,/]\s*[\d.]+)?\s*\)/gi;
 
-function parseColor(raw: string): [number, number, number] | null {
-  const s = raw.trim().toLowerCase();
-  if (s === "black") return [0, 0, 0];
-  if (s === "white") return [255, 255, 255];
-  const hex3 = s.match(/^#([0-9a-f]{3})$/);
-  if (hex3?.[1]) {
-    const [r, g, b] = hex3[1].split("");
-    return [parseInt(r + r, 16), parseInt(g + g, 16), parseInt(b + b, 16)];
-  }
-  const hex6 = s.match(/^#([0-9a-f]{6})$/);
-  if (hex6?.[1]) {
-    return [
-      parseInt(hex6[1].slice(0, 2), 16),
-      parseInt(hex6[1].slice(2, 4), 16),
-      parseInt(hex6[1].slice(4, 6), 16),
-    ];
-  }
-  const rgb = s.match(/^rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)$/);
-  if (rgb) {
-    if (rgb[4] !== undefined && Number(rgb[4]) < 0.15) return null;
-    return [Math.round(Number(rgb[1])), Math.round(Number(rgb[2])), Math.round(Number(rgb[3]))];
-  }
-  return null;
-}
+const toRgb = converter("rgb");
+const toHsv = converter("hsv");
 
-function luminance([r, g, b]: [number, number, number]): number {
-  const toLin = (c: number) => {
-    const x = c / 255;
-    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.722 * 0.1 * toLin(b) + 0.0 * toLin(b);
+function parseColor(raw: string): [number, number, number] | null {
+  const parsed = parse(raw.trim());
+  if (!parsed) return null;
+  if (parsed.alpha !== undefined && parsed.alpha < 0.15) return null;
+  const c = toRgb(parsed);
+  if (!c) return null;
+  const clamp = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
+  return [clamp(c.r), clamp(c.g), clamp(c.b)];
 }
 
 function relativeLum([r, g, b]: [number, number, number]): number {
-  const toLin = (c: number) => {
-    const x = c / 255;
-    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+  return wcagLuminance({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
 }
 
 function saturation([r, g, b]: [number, number, number]): number {
-  const max = Math.max(r, g, b) / 255;
-  const min = Math.min(r, g, b) / 255;
-  return max === min ? 0 : (max - min) / (max || 1);
+  const hsv = toHsv({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
+  return hsv?.s ?? 0;
 }
 
 /**
- * Ensures an extracted SVG is safe, self-contained, and always carries the XML
- * namespace required by browsers when rendered via `<img src="data:image/svg+xml,...">`.
+ * Ensures an extracted SVG is safe, SVGO-normalized, self-contained, and always carries
+ * the XML namespace required by browsers when rendered via `<img src="data:image/svg+xml,...">`.
  */
 export function ensureStandaloneSvg(rawMarkup: string): string {
   let svg = rawMarkup.trim();
   if (!/^<svg\b/i.test(svg)) return svg;
-  // Strip any script tags or inline event handlers
+  // Strip any script/foreignObject tags or inline event handlers before optimization
   svg = svg
     .replace(/<script\b[\s\S]*?<\/script>/gi, "")
+    .replace(/<foreignObject\b[\s\S]*?<\/foreignObject>/gi, "")
     .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  try {
+    const result = optimizeSvg(svg, {
+      multipass: false,
+      plugins: [
+        {
+          name: "preset-default",
+          params: {
+            overrides: {
+              cleanupIds: false,
+              removeHiddenElems: false,
+              convertPathData: false,
+            },
+          },
+        },
+        "removeScripts",
+      ],
+    });
+    if (result?.data && /^<svg\b/i.test(result.data)) {
+      svg = result.data;
+    }
+  } catch {
+    // Keep sanitized markup if SVGO fails on malformed crawled SVG
+  }
   // Guarantee xmlns="http://www.w3.org/2000/svg" on root <svg>
   const openTagMatch = svg.match(/^<svg\b[^>]*>/i);
   if (openTagMatch && !/\bxmlns\s*=/i.test(openTagMatch[0])) {
@@ -173,7 +174,5 @@ export function deriveRecoloredMonochromeSvg(
   for (let i = 0; i < defsBlocks.length; i++) {
     recolored = recolored.replace(`${placeholderPrefix}${i}__`, defsBlocks[i]!);
   }
-  // Unused reference guard
-  void luminance;
   return recolored;
 }

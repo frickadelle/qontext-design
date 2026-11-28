@@ -4,6 +4,12 @@ import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg
 import { parseSitemapUrls, selectRepresentativeSubpages } from "./archetypes";
 import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
+import {
+  canonicalizeExtractedLogos,
+  extractJsonLdLogoCandidates,
+  extractSiteStems,
+  isNonBrandLogoAsset,
+} from "./logoFilter";
 import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
 import { encodeRawPixelsToPng, extractHexColorsFromText, pdfExtractionToBrandData } from "./pdfExtract";
 import { isBlockedIp, normalizeAndValidateUrl } from "./urlSafety";
@@ -444,5 +450,235 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
     expect(fnSrc).toContain("shadowRoot");
     expect(fnSrc).toContain("queryAllDeep");
     expect(fnSrc).toContain("getComposedParent");
+    expect(fnSrc).toContain("application/ld+json");
+    expect(fnSrc).toContain("isNonBrandLogoBlob");
+  });
+});
+
+describe("canonical logo pipeline (filtering, JSON-LD, dembrandt hygiene, surface pairing)", () => {
+  it("rejects footer certification/partner PNGs and never pollutes onLight or onDark (meiller.com scenario)", () => {
+    const stems = extractSiteStems("https://www.meiller.com/de/");
+    expect(stems).toEqual(["meiller"]);
+
+    // Direct blocklist verification
+    expect(isNonBrandLogoAsset("/media/Fahrzeugbau/General/logos/tuev-iso-vda-logo-transparent.png", stems)).toBe(true);
+    expect(isNonBrandLogoAsset("/media/Fahrzeugbau/General/logos/vak-logo-transparent.png", stems)).toBe(true);
+    expect(isNonBrandLogoAsset("/media/Fahrzeugbau/General/logos/vda-logo-transparent.png", stems)).toBe(true);
+    expect(isNonBrandLogoAsset("/media/Fahrzeugbau/General/logos/emas-zertifikat.png", stems)).toBe(true);
+    expect(isNonBrandLogoAsset("/assets/images/icons/social-icon-facebook-white.svg", stems)).toBe(true);
+    expect(isNonBrandLogoAsset("/assets/images/logo/logo-meiller.svg MEILLER Fahrzeugbau", stems)).toBe(false);
+    // Own-brand exception: paypal.com should not self-block paypal-logo.svg, but still blocks facebook
+    expect(isNonBrandLogoAsset("/assets/paypal-logo.svg", extractSiteStems("https://www.paypal.com/"))).toBe(false);
+    expect(isNonBrandLogoAsset("/assets/facebook-icon.svg", extractSiteStems("https://www.paypal.com/"))).toBe(true);
+
+    const meillerPage: RawPageExtraction = {
+      url: "https://www.meiller.com/de/",
+      title: "MEILLER Fahrzeugbau",
+      description: "Kipper & Hydraulik",
+      links: [],
+      colors: [
+        { cssColor: "rgb(255, 255, 255)", usage: "background", area: 1_000_000 },
+        { cssColor: "rgb(52, 51, 56)", usage: "background", area: 120_000 },
+        { cssColor: "rgb(227, 6, 19)", usage: "button-bg", area: 12_000 },
+      ],
+      logos: [
+        // Simulate footer certification badges on light #EFEFEF surface
+        {
+          kind: "image",
+          placement: "footer",
+          imageUrl: "https://www.meiller.com/media/Fahrzeugbau/General/logos/tuev-iso-vda-logo-transparent.png",
+          alt: "",
+          width: 110,
+          height: 55,
+          bgCss: "rgb(239, 239, 239)",
+          score: 50,
+        },
+        {
+          kind: "image",
+          placement: "footer",
+          imageUrl: "https://www.meiller.com/media/Fahrzeugbau/General/logos/vak-logo-transparent.png",
+          alt: "",
+          width: 90,
+          height: 45,
+          bgCss: "rgb(239, 239, 239)",
+          score: 50,
+        },
+        {
+          kind: "image",
+          placement: "footer",
+          imageUrl: "https://www.meiller.com/media/Fahrzeugbau/General/logos/vda-logo-transparent.png",
+          alt: "",
+          width: 90,
+          height: 45,
+          bgCss: "rgb(239, 239, 239)",
+          score: 50,
+        },
+        // Even an unblocked generic footer PNG without brand stem must never hijack onLight
+        {
+          kind: "image",
+          placement: "footer",
+          imageUrl: "https://www.meiller.com/media/general/industry-member-badge.png",
+          alt: "",
+          width: 100,
+          height: 48,
+          bgCss: "rgb(239, 239, 239)",
+          score: 52,
+        },
+        // Real canonical header brand logo on dark #343338 header
+        {
+          kind: "image",
+          placement: "header",
+          imageUrl: "https://www.meiller.com/assets/images/logo/logo-meiller.svg",
+          alt: "MEILLER Fahrzeugbau",
+          width: 170,
+          height: 42,
+          bgCss: "rgb(52, 51, 56)",
+          score: 150,
+        },
+      ],
+      typography: [],
+      buttons: [],
+      radii: [],
+      images: [],
+    };
+
+    const aggregated = aggregateExtractions(new URL("https://www.meiller.com/de/"), [meillerPage], [], 600);
+    expect(aggregated.logos.onDark?.imageUrl).toBe("https://www.meiller.com/assets/images/logo/logo-meiller.svg");
+    expect(aggregated.logos.onLight).toBeUndefined();
+    expect(aggregated.logos.all.map((l) => l.imageUrl)).toEqual([
+      "https://www.meiller.com/assets/images/logo/logo-meiller.svg",
+    ]);
+
+    // Enrich with dembrandt containing 24x24 social icons + unverified light raster badge
+    const mockDembrandt = {
+      url: "https://www.meiller.com/de/",
+      extractedAt: "2026-11-28T20:00:00.000Z",
+      siteName: "MEILLER",
+      logoInstances: [
+        {
+          source: "img",
+          url: "https://www.meiller.com/assets/images/icons/social-icon-facebook-white.svg",
+          width: 24,
+          height: 24,
+          background: "#343338",
+        },
+        {
+          source: "img",
+          url: "https://www.meiller.com/assets/images/icons/social-icon-instagram-white.svg",
+          width: 24,
+          height: 24,
+          background: "#343338",
+        },
+        {
+          source: "img",
+          url: "https://www.meiller.com/assets/images/icons/social-icon-linkedin-white.svg",
+          width: 32,
+          height: 32,
+          background: "#343338",
+        },
+        {
+          source: "img",
+          url: "https://www.meiller.com/assets/images/icons/social-icon-youtube-white.svg",
+          width: 32,
+          height: 32,
+          background: "#343338",
+        },
+        {
+          source: "img",
+          url: "https://www.meiller.com/media/Fahrzeugbau/General/logos/tuev-iso-vda-logo-transparent.png",
+          width: 110,
+          height: 55,
+          background: "#efefef",
+        },
+        {
+          source: "img",
+          url: "https://www.meiller.com/media/misc/unverified-footer-graphic.png",
+          width: 120,
+          height: 44,
+          background: "#ffffff",
+        },
+      ],
+      colors: { semantic: {}, palette: [], cssVariables: {} },
+      typography: { styles: [], sources: {} },
+      spacing: {},
+      borderRadius: {},
+      borders: {},
+      shadows: [],
+      components: { buttons: [], inputs: [], links: [], badges: [] },
+      breakpoints: [],
+      iconSystem: [],
+      frameworks: [],
+    } as unknown as BrandingResult;
+
+    const enriched = enrichBrandDataWithDembrandt(aggregated, mockDembrandt, {
+      includeDesignMd: false,
+      includeDtcg: false,
+    });
+    expect(enriched.logos.onDark?.imageUrl).toBe("https://www.meiller.com/assets/images/logo/logo-meiller.svg");
+    expect(enriched.logos.onLight).toBeUndefined();
+    const allUrls = enriched.logos.all.map((l) => l.imageUrl ?? l.sourceUrl);
+    expect(allUrls.some((u) => /facebook|instagram|linkedin|youtube|tuev|vda|vak/i.test(u))).toBe(false);
+
+    // Simulate crawler fetchSafeAsset inlining logo-meiller.svg (multi-color red + white)
+    enriched.logos.onDark!.svgMarkup =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 42"><rect fill="#E30613" width="40" height="42"/><path fill="#FFFFFF" d="M50 8h120v26H50z"/></svg>';
+    enriched.logos.onDark!.kind = "svg";
+    const canonicalMulti = canonicalizeExtractedLogos(enriched);
+    expect(canonicalMulti.logos.onDark?.kind).toBe("svg");
+    expect(canonicalMulti.logos.onDark?.svgMarkup).toMatch(/#e30613/i);
+    // Multi-color SVG must NOT be washed out into a monochrome recolor on light
+    expect(canonicalMulti.logos.onLight).toBeUndefined();
+
+    // Monochrome SVG on dark DOES auto-derive a clean dark-ink onLight variant
+    const monoBrand = structuredClone(enriched);
+    monoBrand.logos.onDark!.svgMarkup =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 42"><path fill="#FFFFFF" d="M0 0h180v42H0z"/></svg>';
+    const canonicalMono = canonicalizeExtractedLogos(monoBrand);
+    expect(canonicalMono.logos.onDark?.kind).toBe("svg");
+    expect(canonicalMono.logos.onLight?.kind).toBe("svg");
+    expect(canonicalMono.logos.onLight?.svgMarkup).toContain("#1A1A1A");
+  });
+
+  it("extracts structured JSON-LD Organization.logo and Publisher.logo across strings, ImageObject, and @graph", () => {
+    const stems = extractSiteStems("https://www.meiller.com/de/");
+    const blocks = [
+      JSON.stringify({
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "Organization",
+            name: "MEILLER Fahrzeugbau",
+            logo: {
+              "@type": "ImageObject",
+              url: "/assets/images/logo/logo-meiller.svg",
+              width: 170,
+              height: 42,
+            },
+          },
+          {
+            "@type": "WebSite",
+            publisher: {
+              "@type": "Organization",
+              name: "MEILLER",
+              logo: "https://www.meiller.com/assets/images/logo/logo-meiller-alt.png",
+            },
+          },
+          {
+            "@type": "Organization",
+            name: "MEILLER",
+            logo: "https://www.meiller.com/assets/social-icon-facebook-white.svg",
+          },
+        ],
+      }),
+      "{ invalid json",
+    ];
+
+    const candidates = extractJsonLdLogoCandidates(blocks, "https://www.meiller.com/de/", stems);
+    expect(candidates.length).toBe(2);
+    expect(candidates[0]?.imageUrl).toBe("https://www.meiller.com/assets/images/logo/logo-meiller.svg");
+    expect(candidates[0]?.width).toBe(170);
+    expect(candidates[0]?.score).toBe(125); // 95 + 15 (.svg) + 15 (same origin / stem)
+    expect(candidates[1]?.imageUrl).toBe("https://www.meiller.com/assets/images/logo/logo-meiller-alt.png");
+    expect(candidates.some((c) => c.imageUrl.includes("facebook"))).toBe(false);
   });
 });

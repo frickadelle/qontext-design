@@ -13,6 +13,19 @@ import type {
   LogoSurface,
   WcagSummary,
 } from "@qontext/schema";
+import {
+  buildLogoAssetBlob,
+  extractSiteStems,
+  extractSvgMetaText,
+  extractUrlPathForMatching,
+  isLikelyThirdPartyBrandAlt,
+  isLogoAssetBlocked,
+  isNonBrandLogoAsset,
+  isSvgAssetUrl,
+  isVerifiedSecondaryBrandLogo,
+  matchesSiteStems,
+  rankLogoCandidate,
+} from "./logoFilter";
 import { ensureStandaloneSvg, inferSurfaceFromSvg, svgToDataUri } from "./logoSvg";
 
 const NOOP_SPINNER: Spinner = {
@@ -250,14 +263,40 @@ function classifyDembrandtLogoSurface(logo: Logo, cleanedSvg?: string): { surfac
   return { surface: "unknown" };
 }
 
-function mapDembrandtLogo(logo: Logo, pageUrl: string, id: string): ExtractedLogo | null {
+function mapDembrandtLogo(
+  logo: Logo,
+  pageUrl: string,
+  id: string,
+  siteStems: string[]
+): ExtractedLogo | null {
   const w = Math.round(logo.width ?? 0);
   const h = Math.round(logo.height ?? 0);
-  // Skip tiny square UI glyphs (e.g. 24x24 Material icons) that dembrandt occasionally collects in logoInstances
-  if (w > 0 && h > 0 && Math.max(w, h) < 24) return null;
-  if (w <= 28 && h <= 28 && !logo.alt && !logo.ariaLabel && /viewBox=["']0\s+0\s+(?:16|18|20|24)\s+(?:16|18|20|24)["']/i.test(logo.markup ?? "")) {
+  // Filter out generic small icons (<= 28px) and tiny 16–24px square UI glyphs
+  if (w > 0 && h > 0 && Math.max(w, h) <= 28) return null;
+  if (
+    (!w || !h) &&
+    /viewBox=["']0\s+0\s+(?:16|18|20|24)\s+(?:16|18|20|24)["']/i.test(logo.markup ?? "")
+  ) {
     return null;
   }
+
+  const rawAssetUrl = logo.url && logo.url !== pageUrl ? extractUrlPathForMatching(logo.url) : "";
+  const extraMeta = logo as { className?: string; id?: string; title?: string };
+  const attrBlob = [
+    rawAssetUrl,
+    logo.alt,
+    logo.ariaLabel,
+    extraMeta.className,
+    extraMeta.id,
+    extraMeta.title,
+    extractSvgMetaText(logo.markup),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  if (isNonBrandLogoAsset(attrBlob, siteStems)) return null;
+  if (isLikelyThirdPartyBrandAlt(logo.alt || logo.ariaLabel || "", siteStems)) return null;
 
   const cleanedSvg =
     logo.markup && /<svg\b/i.test(logo.markup) ? ensureStandaloneSvg(logo.markup) : undefined;
@@ -312,49 +351,91 @@ function mapDembrandtFavicon(favicons: Favicon[] | undefined, pageUrl: string): 
 }
 
 function mergeDembrandtLogos(base: ExtractedBrandData, dembrandt: BrandingResult): ExtractedBrandData["logos"] {
-  const candidates: ExtractedLogo[] = [];
-  const rawDemLogos: Logo[] = [
-    ...(dembrandt.logo ? [dembrandt.logo] : []),
-    ...(dembrandt.logoInstances ?? []),
-  ];
+  const siteStems = extractSiteStems(base.url || base.domain);
+  const demCandidates: Array<{ logo: ExtractedLogo; isPrimary: boolean }> = [];
   let idx = 1;
-  for (const item of rawDemLogos) {
-    const mapped = mapDembrandtLogo(item, base.url, `logo-dem-${idx++}`);
-    if (mapped) candidates.push(mapped);
+  if (dembrandt.logo) {
+    const mapped = mapDembrandtLogo(dembrandt.logo, base.url, `logo-dem-${idx++}`, siteStems);
+    if (mapped) demCandidates.push({ logo: mapped, isPrimary: true });
+  }
+  for (const item of dembrandt.logoInstances ?? []) {
+    const mapped = mapDembrandtLogo(item, base.url, `logo-dem-${idx++}`, siteStems);
+    if (mapped) demCandidates.push({ logo: mapped, isPrimary: false });
   }
 
+  const isCleanBase = (logo: ExtractedLogo | undefined): logo is ExtractedLogo =>
+    Boolean(logo && (logo.kind === "favicon" || !isLogoAssetBlocked(logo, siteStems)));
+
+  const baseOnLight = isCleanBase(base.logos.onLight) ? base.logos.onLight : undefined;
+  const baseOnDark = isCleanBase(base.logos.onDark) ? base.logos.onDark : undefined;
+  const hasCanonicalBase = Boolean(baseOnDark || baseOnLight);
+
   const all: ExtractedLogo[] = [];
+  const trustMap = new Map<ExtractedLogo, { score: number; fromDemInstance: boolean }>();
   const seen = new Set<string>();
-  const pushUnique = (logo: ExtractedLogo | undefined) => {
+  const pushUnique = (logo: ExtractedLogo | undefined, score: number, fromDemInstance = false) => {
     if (!logo) return;
+    if (logo.kind !== "favicon" && isLogoAssetBlocked(logo, siteStems)) return;
     const key = logo.svgMarkup
       ? `svg:${logo.surface}:${logo.svgMarkup.slice(0, 120)}`
       : `${logo.kind}:${logo.surface}:${logo.imageUrl || logo.sourceUrl}`;
     if (seen.has(key)) return;
     seen.add(key);
     all.push(logo);
+    trustMap.set(logo, { score, fromDemInstance });
   };
 
-  // Prefer base Playwright home-link logos first, then dembrandt's extracted logos (so Sixt & Stripe always succeed)
-  pushUnique(base.logos.onLight);
-  pushUnique(base.logos.onDark);
-  for (const l of candidates) pushUnique(l);
-  for (const l of base.logos.all) pushUnique(l);
+  // Prefer verified Playwright home-link logos first, then clean dembrandt candidates
+  pushUnique(baseOnLight, 120);
+  pushUnique(baseOnDark, 120);
+  for (const { logo, isPrimary } of demCandidates) {
+    pushUnique(logo, isPrimary ? 80 : 55, !isPrimary);
+  }
+  for (const l of base.logos.all) {
+    pushUnique(l, l.placement === "header" ? 85 : 40);
+  }
 
-  const pick = (surface: LogoSurface) =>
-    all.find((l) => l.surface === surface && l.kind === "svg") ??
-    all.find((l) => l.surface === surface && l.kind === "image");
+  const pickVerifiedForSurface = (surface: LogoSurface): ExtractedLogo | undefined => {
+    const eligible = all
+      .filter((l) => {
+        if (l.surface !== surface || l.kind === "favicon" || l.placement === "meta") return false;
+        if (!hasCanonicalBase) return true;
+        const meta = trustMap.get(l);
+        if (!isVerifiedSecondaryBrandLogo(l, siteStems, meta?.score)) return false;
+        // When a canonical brand logo already exists, never let a generic dembrandt logoInstance
+        // without a brand-stem match pollute the opposite surface slot.
+        if (meta?.fromDemInstance) {
+          return matchesSiteStems(buildLogoAssetBlob(l), siteStems);
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const scoreA = rankLogoCandidate(a, siteStems, trustMap.get(a)?.score ?? 60);
+        const scoreB = rankLogoCandidate(b, siteStems, trustMap.get(b)?.score ?? 60);
+        return scoreB - scoreA;
+      });
+    return eligible.find((l) => l.kind === "svg" || isSvgAssetUrl(l.imageUrl)) ?? eligible[0];
+  };
 
-  let onDark = base.logos.onDark ?? pick("dark");
-  let onLight = base.logos.onLight ?? pick("light");
+  let onDark = baseOnDark ?? pickVerifiedForSurface("dark");
+  let onLight = baseOnLight ?? pickVerifiedForSurface("light");
   if (!onDark && !onLight) {
-    const fallback = all.find((l) => l.kind === "svg") ?? all.find((l) => l.kind === "image");
-    if (fallback) onLight = fallback;
+    const fallback = all
+      .filter((l) => l.kind !== "favicon" && l.placement !== "meta")
+      .sort(
+        (a, b) =>
+          rankLogoCandidate(b, siteStems, trustMap.get(b)?.score ?? 60) -
+          rankLogoCandidate(a, siteStems, trustMap.get(a)?.score ?? 60)
+      )[0];
+    if (fallback) {
+      if (fallback.surface === "dark") onDark = fallback;
+      else onLight = fallback;
+    }
   }
 
   const demFavicon = mapDembrandtFavicon(dembrandt.favicons, base.url);
   const mark = base.logos.mark?.dataUri ? base.logos.mark : (demFavicon ?? base.logos.mark);
-  if (mark) pushUnique(mark);
+  if (mark) pushUnique(mark, 15);
 
   return {
     onDark,

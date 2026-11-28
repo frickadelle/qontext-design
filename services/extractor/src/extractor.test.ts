@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { BrandingResult } from "dembrandt/types";
 import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg, parseCssColorToRgb, rgbToHex } from "./aggregate";
-import { selectRepresentativeSubpages } from "./archetypes";
+import { parseSitemapUrls, selectRepresentativeSubpages } from "./archetypes";
 import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
 import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
@@ -46,6 +46,34 @@ describe("archetypes (Smart 2-Layer link triage)", () => {
     );
     expect(selected.length).toBe(5);
     expect(selected.map((s) => s.archetype)).toEqual(["catalog", "pricing", "docs", "company", "auth"]);
+  });
+
+  it("includes allowed brand subdomains and parses sitemap.xml candidates", () => {
+    const base = new URL("https://linear.app/");
+    const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+        <url><loc>https://linear.app/features</loc></url>
+        <url><loc>https://linear.app/pricing</loc></url>
+        <url><loc>https://docs.linear.app/getting-started</loc></url>
+        <url><loc>https://brand.linear.app/</loc></url>
+        <url><loc>https://evil.linear.app/phish</loc></url>
+        <url><loc>https://linear.app/privacy</loc></url>
+      </urlset>`;
+    const parsed = parseSitemapUrls(sitemap, base);
+    expect(parsed.map((p) => p.href)).toEqual([
+      "https://linear.app/features",
+      "https://linear.app/pricing",
+      "https://docs.linear.app/getting-started",
+      "https://brand.linear.app/",
+    ]);
+
+    const selected = selectRepresentativeSubpages(base, parsed, 7);
+    expect(selected.map((s) => s.url)).toEqual([
+      "https://linear.app/features",
+      "https://linear.app/pricing",
+      "https://docs.linear.app/getting-started",
+      "https://brand.linear.app/",
+    ]);
   });
 });
 

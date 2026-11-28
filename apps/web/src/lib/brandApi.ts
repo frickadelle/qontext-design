@@ -114,7 +114,7 @@ export async function extractBrandFromPdf(input: {
   return body;
 }
 
-const EXTRACT_TIMEOUT_MS = 70_000;
+const EXTRACT_TIMEOUT_MS = 105_000;
 const CONVERT_TIMEOUT_MS = 25_000;
 
 function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
@@ -144,7 +144,7 @@ export async function extractBrandFromUrl(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         url,
-        maxPages: 4,
+        maxPages: 8,
         includeDesignMd: true,
         includeDtcg: true,
         includeImageDataUris: true,

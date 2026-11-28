@@ -12,7 +12,7 @@ import {
 } from "./logoFilter";
 import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
 import { encodeRawPixelsToPng, extractHexColorsFromText, pdfExtractionToBrandData } from "./pdfExtract";
-import { isBlockedIp, normalizeAndValidateUrl } from "./urlSafety";
+import { buildWwwFallbackUrl, isBlockedIp, normalizeAndValidateUrl, resolveReachableRootUrl } from "./urlSafety";
 
 describe("urlSafety (SSRF protection)", () => {
   it("normalizes bare domains to https", () => {
@@ -29,6 +29,39 @@ describe("urlSafety (SSRF protection)", () => {
     expect(() => normalizeAndValidateUrl("file:///etc/passwd")).toThrow();
     expect(isBlockedIp("127.0.0.1")).toBe(true);
     expect(isBlockedIp("8.8.8.8")).toBe(false);
+  });
+
+  it("falls back from bare apex domain to www.<host> on TLS/network failure while enforcing SSRF checks", async () => {
+    expect(buildWwwFallbackUrl(new URL("https://frosta.com/"))?.toString()).toBe("https://www.frosta.com/");
+    expect(buildWwwFallbackUrl(new URL("https://www.frosta.com/"))).toBeNull();
+    expect(buildWwwFallbackUrl(new URL("https://shop.frosta.com/"))).toBeNull();
+
+    const checkedHosts: string[] = [];
+    const mockHostCheck = async (u: URL) => {
+      checkedHosts.push(u.hostname);
+    };
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const target = String(input);
+      if (target.startsWith("https://frosta.com/")) {
+        throw new Error("ERR_SSL_UNRECOGNIZED_NAME_ALERT");
+      }
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+
+    const resolved = await resolveReachableRootUrl(new URL("https://frosta.com/"), mockFetch, mockHostCheck);
+    expect(resolved.toString()).toBe("https://www.frosta.com/");
+    expect(checkedHosts).toEqual(["frosta.com", "www.frosta.com"]);
+
+    // Never bypass blocked host errors via www fallback
+    await expect(
+      resolveReachableRootUrl(
+        new URL("https://internal.test/"),
+        mockFetch,
+        async () => {
+          throw new Error("Host resolves to blocked IP: 10.0.0.5");
+        }
+      )
+    ).rejects.toThrow(/blocked IP/i);
   });
 });
 

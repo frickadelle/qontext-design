@@ -46,6 +46,14 @@ export interface WcagSummary {
 
 export type LogoSurface = "dark" | "light" | "unknown";
 
+export interface LogoVerificationSummary {
+  verifiedBy: "gemini-vision" | "heuristic";
+  model?: string;
+  confidence?: number;
+  reason?: string;
+  rejectedCount?: number;
+}
+
 export interface ExtractedLogo {
   id: string;
   kind: "svg" | "image" | "favicon";
@@ -205,6 +213,7 @@ export interface ExtractedBrandData {
     onLight?: ExtractedLogo;
     mark?: ExtractedLogo;
     all: ExtractedLogo[];
+    verification?: LogoVerificationSummary;
   };
   colors: ExtractedColor[];
   typography: ExtractedTypography[];

@@ -9,7 +9,6 @@ import {
   extractBrandFromUrl,
   isFigmaUrl,
 } from '../../lib/brandApi';
-import { drawWithF13 } from '../../lib/f13';
 import {
   fetchGeminiStatus,
   getGeminiApiKey,
@@ -31,9 +30,7 @@ import {
   buildPendingCrawlStages,
   type CrawlStage,
   extractDisplayDomain,
-  isRasterLogo,
   normalizeWebsiteUrl,
-  tintMonochromeSvg,
 } from './onboardingFlowUtils';
 
 type FlowStep = 1 | 2 | 3 | 4 | 5;
@@ -84,7 +81,6 @@ export function OnboardingIntake({
   const [crawlComplete, setCrawlComplete] = useState(false);
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
-  const [convertedByF13, setConvertedByF13] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -144,34 +140,6 @@ export function OnboardingIntake({
     if (added.length > 0) setUploads((prev) => [...prev, ...added]);
   };
 
-  const maybeVectorizeRasterLogo = async (
-    nextProfile: BrandSystemProfile
-  ): Promise<{ profile: BrandSystemProfile; viaF13: boolean }> => {
-    const candidate = nextProfile.logos?.onLight ?? nextProfile.logos?.onDark ?? nextProfile.logos?.mark;
-    if (!candidate || !isRasterLogo(candidate) || !candidate.dataUri) {
-      return { profile: nextProfile, viaF13: false };
-    }
-    try {
-      const f13Result = await drawWithF13({
-        referenceImage: candidate.dataUri,
-        prompt: `Convert the brand logo for ${nextProfile.master.brandName} into a crisp, minimal vector SVG on a transparent background preserving exact typography and proportions.`,
-      });
-      return {
-        viaF13: true,
-        profile: {
-          ...nextProfile,
-          logos: {
-            ...nextProfile.logos,
-            onDark: { surface: 'dark', svgMarkup: tintMonochromeSvg(f13Result.svg, '#ededed'), sourceUrl: candidate.sourceUrl },
-            onLight: { surface: 'light', svgMarkup: tintMonochromeSvg(f13Result.svg, '#1a1a1a'), sourceUrl: candidate.sourceUrl },
-          },
-        },
-      };
-    } catch {
-      return { profile: nextProfile, viaF13: false };
-    }
-  };
-
   const handleStartIntentPreset = (vibe: 'minimal' | 'warm' | 'bold') => {
     const base = SAMPLE_BRAND_PROFILES['intent-starter'];
     const paletteMap = {
@@ -204,7 +172,6 @@ export function OnboardingIntake({
       },
     };
     setError(null);
-    setConvertedByF13(false);
     setProfile(starter);
     setCrawlComplete(true);
     setStep(3);
@@ -228,7 +195,6 @@ export function OnboardingIntake({
 
     setError(null);
     setProfile(null);
-    setConvertedByF13(false);
     setStages(buildPendingCrawlStages(activeDomain));
     setStageIdx(0);
     setStagePhase('running');
@@ -301,14 +267,7 @@ export function OnboardingIntake({
         setStageIdx((prev) => Math.min(prev, realStages.length - 1));
       }
 
-      // Unlock the UI immediately with the extracted profile; vectorize raster logos in the background
-      // so slow F13 calls never leave step 2 stuck on 4 / 5.
       setProfile(resultProfile);
-      void maybeVectorizeRasterLogo(resultProfile).then((vectorized) => {
-        if (runIdRef.current !== currentRun || !vectorized.viaF13) return;
-        setConvertedByF13(true);
-        setProfile((prev) => (prev ? { ...prev, logos: vectorized.profile.logos } : prev));
-      });
     } catch (err) {
       if (runIdRef.current !== currentRun || controller.signal.aborted) return;
       const msg = err instanceof Error ? err.message : 'Extraction failed.';
@@ -481,15 +440,12 @@ export function OnboardingIntake({
             <LogoSvgStepCard
               profile={profile}
               domain={domain}
-              convertedByF13={convertedByF13}
-              onUpdateLogoSvg={(darkSvg, lightSvg, viaF13) => {
-                setConvertedByF13(viaF13);
+              onUpdateLogos={(nextLogos) => {
                 setProfile({
                   ...profile,
                   logos: {
                     ...profile.logos,
-                    onDark: { surface: 'dark', svgMarkup: darkSvg },
-                    onLight: { surface: 'light', svgMarkup: lightSvg },
+                    ...nextLogos,
                   },
                 });
               }}
@@ -502,7 +458,6 @@ export function OnboardingIntake({
             <LivePreviewReadyCard
               profile={profile}
               domain={domain}
-              convertedByF13={convertedByF13}
               initCommand={initCommand}
               onBack={() => setStep(4)}
               onOpenHub={() => void handleComplete()}

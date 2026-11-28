@@ -1,18 +1,16 @@
 import { useRef, useState } from 'react';
-import { Check, Loader2, Upload } from 'lucide-react';
-import { drawWithF13, F13_ACCEPTED_IMAGE_TYPES, readReferenceImageFile } from '../../lib/f13';
+import { Check, Upload } from 'lucide-react';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
-import {
-  resolveLogoSvgSummary,
-  tintMonochromeSvg,
-} from './onboardingFlowUtils';
+import { resolveLogoSvgSummary, tintMonochromeSvg } from './onboardingFlowUtils';
+
+const ACCEPTED_RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
 interface LogoSvgStepCardProps {
   profile: BrandSystemProfile;
   domain: string;
-  convertedByF13: boolean;
-  onUpdateLogoSvg: (darkSvg: string, lightSvg: string, viaF13: boolean) => void;
+  onUpdateLogos: (logos: BrandSystemProfile['logos']) => void;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -20,17 +18,15 @@ interface LogoSvgStepCardProps {
 export function LogoSvgStepCard({
   profile,
   domain,
-  convertedByF13,
-  onUpdateLogoSvg,
+  onUpdateLogos,
   onBack,
   onContinue,
 }: LogoSvgStepCardProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [surface, setSurface] = useState<'dark' | 'light'>('dark');
-  const [isVectorizing, setIsVectorizing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const summary = resolveLogoSvgSummary(profile, domain, convertedByF13);
+  const summary = resolveLogoSvgSummary(profile, domain);
   const isLight = surface === 'light';
   const activeSrc = isLight ? summary.lightSrc : summary.darkSrc;
 
@@ -45,33 +41,36 @@ export function LogoSvgStepCard({
         setUploadError('File does not contain valid SVG markup.');
         return;
       }
-      onUpdateLogoSvg(
-        tintMonochromeSvg(svg, '#ededed'),
-        tintMonochromeSvg(svg, '#1a1a1a'),
-        false
-      );
+      onUpdateLogos({
+        onDark: { surface: 'dark', svgMarkup: tintMonochromeSvg(svg, '#ededed') },
+        onLight: { surface: 'light', svgMarkup: tintMonochromeSvg(svg, '#1a1a1a') },
+        verification: undefined,
+      });
       return;
     }
 
-    if (F13_ACCEPTED_IMAGE_TYPES.has(file.type)) {
-      setIsVectorizing(true);
+    if (ACCEPTED_RASTER_TYPES.has(file.type)) {
+      if (file.size > MAX_LOGO_BYTES) {
+        setUploadError('Logo image exceeds the 5 MB limit.');
+        return;
+      }
       try {
-        const refImg = await readReferenceImageFile(file);
-        const result = await drawWithF13({
-          referenceImage: refImg.dataUrl,
-          prompt: `Vectorize the brand logo for ${profile.master.brandName} into a clean, sharp SVG on a transparent background.`,
+        const dataUri = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () =>
+            typeof reader.result === 'string'
+              ? resolve(reader.result)
+              : reject(new Error('Could not read logo file.'));
+          reader.onerror = () => reject(new Error('Could not read logo file.'));
+          reader.readAsDataURL(file);
         });
-        onUpdateLogoSvg(
-          tintMonochromeSvg(result.svg, '#ededed'),
-          tintMonochromeSvg(result.svg, '#1a1a1a'),
-          true
-        );
+        onUpdateLogos({
+          onDark: { surface: 'dark', dataUri },
+          onLight: { surface: 'light', dataUri },
+          verification: undefined,
+        });
       } catch (err) {
-        setUploadError(
-          err instanceof Error ? err.message : 'Could not convert raster image to SVG.'
-        );
-      } finally {
-        setIsVectorizing(false);
+        setUploadError(err instanceof Error ? err.message : 'Could not read logo image.');
       }
       return;
     }
@@ -85,9 +84,7 @@ export function LogoSvgStepCard({
         <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[#ededed]">
           {summary.headline}
         </h1>
-        <p className="text-[13px] text-[#a1a1a6]">
-          Vectorized from {domain} into clean dark and light SVGs for every surface.
-        </p>
+        <p className="text-[13px] text-[#a1a1a6]">{summary.subline}</p>
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
@@ -127,16 +124,16 @@ export function LogoSvgStepCard({
         >
           <img
             src={activeSrc}
-            alt={`${profile.master.brandName} SVG logo on ${surface} surface`}
+            alt={`${profile.master.brandName} logo on ${surface} surface`}
             className="max-h-12 max-w-[240px] object-contain select-none"
           />
         </div>
 
         <div className="divide-y divide-[rgba(237,237,237,0.08)]">
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-[#a1a1a6]">Output files</span>
+            <span className="text-[#a1a1a6]">Output file</span>
             <span className="font-mono-code text-[12px] text-[#85858b] truncate">
-              {isLight ? summary.lightFilename : summary.darkFilename} · scalable vector
+              {isLight ? summary.lightFilename : summary.darkFilename} · {summary.formatLabel}
             </span>
           </div>
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
@@ -145,6 +142,12 @@ export function LogoSvgStepCard({
               {summary.sourceLabel}
             </span>
           </div>
+          {summary.verificationReason && (
+            <div className="py-2 flex items-start justify-between gap-3 text-[12px]">
+              <span className="text-[#a1a1a6] shrink-0">Gemini note</span>
+              <span className="text-[#85858b] text-right">{summary.verificationReason}</span>
+            </div>
+          )}
         </div>
 
         {uploadError && (
@@ -172,15 +175,10 @@ export function LogoSvgStepCard({
             <QButton
               variant="outline"
               size="sm"
-              disabled={isVectorizing}
               onClick={() => fileRef.current?.click()}
             >
-              {isVectorizing ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
-              ) : (
-                <Upload className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
-              )}
-              <span>{isVectorizing ? 'Converting…' : 'Upload own SVG'}</span>
+              <Upload className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+              <span>Upload logo</span>
             </QButton>
           </div>
 

@@ -44,15 +44,19 @@ const server = Bun.serve({
           );
         }
 
-        const data = await runBrandExtraction({
-          url: body.url,
-          maxPages: typeof body.maxPages === "number" ? body.maxPages : 5,
-          includeImageDataUris: body.includeImageDataUris !== false,
-          includeDesignMd: body.includeDesignMd !== false,
-          includeDtcg: body.includeDtcg !== false,
-          includeDarkMode: Boolean(body.includeDarkMode),
-          auth: body.auth,
-        });
+        const geminiApiKey = req.headers.get("x-gemini-api-key") || undefined;
+        const data = await runBrandExtraction(
+          {
+            url: body.url,
+            maxPages: typeof body.maxPages === "number" ? body.maxPages : 5,
+            includeImageDataUris: body.includeImageDataUris !== false,
+            includeDesignMd: body.includeDesignMd !== false,
+            includeDtcg: body.includeDtcg !== false,
+            includeDarkMode: Boolean(body.includeDarkMode),
+            auth: body.auth,
+          },
+          { geminiApiKey }
+        );
         return Response.json(data, { headers: HEADERS });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Extraction failed";

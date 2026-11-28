@@ -11,7 +11,6 @@ import {
 interface LivePreviewReadyCardProps {
   profile: BrandSystemProfile;
   domain: string;
-  convertedByF13: boolean;
   initCommand: string;
   onBack: () => void;
   onOpenHub: () => void;
@@ -20,7 +19,6 @@ interface LivePreviewReadyCardProps {
 export function LivePreviewReadyCard({
   profile,
   domain,
-  convertedByF13,
   initCommand,
   onBack,
   onOpenHub,
@@ -46,7 +44,7 @@ export function LivePreviewReadyCard({
     master.spacing.find((s) => /radius/i.test(s.token))?.value.split(/[–-]/)[0]?.trim() || '6px';
   const headingFont = master.typography[0]?.family ?? 'Inter';
   const ctaVerb = master.intent.signals?.ctaVerbs?.[0] || 'Continue';
-  const logoSummary = resolveLogoSvgSummary(profile, domain, convertedByF13);
+  const logoSummary = resolveLogoSvgSummary(profile, domain);
   const activeLogoSrc = isLightCanvas ? logoSummary.lightSrc : logoSummary.darkSrc;
 
   return (
@@ -56,7 +54,7 @@ export function LivePreviewReadyCard({
           {master.brandName} is ready in Qontext
         </h1>
         <p className="text-[13px] text-[#a1a1a6]">
-          Live preview using your confirmed colors, SVG logo, and typography.
+          Live preview using your confirmed colors, logo, and typography.
         </p>
       </div>
 

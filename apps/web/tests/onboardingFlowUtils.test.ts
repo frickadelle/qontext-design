@@ -21,7 +21,7 @@ describe('4-step onboarding flow helpers', () => {
     assert.equal(extractDisplayDomain('https://www.finn.com/de-DE/autos'), 'finn.com');
   });
 
-  test('builds live crawl stages from real crawled page URLs plus SVG step', () => {
+  test('builds live crawl stages from real crawled page URLs plus logo verification step', () => {
     const stages = buildCrawledStagesFromPages('finn.com', [
       { url: 'https://www.finn.com/de-DE', status: 'ok' },
       { url: 'https://www.finn.com/de-DE/subscribe/deals', status: 'ok' },
@@ -32,10 +32,10 @@ describe('4-step onboarding flow helpers', () => {
     assert.equal(stages[0].runningLabel, 'Crawling finn.com/de-DE');
     assert.equal(stages[1].doneLabel, 'Crawled finn.com/de-DE/subscribe/deals');
     assert.equal(stages[2].doneLabel, 'Crawled finn.com/de-DE/imprint');
-    assert.ok(stages[3].doneLabel.includes('SVG'));
+    assert.ok(stages[3].doneLabel.includes('Verified brand logo'));
   });
 
-  test('detects raster vs native SVG logos and builds light/dark SVG summaries', () => {
+  test('supports native SVG, direct raster PNG logos, and Gemini verification status without F13', () => {
     assert.equal(
       isRasterLogo({ surface: 'light', dataUri: 'data:image/png;base64,iVBORw0KGgo=' }),
       true
@@ -45,12 +45,54 @@ describe('4-step onboarding flow helpers', () => {
       false
     );
 
-    const finn = SAMPLE_BRAND_PROFILES['existing-brand'];
-    const converted = resolveLogoSvgSummary(finn, 'finn.com', true);
-    assert.equal(converted.headline, 'Logo converted to SVG');
-    assert.equal(converted.statusKind, 'converted-f13');
-    assert.ok(converted.darkSrc.startsWith('data:image/svg+xml'));
-    assert.ok(converted.lightSrc.startsWith('data:image/svg+xml'));
+    const finn = {
+      ...SAMPLE_BRAND_PROFILES['existing-brand'],
+      logos: {
+        ...SAMPLE_BRAND_PROFILES['existing-brand'].logos,
+        verification: {
+          verifiedBy: 'gemini-vision' as const,
+          confidence: 0.96,
+          reason: 'Selected header SVG wordmark.',
+        },
+      },
+    };
+    const svgSummary = resolveLogoSvgSummary(finn, 'finn.com');
+    assert.equal(svgSummary.headline, 'Brand logo extracted');
+    assert.equal(svgSummary.statusKind, 'native-svg');
+    assert.equal(svgSummary.badgeText, 'Gemini verified · SVG');
+    assert.ok(svgSummary.darkSrc.startsWith('data:image/svg+xml'));
+    assert.ok(svgSummary.lightSrc.startsWith('data:image/svg+xml'));
+
+    const rasterProfile = {
+      ...SAMPLE_BRAND_PROFILES['existing-brand'],
+      logos: {
+        onLight: { surface: 'light' as const, dataUri: 'data:image/png;base64,iVBORw0KGgo=' },
+        verification: {
+          verifiedBy: 'gemini-vision' as const,
+          reason: 'Picked MEILLER logo.png and rejected TÜV badge.',
+        },
+      },
+    };
+    const rasterSummary = resolveLogoSvgSummary(rasterProfile, 'meiller.com');
+    assert.equal(rasterSummary.statusKind, 'native-raster');
+    assert.equal(rasterSummary.badgeText, 'Gemini verified · image');
+    assert.equal(rasterSummary.lightSrc, 'data:image/png;base64,iVBORw0KGgo=');
+    assert.equal(rasterSummary.darkSrc, 'data:image/png;base64,iVBORw0KGgo=');
+    assert.ok(rasterSummary.lightFilename.endsWith('.png'));
+
+    const missingLogoProfile = {
+      ...SAMPLE_BRAND_PROFILES['existing-brand'],
+      logos: {
+        verification: {
+          verifiedBy: 'gemini-vision' as const,
+          reason: 'Rejected third-party TÜV seal.',
+          rejectedCount: 1,
+        },
+      },
+    };
+    const fallbackSummary = resolveLogoSvgSummary(missingLogoProfile, 'meiller.com');
+    assert.equal(fallbackSummary.statusKind, 'generated-vector');
+    assert.equal(fallbackSummary.badgeText, 'Gemini filtered · fallback');
   });
 
   test('prefers wide wordmark SVG over tiny 24x24 icon when deriving dark variant', () => {
@@ -68,7 +110,7 @@ describe('4-step onboarding flow helpers', () => {
         },
       },
     };
-    const summary = resolveLogoSvgSummary(finn, 'finn.com', false);
+    const summary = resolveLogoSvgSummary(finn, 'finn.com');
     const decodedDark = decodeURIComponent(summary.darkSrc);
     assert.ok(decodedDark.includes('viewBox="0 0 75 26"'));
     assert.ok(decodedDark.includes('#ededed'));

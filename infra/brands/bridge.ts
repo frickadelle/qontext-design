@@ -408,6 +408,7 @@ export function extractedToBrandProfile(
       onDark: extracted.logos.onDark,
       onLight: extracted.logos.onLight,
       mark: extracted.logos.mark,
+      verification: extracted.logos.verification,
     },
     images: extracted.images.slice(0, 8).map((img) => ({
       id: img.id,

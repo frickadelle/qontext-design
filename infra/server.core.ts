@@ -716,6 +716,8 @@ const server = Bun.serve({
           "Content-Type": "application/json",
         };
         if (idToken) upstreamHeaders.Authorization = `Bearer ${idToken}`;
+        const overrideGeminiKey = req.headers.get("x-gemini-api-key");
+        if (overrideGeminiKey) upstreamHeaders["x-gemini-api-key"] = overrideGeminiKey;
         const upstream = await fetch(`${EXTRACTOR_URL}/extract`, {
           method: "POST",
           headers: upstreamHeaders,

@@ -141,7 +141,7 @@ export async function extractBrandFromUrl(
   try {
     const res = await fetch('/api/extract', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         url,
         maxPages: 8,

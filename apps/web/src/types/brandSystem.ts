@@ -132,6 +132,14 @@ export interface BrandConstraints {
   controlRadius?: { min: number; max: number };
 }
 
+export interface BrandLogoVerification {
+  verifiedBy: 'gemini-vision' | 'heuristic';
+  model?: string;
+  confidence?: number;
+  reason?: string;
+  rejectedCount?: number;
+}
+
 export interface BrandLogoAsset {
   surface: 'dark' | 'light' | 'unknown';
   svgMarkup?: string;
@@ -221,6 +229,7 @@ export interface BrandSystemProfile {
     onDark?: BrandLogoAsset;
     onLight?: BrandLogoAsset;
     mark?: BrandLogoAsset;
+    verification?: BrandLogoVerification;
   };
   images?: BrandImageAsset[];
   questions?: BrandQuestion[];

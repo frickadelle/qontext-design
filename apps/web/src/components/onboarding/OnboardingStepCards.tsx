@@ -252,8 +252,8 @@ export function CrawlProgressCard({
         </h1>
         <p className="text-[13px] text-[#a1a1a6]">
           {crawlComplete
-            ? 'Tokens, typography, and SVG logos are ready to review.'
-            : 'Reading live pages, computed styles, and vectorizing logos.'}
+            ? 'Tokens, typography, and brand logo are ready to review.'
+            : 'Reading live pages, computed styles, and verifying the brand logo.'}
         </p>
       </div>
 
@@ -302,7 +302,13 @@ export function CrawlProgressCard({
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
             <span className="text-[#a1a1a6]">Logo</span>
             <span className="font-mono-code text-[12px] text-[#85858b]">
-              {profile ? 'Converted to SVG' : 'Pending…'}
+              {!profile
+                ? 'Pending…'
+                : profile.logos?.verification?.verifiedBy === 'gemini-vision'
+                  ? 'Verified by Gemini'
+                  : profile.logos?.onLight || profile.logos?.onDark
+                    ? 'Extracted from site'
+                    : 'Fallback wordmark'}
             </span>
           </div>
         </div>

@@ -34,6 +34,44 @@ export async function saveBrandProfile(
   }
 }
 
+export function isFigmaUrl(raw: string): boolean {
+  return /figma\.com\/(?:file|design|proto)\/[a-zA-Z0-9_-]{8,128}/i.test(raw.trim());
+}
+
+export async function extractBrandFromFigma(
+  fileUrlOrKey: string,
+  figmaToken: string
+): Promise<Record<string, unknown>> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (figmaToken.trim()) headers['x-figma-token'] = figmaToken.trim();
+  const res = await fetch('/api/extract/figma', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ fileUrlOrKey: fileUrlOrKey.trim() }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(body.error?.message || `Figma extraction failed (${res.status}).`);
+  }
+  return body;
+}
+
+export async function extractBrandFromTokensJson(
+  tokens: Record<string, unknown>,
+  opts: { brandName?: string; sourceName?: string } = {}
+): Promise<Record<string, unknown>> {
+  const res = await fetch('/api/extract/tokens', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tokens, brandName: opts.brandName, sourceName: opts.sourceName }),
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(body.error?.message || `Tokens JSON extraction failed (${res.status}).`);
+  }
+  return body;
+}
+
 export async function extractBrandFromUrl(url: string): Promise<Record<string, unknown> | null> {
   try {
     const res = await fetch('/api/extract', {

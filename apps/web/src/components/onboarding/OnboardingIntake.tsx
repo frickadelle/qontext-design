@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
-import { convertExtractedToProfile, extractBrandFromUrl } from '../../lib/brandApi';
+import {
+  convertExtractedToProfile,
+  extractBrandFromFigma,
+  extractBrandFromTokensJson,
+  extractBrandFromUrl,
+  isFigmaUrl,
+} from '../../lib/brandApi';
 import { drawWithF13 } from '../../lib/f13';
 import {
   fetchGeminiStatus,
@@ -58,6 +64,7 @@ export function OnboardingIntake({
 
   const [step, setStep] = useState<FlowStep>(1);
   const [urlInput, setUrlInput] = useState(initialUrl);
+  const [figmaToken, setFigmaToken] = useState('');
   const [intentBrief, setIntentBrief] = useState('');
   const [uploads, setUploads] = useState<UploadedOnboardingAsset[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -228,7 +235,19 @@ export function OnboardingIntake({
       let resultProfile: BrandSystemProfile | null = null;
       let crawledPages: Array<{ url?: string; status?: string }> | undefined;
 
-      if (normalized && uploads.length === 0 && !intentBrief.trim()) {
+      if (isFigmaUrl(activeRawUrl)) {
+        const rawExtracted = await extractBrandFromFigma(activeRawUrl, figmaToken);
+        if (runIdRef.current !== currentRun) return;
+        resultProfile = await convertExtractedToProfile(rawExtracted);
+      } else if (!normalized && uploads.length === 1 && uploads[0].name.toLowerCase().endsWith('.json') && uploads[0].textContent) {
+        const parsedTokens = JSON.parse(uploads[0].textContent) as Record<string, unknown>;
+        const rawExtracted = await extractBrandFromTokensJson(parsedTokens, {
+          brandName: uploads[0].name.replace(/\.json$/i, ''),
+          sourceName: uploads[0].name,
+        });
+        if (runIdRef.current !== currentRun) return;
+        resultProfile = await convertExtractedToProfile(rawExtracted);
+      } else if (normalized && uploads.length === 0 && !intentBrief.trim()) {
         const rawExtracted = await extractBrandFromUrl(normalized);
         if (runIdRef.current !== currentRun) return;
         if (rawExtracted) {
@@ -435,6 +454,8 @@ export function OnboardingIntake({
             <UrlEntryCard
               urlInput={urlInput}
               onChangeUrl={setUrlInput}
+              figmaToken={figmaToken}
+              onChangeFigmaToken={setFigmaToken}
               intentBrief={intentBrief}
               onChangeIntentBrief={setIntentBrief}
               uploads={uploads}

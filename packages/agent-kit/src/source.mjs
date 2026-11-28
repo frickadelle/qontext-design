@@ -13,6 +13,12 @@ export function readConfig(cwd = process.cwd()) {
   return {
     source: process.env.QONTEXT_SOURCE || fromFile.source || '',
     treePath: process.env.QONTEXT_TREE_PATH || fromFile.treePath || '/',
+    hookMode: process.env.QONTEXT_HOOK_MODE || fromFile.hookMode || 'hybrid',
+    briefMode: process.env.QONTEXT_BRIEF_MODE || fromFile.briefMode || 'compact',
+    connectionMode: fromFile.connectionMode || 'all',
+    classifyUrl: process.env.QONTEXT_CLASSIFY_URL || fromFile.classifyUrl || '',
+    classifyTimeoutMs: Number(process.env.QONTEXT_CLASSIFY_TIMEOUT_MS || fromFile.classifyTimeoutMs || 1200),
+    extraKeywords: Array.isArray(fromFile.extraKeywords) ? fromFile.extraKeywords : [],
   };
 }
 

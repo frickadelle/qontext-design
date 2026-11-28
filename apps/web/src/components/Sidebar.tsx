@@ -74,13 +74,14 @@ export function Sidebar({
   ];
 
   return (
+    /* Borderless on the right — the inset paper box provides the crisp 1px edge */
     <aside
       className={`${
-        collapsed ? 'w-[56px]' : 'w-[224px]'
-      } shrink-0 bg-[#0d0d10] border-r border-white/10 flex flex-col select-none transition-[width] duration-150 relative z-20`}
+        collapsed ? 'w-[58px]' : 'w-[224px]'
+      } shrink-0 bg-[#0d0d10] flex flex-col select-none transition-[width] duration-150 relative z-20`}
     >
       {/* Top workspace switcher */}
-      <div className="h-12 px-2.5 flex items-center justify-between relative">
+      <div className="h-[52px] px-3 flex items-center justify-between relative">
         {!collapsed ? (
           <button
             type="button"
@@ -90,7 +91,7 @@ export function Sidebar({
             <span className="w-6 h-6 rounded-[6px] bg-[#18181b] border border-white/10 flex items-center justify-center text-[11px] font-medium text-[#d4d4d8]">
               {currentWs.initial}
             </span>
-            <span className="text-[14px] font-semibold text-[#fafafa] tracking-[-0.01em] truncate max-w-[110px]">
+            <span className="text-[13.5px] font-semibold text-[#fafafa] tracking-[-0.01em] truncate max-w-[110px]">
               {currentWs.name}
             </span>
             <ChevronsUpDown className="w-3.5 h-3.5 text-[#9f9fa9]" />
@@ -118,7 +119,7 @@ export function Sidebar({
         )}
 
         {wsOpen && !collapsed && (
-          <div className="absolute left-2.5 top-[46px] w-[204px] bg-[#18181b] border border-white/10 rounded-[10px] shadow-xl p-1 z-50">
+          <div className="absolute left-3 top-[48px] w-[200px] bg-[#18181b] border border-white/10 rounded-[10px] shadow-xl p-1 z-50">
             <div className="px-2 py-1 text-[11px] font-medium text-[#9f9fa9]">
               Workspaces
             </div>
@@ -148,7 +149,7 @@ export function Sidebar({
       </div>
 
       {/* Primary navigation — strictly monochrome matching app.qontext.ai */}
-      <nav className="px-2.5 pt-2 flex-1 space-y-0.5" aria-label="Main navigation">
+      <nav className="px-2.5 pt-1 flex-1 space-y-0.5" aria-label="Main navigation">
         {navItems.map((item) => {
           const isActive = activeSection === item.id;
           return (
@@ -159,7 +160,7 @@ export function Sidebar({
               title={collapsed ? item.label : undefined}
               className={`w-full h-8 ${
                 collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
-              } flex items-center rounded-[8px] text-[14px] transition-colors cursor-pointer ${
+              } flex items-center rounded-[8px] text-[13.5px] transition-colors cursor-pointer ${
                 isActive
                   ? 'bg-[#27272a] text-[#fafafa] font-medium'
                   : 'text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50'
@@ -173,7 +174,7 @@ export function Sidebar({
               </span>
 
               {!collapsed && item.badge && (
-                <span className="text-[11px] leading-none font-medium px-1.5 py-[3px] rounded-[5px] bg-white/[0.08] text-[#d4d4d8] border border-white/10">
+                <span className="text-[10.5px] leading-none font-medium px-1.5 py-[3px] rounded-[5px] bg-white/[0.08] text-[#d4d4d8] border border-white/10">
                   {item.badge}
                 </span>
               )}
@@ -194,29 +195,31 @@ export function Sidebar({
       </nav>
 
       {/* Bottom credits + profile footer */}
-      <div className="mt-auto">
+      <div className="mt-auto pb-1">
         {!collapsed ? (
           <>
             <button
               type="button"
               onClick={() => onSelectSection('billing')}
-              className={`w-full px-3.5 py-2.5 flex items-center justify-between text-[13.5px] transition-colors cursor-pointer ${
+              className={`w-full px-3.5 py-2.5 flex items-center justify-between text-[13px] transition-colors cursor-pointer ${
                 activeSection === 'billing'
-                  ? 'text-[#fafafa] bg-[#27272a]/50'
-                  : 'text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/35'
+                  ? 'text-[#fafafa]'
+                  : 'text-[#9f9fa9] hover:text-[#fafafa]'
               }`}
             >
               <span className="flex items-center gap-2">
                 <CreditsCoinsIcon className="w-4 h-4 text-[#9f9fa9]" />
                 <span>Credits</span>
               </span>
-              <span className="tabular-nums text-[12.5px]">
+              <span className="tabular-nums text-[12px]">
                 <span className="text-[#fafafa]">99.9K</span>
                 <span className="text-[#71717b]"> / 100K</span>
               </span>
             </button>
 
-            <div className="border-t border-white/10 px-3 py-2.5 flex items-center justify-between gap-2">
+            <div className="mx-3 border-t border-white/10" />
+
+            <div className="px-3 py-2.5 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => onSelectSection('billing')}
@@ -229,7 +232,7 @@ export function Sidebar({
                   <span className="block text-[13px] font-medium text-[#fafafa] truncate">
                     Jan Heiselbetz
                   </span>
-                  <span className="block text-[12px] text-[#9f9fa9] truncate">
+                  <span className="block text-[11.5px] text-[#9f9fa9] truncate">
                     jan.heiselbetz@finn.co...
                   </span>
                 </span>

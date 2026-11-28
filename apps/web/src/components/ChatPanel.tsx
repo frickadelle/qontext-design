@@ -75,7 +75,7 @@ export function ChatPanel({
     } catch (err) {
       const msg =
         err instanceof Error && err.message === 'NO_API_KEY'
-          ? 'Add a Gemini API key via the key icon above (or VITE_GEMINI_API_KEY in .env.local) to enable live responses.'
+          ? 'Add a Gemini API key via the key icon above (or VITE_GEMINI_API_KEY in apps/web/.env.local) to enable live responses.'
           : err instanceof Error
             ? err.message
             : 'Request failed.';
@@ -101,16 +101,16 @@ export function ChatPanel({
   };
 
   return (
-    <aside className="w-[344px] shrink-0 bg-[#111114] border-l border-white/10 flex flex-col h-full">
-      {/* Header */}
+    <div className="flex-1 flex flex-col h-full bg-[#111114] min-w-0">
+      {/* Header matching Qontext 48px bar */}
       <div className="h-12 px-4 flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={() => setMessages([])}
-          className="flex items-center gap-1.5 text-[14px] font-medium text-[#fafafa] hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 text-[13.5px] font-medium text-[#fafafa] hover:text-white transition-colors cursor-pointer"
         >
           <span>{mode === 'design' ? 'Design chat' : 'New chat'}</span>
-          <ChevronDown className="w-4 h-4 text-[#9f9fa9]" />
+          <ChevronDown className="w-3.5 h-3.5 text-[#9f9fa9]" />
         </button>
 
         <div className="flex items-center gap-1">
@@ -158,11 +158,7 @@ export function ChatPanel({
             className="w-full h-8 px-2.5 rounded-[7px] bg-[#111114] border border-white/15 text-[12.5px] text-[#fafafa] placeholder:text-[#71717b] outline-none focus:border-white/30"
           />
           <div className="flex justify-end gap-1.5">
-            <QButton
-              variant="ghost"
-              size="sm"
-              onClick={() => setKeyModalOpen(false)}
-            >
+            <QButton variant="ghost" size="sm" onClick={() => setKeyModalOpen(false)}>
               Cancel
             </QButton>
             <QButton variant="primary" size="sm" type="submit">
@@ -179,10 +175,10 @@ export function ChatPanel({
             <div className="flex justify-center mb-4">
               <EmptyChatIllustration className="w-16 h-13" />
             </div>
-            <h3 className="text-[15px] font-semibold text-[#fafafa] mb-1.5">
+            <h3 className="text-[14.5px] font-semibold text-[#fafafa] mb-1.5">
               {mode === 'design' ? 'Ask about your design' : 'Ask about your context'}
             </h3>
-            <p className="text-[13.5px] text-[#9f9fa9] leading-relaxed">
+            <p className="text-[13px] text-[#9f9fa9] leading-relaxed">
               {mode === 'design'
                 ? 'Generate artboards, refine components, or ground designs in your context repository.'
                 : 'Search, summarize, or update the files in your context repository.'}
@@ -193,14 +189,18 @@ export function ChatPanel({
             {messages.map((m) => (
               <div
                 key={m.id}
-                className={`rounded-[10px] px-3 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap ${
+                className={`rounded-[10px] px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap ${
                   m.role === 'user'
                     ? 'bg-[#27272a]/80 border border-white/10 text-[#fafafa] ml-6'
                     : 'bg-[#18181b] border border-white/[0.08] text-[#d4d4d8] mr-3'
                 }`}
               >
                 <div className="text-[11px] text-[#71717b] mb-1 font-medium">
-                  {m.role === 'user' ? 'You' : mode === 'design' ? 'Qontext Design' : 'Qontext'}
+                  {m.role === 'user'
+                    ? 'You'
+                    : mode === 'design'
+                      ? 'Qontext Design'
+                      : 'Qontext'}
                 </div>
                 {m.text}
               </div>
@@ -215,7 +215,7 @@ export function ChatPanel({
         )}
       </div>
 
-      {/* Bottom composer matching Qontext screenshot */}
+      {/* Bottom composer matching Qontext */}
       <form onSubmit={handleSubmit} className="p-3 shrink-0">
         <div className="bg-[#18181b] border border-white/15 focus-within:border-white/30 rounded-[12px] px-3.5 py-2 flex items-center gap-2 transition-colors">
           <input
@@ -223,7 +223,7 @@ export function ChatPanel({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask anything..."
-            className="flex-1 bg-transparent text-[14px] text-[#fafafa] placeholder:text-[#9f9fa9] outline-none"
+            className="flex-1 bg-transparent text-[13.5px] text-[#fafafa] placeholder:text-[#9f9fa9] outline-none"
           />
           <button
             type="submit"
@@ -235,6 +235,6 @@ export function ChatPanel({
           </button>
         </div>
       </form>
-    </aside>
+    </div>
   );
 }

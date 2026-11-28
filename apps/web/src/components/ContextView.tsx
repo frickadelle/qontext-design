@@ -83,7 +83,7 @@ export function ContextView({
               setSelectedFileId(null);
               setDirty(false);
             }}
-            className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[14px] transition-colors mb-1 cursor-pointer ${
+            className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[13.5px] transition-colors mb-1 cursor-pointer ${
               selectedMode === 'structure'
                 ? 'bg-[#27272a] text-[#fafafa] font-medium'
                 : 'text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50'
@@ -105,7 +105,7 @@ export function ContextView({
                   <button
                     type="button"
                     onClick={() => toggleFolder(folder.id)}
-                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2 text-[14px] text-[#d4d4d8] hover:text-[#fafafa] hover:bg-[#27272a]/50 transition-colors text-left cursor-pointer"
+                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2 text-[13.5px] text-[#d4d4d8] hover:text-[#fafafa] hover:bg-[#27272a]/50 transition-colors text-left cursor-pointer"
                   >
                     {isOpen ? (
                       <FolderOpen className="w-4 h-4 text-[#9f9fa9] shrink-0" />

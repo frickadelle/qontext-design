@@ -15,10 +15,10 @@ export function ChangesView({ chatOpen, onToggleChat }: ChangesViewProps) {
         <div className="h-12 px-3.5 border-b border-white/10 flex items-center justify-between">
           <button
             type="button"
-            className="flex items-center gap-1.5 text-[14px] font-medium text-[#fafafa] hover:text-white cursor-pointer"
+            className="flex items-center gap-1.5 text-[13.5px] font-medium text-[#fafafa] hover:text-white cursor-pointer"
           >
             <span>To review</span>
-            <ChevronDown className="w-4 h-4 text-[#9f9fa9]" />
+            <ChevronDown className="w-3.5 h-3.5 text-[#9f9fa9]" />
           </button>
           <QButton variant="ghost" size="icon" title="Filter changes">
             <ListFilter className="w-4 h-4" />

@@ -7,6 +7,7 @@ import { ClientsView } from './components/ClientsView';
 import { BillingView } from './components/BillingView';
 import { DesignView } from './components/DesignView';
 import { ChatPanel } from './components/ChatPanel';
+import { InsetPanel } from './components/PageShell';
 import {
   INITIAL_API_KEYS,
   INITIAL_CONTEXT_TREE,
@@ -121,6 +122,7 @@ export function App() {
       activeSection === 'design');
 
   return (
+    /* Outer Qontext #0d0d10 shell hosting the borderless sidebar + floating inset #111114 boxes */
     <div className="h-screen w-screen overflow-hidden bg-[#0d0d10] text-[#fafafa] flex">
       <Sidebar
         activeSection={activeSection}
@@ -129,8 +131,9 @@ export function App() {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
 
-      <main className="flex-1 flex min-w-0 h-full overflow-hidden">
-        <div className="flex-1 flex min-w-0 h-full overflow-hidden">
+      <main className="flex-1 flex min-w-0 h-full p-2 pl-0 gap-2 bg-[#0d0d10] overflow-hidden">
+        {/* Primary floating inset paper surface */}
+        <InsetPanel className="flex-1">
           {activeSection === 'context' && (
             <ContextView
               tree={contextTree}
@@ -166,11 +169,11 @@ export function App() {
               onToggleChat={() => setChatOpen((o) => !o)}
             />
           )}
-        </div>
+        </InsetPanel>
 
-        {/* Floating-gutter right Chat Panel matching Qontext */}
+        {/* Secondary floating inset paper surface for Chat */}
         {showChat && (
-          <div className="pl-[8px] bg-[#0d0d10] h-full shrink-0 flex">
+          <InsetPanel className="w-[356px] shrink-0">
             <ChatPanel
               mode={activeSection === 'design' ? 'design' : 'context'}
               contextTree={contextTree}
@@ -180,7 +183,7 @@ export function App() {
                 activeSection === 'design' ? handleAddGeneratedNode : undefined
               }
             />
-          </div>
+          </InsetPanel>
         )}
       </main>
     </div>

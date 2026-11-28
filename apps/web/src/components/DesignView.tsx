@@ -20,6 +20,7 @@ import {
 import type { CanvasNodeKind, DesignBoard, DesignCanvasNode } from '../types';
 import { DesignPaletteIcon } from './Icons';
 import { QButton } from './QButton';
+import { PageHeader, SectionCard } from './PageShell';
 
 interface DesignViewProps {
   boards: DesignBoard[];
@@ -423,7 +424,7 @@ export function DesignView({
           <button
             type="button"
             onClick={() => setSubMode('system')}
-            className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[14px] transition-colors mb-2 cursor-pointer ${
+            className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[13.5px] transition-colors mb-2 cursor-pointer ${
               subMode === 'system'
                 ? 'bg-[#27272a] text-[#fafafa] font-medium'
                 : 'text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50'
@@ -450,7 +451,7 @@ export function DesignView({
                     setSubMode('canvas');
                     setSelectedNodeId(null);
                   }}
-                  className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between gap-2 text-[14px] transition-colors text-left cursor-pointer ${
+                  className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between gap-2 text-[13.5px] transition-colors text-left cursor-pointer ${
                     active
                       ? 'bg-[#27272a] text-[#fafafa] font-medium'
                       : 'text-[#d4d4d8] hover:text-[#fafafa] hover:bg-[#27272a]/50'
@@ -574,23 +575,21 @@ export function DesignView({
           </div>
         </div>
 
-        {/* Design System specification view — clean, monochrome, zero vibe-coded purple */}
+        {/* Design System specification view — unified with Sources / Clients / Billing */}
         {subMode === 'system' ? (
-          <div className="flex-1 overflow-y-auto px-12 py-12">
-            <div className="max-w-[900px] mx-auto space-y-10">
+          <div className="flex-1 overflow-y-auto px-10 pt-10 pb-16">
+            <div className="max-w-[860px] mx-auto space-y-6">
               <div>
-                <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[#fafafa]">
-                  Design System
-                </h1>
-                <p className="text-[14px] text-[#9f9fa9] mt-1.5 max-w-[600px]">
+                <PageHeader title="Design System" />
+                <p className="text-[13.5px] text-[#9f9fa9] -mt-4 max-w-[600px]">
                   Tokens, typography, and component primitives extracted from Qontext.
                   Click any token to copy its value.
                 </p>
               </div>
 
               {/* Color Tokens */}
-              <section>
-                <h2 className="text-[15px] font-semibold text-[#fafafa] mb-3.5">
+              <SectionCard>
+                <h2 className="text-[15px] font-semibold text-[#fafafa] mb-4">
                   Color tokens
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -599,14 +598,14 @@ export function DesignView({
                       key={c.cssVar}
                       type="button"
                       onClick={() => handleCopyToken(c.value)}
-                      className="rounded-[12px] border border-white/10 bg-[#111114] hover:border-white/20 p-3 text-left transition-colors group cursor-pointer"
+                      className="rounded-[10px] border border-white/10 bg-[#0d0d10] hover:border-white/20 p-3 text-left transition-colors group cursor-pointer"
                     >
                       <div
-                        className="h-10 rounded-[7px] border border-white/10 mb-2.5"
+                        className="h-9 rounded-[6px] border border-white/10 mb-2.5"
                         style={{ backgroundColor: c.value }}
                       />
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[13.5px] font-medium text-[#fafafa] truncate">
+                        <span className="text-[13px] font-medium text-[#fafafa] truncate">
                           {c.name}
                         </span>
                         {copiedToken === c.value ? (
@@ -615,60 +614,60 @@ export function DesignView({
                           <Copy className="w-3.5 h-3.5 text-[#71717b] opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
                         )}
                       </div>
-                      <div className="font-mono-code text-[11.5px] text-[#9f9fa9] truncate mt-0.5">
+                      <div className="font-mono-code text-[11px] text-[#9f9fa9] truncate mt-0.5">
                         {c.value}
                       </div>
-                      <div className="font-mono-code text-[11px] text-[#71717b] truncate">
+                      <div className="font-mono-code text-[10.5px] text-[#71717b] truncate">
                         {c.cssVar}
                       </div>
                     </button>
                   ))}
                 </div>
-              </section>
+              </SectionCard>
 
               {/* Typography */}
-              <section className="rounded-[14px] border border-white/10 bg-[#111114] p-6">
-                <h2 className="text-[15px] font-semibold text-[#fafafa] mb-4">
+              <SectionCard>
+                <h2 className="text-[15px] font-semibold text-[#fafafa] mb-3">
                   Typography
                 </h2>
                 <div className="divide-y divide-white/[0.07]">
                   <div className="py-3 flex items-baseline justify-between gap-4">
-                    <span className="text-[24px] font-semibold tracking-[-0.025em] text-[#fafafa]">
-                      Page Heading · Geist 24px
+                    <span className="text-[22px] font-semibold tracking-[-0.02em] text-[#fafafa]">
+                      Page Heading · Geist 22px
                     </span>
                     <span className="font-mono-code text-[12px] text-[#71717b]">
-                      600 · -0.025em
+                      600 · -0.02em
                     </span>
                   </div>
                   <div className="py-3 flex items-baseline justify-between gap-4">
-                    <span className="text-[16px] font-semibold text-[#fafafa]">
-                      Section Heading · Geist 16px
+                    <span className="text-[15px] font-semibold text-[#fafafa]">
+                      Section Heading · Geist 15px
                     </span>
                     <span className="font-mono-code text-[12px] text-[#71717b]">
                       600 · normal
                     </span>
                   </div>
                   <div className="py-3 flex items-baseline justify-between gap-4">
-                    <span className="text-[14px] text-[#d4d4d8]">
-                      Body & Navigation · Geist 14px
+                    <span className="text-[13.5px] text-[#d4d4d8]">
+                      Body & Navigation · Geist 13.5px
                     </span>
                     <span className="font-mono-code text-[12px] text-[#71717b]">
-                      400 / 500 · 1.5
+                      400 / 500 · 1.55
                     </span>
                   </div>
                   <div className="py-3 flex items-baseline justify-between gap-4">
-                    <span className="font-mono-code text-[13px] text-[#9f9fa9]">
-                      Code & Tokens · Geist Mono 13px
+                    <span className="font-mono-code text-[12.5px] text-[#9f9fa9]">
+                      Code & Tokens · Geist Mono 12.5px
                     </span>
                     <span className="font-mono-code text-[12px] text-[#71717b]">
                       400 · mono
                     </span>
                   </div>
                 </div>
-              </section>
+              </SectionCard>
 
               {/* Button system */}
-              <section className="rounded-[14px] border border-white/10 bg-[#111114] p-6">
+              <SectionCard>
                 <h2 className="text-[15px] font-semibold text-[#fafafa] mb-1">
                   Buttons
                 </h2>
@@ -696,7 +695,7 @@ export function DesignView({
                     <Settings className="w-4 h-4 text-[#d4d4d8]" />
                   </QButton>
                 </div>
-              </section>
+              </SectionCard>
             </div>
           </div>
         ) : (

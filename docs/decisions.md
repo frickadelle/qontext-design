@@ -1,0 +1,75 @@
+---
+doc_type: decisions
+code_paths:
+  - infra/
+  - .github/workflows/
+  - apps/web/src/lib/gemini.ts
+  - scripts/
+update_rule: Add or update an ADR in the same PR whenever a durable architecture, tooling, or workflow decision is made or reversed.
+---
+
+# Architecture & Workflow Decisions
+
+Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext-design`. Keep each entry to 5–8 lines: decision, rationale, consequence/reversal path, and source link.
+
+## ADR Template
+
+```markdown
+## ADR-NNN · Short Decision Title (YYYY-MM-DD)
+- **Status:** Accepted | Superseded by ADR-XXX
+- **Decision:** One sentence stating what we chose.
+- **Why:** Concrete constraint or tradeoff that drove the choice.
+- **Consequence / Exit:** What this unlocks or requires later (e.g. Monday handover).
+- **Source:** PR / meeting link.
+```
+
+---
+
+## ADR-001 · Two-Service All-GCP Cloud Run Topology (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Run `qontext-core` (warm, `min=1`, 512 MiB) for static UI + REST API + MCP + `< 200ms` prompt hook, and isolate Playwright/Chromium crawling in `qontext-extractor` (`min=0`, 2 GiB, `--no-allow-unauthenticated`) buffered by Cloud Tasks (`extract-jobs`, 2/s).
+- **Why:** Heavy Chromium images (~1 GiB) and RAM spikes must never degrade prompt-hook latency or crash the UI.
+- **Consequence / Exit:** Path-filtered builds ensure UI/API commits never rebuild the Playwright container. Fully portable via `GCP_PROJECT_ID`.
+- **Source:** [PR #1](https://github.com/frickadelle/qontext-design/pull/1), [`infra/README.md`](../infra/README.md)
+
+## ADR-002 · Firestore Native + GCS Over Cloud SQL / Supabase (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Store design contexts, templates, extraction jobs, and URL-hash cache in Firestore Native (`eur3`) and binary/SVG/screenshot assets in Cloud Storage (`${GCP_PROJECT_ID}-design-assets`).
+- **Why:** Ready in seconds with IAM auth (zero DB passwords, no VPC/Auth-Proxy setup) and keeps the entire stack 100% on GCP during the hackathon.
+- **Consequence / Exit:** Wrap persistence behind a thin repository interface in `packages/schema/` and export before hackathon teardown via `./infra/export-state.sh`; swap to Postgres in one adapter if production requires SQL/pgvector.
+- **Source:** [PR #1](https://github.com/frickadelle/qontext-design/pull/1)
+
+## ADR-003 · Serve Static Web UI from `qontext-core` with Auto API Handover (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Build `apps/web` into `qontext-core` and serve `/assets/*` with 1-year `immutable` caching. `infra/Dockerfile.core` boots `services/api/src/index.ts` automatically once present and falls back to `infra/server.core.ts` until then.
+- **Why:** Single origin eliminates CORS and Cloud Load Balancer setup while letting `apps/web` deploy live immediately.
+- **Consequence / Exit:** Backend work in `services/api/` must also serve static files from `apps/web/dist` (or preserve SPA fallback + `/api/health`).
+- **Source:** [PR #3](https://github.com/frickadelle/qontext-design/pull/3)
+
+## ADR-004 · Cloud Build Auto-Deploy in Hackathon Sandbox, WIF in Prod (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Use Cloud Build trigger `deploy-qontext-main` (`infra/cloudbuild.yaml`, Compute SA `333429242603-compute@developer.gserviceaccount.com`) on `main` in `berlinhack26ber-4372`, while keeping Workload Identity Federation (WIF) + dedicated least-privilege SAs in `infra/bootstrap.sh` for production GCP projects.
+- **Why:** Ephemeral `gcplab.me` hackathon sandboxes lack `resourcemanager.projectIamAdmin` and WIF admin; Cloud Build lets every GitHub collaborator deploy keyless on merge to `main`.
+- **Consequence / Exit:** On Monday handover, run `GCP_PROJECT_ID=<prod> GITHUB_REPO=<repo> ./infra/bootstrap.sh` to switch to least-privilege SAs and WIF.
+- **Source:** [PR #2](https://github.com/frickadelle/qontext-design/pull/2)
+
+## ADR-005 · Sub-1-Min Bun CI, Gitleaks Gate & Brotli Bundle Budgets (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Run Gitleaks secret scanning, `shellcheck`, parallel Bun checks, and strict Brotli frontend budgets (`150 KiB` entry JS, `50 KiB` route JS, `20 KiB` CSS) on every PR, with AI/Playwright calls mocked in tests.
+- **Why:** Keeps PR feedback under 1 minute, enforces frontend speed early, and prevents leaked keys from disabling the hackathon GCP project.
+- **Consequence / Exit:** Heavy dependencies in `apps/web` must be lazy-loaded or kept server-side to stay within budget.
+- **Source:** [PR #1](https://github.com/frickadelle/qontext-design/pull/1), [`scripts/check-bundle-budget.mjs`](../scripts/check-bundle-budget.mjs), [`docs/meetings.md`](meetings.md)
+
+## ADR-006 · Temporary Browser Gemini Client Until `services/api/` Lands (2026-11-28)
+- **Status:** Accepted (Transitional)
+- **Decision:** `apps/web/src/lib/gemini.ts` temporarily calls Gemini directly from the browser using a user-entered `localStorage` key (or local-only `VITE_GEMINI_API_KEY`).
+- **Why:** Unblocks interactive UI demos immediately before `services/api/` is implemented.
+- **Consequence / Exit:** Never commit `VITE_GEMINI_API_KEY`. Replace browser calls with `/api/v1/*` endpoints on `qontext-core` backed by Vertex AI ADC / Secret Manager (`gemini-api-key`) as soon as Track C lands.
+- **Source:** Commit `efc8e7b`, [`apps/web/src/lib/gemini.ts`](../apps/web/src/lib/gemini.ts)
+
+## ADR-007 · Fast Trunk-Based PR Flow & Pre-Prompt Main Drift Sync (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Enable squash-only auto-merge, auto-delete head branches, and a lightweight `main` ruleset (PR required, 0 approvals, 3 CI checks required, no force-push). Pair this with a throttled read-only `UserPromptSubmit` hook (`scripts/check-main-drift.sh`) and `bun run sync`.
+- **Why:** Three teammates and multiple coding agents push rapidly; unprotected direct pushes risk leaking keys or breaking live deploys, while large stale branches create merge conflicts.
+- **Consequence / Exit:** Keep PRs small (`< 300` lines, single track), enable auto-merge, and sync `origin/main` before starting each task.
+- **Source:** `docs/agent-hygiene-and-knowledge` PR

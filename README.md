@@ -14,3 +14,9 @@ Company design-context extraction, management, and agent enforcement platform �
 ## Quickstart (Infrastructure)
 
 See [infra/README.md](infra/README.md) for isolated `gcloud` login, one-command GCP bootstrap, keyless GitHub Actions WIF deployment, and pre-teardown export.
+
+## Repo Hygiene & Knowledge
+
+- [AGENTS.md](AGENTS.md) / [CLAUDE.md](CLAUDE.md) — Sync rules (`bun run sync`), small-PR workflow, and hard guardrails for humans & coding agents.
+- [docs/decisions.md](docs/decisions.md) — Architecture & workflow decision log (ADRs).
+- [docs/meetings.md](docs/meetings.md) — Meeting notes, primary source links, live environments, and Monday handover checklist.

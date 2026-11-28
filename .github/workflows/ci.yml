@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  infra-check:
+    name: Infra & Workflow Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lint shell scripts
+        run: shellcheck -S warning infra/*.sh
+
+  workspace-gate:
+    name: Sub-1-Min Bun Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect application workspace
+        id: detect
+        run: |
+          if [ -f package.json ]; then
+            echo "has_pkg=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_pkg=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Bun
+        if: steps.detect.outputs.has_pkg == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.15"
+
+      - name: Cache Bun dependencies
+        if: steps.detect.outputs.has_pkg == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - name: Install dependencies
+        if: steps.detect.outputs.has_pkg == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Lint, typecheck, and test in parallel
+        if: steps.detect.outputs.has_pkg == 'true'
+        run: |
+          set -euo pipefail
+          pids=()
+          if bun pm pkg get scripts.lint | grep -qv 'undefined'; then
+            bun run lint & pids+=($!)
+          fi
+          if bun pm pkg get scripts.typecheck | grep -qv 'undefined'; then
+            bun run typecheck & pids+=($!)
+          fi
+          if bun pm pkg get scripts.test | grep -qv 'undefined'; then
+            bun run test & pids+=($!)
+          fi
+          for pid in "${pids[@]}"; do
+            wait "$pid"
+          done
+
+      - name: Build web app and enforce Brotli bundle budgets
+        if: steps.detect.outputs.has_pkg == 'true'
+        run: |
+          if [ -d apps/web ]; then
+            bun run --filter @qontext/web build
+            bun scripts/check-bundle-budget.mjs apps/web/dist
+          fi

@@ -1,0 +1,151 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Build and deploy Qontext Design services to Google Cloud Run.
+# Usage:
+#   ./infra/deploy.sh [core|extractor|all] [--via-cloud-build] [--tag pr-12]
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+if [[ -f "${SCRIPT_DIR}/config.env" ]]; then
+  # shellcheck disable=SC1091
+  source "${SCRIPT_DIR}/config.env"
+fi
+
+TARGET="${1:-all}"
+shift || true
+
+VIA_CLOUD_BUILD="false"
+REVISION_TAG=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --via-cloud-build) VIA_CLOUD_BUILD="true"; shift ;;
+    --tag) REVISION_TAG="${2:?--tag requires a value}"; shift 2 ;;
+    *) echo "Unknown flag: $1" >&2; exit 1 ;;
+  esac
+done
+
+GCP_PROJECT_ID="${GCP_PROJECT_ID:-berlinhack26ber-4372}"
+GCP_REGION="${GCP_REGION:-europe-west3}"
+GCLOUD_CONFIG="${GCLOUD_CONFIG:-berlinhack}"
+ARTIFACT_REPO="${ARTIFACT_REPO:-qontext}"
+GCS_ASSETS_BUCKET="${GCS_ASSETS_BUCKET:-${GCP_PROJECT_ID}-design-assets}"
+CLOUD_TASKS_QUEUE="${CLOUD_TASKS_QUEUE:-extract-jobs}"
+CORE_SERVICE="${CORE_SERVICE:-qontext-core}"
+EXTRACTOR_SERVICE="${EXTRACTOR_SERVICE:-qontext-extractor}"
+GEMINI_LOCATION="${GEMINI_LOCATION:-global}"
+
+export CLOUDSDK_ACTIVE_CONFIG_NAME="${GCLOUD_CONFIG}"
+
+IMAGE_BASE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${ARTIFACT_REPO}"
+GIT_SHA="$(git -C "${ROOT_DIR}" rev-parse --short HEAD 2>/dev/null || echo 'local')"
+CORE_SA="qontext-core-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+EXTRACTOR_SA="qontext-extractor-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+
+build_and_push() {
+  local service="$1"
+  local dockerfile="$2"
+  local image="${IMAGE_BASE}/${service}:${GIT_SHA}"
+  local latest="${IMAGE_BASE}/${service}:latest"
+
+  if [[ "${VIA_CLOUD_BUILD}" == "true" ]]; then
+    gcloud builds submit "${ROOT_DIR}" \
+      --project="${GCP_PROJECT_ID}" \
+      --region="${GCP_REGION}" \
+      --config=/dev/stdin <<EOF
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    args: ['build', '-f', '${dockerfile}', '-t', '${image}', '-t', '${latest}', '.']
+images:
+  - '${image}'
+  - '${latest}'
+EOF
+  else
+    gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+    docker build --platform=linux/amd64 -f "${ROOT_DIR}/${dockerfile}" -t "${image}" -t "${latest}" "${ROOT_DIR}"
+    docker push "${image}"
+    docker push "${latest}"
+  fi
+}
+
+secret_flag_if_ready() {
+  if gcloud secrets versions list gemini-api-key --filter="state=ENABLED" \
+    --format="value(name)" --project="${GCP_PROJECT_ID}" 2>/dev/null | grep -q .; then
+    echo "GEMINI_API_KEY=gemini-api-key:latest"
+  fi
+}
+
+deploy_extractor() {
+  local image="${IMAGE_BASE}/${EXTRACTOR_SERVICE}:${GIT_SHA}"
+  build_and_push "${EXTRACTOR_SERVICE}" "infra/Dockerfile.extractor"
+
+  local extra_flags=()
+  local secret_spec
+  secret_spec="$(secret_flag_if_ready)"
+  if [[ -n "${secret_spec}" ]]; then
+    extra_flags+=(--set-secrets="${secret_spec}")
+  fi
+
+  gcloud run deploy "${EXTRACTOR_SERVICE}" \
+    --project="${GCP_PROJECT_ID}" \
+    --region="${GCP_REGION}" \
+    --image="${image}" \
+    --service-account="${EXTRACTOR_SA}" \
+    --no-allow-unauthenticated \
+    --cpu=2 \
+    --memory=2Gi \
+    --concurrency=2 \
+    --timeout=120 \
+    --min-instances=0 \
+    --max-instances=4 \
+    --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCS_ASSETS_BUCKET},GEMINI_LOCATION=${GEMINI_LOCATION}" \
+    "${extra_flags[@]}"
+}
+
+deploy_core() {
+  local image="${IMAGE_BASE}/${CORE_SERVICE}:${GIT_SHA}"
+  build_and_push "${CORE_SERVICE}" "infra/Dockerfile.core"
+
+  local extractor_url
+  extractor_url="$(gcloud run services describe "${EXTRACTOR_SERVICE}" \
+    --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" \
+    --format='value(status.url)' 2>/dev/null || echo '')"
+
+  local extra_flags=()
+  local secret_spec
+  secret_spec="$(secret_flag_if_ready)"
+  if [[ -n "${secret_spec}" ]]; then
+    extra_flags+=(--set-secrets="${secret_spec}")
+  fi
+  if [[ -n "${REVISION_TAG}" ]]; then
+    extra_flags+=(--tag="${REVISION_TAG}" --no-traffic)
+  fi
+
+  gcloud run deploy "${CORE_SERVICE}" \
+    --project="${GCP_PROJECT_ID}" \
+    --region="${GCP_REGION}" \
+    --image="${image}" \
+    --service-account="${CORE_SA}" \
+    --allow-unauthenticated \
+    --cpu=1 \
+    --memory=512Mi \
+    --concurrency=80 \
+    --timeout=30 \
+    --min-instances=1 \
+    --max-instances=10 \
+    --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCS_ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},EXTRACTOR_URL=${extractor_url},EXTRACTOR_SA=${EXTRACTOR_SA},GEMINI_LOCATION=${GEMINI_LOCATION}" \
+    "${extra_flags[@]}"
+}
+
+case "${TARGET}" in
+  extractor) deploy_extractor ;;
+  core) deploy_core ;;
+  all)
+    deploy_extractor
+    deploy_core
+    ;;
+  *)
+    echo "Usage: $0 [core|extractor|all] [--via-cloud-build] [--tag pr-12]" >&2
+    exit 1
+    ;;
+esac

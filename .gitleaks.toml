@@ -1,0 +1,23 @@
+title = "Qontext Design Secret Guard"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "google-api-key"
+description = "Google Cloud / AI Studio API key (committing this revokes all hackathon project keys)"
+regex = '''AIza[0-9A-Za-z\-_]{35}'''
+tags = ["key", "gcp", "critical"]
+
+[[rules]]
+id = "gcp-service-account-private-key"
+description = "GCP Service Account JSON private key"
+regex = '''"private_key"\s*:\s*"-----BEGIN PRIVATE KEY-----'''
+tags = ["key", "gcp", "critical"]
+
+[allowlist]
+description = "Allow example placeholder files only"
+paths = [
+  '''^\.env\.example$''',
+  '''^infra/config\.env\.example$''',
+]

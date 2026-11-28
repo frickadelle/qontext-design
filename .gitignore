@@ -1,0 +1,23 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+.turbo/
+.vite/
+*.tsbuildinfo
+
+# Local secrets & environment files (NEVER commit — hackathon key leak kills project)
+.env
+.env.*
+!.env.example
+infra/config.env
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
+gcp-key*.json
+
+# Ephemeral exports & scratch artifacts
+exports/
+.DS_Store
+*.log

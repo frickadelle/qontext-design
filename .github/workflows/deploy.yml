@@ -1,0 +1,200 @@
+name: Deploy GCP
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/web/**"
+      - "services/api/**"
+      - "services/extractor/**"
+      - "packages/schema/**"
+      - "infra/Dockerfile.*"
+      - "package.json"
+      - "bun.lock"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Service to deploy"
+        required: true
+        default: "all"
+        type: choice
+        options:
+          - all
+          - core
+          - extractor
+      revision_tag:
+        description: "Optional Cloud Run revision tag (no traffic), e.g. pr-12"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: deploy-gcp-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'berlinhack26ber-4372' }}
+  GCP_REGION: ${{ vars.GCP_REGION || 'europe-west3' }}
+  GCP_ARTIFACT_REPO: ${{ vars.GCP_ARTIFACT_REPO || 'qontext' }}
+  GCP_ASSETS_BUCKET: ${{ vars.GCP_ASSETS_BUCKET || 'berlinhack26ber-4372-design-assets' }}
+  CLOUD_TASKS_QUEUE: extract-jobs
+  GEMINI_LOCATION: global
+
+jobs:
+  changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.filter.outputs.core }}
+      extractor: ${{ steps.filter.outputs.extractor }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            core:
+              - 'apps/web/**'
+              - 'services/api/**'
+              - 'packages/schema/**'
+              - 'infra/Dockerfile.core'
+              - 'package.json'
+              - 'bun.lock'
+            extractor:
+              - 'services/extractor/**'
+              - 'packages/schema/**'
+              - 'infra/Dockerfile.extractor'
+              - 'package.json'
+              - 'bun.lock'
+
+  deploy-extractor:
+    name: Deploy qontext-extractor
+    needs: changes
+    if: >-
+      vars.GCP_WIF_PROVIDER != '' &&
+      ((github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'extractor')) ||
+       (github.event_name == 'push' && needs.changes.outputs.extractor == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify extractor entrypoint exists
+        run: test -f services/extractor/src/index.ts
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Docker auth for Artifact Registry
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push qontext-extractor
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile.extractor
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-extractor:${{ github.sha }}
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-extractor:latest
+          cache-from: type=registry,ref=${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-extractor:buildcache
+          cache-to: type=registry,ref=${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-extractor:buildcache,mode=max
+
+      - name: Deploy qontext-extractor to Cloud Run
+        run: |
+          EXTRA_FLAGS=()
+          if gcloud secrets versions list gemini-api-key --filter="state=ENABLED" --format="value(name)" --project="${GCP_PROJECT_ID}" 2>/dev/null | grep -q .; then
+            EXTRA_FLAGS+=(--set-secrets="GEMINI_API_KEY=gemini-api-key:latest")
+          fi
+          gcloud run deploy qontext-extractor \
+            --project="${GCP_PROJECT_ID}" \
+            --region="${GCP_REGION}" \
+            --image="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPO}/qontext-extractor:${GITHUB_SHA}" \
+            --service-account="qontext-extractor-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com" \
+            --no-allow-unauthenticated \
+            --cpu=2 \
+            --memory=2Gi \
+            --concurrency=2 \
+            --timeout=120 \
+            --min-instances=0 \
+            --max-instances=4 \
+            --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCP_ASSETS_BUCKET},GEMINI_LOCATION=${GEMINI_LOCATION}" \
+            "${EXTRA_FLAGS[@]}"
+
+  deploy-core:
+    name: Deploy qontext-core
+    needs: [changes, deploy-extractor]
+    if: >-
+      always() &&
+      vars.GCP_WIF_PROVIDER != '' &&
+      needs.deploy-extractor.result != 'failure' &&
+      ((github.event_name == 'workflow_dispatch' && (inputs.target == 'all' || inputs.target == 'core')) ||
+       (github.event_name == 'push' && needs.changes.outputs.core == 'true'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify core entrypoint exists
+        run: test -f services/api/src/index.ts
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOYER_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Docker auth for Artifact Registry
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Build and push qontext-core
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: infra/Dockerfile.core
+          platforms: linux/amd64
+          push: true
+          tags: |
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-core:${{ github.sha }}
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-core:latest
+          cache-from: type=registry,ref=${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-core:buildcache
+          cache-to: type=registry,ref=${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-core:buildcache,mode=max
+
+      - name: Deploy qontext-core to Cloud Run
+        run: |
+          EXTRACTOR_URL="$(gcloud run services describe qontext-extractor --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" --format='value(status.url)' 2>/dev/null || echo '')"
+          EXTRA_FLAGS=()
+          if gcloud secrets versions list gemini-api-key --filter="state=ENABLED" --format="value(name)" --project="${GCP_PROJECT_ID}" 2>/dev/null | grep -q .; then
+            EXTRA_FLAGS+=(--set-secrets="GEMINI_API_KEY=gemini-api-key:latest")
+          fi
+          if [ -n "${{ inputs.revision_tag }}" ]; then
+            EXTRA_FLAGS+=(--tag="${{ inputs.revision_tag }}" --no-traffic)
+          fi
+          gcloud run deploy qontext-core \
+            --project="${GCP_PROJECT_ID}" \
+            --region="${GCP_REGION}" \
+            --image="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${GCP_ARTIFACT_REPO}/qontext-core:${GITHUB_SHA}" \
+            --service-account="qontext-core-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com" \
+            --allow-unauthenticated \
+            --cpu=1 \
+            --memory=512Mi \
+            --concurrency=80 \
+            --timeout=30 \
+            --min-instances=1 \
+            --max-instances=10 \
+            --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCP_ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},EXTRACTOR_URL=${EXTRACTOR_URL},EXTRACTOR_SA=qontext-extractor-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com,GEMINI_LOCATION=${GEMINI_LOCATION}" \
+            "${EXTRA_FLAGS[@]}"

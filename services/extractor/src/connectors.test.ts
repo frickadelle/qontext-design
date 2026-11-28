@@ -1,6 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { extractedToBrandProfile } from "../../../infra/brands/bridge";
-import { parseFigmaDocumentToBrandData, parseFigmaFileKey, runFigmaExtraction } from "./figmaConnector";
+import { extractedToBrandProfile, serializeProfileToDesignMd } from "../../../infra/brands/bridge";
+import {
+  parseFigmaDocumentToBrandData,
+  parseFigmaFileKey,
+  parseFigmaNodeId,
+  runFigmaExtraction,
+} from "./figmaConnector";
 import { runInstagramGraphExtraction } from "./socialConnector";
 import { parseTokensJsonToBrandData } from "./tokensConnector";
 
@@ -119,6 +124,121 @@ describe("Figma File Connector", () => {
     const empty = parseFigmaDocumentToBrandData("EmptyKey1234", { name: "Minimal" });
     expect(empty.brandName).toBe("Minimal");
     expect(empty.extractorEngine).toBe("figma");
+  });
+
+  it("filters Figma purple chrome & sticky-note fonts, exports SVG wordmarks, and surfaces componentSets in DESIGN.md", async () => {
+    expect(parseFigmaNodeId("https://www.figma.com/design/Key12345678/File?node-id=43303-54763")).toBe("43303:54763");
+
+    const svgPayload = '<svg width="150" height="10" viewBox="0 0 150 10"><path fill="#010205" d="M0 0h150v10H0z"/></svg>';
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/variables/local")) return new Response("{}", { status: 403 });
+      if (url.includes("/v1/images/")) {
+        return new Response(JSON.stringify({ images: { "10:9": "https://cdn.example.test/wordmark.svg" } }), { status: 200 });
+      }
+      if (url.includes("cdn.example.test/wordmark.svg")) {
+        return new Response(svgPayload, { status: 200 });
+      }
+      if (url.includes("/nodes?ids=")) {
+        return new Response(
+          JSON.stringify({
+            nodes: {
+              "10:1": {
+                document: {
+                  id: "10:1",
+                  name: "Patterns",
+                  type: "CANVAS",
+                  children: [
+                    {
+                      id: "10:2",
+                      name: "header-pattern",
+                      type: "COMPONENT_SET",
+                      strokes: [{ type: "SOLID", color: { r: 0.592, g: 0.278, b: 1 } }],
+                      children: [
+                        {
+                          id: "10:3",
+                          name: "theme=light",
+                          type: "COMPONENT",
+                          fills: [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }],
+                          children: [
+                            {
+                              id: "10:9",
+                              name: "wordmark",
+                              type: "INSTANCE",
+                              absoluteBoundingBox: { width: 150, height: 10 },
+                            },
+                            {
+                              id: "10:10",
+                              name: "Headline",
+                              type: "TEXT",
+                              characters: "Performance crafted",
+                              fills: [{ type: "SOLID", color: { r: 0.004, g: 0.008, b: 0.02 } }],
+                              style: { fontFamily: "Porsche Next", fontWeight: 400, fontSize: 48, lineHeightPx: 56 },
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          name: "Marketing Templates (Community)",
+          componentSets: {
+            "10:2": { name: "header-pattern", description: "Global top navigation" },
+          },
+          document: {
+            id: "0:0",
+            type: "DOCUMENT",
+            children: [
+              {
+                id: "1:0",
+                name: "About",
+                type: "CANVAS",
+                children: [
+                  {
+                    id: "1:1",
+                    name: "Note",
+                    type: "TEXT",
+                    characters: "read before start designing",
+                    style: { fontFamily: "Covered By Your Grace", fontWeight: 400, fontSize: 175 },
+                  },
+                ],
+              },
+              { id: "10:1", name: "Patterns", type: "CANVAS", children: [{ id: "10:2", name: "header-pattern", type: "COMPONENT_SET" }] },
+            ],
+          },
+        }),
+        { status: 200 }
+      );
+    }) as typeof fetch;
+
+    const extracted = await runFigmaExtraction(
+      { fileUrlOrKey: "https://www.figma.com/design/PorscheKey123/Marketing-Templates?node-id=10-1" },
+      "figd_test",
+      mockFetch
+    );
+
+    expect(extracted.brandName).toContain("Porsche");
+    expect(extracted.colors.some((c) => c.hex === "#9747FF")).toBe(false);
+    expect(extracted.typography.some((t) => t.family === "Porsche Next")).toBe(true);
+    expect(extracted.typography.some((t) => t.family === "Covered By Your Grace")).toBe(false);
+    expect(extracted.logos.onLight?.svgMarkup).toContain("<svg");
+    expect(extracted.logos.onDark?.svgMarkup).toContain("#FFFFFF");
+    expect(extracted.patternComponents?.[0]?.name).toBe("header-pattern");
+    expect(extracted.patternComponents?.[0]?.variants).toContain("theme=light");
+
+    const profile = extractedToBrandProfile(extracted, { sourceChannel: "figma" });
+    const designMd = serializeProfileToDesignMd(profile);
+    expect(designMd).toContain("## Component & Pattern Library (1)");
+    expect(designMd).toContain("header-pattern");
+    expect(designMd).toContain("theme=light");
   });
 });
 

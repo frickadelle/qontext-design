@@ -8,13 +8,23 @@ import {
   runDembrandtOnBrowser,
 } from "./dembrandtBridge";
 import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
+import {
+  BROWSER_ACCEPT_LANGUAGE,
+  BROWSER_USER_AGENT,
+  extractFastHttpHtmlFallback,
+  parseHtmlFallback,
+} from "./httpFallback";
 import { canonicalizeExtractedLogos } from "./logoFilter";
 import { ensureStandaloneSvg, svgToDataUri } from "./logoSvg";
 import { analyzeRgbaPixels, applyVisualCoverage, type VisualCoverageReport } from "./pixelCoverage";
 import { assertPublicHost, normalizeAndValidateUrl, resolveReachableRootUrl } from "./urlSafety";
 
+export { extractFastHttpHtmlFallback, parseHtmlFallback };
+
 const MAX_ASSET_BYTES = 450_000;
-const PAGE_TIMEOUT_MS = 14_000;
+const PAGE_TIMEOUT_MS = 10_000;
+const SUBPAGE_TIMEOUT_MS = 7_000;
+const CRAWL_BUDGET_MS = 16_000;
 const TRACKER_BLOCK_PATTERN =
   /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint)/i;
 
@@ -45,8 +55,12 @@ async function fetchSafeAsset(rawUrl: string): Promise<{ dataUri?: string; svgMa
     const parsed = normalizeAndValidateUrl(rawUrl);
     await assertPublicHost(parsed);
     const res = await fetch(parsed.toString(), {
-      signal: AbortSignal.timeout(6000),
-      headers: { "User-Agent": "QontextBrandExtractor/1.0" },
+      signal: AbortSignal.timeout(4_500),
+      headers: {
+        "User-Agent": BROWSER_USER_AGENT,
+        Accept: "image/svg+xml,image/avif,image/webp,image/*,*/*;q=0.8",
+        "Accept-Language": BROWSER_ACCEPT_LANGUAGE,
+      },
     });
     if (!res.ok) return {};
     const contentType = (res.headers.get("content-type") || "").split(";")[0]?.trim().toLowerCase();
@@ -74,7 +88,7 @@ async function fetchSafeDataUri(rawUrl: string): Promise<string | undefined> {
 
 async function captureViewportCoverage(page: import("playwright-core").Page): Promise<VisualCoverageReport | null> {
   try {
-    const buf = await page.screenshot({ type: "jpeg", quality: 70, fullPage: false });
+    const buf = await page.screenshot({ type: "jpeg", quality: 70, fullPage: false, timeout: 4_000 });
     const dataUrl = `data:image/jpeg;base64,${buf.toString("base64")}`;
     const rgba = await page.evaluate(async (src: string) => {
       const img = new Image();
@@ -124,7 +138,8 @@ async function crawlSinglePage(
   archetype: PageArchetype,
   captureCoverage = false,
   allowedAuthOrigin?: string,
-  originAuthHeaders?: Record<string, string> | null
+  originAuthHeaders?: Record<string, string> | null,
+  timeoutMs = PAGE_TIMEOUT_MS
 ): Promise<{ raw: RawPageExtraction | null; summary: ExtractedPageSummary; coverage?: VisualCoverageReport | null }> {
   const startedAt = Date.now();
   const page = await context.newPage();
@@ -147,9 +162,9 @@ async function crawlSinglePage(
       return route.continue();
     });
 
-    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MS });
+    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
     // Brief settle for hydrated SPAs & web fonts, then clear any EU cookie modal before measuring
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(archetype === "landing" ? 600 : 450);
     await dismissCookieBanner(page);
 
     const raw = await page.evaluate(evaluatePageDom);
@@ -195,7 +210,7 @@ async function fetchSitemapCandidates(rootUrl: URL): Promise<CandidateLink[]> {
     await assertPublicHost(sitemapUrl);
     const res = await fetch(sitemapUrl.toString(), {
       signal: AbortSignal.timeout(3500),
-      headers: { "User-Agent": "QontextBrandExtractor/1.0" },
+      headers: { "User-Agent": BROWSER_USER_AGENT },
     });
     if (!res.ok) return [];
     const contentType = (res.headers.get("content-type") || "").toLowerCase();
@@ -213,31 +228,36 @@ async function crawlSitePages(
   maxPages: number,
   auth?: ExtractAuthSession
 ): Promise<{ rawPages: RawPageExtraction[]; summaries: ExtractedPageSummary[]; visualCoverage: VisualCoverageReport | null }> {
+  const crawlStartedAt = Date.now();
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    userAgent:
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    userAgent: BROWSER_USER_AGENT,
   });
   const originAuthHeaders = buildOriginAuthHeaders(auth);
 
   try {
     // Layer 1: Landing page (+ rendered viewport pixel coverage) + optional sitemap.xml discovery in parallel
     const [landingRes, sitemapLinks] = await Promise.all([
-      crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders),
+      crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders, PAGE_TIMEOUT_MS),
       maxPages > 1 ? fetchSitemapCandidates(rootUrl) : Promise.resolve([]),
     ]);
     const rawPages: RawPageExtraction[] = [];
     const summaries: ExtractedPageSummary[] = [landingRes.summary];
     if (landingRes.raw) rawPages.push(landingRes.raw);
 
-    // Layer 2: Smart Archetype Subpages (batched 2 at a time to stay well inside 2 GiB RAM)
+    // Layer 2: Smart Archetype Subpages (batched 2 at a time, capped by overall CRAWL_BUDGET_MS)
     if (landingRes.raw && maxPages > 1) {
       const mergedLinks = [...landingRes.raw.links, ...sitemapLinks];
       const subpages = selectRepresentativeSubpages(rootUrl, mergedLinks, maxPages - 1);
       for (let i = 0; i < subpages.length; i += 2) {
+        const remainingMs = CRAWL_BUDGET_MS - (Date.now() - crawlStartedAt);
+        if (remainingMs < 2_500) break;
+        const batchTimeoutMs = Math.min(SUBPAGE_TIMEOUT_MS, remainingMs);
         const batch = subpages.slice(i, i + 2);
         const results = await Promise.all(
-          batch.map((sp) => crawlSinglePage(context, sp.url, sp.archetype, false, rootUrl.origin, originAuthHeaders))
+          batch.map((sp) =>
+            crawlSinglePage(context, sp.url, sp.archetype, false, rootUrl.origin, originAuthHeaders, batchTimeoutMs)
+          )
         );
         for (const r of results) {
           summaries.push(r.summary);
@@ -278,7 +298,38 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
           }),
     ]);
 
-    const baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+    let baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+
+    // Fast SSR HTTP HTML fallback when Playwright fails or misses header/JSON-LD brand logos
+    const missingBrandLogo =
+      baseAggregated.logos.all.length === 0 || (!baseAggregated.logos.onDark && !baseAggregated.logos.onLight);
+    if (rawPages.length === 0 || missingBrandLogo) {
+      const fallbackStartedAt = Date.now();
+      const fallbackPage = await extractFastHttpHtmlFallback(rootUrl);
+      if (fallbackPage) {
+        if (rawPages.length === 0) {
+          rawPages.push(fallbackPage);
+          summaries.push({
+            url: fallbackPage.url,
+            archetype: "landing",
+            title: fallbackPage.title,
+            status: "ok",
+            durationMs: Date.now() - fallbackStartedAt,
+            colorCount: fallbackPage.colors.length,
+            logoCount: fallbackPage.logos.length,
+            imageCount: fallbackPage.images.length,
+          });
+        } else if (fallbackPage.logos.length > 0) {
+          rawPages[0] = {
+            ...rawPages[0],
+            title: rawPages[0].title || fallbackPage.title,
+            description: rawPages[0].description || fallbackPage.description,
+            logos: [...rawPages[0].logos, ...fallbackPage.logos],
+          };
+        }
+        baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+      }
+    }
     const enriched = dembrandtOut
       ? enrichBrandDataWithDembrandt(baseAggregated, dembrandtOut.primary, {
           includeDesignMd: req.includeDesignMd !== false,

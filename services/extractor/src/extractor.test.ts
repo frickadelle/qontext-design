@@ -2,8 +2,17 @@ import { describe, expect, it } from "bun:test";
 import type { BrandingResult } from "dembrandt/types";
 import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg, parseCssColorToRgb, rgbToHex } from "./aggregate";
 import { parseSitemapUrls, selectRepresentativeSubpages } from "./archetypes";
-import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
+import {
+  computeDembrandtHardCapMs,
+  DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS,
+  deriveControlConstraints,
+  enrichBrandDataWithDembrandt,
+  MAX_DEMBRANDT_HARD_CAP_MS,
+  runDembrandtOnBrowser,
+  withHardTimeout,
+} from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
+import { parseHtmlFallback } from "./httpFallback";
 import {
   canonicalizeExtractedLogos,
   extractJsonLdLogoCandidates,
@@ -713,5 +722,105 @@ describe("canonical logo pipeline (filtering, JSON-LD, dembrandt hygiene, surfac
     expect(candidates[0]?.score).toBe(125); // 95 + 15 (.svg) + 15 (same origin / stem)
     expect(candidates[1]?.imageUrl).toBe("https://www.meiller.com/assets/images/logo/logo-meiller-alt.png");
     expect(candidates.some((c) => c.imageUrl.includes("facebook"))).toBe(false);
+  });
+});
+
+describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resilience)", () => {
+  it("parses OBI-style SSR HTML to extract obi-logo-orange.svg, ObiSans font, theme color, favicon, and zero badges", () => {
+    const obiHtml = `<!doctype html>
+<html lang="de">
+<head>
+  <title>OBI Baumarkt &amp; Online-Shop — Alles für Heim &amp; Garten</title>
+  <meta name="description" content="Alles für Heim, Haus, Garten und Bau im OBI Online-Shop.">
+  <meta name="theme-color" content="#ff6600">
+  <link rel="preload" as="font" href="/assets/fonts/ObiSans-Regular.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="/assets/fonts/ObiSans-Bold.woff2" type="font/woff2" crossorigin>
+  <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/apple-touch-icon-120.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon-180.png">
+  <link rel="icon" sizes="32x32" href="/assets/icons/favicon-32.png">
+  <style>
+    :root { --brand-primary: #ff6600; --surface-bg: #ffffff; --ink-text: #1c1c1c; }
+    body { background: #ffffff; color: #1c1c1c; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HardwareStore",
+    "name": "OBI",
+    "logo": {
+      "@type": "ImageObject",
+      "contentUrl": "/assets/icons/logos/obi-logo-orange.svg",
+      "url": "/assets/icons/logos/obi-logo-orange.svg"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <a href="/"><img src="/assets/icons/logos/obi-logo-orange.svg" alt="OBI Logo"></a>
+    <img src="/assets/icons/trusted-shops-badge.svg" alt="Trusted Shops Logo">
+    <img src="/assets/icons/social-facebook.svg" alt="Facebook">
+    <img src="/assets/icons/tuev-zertifikat.png" alt="TÜV Zertifikat">
+  </header>
+  <footer>
+    <img src="/assets/icons/paypal-badge.svg" alt="PayPal Logo">
+  </footer>
+</body>
+</html>`;
+
+    const rootUrl = new URL("https://www.obi.de/");
+    const parsed = parseHtmlFallback(obiHtml, rootUrl);
+
+    expect(parsed.title).toBe("OBI Baumarkt & Online-Shop — Alles für Heim & Garten");
+    expect(parsed.description).toContain("OBI Online-Shop");
+
+    const brandLogos = parsed.logos.filter((l) => l.kind !== "favicon");
+    expect(brandLogos.length).toBe(1);
+    expect(brandLogos[0]?.imageUrl).toBe("https://www.obi.de/assets/icons/logos/obi-logo-orange.svg");
+    expect(brandLogos[0]?.score).toBeGreaterThanOrEqual(120);
+    expect(brandLogos[0]?.alt).toBe("OBI Logo");
+
+    // Zero third-party trust badges or social icons
+    const allLogoUrls = parsed.logos.map((l) => l.imageUrl ?? "");
+    expect(allLogoUrls.some((u) => /trusted-shops|facebook|tuev|paypal/i.test(u))).toBe(false);
+
+    // Picks largest apple-touch-icon as favicon mark
+    const favicon = parsed.logos.find((l) => l.kind === "favicon");
+    expect(favicon?.imageUrl).toBe("https://www.obi.de/assets/icons/apple-touch-icon-180.png");
+    expect(favicon?.width).toBe(180);
+
+    // Extracts preloaded ObiSans webfont and brand orange color
+    expect(parsed.typography.map((t) => t.family)).toContain("ObiSans");
+    expect(parsed.colors.some((c) => c.cssColor === "#FF6600")).toBe(true);
+
+    // End-to-end aggregation when Playwright returned 0 pages
+    const aggregated = aggregateExtractions(rootUrl, [parsed], [], 950);
+    expect(aggregated.logos.onLight?.imageUrl).toBe("https://www.obi.de/assets/icons/logos/obi-logo-orange.svg");
+    expect(aggregated.logos.mark?.imageUrl).toBe("https://www.obi.de/assets/icons/apple-touch-icon-180.png");
+    expect(aggregated.colors.some((c) => c.hex === "#FF6600" && c.role === "primary")).toBe(true);
+    expect(aggregated.typography.some((t) => t.family === "ObiSans")).toBe(true);
+  });
+
+  it("caps runDembrandtOnBrowser hard timeout at <= 14s (never 55s) and cleans up timeout timers", async () => {
+    expect(DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS).toBe(10_000);
+    expect(MAX_DEMBRANDT_HARD_CAP_MS).toBe(14_000);
+    expect(computeDembrandtHardCapMs()).toBe(12_000);
+    expect(computeDembrandtHardCapMs(10_000)).toBe(12_000);
+    expect(computeDembrandtHardCapMs(20_000)).toBe(14_000);
+    expect(computeDembrandtHardCapMs(60_000)).toBe(14_000);
+    expect(computeDembrandtHardCapMs(3_000)).toBe(8_000);
+    expect(computeDembrandtHardCapMs()).toBeLessThanOrEqual(14_000);
+
+    // Ensure runDembrandtOnBrowser never regresses back to a 55s stall
+    const fnSrc = runDembrandtOnBrowser.toString();
+    expect(fnSrc).not.toContain("55_000");
+    expect(fnSrc).not.toContain("55000");
+    expect(fnSrc).toContain("computeDembrandtHardCapMs");
+
+    // Verify withHardTimeout rejects on stall and resolves cleanly on fast promises
+    await expect(withHardTimeout(Promise.resolve("ok"), 500)).resolves.toBe("ok");
+    const started = Date.now();
+    await expect(withHardTimeout(new Promise<string>(() => {}), 40)).rejects.toThrow("dembrandt timeout (40ms)");
+    expect(Date.now() - started).toBeLessThan(400);
   });
 });

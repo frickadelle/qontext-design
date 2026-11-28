@@ -545,11 +545,23 @@ export function enrichBrandDataWithDembrandt(
   };
 }
 
-function withHardTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`dembrandt timeout (${ms}ms)`)), ms)),
-  ]);
+export const DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS = 10_000;
+export const MAX_DEMBRANDT_HARD_CAP_MS = 14_000;
+
+export function computeDembrandtHardCapMs(timeoutMs = DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS): number {
+  return Math.min(MAX_DEMBRANDT_HARD_CAP_MS, Math.max(8_000, timeoutMs + 2_000));
+}
+
+export function withHardTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`dembrandt timeout (${ms}ms)`)), ms);
+  });
+  // Suppress late unhandled rejections if the underlying promise rejects after timeout
+  promise.catch(() => undefined);
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
 }
 
 export async function runDembrandtOnBrowser(
@@ -557,19 +569,26 @@ export async function runDembrandtOnBrowser(
   url: string,
   opts: { includeDarkMode?: boolean; timeoutMs?: number } = {}
 ): Promise<DembrandtRunOutput | null> {
-  const timeoutMs = opts.timeoutMs ?? 20_000;
-  const hardCapMs = Math.max(55_000, timeoutMs + 35_000);
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS;
+  const hardCapMs = computeDembrandtHardCapMs(timeoutMs);
+  const startedAt = Date.now();
   try {
     const primary = await withHardTimeout(
       extractBranding(url, NOOP_SPINNER, browser as never, { wcag: true, reveal: false, navigationTimeout: timeoutMs }),
       hardCapMs
     );
-    const darkMode = opts.includeDarkMode
-      ? await withHardTimeout(
-          extractBranding(url, NOOP_SPINNER, browser as never, { darkMode: true, reveal: false, navigationTimeout: timeoutMs }),
-          hardCapMs
-        ).catch(() => null)
-      : null;
+    const remainingMs = hardCapMs - (Date.now() - startedAt);
+    const darkMode =
+      opts.includeDarkMode && remainingMs >= 3_000
+        ? await withHardTimeout(
+            extractBranding(url, NOOP_SPINNER, browser as never, {
+              darkMode: true,
+              reveal: false,
+              navigationTimeout: Math.min(timeoutMs, remainingMs),
+            }),
+            remainingMs
+          ).catch(() => null)
+        : null;
     return { primary, darkMode };
   } catch {
     return null;

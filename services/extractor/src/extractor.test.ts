@@ -239,4 +239,67 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
     const fallback = deriveControlConstraints(null, [], ["4px", "8px"]);
     expect(fallback).toEqual({ controlRadius: { min: 4, max: 8 } });
   });
+
+  it("preserves Playwright background, promotes saturated CTA over slate gray primary, and drops asymmetric shorthand radii", () => {
+    const base = aggregateExtractions(
+      new URL("https://www.tegut.com/"),
+      [
+        {
+          url: "https://www.tegut.com/",
+          title: "tegut... gute Lebensmittel",
+          description: "Gute Lebensmittel!",
+          links: [],
+          colors: [
+            { cssColor: "rgb(255, 255, 255)", usage: "background", area: 1_200_000 },
+            { cssColor: "rgb(56, 66, 74)", usage: "text", area: 400_000 },
+            { cssColor: "rgb(227, 237, 85)", usage: "button-bg", area: 24_000 },
+            { cssColor: "rgb(255, 102, 30)", usage: "background", area: 18_000 },
+          ],
+          logos: [],
+          typography: [],
+          buttons: [
+            {
+              label: "Jetzt entdecken!",
+              bgCss: "rgb(227, 237, 85)",
+              textCss: "rgb(56, 66, 74)",
+              borderCss: "",
+              borderRadius: "25px",
+              padding: "12px 24px",
+              fontSize: "15px",
+              fontWeight: "700",
+            },
+          ],
+          radii: ["25px", "0px 25px 25px 0px"],
+          images: [],
+        },
+      ],
+      [],
+      900
+    );
+
+    const mockDembrandt = {
+      url: "https://www.tegut.com/",
+      extractedAt: "2026-11-28T18:00:00.000Z",
+      siteName: "tegut",
+      colors: {
+        semantic: { primary: "#38424a", text: "#38424a" },
+        palette: [
+          { color: "#38424a", normalized: "#38424a", count: 50, score: 0.9, role: "text" },
+          { color: "#e3ed55", normalized: "#e3ed55", count: 11, score: 0.8, role: "accent" },
+          { color: "#ff661e", normalized: "#ff661e", count: 8, score: 0.7, role: "accent" },
+        ],
+      },
+      borderRadius: {
+        values: [
+          { value: "0px 25px 25px 0px", count: 14 },
+          { value: "25px", count: 11 },
+        ],
+      },
+    } as unknown as BrandingResult;
+
+    const enriched = enrichBrandDataWithDembrandt(base, mockDembrandt, { includeDesignMd: false, includeDtcg: false });
+    expect(enriched.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(enriched.colors.find((c) => c.role === "primary")?.hex).toBe("#E3ED55");
+    expect(enriched.spacing.borderRadii).toEqual(["25px"]);
+  });
 });

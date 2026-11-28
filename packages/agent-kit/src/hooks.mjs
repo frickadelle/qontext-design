@@ -22,7 +22,7 @@ export function onPrompt(input, profile, config) {
   const prompt = String(input.prompt ?? '');
   if (!UI_INTENT.test(prompt)) return PASS;
   const treePath = resolveTreePath(profile, prompt, config.treePath);
-  const stdout = ['[qontext] Follow this company design system for any UI or visual output. Every file edit is checked against it.',
+  const stdout = ['[qontext] Brand foundation loaded. Preserve the brand’s signature colors, typography, and voice as creative guardrails—neutrals and soft surface tints are always fine so you can design with high visual craft and strong hierarchy.',
     '', renderBrief(profile, treePath)].join('\n');
   return { exitCode: 0, stdout, stderr: '' };
 }
@@ -52,7 +52,7 @@ export function takeScreenshots(files, cwd, env = process.env) {
 function selfReviewRequest(shots, profile, treePath, round) {
   return [`[qontext] Qualitative check (${round}/${MAX_SELF_REVIEWS}): the numbers pass. Now LOOK at what you built before you finish.`,
     `Open ${shots.length > 1 ? 'these screenshots' : 'this screenshot'} with your file/image reader:`, ...shots.map((s) => `- ${s}`),
-    'Compare with the design system below as a strict brand designer would: density and spacing, hierarchy, component style, tone, and the goal and rules of this surface.',
+    'Compare with the design system below as a senior brand designer: check both brand fidelity (signature colors, typography, tone) and visual craft (hierarchy, contrast, whitespace, polish).',
     'Fix what does not fit. If everything fits, say so in one line and finish. If you cannot view images, say that explicitly and finish.',
     '', renderBrief(profile, treePath)].join('\n');
 }

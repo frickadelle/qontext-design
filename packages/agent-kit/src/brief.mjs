@@ -13,7 +13,7 @@ export function renderBrief(profile, treePath = '/') {
     `Audience: ${master.intent.targetAudience}`,
     `Values: ${master.intent.brandValues.join(', ')} · Tone: ${master.intent.toneKeywords.join(', ')}`,
     '',
-    '## Colors (use ONLY these; opacity variants are fine)',
+    '## Brand Palette (anchor primary actions & identity here; whites, blacks, neutral grays, opacity variants, and soft surface tints are always allowed for hierarchy and contrast)',
     ...master.colors.map((c) => `- ${c.hex} ${c.name}: ${c.usage}`),
     '',
     '## Typography',
@@ -22,9 +22,14 @@ export function renderBrief(profile, treePath = '/') {
     '## Spacing',
     ...master.spacing.map((s) => `- ${s.token} ${s.value}: ${s.usage}`),
     '',
-    '## Rules',
+    '## Rules & Creative Direction',
+    '- Aim for high visual craft: clear focal hierarchy, generous breathing room, and expressive layout—use these tokens as a creative foundation, not a minimalist straitjacket.',
     ...master.intent.voiceRules.map((r) => `- ${r}`),
   ];
+  if (profile.images?.length) {
+    lines.push('', '## Brand Imagery',
+      ...profile.images.slice(0, 3).map((img) => `- [${img.kind}] ${img.alt || 'Brand visual'}: ${img.url}`));
+  }
   if (sub) {
     lines.push('', `## This surface: ${sub.name}`, `Goal: ${sub.goal}`);
     if (sub.formats?.length) lines.push(`Formats: ${sub.formats.join(', ')}`);

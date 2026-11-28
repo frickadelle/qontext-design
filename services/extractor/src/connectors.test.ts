@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { extractedToBrandProfile } from "../../../infra/brands/bridge";
 import { parseFigmaDocumentToBrandData, parseFigmaFileKey, runFigmaExtraction } from "./figmaConnector";
 import { runInstagramGraphExtraction } from "./socialConnector";
+import { parseTokensJsonToBrandData } from "./tokensConnector";
 
 describe("Figma File Connector", () => {
   it("parses Figma file/design URLs and raw file keys, rejecting invalid values", () => {
@@ -96,10 +97,68 @@ describe("Figma File Connector", () => {
     expect(profile.subLayers.map((s) => s.treePath)).toEqual(["/customer-web", "/social", "/internal-tooling"]);
   });
 
+  it("resolves Figma VARIABLE_ALIAS chains deterministically", () => {
+    const data = parseFigmaDocumentToBrandData(
+      "AliasKey1234",
+      { name: "AliasBrand" },
+      {
+        variables: {
+          meta: {
+            variables: {
+              "var-prim": { name: "primitive/orange", resolvedType: "COLOR", valuesByMode: { m1: { r: 1, g: 0.4, b: 0.12 } } },
+              "var-sem": { name: "semantic/primary", resolvedType: "COLOR", valuesByMode: { m1: { type: "VARIABLE_ALIAS", id: "var-prim" } } },
+            },
+          },
+        },
+      }
+    );
+    expect(data.colors.some((c) => c.hex === "#FF661F" && c.role === "primary")).toBe(true);
+  });
+
   it("handles empty document gracefully", () => {
     const empty = parseFigmaDocumentToBrandData("EmptyKey1234", { name: "Minimal" });
     expect(empty.brandName).toBe("Minimal");
     expect(empty.extractorEngine).toBe("figma");
+  });
+});
+
+describe("Tokens Studio / W3C DTCG JSON Connector", () => {
+  it("resolves {alias.path} references and extracts colors, composite typography, spacing & radii", () => {
+    const tokens = {
+      global: {
+        color: {
+          orange: { $type: "color", $value: "#ff661e" },
+          canvas: { $type: "color", $value: "#ffffff" },
+          ink: { $type: "color", $value: "#1a1a1a" },
+        },
+        radius: {
+          button: { $type: "borderRadius", $value: "12px" },
+        },
+      },
+      semantic: {
+        brand: {
+          primary: { $type: "color", $value: "{global.color.orange}" },
+          background: { $type: "color", $value: "{global.color.canvas}" },
+          text: { $type: "color", $value: "{global.color.ink}" },
+        },
+        typography: {
+          display: {
+            $type: "typography",
+            $value: { fontFamily: "Space Grotesk", fontWeight: "700", fontSize: "48px", lineHeight: "52px" },
+          },
+        },
+      },
+    };
+
+    const extracted = parseTokensJsonToBrandData(tokens, { brandName: "StudioBrand", sourceName: "tokens.json" });
+    expect(extracted.extractorEngine).toBe("tokens-json");
+    expect(extracted.colors.some((c) => c.hex === "#FF661E" && c.role === "primary")).toBe(true);
+    expect(extracted.colors.some((c) => c.hex === "#FFFFFF" && c.role === "background")).toBe(true);
+    expect(extracted.typography.some((t) => t.family === "Space Grotesk" && t.role === "display")).toBe(true);
+    expect(extracted.spacing.borderRadii).toContain("12px");
+
+    const profile = extractedToBrandProfile(extracted, { sourceChannel: "figma" });
+    expect(profile.subLayers.map((s) => s.treePath)).toEqual(["/customer-web", "/social", "/internal-tooling"]);
   });
 });
 

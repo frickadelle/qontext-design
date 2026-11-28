@@ -11,6 +11,7 @@ import { handleBrandRoute } from "./brands/routes";
 import { getBrandStore } from "./brands/store";
 import { runFigmaExtraction } from "../services/extractor/src/figmaConnector";
 import { runInstagramGraphExtraction } from "../services/extractor/src/socialConnector";
+import { parseTokensJsonToBrandData } from "../services/extractor/src/tokensConnector";
 import { handleMcpRequest } from "./mcp/handler";
 import {
   getBrandRagService,
@@ -494,6 +495,7 @@ const server = Bun.serve({
             { id: "web", name: "Live Website (Playwright + Dembrandt)", authRequired: false, configured: Boolean(EXTRACTOR_URL) },
             { id: "authenticated_web", name: "Private Web Tool (Bearer / Session Cookie)", authRequired: true, configured: Boolean(EXTRACTOR_URL) },
             { id: "figma", name: "Figma File (REST API + Variables)", authRequired: true, serverTokenConfigured: Boolean(process.env.FIGMA_ACCESS_TOKEN) },
+            { id: "tokens_json", name: "Tokens Studio / W3C DTCG JSON", authRequired: false, configured: true },
             { id: "instagram", name: "Instagram Business (Meta Graph OAuth)", authRequired: true, serverTokenConfigured: Boolean(process.env.INSTAGRAM_ACCESS_TOKEN) },
           ],
         },
@@ -530,6 +532,18 @@ const server = Bun.serve({
         const message = err instanceof Error ? err.message : "Instagram extraction failed.";
         const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
         return Response.json({ error: { code: "social_extract_failed", message } }, { status, headers: jsonHeaders() });
+      }
+    }
+
+    if (url.pathname === "/api/extract/tokens" && req.method === "POST") {
+      try {
+        const body = (await req.json()) as { tokens?: Record<string, unknown>; brandName?: string; sourceName?: string };
+        const tokensObj = body.tokens ?? (body as unknown as Record<string, unknown>);
+        const data = parseTokensJsonToBrandData(tokensObj, { brandName: body.brandName, sourceName: body.sourceName });
+        return Response.json(data, { headers: jsonHeaders() });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Tokens JSON extraction failed.";
+        return Response.json({ error: { code: "tokens_extract_failed", message } }, { status: 400, headers: jsonHeaders() });
       }
     }
 

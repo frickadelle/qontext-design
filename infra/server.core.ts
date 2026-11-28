@@ -16,6 +16,20 @@ const telemetry = getTelemetry();
 const f13 = getF13Client();
 
 const SECURITY_HEADERS: Record<string, string> = {
+  "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
+  "Content-Security-Policy": [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
+    "img-src 'self' data: blob: https:",
+    "connect-src 'self' https://generativelanguage.googleapis.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "upgrade-insecure-requests",
+  ].join("; "),
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
@@ -255,7 +269,7 @@ const server = Bun.serve({
     const withinDist = candidate === DIST_DIR || candidate.startsWith(`${DIST_DIR}${sep}`);
 
     if (withinDist && existsSync(candidate) && statSync(candidate).isFile()) {
-      const isHashedAsset = url.pathname.startsWith("/assets/");
+      const isHashedAsset = url.pathname.startsWith("/assets/") || url.pathname.startsWith("/fonts/");
       return new Response(Bun.file(candidate), {
         headers: {
           ...SECURITY_HEADERS,

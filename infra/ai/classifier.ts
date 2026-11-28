@@ -84,7 +84,7 @@ export class PromptClassifier {
       process.env.GEMINI_DECISION_FALLBACK_MODEL ??
       DECISION_FALLBACK_MODEL
     ).trim();
-    this.timeoutMs = options.timeoutMs ?? 8_000;
+    this.timeoutMs = options.timeoutMs ?? 12_000;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -147,7 +147,7 @@ export class PromptClassifier {
     for (const modelId of candidates) {
       const generationConfig: Record<string, unknown> = {
         temperature: 0,
-        maxOutputTokens: 512,
+        maxOutputTokens: 1024,
         responseMimeType: "application/json",
         responseSchema: {
           type: "OBJECT",
@@ -160,9 +160,6 @@ export class PromptClassifier {
           required: ["visual", "confidence", "treePath", "reason"],
         },
       };
-      if (modelId.startsWith("gemini-4-")) {
-        generationConfig.thinkingConfig = { thinkingBudget: 0 };
-      }
       const payload = {
         systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
         contents: [{ role: "user", parts: [{ text: userText }] }],

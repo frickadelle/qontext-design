@@ -18,6 +18,114 @@ export function slugifyBrandId(raw: string): string {
   );
 }
 
+function isSaturatedBrandColor(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const chroma = max - min;
+  const sat = max === 0 ? 0 : chroma / max;
+  return chroma >= 0.14 && sat >= 0.28;
+}
+
+function hexLuminance(hex: string): number {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return 0.5;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function isCleanSingleRadius(raw: string | undefined): raw is string {
+  return Boolean(raw && /^\d+(?:\.\d+)?(?:px|rem|em|%)$/i.test(raw.trim()));
+}
+
+function electPrimaryButton(buttons: ExtractedBrandData["buttons"]) {
+  const filledPrimary = buttons
+    .filter((b) => b.variant === "primary" && b.backgroundHex && b.backgroundHex !== "transparent")
+    .sort((a, b) => b.count - a.count)[0];
+  if (filledPrimary) return filledPrimary;
+  const filledAny = buttons
+    .filter((b) => b.backgroundHex && b.backgroundHex !== "transparent")
+    .sort((a, b) => b.count - a.count)[0];
+  return filledAny ?? buttons[0];
+}
+
+function electColors(extracted: ExtractedBrandData, primaryBtn: ExtractedBrandData["buttons"][number] | undefined) {
+  const colors = extracted.colors.slice(0, 8).map((c) => ({ ...c }));
+  const btnHex = primaryBtn?.backgroundHex?.startsWith("#") ? primaryBtn.backgroundHex.toUpperCase() : undefined;
+
+  // Elect primary: prefer saturated explicit primary, else filled primary CTA color, else highest-priority saturated accent.
+  const explicitPrimary = colors.find((c) => c.role === "primary");
+  let primaryColor = explicitPrimary && isSaturatedBrandColor(explicitPrimary.hex) ? explicitPrimary : undefined;
+
+  if (!primaryColor && btnHex && isSaturatedBrandColor(btnHex)) {
+    primaryColor = colors.find((c) => c.hex.toUpperCase() === btnHex);
+  }
+  if (!primaryColor) {
+    primaryColor =
+      colors.find((c) => c.role === "accent" && isSaturatedBrandColor(c.hex)) ??
+      colors.find((c) => isSaturatedBrandColor(c.hex)) ??
+      explicitPrimary ??
+      colors[0];
+  }
+
+  if (primaryColor && explicitPrimary && primaryColor.hex !== explicitPrimary.hex) {
+    explicitPrimary.role = hexLuminance(explicitPrimary.hex) < 0.35 ? "foreground" : "secondary";
+    primaryColor.role = "primary";
+  } else if (primaryColor) {
+    primaryColor.role = "primary";
+  }
+
+  // Elect background: never fall back blindly to colors[1] (often dark text on a white site).
+  let bgColor = colors.find((c) => c.role === "background");
+  if (!bgColor) {
+    bgColor = colors
+      .filter((c) => c.role === "surface" || hexLuminance(c.hex) >= 0.85)
+      .sort((a, b) => hexLuminance(b.hex) - hexLuminance(a.hex))[0];
+  }
+
+  return { colors, primaryColor, bgColor };
+}
+
+function deriveVoiceSignals(extracted: ExtractedBrandData, ctaVerbs: string[]) {
+  const headingSamples = extracted.typography
+    .filter((t) => t.role === "display" || t.role === "heading")
+    .map((t) => (t.sample || "").trim())
+    .filter((s) => s.length >= 3);
+  const copySamples = [extracted.tagline || "", ...headingSamples, ...extracted.buttons.map((b) => b.label || "")].filter(Boolean);
+
+  const hasExclamation = copySamples.some((s) => s.includes("!"));
+  const uppercaseHeadings = headingSamples.filter((s) => /[A-ZÄÖÜ]/.test(s) && s === s.toUpperCase()).length;
+  const headingCase =
+    headingSamples.length > 0 && uppercaseHeadings / headingSamples.length >= 0.5
+      ? "Uppercase display"
+      : "Sentence case";
+
+  const toneKeywords = hasExclamation
+    ? ["Expressive", "Direct", "Energetic"]
+    : ["Direct", "Confident", "Clear"];
+
+  const voiceRules: string[] = [
+    ...(headingCase === "Uppercase display"
+      ? ["Match the brand's bold uppercase display headlines where appropriate"]
+      : ["Use clean, scannable heading hierarchy matching the extracted typography"]),
+    ...(hasExclamation
+      ? ["Preserve energetic promotional punctuation when fitting the brand's campaign tone"]
+      : ["Lead with concrete product facts and concise labels"]),
+  ];
+
+  return {
+    toneKeywords,
+    headingCase,
+    avoid: ["Generic off-brand placeholder copy", "Unrelated foreign color palettes"],
+    voiceRules,
+    ctaVerbs: ctaVerbs.length > 0 ? ctaVerbs : ["Start", "Explore", "Compare", "Continue"],
+  };
+}
+
 /**
  * Converts services/extractor's ExtractedBrandData directly into the unified
  * BrandSystemProfile consumed by apps/web, infra/rag, and packages/agent-kit.
@@ -28,11 +136,15 @@ export function extractedToBrandProfile(
 ): BrandSystemProfile {
   const brandName = (opts.brandName?.trim() || extracted.brandName || extracted.domain || "Brand").trim();
   const id = slugifyBrandId(opts.id || brandName || extracted.domain);
-  const radii = extracted.spacing.borderRadii.length ? extracted.spacing.borderRadii : ["8px"];
+  const primaryBtn = electPrimaryButton(extracted.buttons);
+  const cleanRadii = extracted.spacing.borderRadii.filter(isCleanSingleRadius);
+  const controlRadius =
+    (isCleanSingleRadius(primaryBtn?.borderRadius) ? primaryBtn.borderRadius.trim() : undefined) ??
+    cleanRadii[0] ??
+    (extracted.constraints?.controlRadius ? `${extracted.constraints.controlRadius.min}px` : "8px");
+  const cardRadius = cleanRadii.find((r) => r !== controlRadius);
   const baseUnit = extracted.spacing.baseUnitPx || 4;
-  const primaryColor = extracted.colors.find((c) => c.role === "primary") ?? extracted.colors[0];
-  const bgColor = extracted.colors.find((c) => c.role === "background") ?? extracted.colors[1];
-  const primaryBtn = extracted.buttons[0];
+  const { colors: normalizedColors, primaryColor, bgColor } = electColors(extracted, primaryBtn);
 
   const contextTree: BrandTreeNode[] = [
     {
@@ -123,6 +235,8 @@ export function extractedToBrandProfile(
     )
   ).slice(0, 6);
 
+  const voice = deriveVoiceSignals(extracted, ctaVerbs);
+
   const profile: BrandSystemProfile = {
     id,
     updatedAt: extracted.extractedAt || new Date().toISOString(),
@@ -137,21 +251,17 @@ export function extractedToBrandProfile(
       intent: {
         targetAudience: `Visitors and customers of ${brandName}`,
         brandValues: ["Clarity", "Consistency", "Craft"],
-        toneKeywords: ["Direct", "Confident", "Clear"],
+        toneKeywords: voice.toneKeywords,
         signals: {
           pronoun: "You-focused",
-          headingCase: "Sentence case",
-          ctaVerbs: ctaVerbs.length > 0 ? ctaVerbs : ["Start", "Explore", "Compare", "Continue"],
-          avoid: ["Exclamation marks", "Generic filler", "Off-palette hexes"],
+          headingCase: voice.headingCase,
+          ctaVerbs: voice.ctaVerbs,
+          avoid: voice.avoid,
         },
-        voiceRules: [
-          "Avoid exclamation marks in interface labels and buttons",
-          "Use sentence case for headings, tabs, and actions",
-          "Lead with concrete product facts instead of filler adjectives",
-        ],
+        voiceRules: voice.voiceRules,
       },
-      colors: extracted.colors.slice(0, 8).map((c, idx) => ({
-        name: c.role.charAt(0).toUpperCase() + c.role.slice(1) + (idx > 0 && extracted.colors.slice(0, idx).some((x) => x.role === c.role) ? ` ${idx + 1}` : ""),
+      colors: normalizedColors.map((c, idx) => ({
+        name: c.role.charAt(0).toUpperCase() + c.role.slice(1) + (idx > 0 && normalizedColors.slice(0, idx).some((x) => x.role === c.role) ? ` ${idx + 1}` : ""),
         role: c.role,
         hex: c.hex,
         usage: c.sampleUsage || `${c.role} (${c.occurrences} occurrences)`,
@@ -166,8 +276,8 @@ export function extractedToBrandProfile(
       })),
       spacing: [
         { token: "base-unit", value: `${baseUnit}px`, usage: "Base layout grid step" },
-        { token: "control-radius", value: radii[0], usage: "Buttons and inputs" },
-        ...(radii[1] ? [{ token: "card-radius", value: radii[1], usage: "Cards and panels" }] : []),
+        { token: "control-radius", value: controlRadius, usage: "Buttons and inputs" },
+        ...(cardRadius ? [{ token: "card-radius", value: cardRadius, usage: "Cards and panels" }] : []),
       ],
       gaps,
     },
@@ -195,15 +305,15 @@ export function extractedToBrandProfile(
           ...(extracted.constraints?.controlRadius
             ? [{
                 property: "Control radius",
-                masterValue: radii[0],
+                masterValue: controlRadius,
                 layerValue: `${extracted.constraints.controlRadius.min}–${extracted.constraints.controlRadius.max}px radius`,
                 reason: "Measured from live interactive controls",
               }]
             : []),
         ],
         rules: [
-          `Preserve ${primaryColor?.hex ?? "brand primary"} for primary actions only`,
-          `Keep surfaces aligned with ${bgColor?.hex ?? "extracted background"}`,
+          `Use ${primaryColor?.hex ?? "brand primary"} for primary actions and key highlights`,
+          ...(bgColor ? [`Anchor page canvas around ${bgColor.hex} with clean neutral contrast`] : []),
         ],
         constraints: extracted.constraints,
       },
@@ -217,7 +327,7 @@ export function extractedToBrandProfile(
         inheritedFromMaster: ["Colors", "Typography", "Voice rules"],
         overrides: [
           { property: "Control height", masterValue: "40–48px", layerValue: "28–32px controls", reason: "Compact density for data tables and forms" },
-          { property: "Control radius", masterValue: radii[0], layerValue: "6–8px radius", reason: "Crisp operator controls" },
+          { property: "Control radius", masterValue: controlRadius, layerValue: "6–8px radius", reason: "Crisp operator controls" },
         ],
         rules: ["Keep tables scannable with tabular numerals", "Use one accent for primary actions"],
         constraints: {
@@ -245,7 +355,7 @@ export function extractedToBrandProfile(
     dtcgTokens: extracted.dtcgTokens,
   };
 
-  if (!profile.designMd) {
+  if (!profile.designMd || (primaryColor && !profile.designMd.toUpperCase().includes(primaryColor.hex.toUpperCase()))) {
     profile.designMd = serializeProfileToDesignMd(profile);
   }
   return profile;

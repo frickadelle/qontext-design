@@ -19,6 +19,24 @@ const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const distance = (a, b) => Math.hypot(...toRgb(a).map((c, i) => c - toRgb(b)[i]));
 const fontKey = (name) => name.toLowerCase().replace(/[^a-z]/g, '');
 
+/**
+ * Allows exact brand palette colors plus universal achromatic neutrals (white, black, grays)
+ * and ultra-light surface tints so agents retain visual craft & contrast freedom without
+ * introducing foreign saturated hues.
+ */
+export function isAllowedColor(hex, palette) {
+  if (palette.includes(hex)) return true;
+  const [r, g, b] = toRgb(hex);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const chroma = max - min;
+  if (chroma <= 24) return true; // pure & slate neutrals: white, black, grays for borders/surfaces/text
+  const lightness = (max + min) / 510;
+  const sat = max === 0 ? 0 : chroma / max;
+  if (lightness >= 0.92 && sat <= 0.28) return true; // soft pastel surface tints
+  return false;
+}
+
 export function allowedColors(profile, treePath = '/') {
   const fromAssets = profile.assets.filter((a) => isInScope(a.treePath, treePath))
     .flatMap((a) => [...(a.swatches ?? []), ...((a.specCode ?? '').match(HEX) ?? [])]);
@@ -30,7 +48,7 @@ function colorViolations(line, lineNo, palette) {
     ...[...line.matchAll(HEX)].filter((m) => !/(href|id|for)=["']$/.test(line.slice(0, m.index))).map((m) => normalizeHex(m[0])),
     ...[...line.matchAll(RGB)].map((m) => normalizeHex(m.slice(1, 4).map((n) => Number(n).toString(16).padStart(2, '0')).join(''))),
   ];
-  return found.filter((hex) => !palette.includes(hex)).map((hex) => {
+  return found.filter((hex) => !isAllowedColor(hex, palette)).map((hex) => {
     const nearest = [...palette].sort((a, b) => distance(hex, a) - distance(hex, b))[0];
     return { line: lineNo, kind: 'color', value: hex, fix: `use ${nearest}` };
   });

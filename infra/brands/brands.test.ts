@@ -145,4 +145,39 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     const updatedBrand = await store.getBrand("acme");
     expect(updatedBrand?.master.intent.voiceRules).toContain("Never use purple gradients on cards");
   });
+
+  test("elects filled primary CTA, saturated primary color, white background, clean radius, and evidence-based voice rules (tegut regression)", () => {
+    const tegutLike: ExtractedBrandData = {
+      ...SAMPLE_EXTRACTED,
+      url: "https://www.tegut.com/",
+      domain: "tegut.com",
+      brandName: "tegut",
+      tagline: "Gute Lebensmittel für jeden Tag!",
+      colors: [
+        { hex: "#38424A", role: "primary", occurrences: 40, areaWeight: 900, sampleUsage: "Dembrandt semantic primary" },
+        { hex: "#E3ED55", role: "accent", occurrences: 11, areaWeight: 320, sampleUsage: "CTA fill" },
+        { hex: "#FF661E", role: "accent", occurrences: 9, areaWeight: 280, sampleUsage: "Brand orange" },
+        { hex: "#FFFFFF", role: "surface", occurrences: 30, areaWeight: 1200, sampleUsage: "Canvas" },
+      ],
+      typography: [
+        { role: "display", family: "Barlow Condensed", weight: "700", size: "48px", lineHeight: "52px", letterSpacing: "0", sample: "ANGEBOTE DER WOCHE!" },
+      ],
+      buttons: [
+        { variant: "ghost", label: "Menü", backgroundHex: "transparent", textHex: "#38424A", borderRadius: "0px", padding: "4px 8px", fontSize: "14px", fontWeight: "400", count: 42 },
+        { variant: "primary", label: "Angebote entdecken", backgroundHex: "#E3ED55", textHex: "#38424A", borderRadius: "25px", padding: "12px 24px", fontSize: "15px", fontWeight: "700", count: 11 },
+      ],
+      spacing: { baseUnitPx: 8, borderRadii: ["0px 25px 25px 0px", "25px", "12px"] },
+      designMd: "# tegut\nPrimary: #38424A",
+    };
+
+    const profile = extractedToBrandProfile(tegutLike);
+    expect(profile.master.colors.find((c) => c.role === "primary")?.hex).toBe("#E3ED55");
+    expect(profile.assets.find((a) => a.id.endsWith("-primary-button"))?.swatches?.[0]).toBe("#E3ED55");
+    expect(profile.master.spacing.find((s) => s.token === "control-radius")?.value).toBe("25px");
+    expect(profile.subLayers[0].rules.join(" ")).toContain("#FFFFFF");
+    expect(profile.subLayers[0].rules.join(" ")).not.toContain("aligned with #38424A");
+    expect(profile.master.intent.signals?.headingCase).toBe("Uppercase display");
+    expect(profile.master.intent.voiceRules.join(" ")).not.toMatch(/avoid exclamation/i);
+    expect(profile.designMd).toContain("#E3ED55");
+  });
 });

@@ -52,6 +52,31 @@ function parsePx(raw: string | number | undefined): number | null {
   return Number.isFinite(val) ? Math.round(val) : null;
 }
 
+function isSinglePxRadius(raw: string | undefined): boolean {
+  if (!raw) return false;
+  return /^\d+(?:\.\d+)?\s*px$/i.test(raw.trim());
+}
+
+function isSaturatedBrandColor(hex: string): boolean {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const chroma = max - min;
+  const sat = max === 0 ? 0 : chroma / max;
+  return chroma >= 0.14 && sat >= 0.28;
+}
+
+function hexLuminance(hex: string): number {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return 0.5;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
 function mapDembrandtColors(result: BrandingResult): ExtractedColor[] {
   const out: ExtractedColor[] = [];
   const seen = new Set<string>();
@@ -213,13 +238,49 @@ export function enrichBrandDataWithDembrandt(
   opts: DembrandtEnrichOptions = {}
 ): ExtractedBrandData {
   const demColors = mapDembrandtColors(dembrandt);
-  const mergedColors: ExtractedColor[] = [...demColors];
-  const usedHex = new Set(demColors.map((c) => c.hex));
+  const mergedColors: ExtractedColor[] = [];
+  const usedHex = new Set<string>();
+  const pushUnique = (c: ExtractedColor | undefined) => {
+    if (!c || usedHex.has(c.hex)) return;
+    usedHex.add(c.hex);
+    mergedColors.push({ ...c });
+  };
+
+  // Always preserve a verified background & foreground first so dembrandt's 8-color cap never drops them.
+  pushUnique(demColors.find((c) => c.role === "background") ?? base.colors.find((c) => c.role === "background"));
+  pushUnique(demColors.find((c) => c.role === "foreground") ?? base.colors.find((c) => c.role === "foreground"));
+
+  for (const c of demColors) {
+    if (mergedColors.length >= 8) break;
+    pushUnique(c);
+  }
   for (const c of base.colors) {
     if (mergedColors.length >= 8) break;
-    if (!usedHex.has(c.hex)) {
-      usedHex.add(c.hex);
-      mergedColors.push(c);
+    pushUnique(c);
+  }
+
+  // Prevent desaturated slate/text grays from hijacking `primary` when a saturated CTA or brand accent exists.
+  const currentPrimary = mergedColors.find((c) => c.role === "primary");
+  if (!currentPrimary || !isSaturatedBrandColor(currentPrimary.hex)) {
+    const filledBtnHex = base.buttons.find(
+      (b) => b.variant === "primary" && b.backgroundHex.startsWith("#") && isSaturatedBrandColor(b.backgroundHex)
+    )?.backgroundHex;
+    const betterPrimary =
+      (filledBtnHex ? mergedColors.find((c) => c.hex === filledBtnHex) : undefined) ??
+      mergedColors.find((c) => (c.role === "accent" || c.role === "secondary") && isSaturatedBrandColor(c.hex)) ??
+      base.colors.find((c) => (c.role === "primary" || c.role === "accent") && isSaturatedBrandColor(c.hex));
+
+    if (betterPrimary) {
+      if (currentPrimary && currentPrimary.hex !== betterPrimary.hex) {
+        currentPrimary.role = hexLuminance(currentPrimary.hex) < 0.35 ? "foreground" : "secondary";
+      }
+      const inMerged = mergedColors.find((c) => c.hex === betterPrimary.hex);
+      if (inMerged) {
+        inMerged.role = "primary";
+      } else {
+        if (mergedColors.length >= 8) mergedColors.pop();
+        mergedColors.push({ ...betterPrimary, role: "primary" });
+      }
     }
   }
 
@@ -229,12 +290,16 @@ export function enrichBrandDataWithDembrandt(
     : base.spacing.baseUnitPx;
 
   const demRadii = (dembrandt.borderRadius?.values ?? [])
-    .slice(0, 4)
-    .map((v) => v.value)
-    .filter(Boolean);
+    .map((v) => v.value?.trim())
+    .filter((v): v is string => isSinglePxRadius(v))
+    .slice(0, 4);
+
+  const cleanBaseRadii = base.spacing.borderRadii.filter((v) => isSinglePxRadius(v));
+  const mergedRadii =
+    demRadii.length > 0 ? demRadii : cleanBaseRadii.length > 0 ? cleanBaseRadii : base.spacing.borderRadii;
 
   const mergedTypography = base.typography.length > 0 ? base.typography : mapDembrandtTypography(dembrandt);
-  const constraints = deriveControlConstraints(dembrandt, base.buttons, demRadii.length ? demRadii : base.spacing.borderRadii);
+  const constraints = deriveControlConstraints(dembrandt, base.buttons, mergedRadii);
   const frameworks = (dembrandt.frameworks ?? []).map((f) => (f.version ? `${f.name} ${f.version}` : f.name));
   const wcag = summarizeWcag(dembrandt);
 
@@ -253,7 +318,7 @@ export function enrichBrandDataWithDembrandt(
     brandName: dembrandt.siteName?.trim() || base.brandName,
     colors: mergedColors.length > 0 ? mergedColors : base.colors,
     typography: mergedTypography,
-    spacing: { baseUnitPx, borderRadii: demRadii.length > 0 ? demRadii : base.spacing.borderRadii },
+    spacing: { baseUnitPx, borderRadii: mergedRadii },
     confidence: Math.min(100, base.confidence + (demColors.length >= 3 ? 10 : 5)),
     extractorEngine: "dembrandt+playwright",
     designMd,

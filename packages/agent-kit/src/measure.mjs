@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { allowedColors, normalizeHex } from './check.mjs';
+import { allowedColors, isAllowedColor, normalizeHex } from './check.mjs';
 import { findSubLayer } from './scope.mjs';
 
 const MEASURE_TIMEOUT_MS = 20000;
@@ -52,7 +52,7 @@ export function deriveRules(profile, treePath) {
 
 export function evaluateMetrics(metrics, rules) {
   const hex = (c) => normalizeHex(c.map((n) => Math.round(n).toString(16).padStart(2, '0')).join(''));
-  const offColors = [...new Set(metrics.colors.map(hex))].filter((h) => !rules.palette.includes(h));
+  const offColors = [...new Set(metrics.colors.map(hex))].filter((h) => !isAllowedColor(h, rules.palette));
   const offFonts = [...new Set(metrics.fonts.map((f) => f.replace(/["']/g, '').trim()))]
     .filter((f) => f && !rules.fonts.some((b) => fontKey(f).includes(b) || b.includes(fontKey(f))));
   const tall = rules.controlHeight ? metrics.controls.filter((c) => c.height > rules.controlHeight.max + HEIGHT_TOLERANCE_PX) : [];

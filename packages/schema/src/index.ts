@@ -1,3 +1,9 @@
+export interface ExtractAuthSession {
+  bearerToken?: string;
+  cookieHeader?: string;
+  basicAuth?: string;
+}
+
 export interface ExtractRequest {
   url: string;
   maxPages?: number;
@@ -5,6 +11,21 @@ export interface ExtractRequest {
   includeDesignMd?: boolean;
   includeDtcg?: boolean;
   includeDarkMode?: boolean;
+  /** Optional ephemeral auth headers sent ONLY to the target origin (never persisted or logged). */
+  auth?: ExtractAuthSession;
+}
+
+export interface FigmaExtractRequest {
+  fileUrlOrKey: string;
+  brandName?: string;
+  includeSvgAssets?: boolean;
+}
+
+export interface SocialExtractRequest {
+  platform: "instagram";
+  handle?: string;
+  brandName?: string;
+  limit?: number;
 }
 
 export interface ControlRange {
@@ -152,7 +173,7 @@ export interface ExtractedBrandData {
   images: ExtractedImage[];
   confidence: number;
   questions: OnboardingQuestion[];
-  extractorEngine?: "dembrandt+playwright" | "playwright";
+  extractorEngine?: "dembrandt+playwright" | "playwright" | "figma" | "instagram-graph";
   designMd?: string;
   dtcgTokens?: Record<string, unknown>;
   constraints?: ExtractedConstraints;

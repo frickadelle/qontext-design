@@ -9,6 +9,8 @@ import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
 import { handleBrandRoute } from "./brands/routes";
 import { getBrandStore } from "./brands/store";
+import { runFigmaExtraction } from "../services/extractor/src/figmaConnector";
+import { runInstagramGraphExtraction } from "../services/extractor/src/socialConnector";
 import { handleMcpRequest } from "./mcp/handler";
 import {
   getBrandRagService,
@@ -485,6 +487,52 @@ const server = Bun.serve({
       }
     }
 
+    if (url.pathname === "/api/connectors/status" && req.method === "GET") {
+      return Response.json(
+        {
+          connectors: [
+            { id: "web", name: "Live Website (Playwright + Dembrandt)", authRequired: false, configured: Boolean(EXTRACTOR_URL) },
+            { id: "authenticated_web", name: "Private Web Tool (Bearer / Session Cookie)", authRequired: true, configured: Boolean(EXTRACTOR_URL) },
+            { id: "figma", name: "Figma File (REST API + Variables)", authRequired: true, serverTokenConfigured: Boolean(process.env.FIGMA_ACCESS_TOKEN) },
+            { id: "instagram", name: "Instagram Business (Meta Graph OAuth)", authRequired: true, serverTokenConfigured: Boolean(process.env.INSTAGRAM_ACCESS_TOKEN) },
+          ],
+        },
+        { headers: jsonHeaders() }
+      );
+    }
+
+    if (url.pathname === "/api/extract/figma" && req.method === "POST") {
+      try {
+        const body = (await req.json()) as { fileUrlOrKey?: string; brandName?: string };
+        const token = req.headers.get("x-figma-token") || process.env.FIGMA_ACCESS_TOKEN || "";
+        const data = await runFigmaExtraction(
+          { fileUrlOrKey: body.fileUrlOrKey ?? "", brandName: body.brandName },
+          token
+        );
+        return Response.json(data, { headers: jsonHeaders() });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Figma extraction failed.";
+        const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
+        return Response.json({ error: { code: "figma_extract_failed", message } }, { status, headers: jsonHeaders() });
+      }
+    }
+
+    if (url.pathname === "/api/extract/social" && req.method === "POST") {
+      try {
+        const body = (await req.json()) as { handle?: string; brandName?: string; limit?: number };
+        const token = req.headers.get("x-instagram-token") || process.env.INSTAGRAM_ACCESS_TOKEN || "";
+        const data = await runInstagramGraphExtraction(
+          { platform: "instagram", handle: body.handle, brandName: body.brandName, limit: body.limit },
+          token
+        );
+        return Response.json(data, { headers: jsonHeaders() });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Instagram extraction failed.";
+        const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
+        return Response.json({ error: { code: "social_extract_failed", message } }, { status, headers: jsonHeaders() });
+      }
+    }
+
     if (url.pathname === "/api/extract" && req.method === "POST") {
       if (!EXTRACTOR_URL) {
         return Response.json(
@@ -497,9 +545,9 @@ const server = Bun.serve({
         let cacheKey = "";
         let forceRefresh = url.searchParams.get("refresh") === "1";
         try {
-          const parsed = JSON.parse(rawBody) as { url?: string; maxPages?: number; forceRefresh?: boolean };
-          if (parsed.forceRefresh) forceRefresh = true;
-          if (typeof parsed.url === "string" && parsed.url.trim()) {
+          const parsed = JSON.parse(rawBody) as { url?: string; maxPages?: number; forceRefresh?: boolean; auth?: unknown };
+          if (parsed.forceRefresh || parsed.auth) forceRefresh = true;
+          if (!parsed.auth && typeof parsed.url === "string" && parsed.url.trim()) {
             cacheKey = `${parsed.url.trim().toLowerCase().replace(/\/+$/, "")}|${parsed.maxPages ?? 4}`;
           }
         } catch {

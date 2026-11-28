@@ -1,0 +1,134 @@
+import { describe, expect, it } from "bun:test";
+import { extractedToBrandProfile } from "../../../infra/brands/bridge";
+import { parseFigmaDocumentToBrandData, parseFigmaFileKey, runFigmaExtraction } from "./figmaConnector";
+import { runInstagramGraphExtraction } from "./socialConnector";
+
+describe("Figma File Connector", () => {
+  it("parses Figma file/design URLs and raw file keys, rejecting invalid values", () => {
+    expect(parseFigmaFileKey("https://www.figma.com/design/AbCdEf123456/Acme-Design-System?node-id=0-1")).toBe("AbCdEf123456");
+    expect(parseFigmaFileKey("https://www.figma.com/file/XyZ987654321/Brand")).toBe("XyZ987654321");
+    expect(parseFigmaFileKey("RawKey12345678")).toBe("RawKey12345678");
+    expect(() => parseFigmaFileKey("https://example.com/not-figma")).toThrow();
+  });
+
+  it("extracts deterministic colors, variables, typography, buttons, constraints, and converts to BrandSystemProfile", async () => {
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/variables/local")) {
+        return new Response(
+          JSON.stringify({
+            meta: {
+              variables: {
+                v1: { name: "color/brand/primary", resolvedType: "COLOR", valuesByMode: { m1: { r: 1, g: 0.4, b: 0.12 } } },
+                v2: { name: "radius/button", resolvedType: "FLOAT", valuesByMode: { m1: 10 } },
+              },
+            },
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(
+        JSON.stringify({
+          name: "NordicBio Design System",
+          document: {
+            id: "0:0",
+            type: "DOCUMENT",
+            children: [
+              {
+                id: "1:1",
+                name: "Canvas",
+                type: "FRAME",
+                fills: [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }],
+                children: [
+                  {
+                    id: "1:2",
+                    name: "Display Title",
+                    type: "TEXT",
+                    characters: "ORGANIC NORDIC CRAFT",
+                    fills: [{ type: "SOLID", color: { r: 0.1, g: 0.14, b: 0.12 } }],
+                    style: { fontFamily: "Space Grotesk", fontWeight: 700, fontSize: 44, lineHeightPx: 50 },
+                  },
+                  {
+                    id: "1:3",
+                    name: "Primary Button",
+                    type: "COMPONENT",
+                    cornerRadius: 10,
+                    paddingTop: 12,
+                    paddingLeft: 24,
+                    absoluteBoundingBox: { width: 160, height: 44 },
+                    fills: [{ type: "SOLID", color: { r: 1, g: 0.4, b: 0.12 } }],
+                    children: [
+                      {
+                        id: "1:4",
+                        name: "Label",
+                        type: "TEXT",
+                        characters: "Explore",
+                        fills: [{ type: "SOLID", color: { r: 1, g: 1, b: 1 } }],
+                        style: { fontFamily: "Inter", fontWeight: 600, fontSize: 15 },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        }),
+        { status: 200 }
+      );
+    }) as typeof fetch;
+
+    const extracted = await runFigmaExtraction(
+      { fileUrlOrKey: "https://www.figma.com/design/NordicBioKey99/NordicBio" },
+      "figd_test_token",
+      mockFetch
+    );
+
+    expect(extracted.extractorEngine).toBe("figma");
+    expect(extracted.brandName).toBe("NordicBio");
+    expect(extracted.colors.some((c) => c.hex === "#FF661F" && c.role === "primary")).toBe(true);
+    expect(extracted.typography.some((t) => t.family === "Space Grotesk" && t.role === "display")).toBe(true);
+    expect(extracted.buttons[0]?.backgroundHex).toBe("#FF661F");
+    expect(extracted.constraints?.controlHeight).toEqual({ min: 44, max: 44 });
+    expect(extracted.constraints?.controlRadius).toEqual({ min: 10, max: 10 });
+
+    const profile = extractedToBrandProfile(extracted, { sourceChannel: "figma" });
+    expect(profile.contextTree[0].contextHint).toContain("(figma)");
+    expect(profile.subLayers.map((s) => s.treePath)).toEqual(["/customer-web", "/social", "/internal-tooling"]);
+  });
+
+  it("handles empty document gracefully", () => {
+    const empty = parseFigmaDocumentToBrandData("EmptyKey1234", { name: "Minimal" });
+    expect(empty.brandName).toBe("Minimal");
+    expect(empty.extractorEngine).toBe("figma");
+  });
+});
+
+describe("Instagram Graph Connector", () => {
+  it("extracts profile handle, caption voice, and post imagery via official Graph API", async () => {
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/me?")) {
+        return new Response(JSON.stringify({ id: "17841", username: "nordicbio", name: "NordicBio" }), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          data: [
+            { id: "m1", media_type: "IMAGE", media_url: "https://cdn.example/ig1.jpg", caption: "FRESH HARVEST WEEK!", permalink: "https://instagram.com/p/1" },
+            { id: "m2", media_type: "VIDEO", thumbnail_url: "https://cdn.example/ig2.jpg", caption: "Behind the roast", permalink: "https://instagram.com/p/2" },
+          ],
+        }),
+        { status: 200 }
+      );
+    }) as typeof fetch;
+
+    const extracted = await runInstagramGraphExtraction({ platform: "instagram", limit: 4 }, "ig_oauth_test", mockFetch);
+    expect(extracted.extractorEngine).toBe("instagram-graph");
+    expect(extracted.brandName).toBe("NordicBio");
+    expect(extracted.images.length).toBe(2);
+    expect(extracted.tagline).toContain("FRESH HARVEST WEEK!");
+  });
+
+  it("rejects missing token before hitting network", async () => {
+    await expect(runInstagramGraphExtraction({ platform: "instagram" }, "")).rejects.toThrow(/token is required/i);
+  });
+});

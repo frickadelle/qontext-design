@@ -452,18 +452,6 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     formatLogoLine("Brand mark", profile.logos?.mark),
   ].filter((line): line is string => Boolean(line));
 
-  const logoLines: string[] = [];
-  if (profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.svgMarkup) {
-    logoLines.push(
-      `- **On-dark / brand-bar logo** (light/white logo — place directly on dark or brand color bar, NEVER inside a white box): ${profile.logos.onDark.imageUrl ?? "inline SVG"}`
-    );
-  }
-  if (profile.logos?.onLight?.imageUrl || profile.logos?.onLight?.svgMarkup) {
-    logoLines.push(
-      `- **On-light logo** (dark logo — place on white/light surface): ${profile.logos.onLight.imageUrl ?? "inline SVG"}`
-    );
-  }
-
   const lines: string[] = [
     `---`,
     `brand: "${master.brandName.replace(/"/g, '\\"')}"`,
@@ -491,7 +479,7 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     ``,
     `## Spacing & Radii`,
     ...master.spacing.map((s) => `- **${s.token}**: \`${s.value}\` — ${s.usage}`),
-    ...(logoLines.length ? [``, `## Brand Logos`, ...logoLines] : []),
+    ...(logoLines.length ? [``, `## Brand Logo`, ...logoLines] : []),
     ...(profile.images?.length
       ? [
           ``,
@@ -502,9 +490,6 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
         ]
       : []),
     ``,
-    ...(logoLines.length
-      ? [`## Brand Logo`, ...logoLines, ``]
-      : []),
     `## Voice & Copy`,
     `- **Tone:** ${master.intent.toneKeywords.join(" · ")}`,
     ...(signals?.pronoun ? [`- **Pronoun:** ${signals.pronoun}`] : []),

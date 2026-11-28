@@ -15,27 +15,75 @@ import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
 const MAX_ASSET_BYTES = 450_000;
 const PAGE_TIMEOUT_MS = 18_000;
 const TRACKER_BLOCK_PATTERN =
-  /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint)/i;
+  /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint|klaviyo|privy|optinmonster|sleeknote)/i;
 
 const COOKIE_ACCEPT_PATTERN =
   /alle cookies erlauben|alle akzeptieren|alles akzeptieren|akzeptieren|zustimmen|accept all|allow all/i;
 
-async function dismissCookieBanner(page: import("playwright-core").Page): Promise<void> {
+const MODAL_DISMISS_PATTERN =
+  /schließen|schliessen|nein,?\s*danke|später|close|no thanks|maybe later|dismiss|skip/i;
+
+/**
+ * Dismisses view-blocking overlays (EU cookie modals, 10% newsletter popups,
+ * promo/region dialogs) before DOM & viewport pixel extraction.
+ */
+async function dismissBlockingOverlays(page: import("playwright-core").Page): Promise<void> {
   try {
-    const btn = page.getByRole("button", { name: COOKIE_ACCEPT_PATTERN }).first();
-    if (await btn.isVisible().catch(() => false)) {
-      await btn.click({ timeout: 1500 }).catch(() => undefined);
-      await page.waitForTimeout(450);
+    // 1. Accept cookie banners first
+    const cookieBtn = page.getByRole("button", { name: COOKIE_ACCEPT_PATTERN }).first();
+    if (await cookieBtn.isVisible().catch(() => false)) {
+      await cookieBtn.click({ timeout: 1500 }).catch(() => undefined);
+      await page.waitForTimeout(400);
     }
+
+    // 2. Dismiss newsletter / 10%-off / promo dialogs via Escape + close button inside dialogs
+    await page.keyboard.press("Escape").catch(() => undefined);
+    const dialogClose = page
+      .locator("[role='dialog'], [aria-modal='true']")
+      .getByRole("button", { name: MODAL_DISMISS_PATTERN })
+      .first();
+    if (await dialogClose.isVisible().catch(() => false)) {
+      await dialogClose.click({ timeout: 1200 }).catch(() => undefined);
+      await page.waitForTimeout(300);
+    }
+
+    // 3. Remove any remaining high-z-index blocking overlays / backdrops and restore scroll
     await page.evaluate(() => {
-      for (const el of document.querySelectorAll(
-        "#CybotCookiebotDialog, #CybotCookiebotDialogBodyUnderlay, #usercentrics-root, [id*='cookie-banner' i], [class*='cookie-banner' i], [id*='consent-modal' i]"
-      )) {
+      const vw = window.innerWidth || 1440;
+      const vh = window.innerHeight || 900;
+      const knownSelectors = [
+        "#CybotCookiebotDialog",
+        "#CybotCookiebotDialogBodyUnderlay",
+        "#usercentrics-root",
+        "[id*='cookie-banner' i]",
+        "[class*='cookie-banner' i]",
+        "[id*='consent-modal' i]",
+        "[class*='newsletter-modal' i]",
+        "[class*='klaviyo' i]",
+        "[id*='klaviyo' i]",
+      ];
+      for (const el of document.querySelectorAll(knownSelectors.join(", "))) {
         el.remove();
       }
+      for (const el of document.querySelectorAll("div, section, aside, dialog")) {
+        const st = getComputedStyle(el);
+        if (st.position !== "fixed" && st.position !== "sticky") continue;
+        const z = Number(st.zIndex);
+        if (!Number.isFinite(z) || z < 50) continue;
+        const r = el.getBoundingClientRect();
+        const coversViewport = r.width >= vw * 0.35 && r.height >= vh * 0.35;
+        const isModalRole = el.getAttribute("role") === "dialog" || el.getAttribute("aria-modal") === "true";
+        const blob = `${el.id} ${String(el.className || "")}`.toLowerCase();
+        const looksBlocking = isModalRole || /cookie|consent|newsletter|popup|overlay|backdrop|modal|promo/i.test(blob);
+        if (coversViewport && looksBlocking) {
+          el.remove();
+        }
+      }
+      document.documentElement.style.overflow = "";
+      document.body.style.overflow = "";
     });
   } catch {
-    // Non-fatal: continue extraction even if no consent dialog exists.
+    // Non-fatal: continue extraction even if no blocking overlay exists.
   }
 }
 
@@ -118,9 +166,9 @@ async function crawlSinglePage(
     });
 
     await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MS });
-    // Brief settle for hydrated SPAs & web fonts, then clear any EU cookie modal before measuring
+    // Brief settle for hydrated SPAs & web fonts, then clear cookie/newsletter/promo overlays before measuring
     await page.waitForTimeout(900);
-    await dismissCookieBanner(page);
+    await dismissBlockingOverlays(page);
 
     const raw = await page.evaluate(evaluatePageDom);
     const coverage = captureCoverage ? await captureViewportCoverage(page) : null;

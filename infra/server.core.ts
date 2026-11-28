@@ -21,6 +21,7 @@ import {
   type RagRetrieveRequest,
 } from "./rag/service";
 import { getTelemetry, type TelemetryEventInput } from "./telemetry/clickhouse";
+import { getGcsAssetStore } from "./storage/gcs";
 
 const PORT = Number(process.env.PORT || 8080);
 const DIST_DIR = resolve(process.cwd(), "apps/web/dist");
@@ -31,6 +32,7 @@ const f13 = getF13Client();
 const gemini = getGeminiClient();
 const rag = getBrandRagService();
 const brandStore = getBrandStore();
+const assetStore = getGcsAssetStore();
 const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/+$/, "");
 const EXTRACT_CACHE_TTL_MS = 30 * 60 * 1000;
 const extractCache = new Map<string, { body: string; expiresAt: number }>();
@@ -117,7 +119,11 @@ fi
 // Non-blocking startup warm-up: hydrate persisted brands/reviews from Firestore and index RAG.
 void (async () => {
   try {
-    await Promise.all([brandStore.hydrateBrands(), brandStore.hydrateReviews()]);
+    await Promise.all([
+      brandStore.hydrateBrands(),
+      brandStore.hydrateReviews(),
+      brandStore.hydrateSources(),
+    ]);
     for (const profile of brandStore.getAllProfiles()) {
       if (profile.assets.length > 0) {
         await rag.index({ companyId: profile.id, assets: profile.assets });
@@ -322,6 +328,7 @@ const server = Bun.serve({
         store: brandStore,
         rag,
         gemini,
+        assetStore,
         telemetry,
         jsonHeaders,
         securityHeaders: SECURITY_HEADERS,

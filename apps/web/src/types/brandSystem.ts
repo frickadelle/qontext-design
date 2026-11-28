@@ -153,6 +153,10 @@ export interface BrandImageAsset {
   id: string;
   url: string;
   dataUri?: string;
+  /** Cloud Storage URI (`gs://<bucket>/brands/<id>/raw/<sha256>.<ext>`) so Firestore stays under 1 MiB. */
+  gcsUri?: string;
+  sha256?: string;
+  sourceId?: string;
   kind: 'hero' | 'product' | 'background' | 'editorial';
   alt: string;
   width?: number;
@@ -163,6 +167,28 @@ export interface BrandImageAsset {
   subject?: string;
   description?: string;
   tags?: string[];
+  /** Human or automated exclusion from style/generation references. */
+  excluded?: boolean;
+}
+
+export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note';
+export type BrandSourceStatus = 'queued' | 'processing' | 'ready' | 'deduped' | 'error';
+
+export interface BrandSourceRecord {
+  id: string;
+  brandId: string;
+  name: string;
+  kind: BrandSourceKind;
+  mimeType: string;
+  sizeBytes: number;
+  sha256?: string;
+  gcsUri?: string;
+  mediaUrl?: string;
+  sourceUrl?: string;
+  status: BrandSourceStatus;
+  extractedImageCount?: number;
+  note?: string;
+  createdAt: string;
 }
 
 export type BrandPhotoRole = 'product' | 'lifestyle' | 'people' | 'environment' | 'texture' | 'ui' | 'other';

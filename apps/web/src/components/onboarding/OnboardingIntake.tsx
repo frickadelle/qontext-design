@@ -1,66 +1,71 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  ArrowLeft,
-  FileCode2,
-  FileImage,
-  FileText,
-  KeyRound,
-  Loader2,
-  Upload,
-  X,
-} from 'lucide-react';
-import { ONBOARDING_TRACKS } from '../../data/onboardingPresets';
+import { ArrowLeft, KeyRound } from 'lucide-react';
+import { convertExtractedToProfile, extractBrandFromUrl } from '../../lib/brandApi';
+import { drawWithF13 } from '../../lib/f13';
 import {
   fetchGeminiStatus,
   getGeminiApiKey,
   hasEnvGeminiKey,
   setStoredGeminiApiKey,
 } from '../../lib/gemini';
-import { readFileAsOnboardingAsset } from '../../lib/onboardingAgent';
-import type { OnboardingTrack, UploadedOnboardingAsset } from '../../types/brandSystem';
+import { readFileAsOnboardingAsset, runOnboardingExtraction } from '../../lib/onboardingAgent';
+import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { LogoSvgStepCard } from './LogoSvgStepCard';
+import {
+  CrawlProgressCard,
+  ReadyStepCard,
+  UrlEntryCard,
+} from './OnboardingStepCards';
+import {
+  buildCrawledStagesFromPages,
+  buildPendingCrawlStages,
+  type CrawlStage,
+  extractDisplayDomain,
+  isRasterLogo,
+  normalizeWebsiteUrl,
+  tintMonochromeSvg,
+} from './onboardingFlowUtils';
+
+type FlowStep = 1 | 2 | 3 | 4;
+
+const STEP_LABELS: { id: FlowStep; label: string }[] = [
+  { id: 1, label: '1. URL' },
+  { id: 2, label: '2. Crawl' },
+  { id: 3, label: '3. Logo SVG' },
+  { id: 4, label: '4. Ready' },
+];
 
 interface OnboardingIntakeProps {
-  track: OnboardingTrack;
-  onSelectTrack: (track: OnboardingTrack) => void;
-  brandName: string;
-  onChangeBrandName: (val: string) => void;
-  urls: string;
-  onChangeUrls: (val: string) => void;
-  promptNotes: string;
-  onChangePromptNotes: (val: string) => void;
-  uploads: UploadedOnboardingAsset[];
-  onAddUploads: (items: UploadedOnboardingAsset[]) => void;
-  onRemoveUpload: (id: string) => void;
-  isRunning: boolean;
-  error: string | null;
-  onRunAgent: () => void;
+  initialUrl?: string;
+  onCompleteProfile: (profile: BrandSystemProfile) => Promise<void> | void;
   onBack: () => void;
 }
 
 export function OnboardingIntake({
-  track,
-  onSelectTrack,
-  brandName,
-  onChangeBrandName,
-  urls,
-  onChangeUrls,
-  promptNotes,
-  onChangePromptNotes,
-  uploads,
-  onAddUploads,
-  onRemoveUpload,
-  isRunning,
-  error,
-  onRunAgent,
+  initialUrl = '',
+  onCompleteProfile,
   onBack,
 }: OnboardingIntakeProps) {
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const runIdRef = useRef(0);
+
+  const [step, setStep] = useState<FlowStep>(1);
+  const [urlInput, setUrlInput] = useState(initialUrl);
+  const [uploads, setUploads] = useState<UploadedOnboardingAsset[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [serverGeminiReady, setServerGeminiReady] = useState(false);
   const [keyDraft, setKeyDraft] = useState(() => (hasEnvGeminiKey() ? '' : getGeminiApiKey()));
+
+  const [stages, setStages] = useState<CrawlStage[]>([]);
+  const [stageIdx, setStageIdx] = useState(0);
+  const [stagePhase, setStagePhase] = useState<'running' | 'done'>('running');
+  const [crawlComplete, setCrawlComplete] = useState(false);
+
+  const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
+  const [convertedByF13, setConvertedByF13] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -72,9 +77,39 @@ export function OnboardingIntake({
     };
   }, []);
 
+  useEffect(() => {
+    if (step !== 2 || crawlComplete || stages.length === 0) return;
+
+    const delay = stagePhase === 'running' ? 1150 : 480;
+    const timer = window.setTimeout(() => {
+      if (profile) {
+        if (stagePhase === 'running') {
+          setStagePhase('done');
+        } else if (stageIdx < stages.length - 1) {
+          setStageIdx((i) => i + 1);
+          setStagePhase('running');
+        } else {
+          setCrawlComplete(true);
+        }
+        return;
+      }
+
+      if (stageIdx < stages.length - 1) {
+        if (stagePhase === 'running') {
+          setStagePhase('done');
+        } else {
+          setStageIdx((i) => i + 1);
+          setStagePhase('running');
+        }
+      }
+    }, delay);
+
+    return () => window.clearTimeout(timer);
+  }, [step, crawlComplete, stages.length, stageIdx, stagePhase, profile]);
+
   const envKeyPresent = hasEnvGeminiKey() || serverGeminiReady;
   const hasAnyKey = envKeyPresent || Boolean(getGeminiApiKey());
-  const activeTrack = ONBOARDING_TRACKS.find((t) => t.id === track) ?? ONBOARDING_TRACKS[0];
+  const domain = extractDisplayDomain(urlInput);
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -87,198 +122,265 @@ export function OnboardingIntake({
         setUploadError(err instanceof Error ? err.message : `Could not read ${file.name}`);
       }
     }
-    if (added.length > 0) onAddUploads(added);
+    if (added.length > 0) setUploads((prev) => [...prev, ...added]);
   };
 
+  const maybeVectorizeRasterLogo = async (
+    nextProfile: BrandSystemProfile
+  ): Promise<{ profile: BrandSystemProfile; viaF13: boolean }> => {
+    const candidate = nextProfile.logos?.onLight ?? nextProfile.logos?.onDark ?? nextProfile.logos?.mark;
+    if (!candidate || !isRasterLogo(candidate) || !candidate.dataUri) {
+      return { profile: nextProfile, viaF13: false };
+    }
+    try {
+      const f13Result = await drawWithF13({
+        referenceImage: candidate.dataUri,
+        prompt: `Convert the brand logo for ${nextProfile.master.brandName} into a crisp, minimal vector SVG on a transparent background preserving exact typography and proportions.`,
+      });
+      return {
+        viaF13: true,
+        profile: {
+          ...nextProfile,
+          logos: {
+            ...nextProfile.logos,
+            onDark: { surface: 'dark', svgMarkup: tintMonochromeSvg(f13Result.svg, '#ededed'), sourceUrl: candidate.sourceUrl },
+            onLight: { surface: 'light', svgMarkup: tintMonochromeSvg(f13Result.svg, '#1a1a1a'), sourceUrl: candidate.sourceUrl },
+          },
+        },
+      };
+    } catch {
+      return { profile: nextProfile, viaF13: false };
+    }
+  };
+
+  const handleStartExtraction = async (overrideUrl?: string) => {
+    const activeRawUrl = (overrideUrl ?? urlInput).trim();
+    if (overrideUrl !== undefined) setUrlInput(overrideUrl);
+
+    const normalized = normalizeWebsiteUrl(activeRawUrl);
+    if (!normalized && uploads.length === 0) {
+      setError('Enter a website URL (e.g. finn.com) or attach brand files.');
+      return;
+    }
+
+    const currentRun = ++runIdRef.current;
+    const activeDomain = extractDisplayDomain(activeRawUrl || 'brand');
+
+    setError(null);
+    setProfile(null);
+    setConvertedByF13(false);
+    setStages(buildPendingCrawlStages(activeDomain));
+    setStageIdx(0);
+    setStagePhase('running');
+    setCrawlComplete(false);
+    setStep(2);
+
+    try {
+      let resultProfile: BrandSystemProfile | null = null;
+      let crawledPages: Array<{ url?: string; status?: string }> | undefined;
+
+      if (normalized && uploads.length === 0) {
+        const rawExtracted = await extractBrandFromUrl(normalized);
+        if (runIdRef.current !== currentRun) return;
+        if (rawExtracted) {
+          if (Array.isArray(rawExtracted.pagesCrawled)) {
+            crawledPages = rawExtracted.pagesCrawled as Array<{ url?: string; status?: string }>;
+          }
+          resultProfile = await convertExtractedToProfile(rawExtracted);
+        }
+      }
+
+      if (!resultProfile) {
+        resultProfile = await runOnboardingExtraction({
+          track: uploads.length > 0 ? 'scattered-assets' : 'existing-brand',
+          brandName: '',
+          urls: normalized ?? '',
+          intentNotes: '',
+          discovery: { touchpoints: [], missingSurfaces: '' },
+          uploads,
+        });
+      }
+
+      if (runIdRef.current !== currentRun) return;
+
+      if (crawledPages && crawledPages.length > 0) {
+        const realStages = buildCrawledStagesFromPages(activeDomain, crawledPages);
+        setStages(realStages);
+        setStageIdx((prev) => Math.min(prev, realStages.length - 1));
+      }
+
+      const vectorized = await maybeVectorizeRasterLogo(resultProfile);
+      if (runIdRef.current !== currentRun) return;
+
+      setConvertedByF13(vectorized.viaF13);
+      setProfile(vectorized.profile);
+    } catch (err) {
+      if (runIdRef.current !== currentRun) return;
+      const msg = err instanceof Error ? err.message : 'Extraction failed.';
+      setError(
+        msg === 'NO_API_KEY'
+          ? 'Could not reach the live extractor and no Gemini API key is configured. Add a key above or check the extractor service.'
+          : msg
+      );
+      setStep(1);
+    }
+  };
+
+  const activeStage = stages[Math.min(stageIdx, Math.max(0, stages.length - 1))];
+  const liveLabel = crawlComplete
+    ? `Finished extracting ${domain}`
+    : activeStage
+      ? stagePhase === 'done'
+        ? activeStage.doneLabel
+        : activeStage.runningLabel
+      : `Crawling ${domain}`;
+  const completedCount = crawlComplete
+    ? stages.length
+    : Math.min(stages.length, stageIdx + (stagePhase === 'done' ? 1 : 0));
+
+  const brandSlug =
+    (profile?.id || profile?.master.brandName || domain)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'brand';
+  const origin =
+    typeof window !== 'undefined' && window.location.origin
+      ? window.location.origin
+      : 'https://qontext-core-333429242603.europe-west3.run.app';
+  const initCommand = `npx @qontext/agent-kit init --source ${origin}/api/brands/${brandSlug}`;
+
   return (
-    <div className="flex-1 overflow-y-auto px-8 py-8 bg-[#141415]">
-      <div className="max-w-[640px] mx-auto space-y-6">
-        <div className="flex items-center justify-between">
+    <div className="flex-1 flex flex-col min-w-0 h-full bg-[#141415] overflow-hidden">
+      <header className="h-12 px-5 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-4 shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
             onClick={onBack}
-            className="h-8 inline-flex items-center gap-2 text-[14px] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
+            className="h-7 inline-flex items-center gap-1.5 text-[13px] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4" strokeWidth={1.5} />
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
             <span>Back</span>
           </button>
+          <span className="text-[rgba(237,237,237,0.14)]">/</span>
+          <span className="text-[13px] font-medium text-[#ededed]">Import brand</span>
+          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">{step} / 4</span>
+        </div>
 
-          {envKeyPresent ? (
-            <span className="h-8 inline-flex items-center gap-2 text-[12px] text-[#85858b]">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
-              <span>Extractor and Gemini ready</span>
-            </span>
-          ) : (
+        <div className="flex items-center gap-2">
+          <nav className="hidden sm:inline-flex items-center gap-1" aria-label="Onboarding steps">
+            {STEP_LABELS.map((item) => {
+              const reachable = item.id === 1 || item.id <= step || Boolean(profile);
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  disabled={!reachable}
+                  onClick={() => reachable && setStep(item.id)}
+                  className={`h-6 px-2 rounded-[6px] font-mono-code text-[11px] transition-colors ${
+                    step === item.id
+                      ? 'bg-[#232325] text-[#ededed] border border-[rgba(237,237,237,0.08)]'
+                      : reachable
+                        ? 'text-[#85858b] hover:text-[#ededed] cursor-pointer'
+                        : 'text-[#85858b]/40 cursor-default'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {!envKeyPresent && (
             <button
               type="button"
               onClick={() => setShowKeyInput((v) => !v)}
-              className="h-8 inline-flex items-center gap-2 text-[12px] px-3 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
+              className="h-7 inline-flex items-center gap-1.5 text-[12px] px-2.5 rounded-[6px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
             >
-              <KeyRound className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+              <KeyRound className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
               <span className={`w-1.5 h-1.5 rounded-full ${hasAnyKey ? 'bg-[#4cc38a]' : 'bg-[#e5a93c]'}`} />
-              <span>{hasAnyKey ? 'Key saved' : 'Add API key'}</span>
             </button>
           )}
         </div>
+      </header>
 
-        {showKeyInput && !envKeyPresent && (
-          <div className="flex items-center gap-2 rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-3">
-            <input
-              type="password"
-              value={keyDraft}
-              onChange={(e) => setKeyDraft(e.target.value)}
-              placeholder="Gemini API key"
-              className="flex-1 h-8 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.12)] text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none"
+      <div className="flex-1 overflow-y-auto flex items-center justify-center px-6 py-10">
+        <div className="w-full max-w-[520px] space-y-4">
+          {showKeyInput && !envKeyPresent && (
+            <div className="flex items-center gap-2 rounded-[10px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-2.5">
+              <input
+                type="password"
+                value={keyDraft}
+                onChange={(e) => setKeyDraft(e.target.value)}
+                placeholder="Optional Gemini API key (for PDFs)"
+                className="flex-1 h-8 px-2.5 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none"
+              />
+              <QButton
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  setStoredGeminiApiKey(keyDraft);
+                  setShowKeyInput(false);
+                }}
+              >
+                Save
+              </QButton>
+            </div>
+          )}
+
+          {step === 1 && (
+            <UrlEntryCard
+              urlInput={urlInput}
+              onChangeUrl={setUrlInput}
+              uploads={uploads}
+              onSelectFiles={(files) => void handleFiles(files)}
+              onRemoveUpload={(id) => setUploads((prev) => prev.filter((u) => u.id !== id))}
+              error={uploadError || error}
+              onSubmit={(override) => void handleStartExtraction(override)}
             />
-            <QButton
-              variant="primary"
-              size="sm"
-              onClick={() => {
-                setStoredGeminiApiKey(keyDraft);
-                setShowKeyInput(false);
+          )}
+
+          {step === 2 && (
+            <CrawlProgressCard
+              domain={domain}
+              profile={profile}
+              liveLabel={liveLabel}
+              crawlComplete={crawlComplete}
+              stepComplete={stagePhase === 'done'}
+              completedCount={completedCount}
+              totalCount={stages.length}
+              onCancel={() => setStep(1)}
+              onContinue={() => setStep(3)}
+            />
+          )}
+
+          {step === 3 && profile && (
+            <LogoSvgStepCard
+              profile={profile}
+              domain={domain}
+              convertedByF13={convertedByF13}
+              onUpdateLogoSvg={(darkSvg, lightSvg, viaF13) => {
+                setConvertedByF13(viaF13);
+                setProfile({
+                  ...profile,
+                  logos: {
+                    ...profile.logos,
+                    onDark: { surface: 'dark', svgMarkup: darkSvg },
+                    onLight: { surface: 'light', svgMarkup: lightSvg },
+                  },
+                });
               }}
-            >
-              Save
-            </QButton>
-          </div>
-        )}
-
-        <header className="space-y-1">
-          <h1 className="text-[24px] leading-[28px] font-medium text-[#ededed]">
-            Import brand context
-          </h1>
-          <p className="text-[14px] text-[#a1a1a6]">
-            Paste a live website URL, upload guidelines, or describe your brand intent
-          </p>
-        </header>
-
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.08)]">
-          {ONBOARDING_TRACKS.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              onClick={() => onSelectTrack(option.id)}
-              className={`h-8 rounded-[6px] text-[13px] transition-colors cursor-pointer ${
-                option.id === track
-                  ? 'bg-[#232325] text-[#ededed] font-medium'
-                  : 'text-[#a1a1a6] hover:text-[#ededed]'
-              }`}
-            >
-              {option.title}
-            </button>
-          ))}
-        </div>
-
-        <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              value={brandName}
-              onChange={(e) => onChangeBrandName(e.target.value)}
-              placeholder="Brand name"
-              className="h-9 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.24)] transition-colors"
+              onBack={() => setStep(2)}
+              onContinue={() => setStep(4)}
             />
-            <input
-              type="text"
-              value={urls}
-              onChange={(e) => onChangeUrls(e.target.value)}
-              placeholder="Website URL (e.g. https://finn.com)"
-              className="h-9 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.24)] transition-colors"
-            />
-          </div>
-
-          <div
-            onDragOver={(e) => {
-              e.preventDefault();
-              setIsDragging(true);
-            }}
-            onDragLeave={() => setIsDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setIsDragging(false);
-              void handleFiles(e.dataTransfer.files);
-            }}
-            onClick={() => fileInputRef.current?.click()}
-            className={`rounded-[8px] border border-dashed py-8 px-4 text-center transition-colors cursor-pointer ${
-              isDragging
-                ? 'border-[rgba(237,237,237,0.35)] bg-[#232325]'
-                : 'border-[rgba(237,237,237,0.12)] bg-[#141415] hover:border-[rgba(237,237,237,0.22)]'
-            }`}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              multiple
-              className="hidden"
-              onChange={(e) => {
-                void handleFiles(e.target.files);
-                e.target.value = '';
-              }}
-            />
-            <Upload className="w-4 h-4 text-[#85858b] mx-auto mb-2" strokeWidth={1.5} />
-            <div className="text-[14px] text-[#ededed]">{activeTrack.hint}</div>
-            <div className="text-[12px] text-[#85858b] mt-1">
-              PDF up to 50 MB, PNG, JPG, SVG, Markdown, CSS or JSON
-            </div>
-          </div>
-
-          {uploadError && (
-            <div className="text-[13px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">
-              {uploadError}
-            </div>
           )}
 
-          {uploads.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {uploads.map((item) => (
-                <span
-                  key={item.id}
-                  className="h-8 inline-flex items-center gap-2 rounded-[6px] border border-[rgba(237,237,237,0.08)] bg-[#141415] px-2.5 text-[12px] text-[#ededed]"
-                >
-                  {item.mimeType.includes('pdf') ? (
-                    <FileText className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
-                  ) : item.kind === 'text' ? (
-                    <FileCode2 className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
-                  ) : (
-                    <FileImage className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
-                  )}
-                  <span className="max-w-[180px] truncate">{item.name}</span>
-                  <button
-                    type="button"
-                    onClick={() => onRemoveUpload(item.id)}
-                    className="text-[#85858b] hover:text-[#ededed] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" strokeWidth={1.5} />
-                  </button>
-                </span>
-              ))}
-            </div>
+          {step === 4 && profile && (
+            <ReadyStepCard
+              brandName={profile.master.brandName}
+              initCommand={initCommand}
+              onOpenHub={() => void onCompleteProfile(profile)}
+            />
           )}
-
-          <textarea
-            rows={3}
-            value={promptNotes}
-            onChange={(e) => onChangePromptNotes(e.target.value)}
-            placeholder={activeTrack.placeholder}
-            className="w-full p-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.24)] resize-none leading-[1.5]"
-          />
-
-          {error && (
-            <div className="text-[13px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">
-              {error}
-            </div>
-          )}
-
-          <div className="flex justify-end pt-2">
-            <QButton
-              variant="primary"
-              disabled={isRunning || (!uploads.length && !promptNotes.trim() && !urls.trim())}
-              onClick={onRunAgent}
-            >
-              {isRunning && <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />}
-              <span>{isRunning ? 'Extracting' : 'Extract brand tree'}</span>
-            </QButton>
-          </div>
         </div>
       </div>
     </div>

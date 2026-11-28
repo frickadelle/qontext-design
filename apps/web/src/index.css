@@ -165,3 +165,57 @@ body,
   background-image: radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
   background-size: 22px 22px;
 }
+
+/* Smooth onboarding live-pill text crossfade & checkmark draw */
+@keyframes q-pill-in {
+  from {
+    opacity: 0;
+    transform: translateY(11px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes q-pill-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-11px);
+  }
+}
+
+@keyframes q-check-draw {
+  from {
+    stroke-dasharray: 20;
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dasharray: 20;
+    stroke-dashoffset: 0;
+  }
+}
+
+.q-pill-in {
+  animation: q-pill-in 260ms var(--ease-out) 70ms both;
+}
+
+.q-pill-out {
+  animation: q-pill-out 180ms var(--ease-out) both;
+}
+
+.q-check-draw {
+  animation: q-check-draw 320ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .q-pill-in,
+  .q-pill-out,
+  .q-check-draw {
+    animation: none;
+  }
+}

@@ -89,3 +89,66 @@ export async function assertPublicHost(url: URL): Promise<void> {
     }
   }
 }
+
+export function buildWwwFallbackUrl(url: URL): URL | null {
+  const host = url.hostname.toLowerCase();
+  if (!host || isIP(host) || host.startsWith("www.")) return null;
+  if (host.split(".").length !== 2) return null;
+  const fallback = new URL(url.toString());
+  fallback.hostname = `www.${host}`;
+  return fallback;
+}
+
+/**
+ * Validates `url` against SSRF rules and, for bare apex domains (e.g. `frosta.com`)
+ * whose TLS/DNS handshake fails, safely falls back to `www.<host>` if reachable.
+ */
+export async function resolveReachableRootUrl(
+  url: URL,
+  probeFetch: typeof fetch = fetch,
+  hostCheck: (u: URL) => Promise<void> = assertPublicHost
+): Promise<URL> {
+  const wwwUrl = buildWwwFallbackUrl(url);
+  let apexChecked = false;
+  try {
+    await hostCheck(url);
+    apexChecked = true;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!wwwUrl || /blocked/i.test(msg)) throw err;
+  }
+
+  if (!wwwUrl) return url;
+
+  const probe = async (target: URL): Promise<boolean> => {
+    try {
+      await probeFetch(target.toString(), {
+        method: "HEAD",
+        redirect: "manual",
+        signal: AbortSignal.timeout(3500),
+        headers: { "User-Agent": "QontextBrandExtractor/1.0" },
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  if (apexChecked && (await probe(url))) {
+    return url;
+  }
+
+  try {
+    await hostCheck(wwwUrl);
+    if (await probe(wwwUrl)) {
+      return wwwUrl;
+    }
+  } catch {
+    // Fall back to original URL error handling if www fallback is also unreachable or blocked.
+  }
+
+  if (!apexChecked) {
+    await hostCheck(url);
+  }
+  return url;
+}

@@ -11,7 +11,7 @@ import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
 import { canonicalizeExtractedLogos } from "./logoFilter";
 import { ensureStandaloneSvg, svgToDataUri } from "./logoSvg";
 import { analyzeRgbaPixels, applyVisualCoverage, type VisualCoverageReport } from "./pixelCoverage";
-import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
+import { assertPublicHost, normalizeAndValidateUrl, resolveReachableRootUrl } from "./urlSafety";
 
 const MAX_ASSET_BYTES = 450_000;
 const PAGE_TIMEOUT_MS = 14_000;
@@ -254,8 +254,7 @@ async function crawlSitePages(
 
 export async function runBrandExtraction(req: ExtractRequest): Promise<ExtractedBrandData> {
   const startedAt = Date.now();
-  const rootUrl = normalizeAndValidateUrl(req.url);
-  await assertPublicHost(rootUrl);
+  const rootUrl = await resolveReachableRootUrl(normalizeAndValidateUrl(req.url));
 
   const maxPages = Math.max(1, Math.min(8, Math.trunc(req.maxPages ?? 5)));
   const includeImageDataUris = req.includeImageDataUris !== false;

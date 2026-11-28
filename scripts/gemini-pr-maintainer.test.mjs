@@ -3,11 +3,14 @@ import {
   callGeminiReview,
   evaluateAutoMergeGate,
   extractJsonObject,
+  fetchPrWithMergeable,
   filterAndTrimDiff,
   formatReviewComment,
+  isPrConflicting,
   normalizeReview,
   parseApprovalTag,
   shouldFallbackToDirectMerge,
+  shouldUpdateBehindBranch,
 } from "./gemini-pr-maintainer.mjs";
 
 describe("gemini-pr-maintainer", () => {
@@ -131,5 +134,65 @@ describe("gemini-pr-maintainer", () => {
     expect(calledUrls[1].url).toContain("gemini-4-hydrogen");
     expect(result.model).toBe("gemini-4-hydrogen");
     expect(result.review.verdict).toBe("APPROVE");
+  });
+
+  test("blocks auto-merge on conflicting or empty superseded PRs", () => {
+    const cleanReview = normalizeReview({ verdict: "APPROVE", safe_to_automerge: true, blockers: [] });
+    const basePr = {
+      state: "open",
+      draft: false,
+      author_association: "OWNER",
+      labels: [],
+      changed_files: 3,
+      mergeable: true,
+      mergeable_state: "clean",
+      head: { repo: { full_name: "frickadelle/qontext-design" } },
+    };
+
+    expect(isPrConflicting({ mergeable: false, mergeable_state: "dirty" })).toBe(true);
+    expect(isPrConflicting({ mergeable: true, mergeable_state: "clean" })).toBe(false);
+    expect(
+      evaluateAutoMergeGate({
+        pr: { ...basePr, mergeable: false, mergeable_state: "dirty" },
+        repoFullName: "frickadelle/qontext-design",
+        review: cleanReview,
+      }).allow,
+    ).toBe(false);
+    expect(
+      evaluateAutoMergeGate({
+        pr: { ...basePr, changed_files: 0 },
+        repoFullName: "frickadelle/qontext-design",
+        review: cleanReview,
+      }).allow,
+    ).toBe(false);
+  });
+
+  test("only updates behind branches when token can trigger CI", () => {
+    const behindPr = { mergeable: true, mergeable_state: "behind" };
+    expect(shouldUpdateBehindBranch({ pr: behindPr, canTriggerCi: false })).toBe(false);
+    expect(shouldUpdateBehindBranch({ pr: behindPr, canTriggerCi: true })).toBe(true);
+    expect(shouldUpdateBehindBranch({ pr: { mergeable: false, mergeable_state: "dirty" }, canTriggerCi: true })).toBe(
+      false,
+    );
+  });
+
+  test("polls PR until GitHub finishes computing mergeability", async () => {
+    const responses = [
+      { number: 42, mergeable: null, mergeable_state: "unknown" },
+      { number: 42, mergeable: null, mergeable_state: "unknown" },
+      { number: 42, mergeable: true, mergeable_state: "clean" },
+    ];
+    let calls = 0;
+    const mockGh = {
+      repoFullName: "frickadelle/qontext-design",
+      async request() {
+        return responses[calls++];
+      },
+    };
+
+    const pr = await fetchPrWithMergeable(mockGh, 42, { maxAttempts: 4, delayMs: 0 });
+    expect(calls).toBe(3);
+    expect(pr.mergeable).toBe(true);
+    expect(pr.mergeable_state).toBe("clean");
   });
 });

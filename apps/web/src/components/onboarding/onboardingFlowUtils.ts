@@ -1,0 +1,254 @@
+import type { BrandLogoAsset, BrandSystemProfile } from '../../types/brandSystem';
+
+export interface CrawlStage {
+  id: string;
+  runningLabel: string;
+  doneLabel: string;
+  phase: 'running' | 'done';
+}
+
+export interface LogoSvgSummary {
+  statusKind: 'converted-f13' | 'native-svg' | 'generated-vector';
+  headline: string;
+  badgeText: string;
+  sourceLabel: string;
+  darkSrc: string;
+  lightSrc: string;
+  darkFilename: string;
+  lightFilename: string;
+}
+
+export function normalizeWebsiteUrl(raw: string): string | null {
+  const token = raw
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .find((s) => /^https?:\/\//i.test(s) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(s));
+  if (!token) return null;
+  return /^https?:\/\//i.test(token) ? token : `https://${token}`;
+}
+
+export function extractDisplayDomain(raw: string): string {
+  const normalized = normalizeWebsiteUrl(raw);
+  if (!normalized) return raw.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || 'website';
+  try {
+    return new URL(normalized).hostname.replace(/^www\./, '');
+  } catch {
+    return raw.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '') || 'website';
+  }
+}
+
+export function formatCrawledPath(pageUrl: string, fallbackDomain: string): string {
+  try {
+    const parsed = new URL(pageUrl);
+    const host = parsed.hostname.replace(/^www\./, '');
+    const path = parsed.pathname === '/' ? '' : parsed.pathname.replace(/\/+$/, '');
+    return `${host}${path}`;
+  } catch {
+    return fallbackDomain;
+  }
+}
+
+export function buildPendingCrawlStages(domain: string): CrawlStage[] {
+  return [
+    { id: 'home', runningLabel: `Crawling ${domain}`, doneLabel: `Crawled ${domain}`, phase: 'running' },
+    { id: 'pricing', runningLabel: `Crawling ${domain}/pricing`, doneLabel: `Crawled ${domain}/pricing`, phase: 'running' },
+    { id: 'imprint', runningLabel: `Crawling ${domain}/imprint`, doneLabel: `Crawled ${domain}/imprint`, phase: 'running' },
+    { id: 'support', runningLabel: `Crawling ${domain}/support`, doneLabel: `Crawled ${domain}/support`, phase: 'running' },
+    {
+      id: 'svg',
+      runningLabel: 'Converting logo to SVG & extracting tokens',
+      doneLabel: 'Converted logo to SVG & extracted tokens',
+      phase: 'running',
+    },
+  ];
+}
+
+export function buildCrawledStagesFromPages(
+  domain: string,
+  pagesCrawled?: Array<{ url?: string; status?: string }>
+): CrawlStage[] {
+  const validPages = (pagesCrawled ?? [])
+    .filter((p) => typeof p.url === 'string' && p.url.trim())
+    .slice(0, 4);
+
+  if (validPages.length === 0) {
+    return buildPendingCrawlStages(domain);
+  }
+
+  const pageStages: CrawlStage[] = validPages.map((page, idx) => {
+    const label = formatCrawledPath(page.url!, domain);
+    return {
+      id: `page-${idx}`,
+      runningLabel: `Crawling ${label}`,
+      doneLabel: `Crawled ${label}`,
+      phase: 'done',
+    };
+  });
+
+  pageStages.push({
+    id: 'svg',
+    runningLabel: 'Converting logo to SVG & extracting tokens',
+    doneLabel: 'Converted logo to SVG & extracted tokens',
+    phase: 'done',
+  });
+
+  return pageStages;
+}
+
+export function svgMarkupToDataUrl(svgMarkup: string): string {
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgMarkup)}`;
+}
+
+export function buildWordmarkSvg(brandName: string, surface: 'dark' | 'light'): string {
+  const safeName = (brandName || 'Brand')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  const fill = surface === 'dark' ? '#ededed' : '#1a1a1a';
+  const width = Math.max(120, safeName.length * 22 + 32);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} 48" width="${width}" height="48"><text x="50%" y="33" text-anchor="middle" fill="${fill}" font-family="-apple-system, BlinkMacSystemFont, Inter, sans-serif" font-size="28" font-weight="600" letter-spacing="-0.03em">${safeName}</text></svg>`;
+}
+
+export function tintMonochromeSvg(svgMarkup: string, hex: string): string {
+  const cleaned = svgMarkup.trim();
+  if (!cleaned.startsWith('<svg')) return cleaned;
+  // Normalize existing color/fill styles on root <svg> so monochrome wordmarks invert cleanly.
+  let out = cleaned.replace(
+    /<svg\b([^>]*)>/i,
+    (_full, attrs: string) => {
+      const stripped = attrs
+        .replace(/\sstyle="[^"]*"/gi, '')
+        .replace(/\sfill="[^"]*"/gi, '');
+      return `<svg${stripped} style="color:${hex};fill:${hex}" fill="${hex}">`;
+    }
+  );
+  // Replace explicit solid hex/rgb fills inside paths with currentColor (leaving fill="none" untouched).
+  out = out.replace(
+    /fill="(?!none\b|transparent\b|url\()[^"]+"/gi,
+    `fill="${hex}"`
+  );
+  return out;
+}
+
+function scoreSvgLogoCandidate(svgMarkup?: string): number {
+  if (!svgMarkup || !svgMarkup.includes('<svg')) return -1;
+  let score = 0;
+  if (/aria-label=|role="img"/i.test(svgMarkup)) score += 40;
+  const vb = svgMarkup.match(/viewBox=["']\s*[\d.-]+\s+[\d.-]+\s+([\d.]+)\s+([\d.]+)\s*["']/i);
+  if (vb) {
+    const w = Number(vb[1]);
+    const h = Number(vb[2]);
+    if (w >= 48) score += 30;
+    if (h > 0 && w / h >= 1.6) score += 25;
+    if (w <= 28 && h <= 28) score -= 35; // Likely a small 24x24 UI icon, not a brand wordmark
+  }
+  return score;
+}
+
+export function isRasterLogo(logo?: BrandLogoAsset): boolean {
+  if (!logo) return false;
+  if (logo.svgMarkup && logo.svgMarkup.includes('<svg')) return false;
+  if (logo.dataUri?.startsWith('data:image/svg+xml')) return false;
+  return Boolean(
+    logo.dataUri?.startsWith('data:image/png') ||
+      logo.dataUri?.startsWith('data:image/jpeg') ||
+      logo.dataUri?.startsWith('data:image/webp')
+  );
+}
+
+function resolveAssetSrc(logo?: BrandLogoAsset): string | null {
+  if (!logo) return null;
+  if (logo.svgMarkup && logo.svgMarkup.includes('<svg')) {
+    return svgMarkupToDataUrl(logo.svgMarkup);
+  }
+  if (logo.dataUri) return logo.dataUri;
+  if (logo.imageUrl) return logo.imageUrl;
+  return null;
+}
+
+export function resolveLogoSvgSummary(
+  profile: BrandSystemProfile,
+  domain: string,
+  convertedByF13: boolean
+): LogoSvgSummary {
+  const brandName = profile.master.brandName || domain;
+  const slug =
+    (profile.id || brandName)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'brand';
+
+  const onDark = profile.logos?.onDark;
+  const onLight = profile.logos?.onLight;
+  const mark = profile.logos?.mark;
+
+  const darkScore = scoreSvgLogoCandidate(onDark?.svgMarkup);
+  const lightScore = scoreSvgLogoCandidate(onLight?.svgMarkup);
+
+  // If one extracted SVG is a clear brand wordmark and the other is a tiny UI icon (e.g. 24x24),
+  // derive both dark and light variants from the true wordmark SVG.
+  const preferLightAsPrimary = lightScore >= 30 && darkScore < 10 && Boolean(onLight?.svgMarkup);
+  const preferDarkAsPrimary = darkScore >= 30 && lightScore < 10 && Boolean(onDark?.svgMarkup);
+
+  const hasAnySvg = Boolean(
+    onDark?.svgMarkup ||
+      onLight?.svgMarkup ||
+      mark?.svgMarkup ||
+      onDark?.dataUri?.startsWith('data:image/svg+xml') ||
+      onLight?.dataUri?.startsWith('data:image/svg+xml')
+  );
+
+  const fallbackDark = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'dark'));
+  const fallbackLight = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'light'));
+
+  const darkSrc = preferLightAsPrimary
+    ? svgMarkupToDataUrl(tintMonochromeSvg(onLight!.svgMarkup!, '#ededed'))
+    : resolveAssetSrc(onDark) ||
+      (onLight?.svgMarkup ? svgMarkupToDataUrl(tintMonochromeSvg(onLight.svgMarkup, '#ededed')) : null) ||
+      resolveAssetSrc(mark) ||
+      fallbackDark;
+
+  const lightSrc = preferDarkAsPrimary
+    ? svgMarkupToDataUrl(tintMonochromeSvg(onDark!.svgMarkup!, '#1a1a1a'))
+    : resolveAssetSrc(onLight) ||
+      (onDark?.svgMarkup ? svgMarkupToDataUrl(tintMonochromeSvg(onDark.svgMarkup, '#1a1a1a')) : null) ||
+      resolveAssetSrc(mark) ||
+      fallbackLight;
+
+  if (convertedByF13) {
+    return {
+      statusKind: 'converted-f13',
+      headline: 'Logo converted to SVG',
+      badgeText: 'Raster -> SVG · 2 variants',
+      sourceLabel: `${domain} -> F13 Espresso SVG`,
+      darkSrc,
+      lightSrc,
+      darkFilename: `${slug}-white.svg`,
+      lightFilename: `${slug}-black.svg`,
+    };
+  }
+
+  if (hasAnySvg) {
+    return {
+      statusKind: 'native-svg',
+      headline: 'Logo converted to SVG',
+      badgeText: 'SVG vector · 2 variants',
+      sourceLabel: `${domain} -> normalized SVG`,
+      darkSrc,
+      lightSrc,
+      darkFilename: `${slug}-white.svg`,
+      lightFilename: `${slug}-black.svg`,
+    };
+  }
+
+  return {
+    statusKind: 'generated-vector',
+    headline: 'Logo converted to SVG',
+    badgeText: 'Vector SVG · 2 variants',
+    sourceLabel: `${domain} -> clean SVG wordmark`,
+    darkSrc,
+    lightSrc,
+    darkFilename: `${slug}-white.svg`,
+    lightFilename: `${slug}-black.svg`,
+  };
+}

@@ -14,7 +14,6 @@ import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
 import { renderBrandBookHtml } from '../../lib/brandExports';
 import {
   refineBrandProfileWithGemini,
-  runOnboardingExtraction,
 } from '../../lib/onboardingAgent';
 import {
   flattenTreeNodes,
@@ -26,8 +25,6 @@ import type {
   BrandReadinessGap,
   BrandSystemProfile,
   BrandTreeNode,
-  OnboardingTrack,
-  UploadedOnboardingAsset,
 } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { BrandFolderPanel } from './BrandFolderPanel';
@@ -49,13 +46,6 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
   const [statusText, setStatusText] = useState<string | null>(null);
   const [openCodeId, setOpenCodeId] = useState<string | null>(null);
 
-  const [track, setTrack] = useState<OnboardingTrack>('existing-brand');
-  const [brandName, setBrandName] = useState('');
-  const [urls, setUrls] = useState('');
-  const [promptNotes, setPromptNotes] = useState('');
-  const [uploads, setUploads] = useState<UploadedOnboardingAsset[]>([]);
-
-  const [isRunning, setIsRunning] = useState(false);
   const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refineDraft, setRefineDraft] = useState('');
@@ -117,31 +107,11 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     flashStatus(`Copied ${label}`);
   };
 
-  const handleRunImport = async () => {
+  const handleCompleteImport = async (extracted: BrandSystemProfile) => {
     setError(null);
-    setIsRunning(true);
-    try {
-      const extracted = await runOnboardingExtraction({
-        track,
-        brandName,
-        urls,
-        intentNotes: promptNotes,
-        discovery: { touchpoints: [], missingSurfaces: '' },
-        uploads,
-      });
-      await persistProfile(extracted, `Imported ${extracted.master.brandName}`);
-      setSelectedPath('/');
-      setMode('hub');
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unexpected extraction error';
-      setError(
-        msg === 'NO_API_KEY'
-          ? 'No Gemini key configured on server or browser. Add a key above to continue.'
-          : msg
-      );
-    } finally {
-      setIsRunning(false);
-    }
+    await persistProfile(extracted, `Imported ${extracted.master.brandName}`);
+    setSelectedPath('/');
+    setMode('hub');
   };
 
   const handleRefine = async (instruction: string) => {
@@ -213,20 +183,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
   if (mode === 'import') {
     return (
       <OnboardingIntake
-        track={track}
-        onSelectTrack={setTrack}
-        brandName={brandName}
-        onChangeBrandName={setBrandName}
-        urls={urls}
-        onChangeUrls={setUrls}
-        promptNotes={promptNotes}
-        onChangePromptNotes={setPromptNotes}
-        uploads={uploads}
-        onAddUploads={(items) => setUploads((prev) => [...prev, ...items])}
-        onRemoveUpload={(id) => setUploads((prev) => prev.filter((item) => item.id !== id))}
-        isRunning={isRunning}
-        error={error}
-        onRunAgent={() => void handleRunImport()}
+        onCompleteProfile={handleCompleteImport}
         onBack={() => setMode('hub')}
       />
     );

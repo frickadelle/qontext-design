@@ -46,7 +46,7 @@ export function UrlEntryCard({
           Import brand context
         </h1>
         <p className="text-[13px] text-[#a1a1a6]">
-          Enter a website or Figma file URL, or upload a Tokens Studio / W3C DTCG JSON file.
+          Enter a website or Figma file URL, or upload a brand PDF or Tokens Studio / W3C DTCG JSON.
         </p>
       </div>
 

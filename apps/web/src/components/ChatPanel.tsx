@@ -19,6 +19,7 @@ import type {
   DesignCanvasNode,
 } from '../types';
 import { EmptyChatIllustration } from './Icons';
+import { fetchBrandProfile } from '../lib/brandApi';
 import { askGemini, fetchGeminiStatus, getGeminiApiKey } from '../lib/gemini';
 import {
   drawWithF13,
@@ -66,6 +67,7 @@ export function ChatPanel({
   const [language, setLanguage] = useState('en');
   const [photo, setPhoto] = useState(false);
   const [referenceImage, setReferenceImage] = useState<F13ReferenceImage | null>(null);
+  const [brandRefImages, setBrandRefImages] = useState<F13ReferenceImage[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
@@ -76,6 +78,37 @@ export function ChatPanel({
   useEffect(() => {
     setModel(mode === 'design' ? 'f13-espresso' : 'gemini-3.8-flash');
   }, [mode]);
+
+  useEffect(() => {
+    let active = true;
+    const loadBrandRefs = () => {
+      void fetchBrandProfile(workspaceId).then((profile) => {
+        if (!active) return;
+        const refs: F13ReferenceImage[] = [];
+        for (const img of profile?.images ?? []) {
+          const uri = img.dataUri ?? '';
+          if (!/^data:image\/(?:png|jpeg|webp);base64,/i.test(uri)) continue;
+          const b64 = uri.slice(uri.indexOf(',') + 1);
+          const bytes = Math.floor((b64.length * 3) / 4);
+          if (bytes <= 0 || bytes > 5 * 1024 * 1024) continue;
+          refs.push({
+            dataUrl: uri,
+            name: img.alt || `${profile?.master.brandName || 'Brand'} visual`,
+            bytes,
+          });
+          if (refs.length >= 8) break;
+        }
+        setBrandRefImages(refs);
+      });
+    };
+    loadBrandRefs();
+    const onUpdated = () => loadBrandRefs();
+    window.addEventListener('qontext:brand-updated', onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('qontext:brand-updated', onUpdated);
+    };
+  }, [workspaceId]);
 
   useEffect(() => {
     let active = true;
@@ -512,6 +545,34 @@ export function ChatPanel({
               <ImageIcon className="w-3 h-3" />
               <span>Photo</span>
             </button>
+          </div>
+        )}
+
+        {model === 'f13-espresso' && brandRefImages.length > 0 && !referenceImage && (
+          <div className="space-y-1">
+            <div className="text-[10.5px] font-medium text-[#85858b]">
+              Brand visuals · click to use as F13 reference
+            </div>
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              {brandRefImages.map((img, i) => (
+                <button
+                  key={`${img.name}-${i}`}
+                  type="button"
+                  title={`Use "${img.name}" as F13 reference`}
+                  onClick={() => {
+                    setUploadError(null);
+                    setReferenceImage(img);
+                  }}
+                  className="w-10 h-10 rounded-[7px] shrink-0 overflow-hidden border border-[rgba(237,237,237,0.12)] hover:border-white/40 bg-white/95 p-0.5 transition-colors cursor-pointer"
+                >
+                  <img
+                    src={img.dataUrl}
+                    alt={img.name}
+                    className="w-full h-full object-cover rounded-[5px]"
+                  />
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

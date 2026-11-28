@@ -28,7 +28,11 @@ export async function saveBrandProfile(
       body: JSON.stringify(profile),
     });
     if (!res.ok) return null;
-    return (await res.json()) as { profile: BrandSystemProfile; mode: 'firestore' | 'memory' };
+    const saved = (await res.json()) as { profile: BrandSystemProfile; mode: 'firestore' | 'memory' };
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('qontext:brand-updated', { detail: { workspaceId: saved.profile.id } }));
+    }
+    return saved;
   } catch {
     return null;
   }
@@ -68,6 +72,44 @@ export async function extractBrandFromTokensJson(
   const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & Record<string, unknown>;
   if (!res.ok) {
     throw new Error(body.error?.message || `Tokens JSON extraction failed (${res.status}).`);
+  }
+  return body;
+}
+
+export async function extractBrandFromPdf(input: {
+  pdfBase64?: string;
+  file?: File;
+  brandName?: string;
+  sourceName?: string;
+  signal?: AbortSignal;
+}): Promise<Record<string, unknown>> {
+  let res: Response;
+  if (input.file) {
+    const params = new URLSearchParams();
+    if (input.brandName) params.set('brandName', input.brandName);
+    if (input.sourceName) params.set('sourceName', input.sourceName);
+    const qs = params.toString();
+    res = await fetch(`/api/extract/pdf${qs ? `?${qs}` : ''}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/pdf' },
+      body: input.file,
+      signal: combineSignals(EXTRACT_TIMEOUT_MS, input.signal),
+    });
+  } else {
+    res = await fetch('/api/extract/pdf', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        pdfBase64: input.pdfBase64,
+        brandName: input.brandName,
+        sourceName: input.sourceName,
+      }),
+      signal: combineSignals(EXTRACT_TIMEOUT_MS, input.signal),
+    });
+  }
+  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & Record<string, unknown>;
+  if (!res.ok) {
+    throw new Error(body.error?.message || `PDF extraction failed (${res.status}).`);
   }
   return body;
 }

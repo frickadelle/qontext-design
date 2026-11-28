@@ -4,6 +4,7 @@ import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import {
   convertExtractedToProfile,
   extractBrandFromFigma,
+  extractBrandFromPdf,
   extractBrandFromTokensJson,
   extractBrandFromUrl,
   isFigmaUrl,
@@ -255,6 +256,22 @@ export function OnboardingIntake({
         const rawExtracted = await extractBrandFromTokensJson(parsedTokens, {
           brandName: uploads[0].name.replace(/\.json$/i, ''),
           sourceName: uploads[0].name,
+        });
+        if (runIdRef.current !== currentRun) return;
+        resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
+      } else if (
+        !normalized &&
+        uploads.length === 1 &&
+        (uploads[0].mimeType.includes('pdf') || uploads[0].name.toLowerCase().endsWith('.pdf')) &&
+        (uploads[0].base64Data || uploads[0].rawFile)
+      ) {
+        const pdfUpload = uploads[0];
+        const rawExtracted = await extractBrandFromPdf({
+          pdfBase64: pdfUpload.base64Data,
+          file: pdfUpload.rawFile,
+          brandName: pdfUpload.name.replace(/\.pdf$/i, ''),
+          sourceName: pdfUpload.name,
+          signal: controller.signal,
         });
         if (runIdRef.current !== currentRun) return;
         resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });

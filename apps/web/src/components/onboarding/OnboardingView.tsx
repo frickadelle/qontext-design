@@ -264,7 +264,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     <div className="flex-1 flex min-w-0 h-full bg-[#141415]">
       <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex-col p-4 gap-6 select-none">
         <div className="flex items-baseline justify-between px-2">
-          <span className="text-[12px] leading-[16px] text-[#85858b]">Channels</span>
+          <span className="text-[12px] leading-[16px] text-[#85858b]">Folders</span>
           <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b] tabular-nums">
             {flatNodes.length}
           </span>
@@ -328,39 +328,17 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 pb-10 sm:pb-12">
           <div className="max-w-[1040px] mx-auto">
-            <header className="flex flex-wrap items-start justify-between gap-4 pb-6 mb-7 border-b border-[rgba(237,237,237,0.08)]">
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex items-center gap-2.5 flex-wrap">
-                  <h1 className="text-[24px] leading-[28px] font-medium tracking-[-0.02em] text-[#ededed]">
-                    {isRoot ? master.brandName : selectedNode.label}
-                  </h1>
-                  {statusText ? (
-                    <span className="px-2 py-0.5 rounded-full bg-[#4cc38a]/15 border border-[#4cc38a]/25 text-[11.5px] text-[#4cc38a]">
-                      {statusText}
-                    </span>
-                  ) : !isRoot ? (
-                    <span className="px-2 py-0.5 rounded-full bg-[#232325] text-[11.5px] text-[#a1a1a6]">
-                      Channel override
-                    </span>
-                  ) : null}
-                </div>
-                <p className="text-[13.5px] text-[#a1a1a6] max-w-[64ch]">
-                  {isRoot
-                    ? master.tagline
-                    : activeSub?.contextHint ?? selectedNode.contextHint ?? selectedNode.path}
-                </p>
-                {isRoot && (
-                  <div className="flex flex-wrap items-center gap-2 text-[12px] text-[#85858b] pt-0.5">
-                    <span>{profile.sourceSummary}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{master.colors.length} colors</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{subLayers.length} channels</span>
-                  </div>
-                )}
+            <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[rgba(237,237,237,0.08)]">
+              <div className="flex items-baseline gap-3 flex-wrap">
+                <h1 className="text-[24px] leading-[28px] font-medium text-[#ededed]">
+                  {isRoot ? master.brandName : selectedNode.label}
+                </h1>
+                <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b]">
+                  {statusText ?? (isRoot ? `/api/brands/${brandSlug}` : selectedNode.path)}
+                </span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
                   <BookOpen className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
                   <span>Brand book</span>
@@ -375,13 +353,13 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             {isRoot && (
               <nav
                 aria-label="On this page"
-                className="flex flex-wrap items-center gap-1 pb-6 -mt-3 text-[12.5px]"
+                className="flex flex-wrap items-center gap-1 pb-6 -mt-4 text-[12px]"
               >
                 {[
-                  { href: '#identity', label: 'Visual identity' },
-                  { href: '#preview', label: 'Live preview' },
-                  { href: '#voice', label: 'Voice & tone' },
-                  { href: '#files', label: 'Use with AI & devs' },
+                  { href: '#tokens', label: 'Base tokens' },
+                  { href: '#space', label: 'Space & corners' },
+                  { href: '#files', label: 'DESIGN.md & Connect agents' },
+                  { href: '#voice', label: 'Voice & copy' },
                 ].map((item) => (
                   <a
                     key={item.href}
@@ -417,7 +395,6 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               />
             ) : (
               <BrandFolderPanel
-                profile={profile}
                 activeSub={activeSub}
                 activeGap={activeGap}
                 scopedAssets={scopedAssets}

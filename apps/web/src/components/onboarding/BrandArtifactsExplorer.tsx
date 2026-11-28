@@ -114,10 +114,10 @@ export function BrandArtifactsExplorer({
       {/* Top header + human-goal tabs */}
       <div className="px-5 py-4 border-b border-[rgba(237,237,237,0.08)] flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="artifacts-explorer-heading" className="text-[15px] leading-[20px] font-medium text-[#ededed]">
-            Use with AI &amp; developers
+          <h2 id="artifacts-explorer-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+            Accessible specs &amp; agent setup
           </h2>
-          <p className="text-[12.5px] leading-[18px] text-[#85858b] mt-0.5">
+          <p className="text-[12px] leading-[16px] text-[#85858b] mt-0.5">
             Connect coding agents for live brand enforcement, paste a prompt, or export tokens
           </p>
         </div>

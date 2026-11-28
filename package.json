@@ -9,6 +9,8 @@
   "scripts": {
     "dev": "vite apps/web",
     "build": "bun run --filter @qontext/web build",
-    "typecheck": "bun run --filter @qontext/web typecheck"
+    "typecheck": "bun run --filter @qontext/web typecheck",
+    "sync": "bash scripts/sync-main.sh",
+    "sync:check": "bash scripts/check-main-drift.sh --force"
   }
 }

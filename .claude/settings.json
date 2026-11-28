@@ -1,11 +1,46 @@
 {
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); [ -x \"$root/scripts/board-hook.sh\" ] && \"$root/scripts/board-hook.sh\" session-start || true'"
+          }
+        ]
+      }
+    ],
     "UserPromptSubmit": [
       {
         "hooks": [
           {
             "type": "command",
             "command": "bash -c 'root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); [ -x \"$root/scripts/check-main-drift.sh\" ] && \"$root/scripts/check-main-drift.sh\" --quiet-ok || true'"
+          },
+          {
+            "type": "command",
+            "command": "bash -c 'root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); [ -x \"$root/scripts/board-hook.sh\" ] && \"$root/scripts/board-hook.sh\" prompt || true'"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); [ -x \"$root/scripts/board-hook.sh\" ] && \"$root/scripts/board-hook.sh\" mark-posted || true'"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); [ -x \"$root/scripts/board-hook.sh\" ] && \"$root/scripts/board-hook.sh\" stop || true'"
           }
         ]
       }

@@ -3,9 +3,12 @@ import assert from 'node:assert/strict';
 import { SAMPLE_BRAND_PROFILES } from '../src/data/onboardingPresets.ts';
 import {
   buildCrawledStagesFromPages,
+  contrastRatio,
   extractDisplayDomain,
   isRasterLogo,
+  normalizeHexInput,
   normalizeWebsiteUrl,
+  pickReadableTextHex,
   resolveLogoSvgSummary,
 } from '../src/components/onboarding/onboardingFlowUtils.ts';
 
@@ -68,5 +71,14 @@ describe('4-step onboarding flow helpers', () => {
     const decodedDark = decodeURIComponent(summary.darkSrc);
     assert.ok(decodedDark.includes('viewBox="0 0 75 26"'));
     assert.ok(decodedDark.includes('#ededed'));
+  });
+
+  test('normalizes hex inputs and computes readable contrast ratios for color picker', () => {
+    assert.equal(normalizeHexInput('#09f'), '#0099FF');
+    assert.equal(normalizeHexInput('0072ea'), '#0072EA');
+    assert.equal(normalizeHexInput('not-a-color'), null);
+    assert.ok(contrastRatio('#0072EA', '#FFFFFF') >= 4.5);
+    assert.equal(pickReadableTextHex('#0072EA'), '#FFFFFF');
+    assert.equal(pickReadableTextHex('#FAFAFA'), '#111114');
   });
 });

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, Copy, FileCode2, FileImage, FileText, Upload, X } from 'lucide-react';
+import { FileCode2, FileImage, FileText, Upload, X } from 'lucide-react';
 import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { LiveCrawlPill } from './LiveCrawlPill';
@@ -9,23 +9,30 @@ const DEMO_DOMAINS = ['finn.com', 'linear.app', 'stripe.com'];
 interface UrlEntryCardProps {
   urlInput: string;
   onChangeUrl: (val: string) => void;
+  intentBrief: string;
+  onChangeIntentBrief: (val: string) => void;
   uploads: UploadedOnboardingAsset[];
   onSelectFiles: (files: FileList | null) => void;
   onRemoveUpload: (id: string) => void;
   error: string | null;
   onSubmit: (overrideUrl?: string) => void;
+  onStartIntentPreset: (vibe: 'minimal' | 'warm' | 'bold') => void;
 }
 
 export function UrlEntryCard({
   urlInput,
   onChangeUrl,
+  intentBrief,
+  onChangeIntentBrief,
   uploads,
   onSelectFiles,
   onRemoveUpload,
   error,
   onSubmit,
+  onStartIntentPreset,
 }: UrlEntryCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showBrief, setShowBrief] = useState(false);
 
   return (
     <div className="space-y-4">
@@ -34,7 +41,7 @@ export function UrlEntryCard({
           Import brand context
         </h1>
         <p className="text-[13px] text-[#a1a1a6]">
-          Enter a website URL to extract colors, typography, and SVG logos.
+          Enter a website URL to extract colors, SVG logos, voice, and brand imagery.
         </p>
       </div>
 
@@ -60,7 +67,7 @@ export function UrlEntryCard({
             variant="primary"
             className="h-9 px-3.5"
             shortcut={['↵']}
-            disabled={!urlInput.trim() && uploads.length === 0}
+            disabled={!urlInput.trim() && uploads.length === 0 && !intentBrief.trim()}
           >
             <span>Extract</span>
           </QButton>
@@ -116,24 +123,64 @@ export function UrlEntryCard({
           </div>
         )}
 
+        {showBrief && (
+          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-3 space-y-2.5">
+            <textarea
+              rows={2}
+              value={intentBrief}
+              onChange={(e) => onChangeIntentBrief(e.target.value)}
+              placeholder="Optional: describe brand audience & tone, or pick a starter direction below…"
+              className="w-full bg-transparent text-[12.5px] text-[#ededed] placeholder:text-[#85858b] outline-none resize-none"
+            />
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  ['minimal', 'Minimal technical'],
+                  ['warm', 'Warm editorial'],
+                  ['bold', 'Bold consumer'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => onStartIntentPreset(id)}
+                  className="h-7 px-2.5 rounded-[6px] border border-[rgba(237,237,237,0.12)] bg-[#19191b] text-[12px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="text-[12px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">
             {error}
           </div>
         )}
 
-        <div className="flex items-center gap-2 text-[12px] text-[#85858b]">
-          <span>Try:</span>
-          {DEMO_DOMAINS.map((preset) => (
-            <button
-              key={preset}
-              type="button"
-              onClick={() => onSubmit(preset)}
-              className="font-mono-code text-[12px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] px-1.5 py-0.5 rounded-[4px] transition-colors cursor-pointer"
-            >
-              {preset}
-            </button>
-          ))}
+        <div className="flex items-center justify-between gap-2 text-[12px] text-[#85858b] flex-wrap">
+          <div className="flex items-center gap-2">
+            <span>Try:</span>
+            {DEMO_DOMAINS.map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => onSubmit(preset)}
+                className="font-mono-code text-[12px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] px-1.5 py-0.5 rounded-[4px] transition-colors cursor-pointer"
+              >
+                {preset}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowBrief((v) => !v)}
+            className="text-[12px] text-[#85858b] hover:text-[#ededed] transition-colors cursor-pointer"
+          >
+            {showBrief ? 'Hide brief' : 'No website yet?'}
+          </button>
         </div>
       </form>
     </div>
@@ -232,65 +279,6 @@ export function CrawlProgressCard({
           </QButton>
           <QButton variant="primary" size="sm" disabled={!profile} onClick={onContinue}>
             <span>Continue</span>
-          </QButton>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-interface ReadyStepCardProps {
-  brandName: string;
-  initCommand: string;
-  onOpenHub: () => void;
-}
-
-export function ReadyStepCard({ brandName, initCommand, onOpenHub }: ReadyStepCardProps) {
-  const [copiedCmd, setCopiedCmd] = useState(false);
-
-  return (
-    <div className="space-y-4">
-      <div className="space-y-1">
-        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[#ededed]">
-          {brandName} is ready in Qontext
-        </h1>
-        <p className="text-[13px] text-[#a1a1a6]">
-          Tokens, SVG logos, and DESIGN.md are saved. Connect coding agents or inspect the hub.
-        </p>
-      </div>
-
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[13px] font-medium text-[#ededed]">Connect coding agents</span>
-          <span className="font-mono-code text-[12px] text-[#85858b]">
-            CLI hook · MCP · DESIGN.md
-          </span>
-        </div>
-
-        <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] px-3 py-2.5 font-mono-code text-[12px] text-[#cad5e2] overflow-x-auto whitespace-nowrap">
-          {initCommand}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <QButton
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              navigator.clipboard?.writeText(initCommand);
-              setCopiedCmd(true);
-              setTimeout(() => setCopiedCmd(false), 1600);
-            }}
-          >
-            {copiedCmd ? (
-              <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.8} />
-            ) : (
-              <Copy className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
-            )}
-            <span>{copiedCmd ? 'Copied' : 'Copy command'}</span>
-          </QButton>
-
-          <QButton variant="primary" size="sm" onClick={onOpenHub}>
-            <span>Open brand hub</span>
           </QButton>
         </div>
       </div>

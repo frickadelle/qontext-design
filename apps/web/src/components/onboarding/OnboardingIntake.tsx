@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, KeyRound } from 'lucide-react';
+import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { convertExtractedToProfile, extractBrandFromUrl } from '../../lib/brandApi';
 import { drawWithF13 } from '../../lib/f13';
 import {
@@ -9,14 +10,17 @@ import {
   setStoredGeminiApiKey,
 } from '../../lib/gemini';
 import { readFileAsOnboardingAsset, runOnboardingExtraction } from '../../lib/onboardingAgent';
-import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
+import type {
+  BrandQuestion,
+  BrandSystemProfile,
+  UploadedOnboardingAsset,
+} from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { ColorPaletteStepCard } from './ColorPaletteStepCard';
+import { LivePreviewReadyCard } from './LivePreviewReadyCard';
 import { LogoSvgStepCard } from './LogoSvgStepCard';
-import {
-  CrawlProgressCard,
-  ReadyStepCard,
-  UrlEntryCard,
-} from './OnboardingStepCards';
+import { CrawlProgressCard, UrlEntryCard } from './OnboardingStepCards';
+import { ImageryStepCard, VoiceStepCard } from './VoiceAndImageryCards';
 import {
   buildCrawledStagesFromPages,
   buildPendingCrawlStages,
@@ -27,13 +31,16 @@ import {
   tintMonochromeSvg,
 } from './onboardingFlowUtils';
 
-type FlowStep = 1 | 2 | 3 | 4;
+type FlowStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 const STEP_LABELS: { id: FlowStep; label: string }[] = [
   { id: 1, label: '1. URL' },
   { id: 2, label: '2. Crawl' },
-  { id: 3, label: '3. Logo SVG' },
-  { id: 4, label: '4. Ready' },
+  { id: 3, label: '3. Colors' },
+  { id: 4, label: '4. Logo' },
+  { id: 5, label: '5. Voice' },
+  { id: 6, label: '6. Media' },
+  { id: 7, label: '7. Preview' },
 ];
 
 interface OnboardingIntakeProps {
@@ -51,6 +58,7 @@ export function OnboardingIntake({
 
   const [step, setStep] = useState<FlowStep>(1);
   const [urlInput, setUrlInput] = useState(initialUrl);
+  const [intentBrief, setIntentBrief] = useState('');
   const [uploads, setUploads] = useState<UploadedOnboardingAsset[]>([]);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +74,7 @@ export function OnboardingIntake({
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
   const [convertedByF13, setConvertedByF13] = useState(false);
+  const [excludedImgIds, setExcludedImgIds] = useState<string[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -109,7 +118,7 @@ export function OnboardingIntake({
 
   const envKeyPresent = hasEnvGeminiKey() || serverGeminiReady;
   const hasAnyKey = envKeyPresent || Boolean(getGeminiApiKey());
-  const domain = extractDisplayDomain(urlInput);
+  const domain = extractDisplayDomain(urlInput || profile?.master.brandName || 'brand');
 
   const handleFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return;
@@ -153,13 +162,52 @@ export function OnboardingIntake({
     }
   };
 
+  const handleStartIntentPreset = (vibe: 'minimal' | 'warm' | 'bold') => {
+    const base = SAMPLE_BRAND_PROFILES['intent-starter'];
+    const paletteMap = {
+      minimal: [
+        { name: 'Primary', role: 'primary', hex: '#412BCF', usage: 'Focused primary actions' },
+        { name: 'Canvas', role: 'background', hex: '#141415', usage: 'Dark UI shell' },
+        { name: 'Surface', role: 'surface', hex: '#19191B', usage: 'Cards and panels' },
+        { name: 'Ink', role: 'foreground', hex: '#EDEDED', usage: 'Primary text' },
+      ],
+      warm: [
+        { name: 'Primary', role: 'primary', hex: '#C2410C', usage: 'Editorial CTA accent' },
+        { name: 'Paper', role: 'background', hex: '#FAF8F5', usage: 'Warm light canvas' },
+        { name: 'Surface', role: 'surface', hex: '#FFFFFF', usage: 'Elevated cards' },
+        { name: 'Ink', role: 'foreground', hex: '#1C1917', usage: 'Primary typography' },
+      ],
+      bold: [
+        { name: 'Primary', role: 'primary', hex: '#0072EA', usage: 'High-clarity CTA' },
+        { name: 'Canvas', role: 'background', hex: '#FAFAFA', usage: 'Clean consumer surface' },
+        { name: 'Success', role: 'accent', hex: '#26BC58', usage: 'Positive states' },
+        { name: 'Ink', role: 'foreground', hex: '#1A1A1A', usage: 'Headlines & body' },
+      ],
+    };
+    const starter: BrandSystemProfile = {
+      ...base,
+      id: `starter-${vibe}`,
+      master: {
+        ...base.master,
+        brandName: intentBrief.trim() ? intentBrief.trim().slice(0, 28) : base.master.brandName,
+        colors: paletteMap[vibe],
+      },
+    };
+    setError(null);
+    setExcludedImgIds([]);
+    setConvertedByF13(false);
+    setProfile(starter);
+    setCrawlComplete(true);
+    setStep(3);
+  };
+
   const handleStartExtraction = async (overrideUrl?: string) => {
     const activeRawUrl = (overrideUrl ?? urlInput).trim();
     if (overrideUrl !== undefined) setUrlInput(overrideUrl);
 
     const normalized = normalizeWebsiteUrl(activeRawUrl);
-    if (!normalized && uploads.length === 0) {
-      setError('Enter a website URL (e.g. finn.com) or attach brand files.');
+    if (!normalized && uploads.length === 0 && !intentBrief.trim()) {
+      setError('Enter a website URL (e.g. finn.com), attach brand files, or start from a brief.');
       return;
     }
 
@@ -168,6 +216,7 @@ export function OnboardingIntake({
 
     setError(null);
     setProfile(null);
+    setExcludedImgIds([]);
     setConvertedByF13(false);
     setStages(buildPendingCrawlStages(activeDomain));
     setStageIdx(0);
@@ -179,7 +228,7 @@ export function OnboardingIntake({
       let resultProfile: BrandSystemProfile | null = null;
       let crawledPages: Array<{ url?: string; status?: string }> | undefined;
 
-      if (normalized && uploads.length === 0) {
+      if (normalized && uploads.length === 0 && !intentBrief.trim()) {
         const rawExtracted = await extractBrandFromUrl(normalized);
         if (runIdRef.current !== currentRun) return;
         if (rawExtracted) {
@@ -192,10 +241,10 @@ export function OnboardingIntake({
 
       if (!resultProfile) {
         resultProfile = await runOnboardingExtraction({
-          track: uploads.length > 0 ? 'scattered-assets' : 'existing-brand',
+          track: uploads.length > 0 ? 'scattered-assets' : normalized ? 'existing-brand' : 'intent-starter',
           brandName: '',
           urls: normalized ?? '',
-          intentNotes: '',
+          intentNotes: intentBrief,
           discovery: { touchpoints: [], missingSurfaces: '' },
           uploads,
         });
@@ -219,11 +268,63 @@ export function OnboardingIntake({
       const msg = err instanceof Error ? err.message : 'Extraction failed.';
       setError(
         msg === 'NO_API_KEY'
-          ? 'Could not reach the live extractor and no Gemini API key is configured. Add a key above or check the extractor service.'
+          ? 'Could not reach the live extractor and no Gemini API key is configured. Add a key above or try a starter direction.'
           : msg
       );
       setStep(1);
     }
+  };
+
+  const handleUpdateSignals = (patch: { pronoun?: string; headingCase?: string; noEmojis?: boolean }) => {
+    if (!profile) return;
+    const prevIntent = profile.master.intent;
+    const prevAvoid = (prevIntent.signals?.avoid ?? []).filter((a) => !/emoji/i.test(a));
+    const prevRules = prevIntent.voiceRules.filter((r) => !/no emoji/i.test(r));
+    const nextNoEmoji = patch.noEmojis ?? prevIntent.voiceRules.some((r) => /no emoji/i.test(r));
+
+    setProfile({
+      ...profile,
+      master: {
+        ...profile.master,
+        intent: {
+          ...prevIntent,
+          voiceRules: nextNoEmoji ? [...prevRules, 'Strictly no emojis in UI or brand copy.'] : prevRules,
+          signals: {
+            ...prevIntent.signals,
+            ...(patch.pronoun ? { pronoun: patch.pronoun } : {}),
+            ...(patch.headingCase ? { headingCase: patch.headingCase } : {}),
+            avoid: nextNoEmoji ? [...prevAvoid, 'Emojis in UI or headings'] : prevAvoid,
+          },
+        },
+      },
+    });
+  };
+
+  const handleResolveQuestion = (question: BrandQuestion, value: string, label: string) => {
+    if (!profile) return;
+    setProfile({
+      ...profile,
+      questions: (profile.questions ?? []).map((q) =>
+        q.id === question.id ? { ...q, resolvedValue: value } : q
+      ),
+      master: {
+        ...profile.master,
+        gaps: profile.master.gaps.filter((g) => g.id !== `gap-${question.id}`),
+        intent: {
+          ...profile.master.intent,
+          voiceRules: [
+            ...profile.master.intent.voiceRules,
+            `Confirmed (${question.field.replace(/_/g, ' ')}): ${label}`,
+          ],
+        },
+      },
+    });
+  };
+
+  const handleComplete = async () => {
+    if (!profile) return;
+    const filteredImages = (profile.images ?? []).filter((img) => !excludedImgIds.includes(img.id));
+    await onCompleteProfile({ ...profile, images: filteredImages });
   };
 
   const activeStage = stages[Math.min(stageIdx, Math.max(0, stages.length - 1))];
@@ -263,11 +364,13 @@ export function OnboardingIntake({
           </button>
           <span className="text-[rgba(237,237,237,0.14)]">/</span>
           <span className="text-[13px] font-medium text-[#ededed]">Import brand</span>
-          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">{step} / 4</span>
+          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+            {step} / {STEP_LABELS.length}
+          </span>
         </div>
 
         <div className="flex items-center gap-2">
-          <nav className="hidden sm:inline-flex items-center gap-1" aria-label="Onboarding steps">
+          <nav className="hidden lg:inline-flex items-center gap-0.5" aria-label="Onboarding steps">
             {STEP_LABELS.map((item) => {
               const reachable = item.id === 1 || item.id <= step || Boolean(profile);
               return (
@@ -304,7 +407,7 @@ export function OnboardingIntake({
       </header>
 
       <div className="flex-1 overflow-y-auto flex items-center justify-center px-6 py-10">
-        <div className="w-full max-w-[520px] space-y-4">
+        <div className="w-full max-w-[540px] space-y-4">
           {showKeyInput && !envKeyPresent && (
             <div className="flex items-center gap-2 rounded-[10px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-2.5">
               <input
@@ -331,11 +434,14 @@ export function OnboardingIntake({
             <UrlEntryCard
               urlInput={urlInput}
               onChangeUrl={setUrlInput}
+              intentBrief={intentBrief}
+              onChangeIntentBrief={setIntentBrief}
               uploads={uploads}
               onSelectFiles={(files) => void handleFiles(files)}
               onRemoveUpload={(id) => setUploads((prev) => prev.filter((u) => u.id !== id))}
               error={uploadError || error}
               onSubmit={(override) => void handleStartExtraction(override)}
+              onStartIntentPreset={handleStartIntentPreset}
             />
           )}
 
@@ -354,6 +460,18 @@ export function OnboardingIntake({
           )}
 
           {step === 3 && profile && (
+            <ColorPaletteStepCard
+              brandName={profile.master.brandName}
+              colors={profile.master.colors}
+              onChangeColors={(colors) =>
+                setProfile({ ...profile, master: { ...profile.master, colors } })
+              }
+              onBack={() => setStep(stages.length > 0 ? 2 : 1)}
+              onContinue={() => setStep(4)}
+            />
+          )}
+
+          {step === 4 && profile && (
             <LogoSvgStepCard
               profile={profile}
               domain={domain}
@@ -369,16 +487,44 @@ export function OnboardingIntake({
                   },
                 });
               }}
-              onBack={() => setStep(2)}
-              onContinue={() => setStep(4)}
+              onBack={() => setStep(3)}
+              onContinue={() => setStep(5)}
             />
           )}
 
-          {step === 4 && profile && (
-            <ReadyStepCard
+          {step === 5 && profile && (
+            <VoiceStepCard
+              profile={profile}
+              onUpdateSignals={handleUpdateSignals}
+              onResolveQuestion={handleResolveQuestion}
+              onBack={() => setStep(4)}
+              onContinue={() => setStep(6)}
+            />
+          )}
+
+          {step === 6 && profile && (
+            <ImageryStepCard
               brandName={profile.master.brandName}
+              images={profile.images ?? []}
+              excludedIds={excludedImgIds}
+              onToggleExclude={(id) =>
+                setExcludedImgIds((prev) =>
+                  prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+                )
+              }
+              onBack={() => setStep(5)}
+              onContinue={() => setStep(7)}
+            />
+          )}
+
+          {step === 7 && profile && (
+            <LivePreviewReadyCard
+              profile={profile}
+              domain={domain}
+              convertedByF13={convertedByF13}
               initCommand={initCommand}
-              onOpenHub={() => void onCompleteProfile(profile)}
+              onBack={() => setStep(6)}
+              onOpenHub={() => void handleComplete()}
             />
           )}
         </div>

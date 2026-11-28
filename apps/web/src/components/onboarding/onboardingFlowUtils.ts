@@ -252,3 +252,41 @@ export function resolveLogoSvgSummary(
     lightFilename: `${slug}-black.svg`,
   };
 }
+
+export function normalizeHexInput(raw: string): string | null {
+  const cleaned = raw.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(cleaned)) {
+    const expanded = cleaned
+      .split('')
+      .map((ch) => ch + ch)
+      .join('');
+    return `#${expanded.toUpperCase()}`;
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(cleaned)) {
+    return `#${cleaned.toUpperCase()}`;
+  }
+  return null;
+}
+
+function relativeLuminance(hex: string): number {
+  const norm = normalizeHexInput(hex);
+  if (!norm) return 0;
+  const channels = [1, 3, 5].map((idx) => {
+    const v = parseInt(norm.slice(idx, idx + 2), 16) / 255;
+    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+export function contrastRatio(hexA: string, hexB: string): number {
+  const l1 = relativeLuminance(hexA);
+  const l2 = relativeLuminance(hexB);
+  const lighter = Math.max(l1, l2);
+  const darker = Math.min(l1, l2);
+  return Math.round(((lighter + 0.05) / (darker + 0.05)) * 10) / 10;
+}
+
+export function pickReadableTextHex(bgHex: string): string {
+  return contrastRatio(bgHex, '#FFFFFF') >= contrastRatio(bgHex, '#111114') ? '#FFFFFF' : '#111114';
+}
+

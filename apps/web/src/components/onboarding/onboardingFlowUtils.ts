@@ -1,3 +1,4 @@
+import { ensureStandaloneSvg, isMonochromeSvg } from '../../lib/logoAsset';
 import type { BrandLogoAsset, BrandSystemProfile } from '../../types/brandSystem';
 
 export interface CrawlStage {
@@ -110,10 +111,19 @@ export function buildWordmarkSvg(brandName: string, surface: 'dark' | 'light'): 
 }
 
 export function tintMonochromeSvg(svgMarkup: string, hex: string): string {
-  const cleaned = svgMarkup.trim();
+  const cleaned = ensureStandaloneSvg(svgMarkup);
   if (!cleaned.startsWith('<svg')) return cleaned;
+  // Never flatten multi-color marks, gradients, or two-tone crests (e.g. Porsche crest) into a single ink.
+  if (!isMonochromeSvg(cleaned)) return cleaned;
+  // Protect <defs> so clipPath/mask fills stay untouched.
+  const defsBlocks: string[] = [];
+  const token = '__QONTEXT_DEFS_';
+  const withoutDefs = cleaned.replace(/<defs\b[\s\S]*?<\/defs>/gi, (block) => {
+    const idx = defsBlocks.push(block) - 1;
+    return `${token}${idx}__`;
+  });
   // Normalize existing color/fill styles on root <svg> so monochrome wordmarks invert cleanly.
-  let out = cleaned.replace(
+  let out = withoutDefs.replace(
     /<svg\b([^>]*)>/i,
     (_full, attrs: string) => {
       const stripped = attrs
@@ -122,11 +132,14 @@ export function tintMonochromeSvg(svgMarkup: string, hex: string): string {
       return `<svg${stripped} style="color:${hex};fill:${hex}" fill="${hex}">`;
     }
   );
-  // Replace explicit solid hex/rgb fills inside paths with currentColor (leaving fill="none" untouched).
+  // Replace explicit solid hex/rgb fills inside paths (leaving fill="none" untouched).
   out = out.replace(
     /fill="(?!none\b|transparent\b|url\()[^"]+"/gi,
     `fill="${hex}"`
   );
+  for (let i = 0; i < defsBlocks.length; i++) {
+    out = out.replace(`${token}${i}__`, defsBlocks[i]);
+  }
   return out;
 }
 

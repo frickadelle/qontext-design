@@ -10,6 +10,7 @@ import {
   normalizeWebsiteUrl,
   pickReadableTextHex,
   resolveLogoSvgSummary,
+  tintMonochromeSvg,
 } from '../src/components/onboarding/onboardingFlowUtils.ts';
 
 describe('4-step onboarding flow helpers', () => {
@@ -71,6 +72,27 @@ describe('4-step onboarding flow helpers', () => {
     const decodedDark = decodeURIComponent(summary.darkSrc);
     assert.ok(decodedDark.includes('viewBox="0 0 75 26"'));
     assert.ok(decodedDark.includes('#ededed'));
+  });
+
+  test('preserves multi-color, gradient, and two-tone SVGs instead of flattening to one ink', () => {
+    const porscheCrest =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80"><path fill="#D5A021" d="M0 0h64v80H0z"/><path fill="#D5001C" d="M8 8h24v24H8z"/><path fill="#111111" d="M32 32h24v24H32z"/></svg>';
+    const tintedCrest = tintMonochromeSvg(porscheCrest, '#ededed');
+    assert.ok(tintedCrest.includes('#D5A021'));
+    assert.ok(tintedCrest.includes('#D5001C'));
+    assert.ok(!tintedCrest.includes('#ededed'));
+
+    const twoToneBadge =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect fill="#111111" width="64" height="64"/><path fill="#FFFFFF" d="M16 16h32v32H16z"/></svg>';
+    const tintedBadge = tintMonochromeSvg(twoToneBadge, '#ededed');
+    assert.ok(tintedBadge.includes('#111111'));
+    assert.ok(tintedBadge.includes('#FFFFFF'));
+
+    const monoWordmark =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 24"><path fill="#111111" d="M0 0h120v24H0z"/></svg>';
+    const tintedMono = tintMonochromeSvg(monoWordmark, '#ededed');
+    assert.ok(tintedMono.includes('#ededed'));
+    assert.ok(!tintedMono.includes('#111111'));
   });
 
   test('normalizes hex inputs and computes readable contrast ratios for color picker', () => {

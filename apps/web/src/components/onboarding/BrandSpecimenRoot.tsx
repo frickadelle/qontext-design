@@ -7,6 +7,7 @@ import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../ty
 import { QButton } from '../QButton';
 import { BrandArtifactsExplorer } from './BrandArtifactsExplorer';
 import { BrandInActionCard } from './BrandInActionCard';
+import { SpaceAndCornersSection } from './SpaceAndCornersSection';
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
@@ -69,7 +70,6 @@ export function BrandSpecimenRoot({
   const resolvedLogo = resolveLogoForSurface(profile.logos, logoMode);
   const openQuestions = (profile.questions ?? []).filter((q) => !q.resolvedValue);
   const voiceSignals = resolveVoiceSignals(profile);
-  const spacingScaleTokens = master.spacing.filter((s) => !/radius/i.test(s.token));
 
   const handleLogoFilePick = async (file: File | undefined) => {
     if (!file || !onUploadLogo) return;
@@ -412,67 +412,8 @@ export function BrandSpecimenRoot({
         </div>
       </section>
 
-      {/* Space and corners (designlang-inspired quiet visual scale) */}
-      {master.spacing.length > 0 && (
-        <section
-          id="space"
-          aria-labelledby="space-heading"
-          className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-4"
-        >
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="space-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
-              Space and corners
-            </h2>
-            <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-              {(spacingScaleTokens.length > 0 ? spacingScaleTokens : master.spacing).length} tokens
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              {(spacingScaleTokens.length > 0 ? spacingScaleTokens : master.spacing).slice(0, 6).map((s) => {
-                const px = parseInt(s.value, 10);
-                const widthPx = Number.isFinite(px) ? Math.min(220, Math.max(8, px * 2.5)) : 32;
-                return (
-                  <button
-                    key={s.token}
-                    type="button"
-                    onClick={() => onCopy(s.value, s.token)}
-                    className="w-full flex items-center justify-between gap-3 py-1 text-left group cursor-pointer"
-                  >
-                    <span className="font-mono-code text-[12px] text-[#a1a1a6] group-hover:text-[#ededed] w-28 truncate">
-                      {s.token}
-                    </span>
-                    <span className="flex-1 flex items-center">
-                      <span
-                        className="h-2 rounded-[2px] bg-[#412bcf]/70 group-hover:bg-[#412bcf] transition-colors"
-                        style={{ width: `${widthPx}px` }}
-                      />
-                    </span>
-                    <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-                      {s.value}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 content-start">
-              {['4px', '8px', '12px', '16px', '999px'].map((rad) => (
-                <button
-                  key={rad}
-                  type="button"
-                  onClick={() => onCopy(rad, `radius ${rad}`)}
-                  className="px-3 py-2 bg-[#141415] border border-[rgba(237,237,237,0.12)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
-                  style={{ borderRadius: rad === '999px' ? '20px' : rad }}
-                >
-                  {rad === '999px' ? 'full' : rad}
-                </button>
-              ))}
-            </div>
-          </div>
-        </section>
-      )}
+      {/* Space, corners & live component specimens */}
+      <SpaceAndCornersSection profile={profile} onCopy={onCopy} />
 
       {/* Designlang-inspired Accessible Spec, Tokens, Connect Agents & Prompt Pack */}
       <BrandArtifactsExplorer

@@ -123,6 +123,24 @@ else
   echo "Firestore (default) database already exists."
 fi
 
+log "Ensuring Firestore composite vector index exists for brand_assets RAG"
+if ! gcloud firestore indexes composite list \
+  --database="(default)" \
+  --project="${GCP_PROJECT_ID}" \
+  --format="value(name)" 2>/dev/null | grep -q "brand_assets"; then
+  gcloud firestore indexes composite create \
+    --database="(default)" \
+    --project="${GCP_PROJECT_ID}" \
+    --collection-group="brand_assets" \
+    --query-scope="COLLECTION" \
+    --field-config="field-path=companyId,order=ascending" \
+    --field-config="field-path=treePath,order=ascending" \
+    --field-config='field-path=embedding,vector-config={"dimension":"768","flat":"{}"}' \
+    --async || echo "Note: Firestore vector index may already exist or still be building."
+else
+  echo "Firestore brand_assets vector index already exists."
+fi
+
 log "Creating rate-limited Cloud Tasks queue '${CLOUD_TASKS_QUEUE}' in ${GCP_REGION}"
 if ! gcloud tasks queues describe "${CLOUD_TASKS_QUEUE}" \
   --location="${GCP_REGION}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then

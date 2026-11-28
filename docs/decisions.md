@@ -77,8 +77,8 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 
 ## ADR-008 · Hosted Gemini PR Maintainer & Auto-Merge Gatekeeper (2026-11-28)
 - **Status:** Accepted
-- **Decision:** Run a zero-dependency GitHub Actions maintainer (`.github/workflows/pr-maintainer.yml` + `scripts/gemini-pr-maintainer.mjs`) backed by Gemini (`gemini-3.1-pro-preview` with `gemini-2.5-flash` fallback) that reviews internal collaborator PRs against `AGENTS.md` + `docs/decisions.md`, posts one SHA-pinned comment, enables squash auto-merge when zero blockers exist, and updates behind PR branches every 10 minutes.
-- **Why:** Keeps `main` clean and merges fast PRs 24/7 without relying on a developer's laptop or paying for extra hosting; survives hackathon GCP teardown.
+- **Decision:** Run a zero-dependency GitHub Actions maintainer (`.github/workflows/pr-maintainer.yml` + `scripts/gemini-pr-maintainer.mjs`) backed by Gemini (`gemini-3.8-flash` with `gemini-4-hydrogen` fallback) that reviews internal collaborator PRs against `AGENTS.md` + `docs/decisions.md`, posts one SHA-pinned comment, enables squash auto-merge when zero blockers exist, and updates behind PR branches every 10 minutes.
+- **Why:** Keeps `main` clean and merges fast PRs 24/7 without relying on a developer's laptop or paying for extra hosting; survives hackathon GCP teardown. Faster Flash/Hydrogen models avoid `gemini-3.1-pro-preview` token-truncation crashes and replace deprecated `gemini-2.5-flash` (404).
 - **Consequence / Exit:** Requires repo secret `GEMINI_API_KEY`; strictly skips external forks and PRs labeled `do-not-merge`/`wip`. If stricter human review is needed post-hackathon, raise `required_approving_review_count` in the `main` ruleset.
 - **Source:** `feat/gemini-pr-maintainer` PR
 

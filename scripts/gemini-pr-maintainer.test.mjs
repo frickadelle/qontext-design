@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  callGeminiReview,
   evaluateAutoMergeGate,
   extractJsonObject,
   filterAndTrimDiff,
@@ -80,7 +81,7 @@ describe("gemini-pr-maintainer", () => {
     const review = normalizeReview({ verdict: "APPROVE", summary: "All checks solid." });
     const body = formatReviewComment({
       headSha: "abcdef1234567890",
-      model: "gemini-3.1-pro-preview",
+      model: "gemini-3.8-flash",
       review,
       gate: { allow: true, reason: "Approved with zero blockers" },
       mergeAction: "Auto-merge enabled (squash)",
@@ -92,5 +93,43 @@ describe("gemini-pr-maintainer", () => {
     expect(shouldFallbackToDirectMerge("Pull request is in unstable status")).toBe(true);
     expect(shouldFallbackToDirectMerge("Pull request is in clean status")).toBe(true);
     expect(shouldFallbackToDirectMerge("Resource not accessible by integration")).toBe(false);
+  });
+
+  test("falls back to secondary model when primary returns truncated JSON", async () => {
+    const calledUrls = [];
+    const mockFetch = async (url, init) => {
+      calledUrls.push({ url: String(url), key: init?.headers?.["x-goog-api-key"] });
+      if (String(url).includes("gemini-3.8-flash")) {
+        return Response.json({
+          candidates: [{ content: { parts: [{ text: '{"verdict":"APPROVE","summary":"truncated' }] } }],
+        });
+      }
+      return Response.json({
+        candidates: [
+          {
+            content: {
+              parts: [{ text: '{"verdict":"APPROVE","summary":"Clean PR.","safe_to_automerge":true,"blockers":[]}' }],
+            },
+          },
+        ],
+      });
+    };
+
+    const result = await callGeminiReview({
+      apiKey: "test-key",
+      models: ["gemini-3.8-flash", "gemini-4-hydrogen"],
+      pr: { number: 19, title: "test", user: { login: "dev" }, author_association: "OWNER", base: { ref: "main" }, head: { ref: "feat" } },
+      files: [{ filename: "a.ts", status: "modified", additions: 1, deletions: 0 }],
+      diffResult: { diff: "+const a = 1;", skipped: [], truncated: false },
+      agentsDoc: "",
+      decisionsDoc: "",
+      fetchImpl: mockFetch,
+    });
+
+    expect(calledUrls).toHaveLength(2);
+    expect(calledUrls[0].key).toBe("test-key");
+    expect(calledUrls[1].url).toContain("gemini-4-hydrogen");
+    expect(result.model).toBe("gemini-4-hydrogen");
+    expect(result.review.verdict).toBe("APPROVE");
   });
 });

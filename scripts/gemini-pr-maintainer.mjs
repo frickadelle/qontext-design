@@ -10,8 +10,8 @@
  *   GITHUB_TOKEN        (required) GitHub token with contents/pull-requests/issues write
  *   GITHUB_REPOSITORY   (required) owner/repo, e.g. frickadelle/qontext-design
  *   GEMINI_API_KEY      (optional for sweep; required for AI review)
- *   GEMINI_REVIEW_MODEL (optional) primary Gemini model (default: gemini-3.1-pro-preview)
- *   GEMINI_FALLBACK_MODEL (optional) fallback model (default: gemini-2.5-flash)
+ *   GEMINI_REVIEW_MODEL (optional) primary Gemini model (default: gemini-3.8-flash)
+ *   GEMINI_FALLBACK_MODEL (optional) fallback model (default: gemini-4-hydrogen)
  */
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -286,7 +286,16 @@ class GitHubClient {
   }
 }
 
-async function callGeminiReview({ apiKey, models, pr, files, diffResult, agentsDoc, decisionsDoc }) {
+export async function callGeminiReview({
+  apiKey,
+  models,
+  pr,
+  files,
+  diffResult,
+  agentsDoc,
+  decisionsDoc,
+  fetchImpl = fetch,
+}) {
   const fileSummary = files
     .slice(0, 60)
     .map((f) => `- ${f.filename} (${f.status}, +${f.additions}/-${f.deletions})`)
@@ -325,30 +334,39 @@ async function callGeminiReview({ apiKey, models, pr, files, diffResult, agentsD
 
   let lastErr;
   for (const model of models) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 4096,
-          responseMimeType: "application/json",
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    try {
+      const res = await fetchImpl(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey,
         },
-      }),
-    });
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            maxOutputTokens: 8192,
+            responseMimeType: "application/json",
+          },
+        }),
+        signal: AbortSignal.timeout(45_000),
+      });
 
-    if (res.ok) {
+      if (!res.ok) {
+        const errText = await res.text().catch(() => "");
+        throw new Error(`HTTP ${res.status}: ${errText.slice(0, 240)}`);
+      }
+
       const data = await res.json();
       const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
       return { model, review: normalizeReview(extractJsonObject(text)) };
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      lastErr = new Error(`Gemini ${model} failed: ${detail}`);
+      console.warn(lastErr.message);
     }
-
-    const errText = await res.text().catch(() => "");
-    lastErr = new Error(`Gemini ${model} failed (${res.status}): ${errText.slice(0, 240)}`);
-    console.warn(lastErr.message);
   }
   throw lastErr ?? new Error("All Gemini models failed");
 }
@@ -388,8 +406,8 @@ async function runReview(gh, prNumber, { failOnBlocker = true } = {}) {
 
   const diffResult = filterAndTrimDiff(rawDiff);
   const models = [
-    process.env.GEMINI_REVIEW_MODEL || "gemini-3.1-pro-preview",
-    process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash",
+    process.env.GEMINI_REVIEW_MODEL || "gemini-3.8-flash",
+    process.env.GEMINI_FALLBACK_MODEL || "gemini-4-hydrogen",
   ].filter((v, i, a) => v && a.indexOf(v) === i);
 
   const { model, review } = await callGeminiReview({

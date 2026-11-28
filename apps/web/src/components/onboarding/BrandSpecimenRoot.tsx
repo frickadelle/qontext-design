@@ -1,13 +1,21 @@
-import { useRef, useState } from 'react';
+import { lazy, useRef, useState } from 'react';
 import { Check, Copy, Download, Pencil, Upload } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
-import { BrandArtifactsExplorer } from './BrandArtifactsExplorer';
-import { BrandInActionCard } from './BrandInActionCard';
-import { BrandVoiceSection } from './BrandVoiceSection';
-import { SpaceAndCornersSection } from './SpaceAndCornersSection';
+import { CornerRadiusShowcase } from './CornerRadiusShowcase';
+import { LazySection } from './LazySection';
+
+const BrandArtifactsExplorer = lazy(() =>
+  import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
+);
+const BrandInActionCard = lazy(() =>
+  import('./BrandInActionCard').then((m) => ({ default: m.BrandInActionCard }))
+);
+const BrandVoiceSection = lazy(() =>
+  import('./BrandVoiceSection').then((m) => ({ default: m.BrandVoiceSection }))
+);
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
@@ -62,11 +70,14 @@ export function BrandSpecimenRoot({
   const primaryDisplayFont = master.typography[0]?.family ?? 'Geist';
   const primaryBodyFont =
     master.typography.find((t) => t.role.toLowerCase().includes('body'))?.family ?? 'Inter';
-  const typeScaleLine = master.typography
-    .slice(0, 4)
-    .map((t) => t.size.replace('px', ''))
-    .reverse()
-    .join(' / ');
+  const typeScaleSizes = Array.from(
+    new Set(
+      master.typography
+        .slice(0, 6)
+        .map((t) => t.size.replace(/\s*px$/i, '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => Number(a) - Number(b));
 
   const resolvedLogo = resolveLogoForSurface(profile.logos, logoMode);
   const openQuestions = (profile.questions ?? []).filter((q) => !q.resolvedValue);
@@ -379,57 +390,75 @@ export function BrandSpecimenRoot({
           <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between h-6">
               <span className="text-[13px] font-medium text-[#a1a1a6]">Typography</span>
-              <span className="font-mono-code text-[12px] text-[#85858b]">{primaryDisplayFont}</span>
             </div>
 
-            <div className="text-[40px] leading-[44px] font-medium tracking-[-0.02em] text-[#ededed]">
-              Aa Bb
-            </div>
-
-            <div className="flex flex-col border-t border-[rgba(237,237,237,0.08)] pt-2">
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Heading</span>
-                <span className="font-mono-code text-[12px] text-[#85858b]">{primaryDisplayFont}</span>
+            <div className="flex flex-col divide-y divide-[rgba(237,237,237,0.08)]">
+              <div className="py-3 first:pt-0 flex items-center justify-between gap-3">
+                <span className="text-[14px] text-[#a1a1a6]">Heading</span>
+                <button
+                  type="button"
+                  onClick={() => onCopy(primaryDisplayFont, primaryDisplayFont)}
+                  className="px-2.5 py-1 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[#ededed] transition-colors cursor-pointer"
+                >
+                  {primaryDisplayFont}
+                </button>
               </div>
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Body</span>
-                <span className="font-mono-code text-[12px] text-[#85858b]">{primaryBodyFont}</span>
+              <div className="py-3 flex items-center justify-between gap-3">
+                <span className="text-[14px] text-[#a1a1a6]">Body</span>
+                <button
+                  type="button"
+                  onClick={() => onCopy(primaryBodyFont, primaryBodyFont)}
+                  className="px-2.5 py-1 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[#ededed] transition-colors cursor-pointer"
+                >
+                  {primaryBodyFont}
+                </button>
               </div>
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Scale</span>
-                <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">{typeScaleLine} px</span>
-              </div>
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Controls</span>
-                <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-                  {profile.constraints?.controlHeight
-                    ? `${profile.constraints.controlHeight.min}–${profile.constraints.controlHeight.max} px`
-                    : `${master.spacing[master.spacing.length - 1]?.value ?? '4 px'} · 4 px grid`}
-                </span>
-              </div>
+              {typeScaleSizes.length > 0 && (
+                <div className="py-3 last:pb-0 flex items-center justify-between gap-3 flex-wrap">
+                  <span className="text-[14px] text-[#a1a1a6]">Scale</span>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {typeScaleSizes.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => onCopy(`${size}px`, `${size}px`)}
+                        className="px-2 py-0.5 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.10)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[#ededed] tabular-nums transition-colors cursor-pointer"
+                      >
+                        {size}px
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Space, corners & live component specimens */}
-      <SpaceAndCornersSection profile={profile} onCopy={onCopy} />
+      {/* Corner geometry graph & live demo button */}
+      <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
 
-      {/* Designlang-inspired Accessible Spec, Tokens, Connect Agents & Prompt Pack */}
-      <BrandArtifactsExplorer
-        profile={profile}
-        onCopy={onCopy}
-        onPublishFile={onPublishFile}
-      />
+      {/* Actionable coding-agent connect & editable brand files */}
+      <LazySection minHeight={320}>
+        <BrandArtifactsExplorer
+          profile={profile}
+          onCopy={onCopy}
+          onPublishFile={onPublishFile}
+        />
+      </LazySection>
 
       {/* Voice & Copy Spectrum + Concise Do/Don't Examples */}
-      <BrandVoiceSection
-        profile={profile}
-        onUpdateVoiceAxis={onUpdateVoiceAxis}
-        onAddVoiceRule={onAddVoiceRule}
-      />
+      <LazySection minHeight={260}>
+        <BrandVoiceSection
+          profile={profile}
+          onUpdateVoiceAxis={onUpdateVoiceAxis}
+          onAddVoiceRule={onAddVoiceRule}
+        />
+      </LazySection>
 
-      <BrandInActionCard profile={profile} />
+      <LazySection minHeight={260}>
+        <BrandInActionCard profile={profile} />
+      </LazySection>
     </div>
   );
 }

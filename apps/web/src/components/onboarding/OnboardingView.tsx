@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
-  CornerDownLeft,
   Download,
   Folder,
   FolderOpen,
-  Loader2,
   Plus,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
@@ -29,9 +27,14 @@ import type {
   BrandTreeNode,
 } from '../../types/brandSystem';
 import { QButton } from '../QButton';
-import { BrandFolderPanel } from './BrandFolderPanel';
 import { BrandSpecimenRoot } from './BrandSpecimenRoot';
-import { OnboardingIntake } from './OnboardingIntake';
+
+const BrandFolderPanel = lazy(() =>
+  import('./BrandFolderPanel').then((m) => ({ default: m.BrandFolderPanel }))
+);
+const OnboardingIntake = lazy(() =>
+  import('./OnboardingIntake').then((m) => ({ default: m.OnboardingIntake }))
+);
 
 interface OnboardingViewProps {
   workspaceId: string;
@@ -50,7 +53,6 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
   const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [refineDraft, setRefineDraft] = useState('');
 
   // Load persisted brand profile for the active workspace (falls back cleanly to FINN preset).
   useEffect(() => {
@@ -109,9 +111,9 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     flashStatus(`Copied ${label}`);
   };
 
-  const handleCompleteImport = async (extracted: BrandSystemProfile) => {
+  const handleCompleteImport = (extracted: BrandSystemProfile) => {
     setError(null);
-    await persistProfile(extracted, `Imported ${extracted.master.brandName}`);
+    setProfile(extracted);
     if (extracted.logos?.onLight && !extracted.logos?.onDark) {
       setLogoMode('light');
     } else {
@@ -119,6 +121,12 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     }
     setSelectedPath('/');
     setMode('hub');
+    flashStatus(`Imported ${extracted.master.brandName}`);
+    void saveBrandProfile(extracted).then((saved) => {
+      if (saved) {
+        flashStatus(`Imported ${extracted.master.brandName} · synced`);
+      }
+    });
   };
 
   const handleRefine = async (instruction: string) => {
@@ -128,7 +136,6 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     try {
       const updated = await refineBrandProfileWithGemini(profile, instruction);
       await persistProfile(updated, 'Updated');
-      setRefineDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update design system');
     } finally {
@@ -254,10 +261,12 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
   if (mode === 'import') {
     return (
-      <OnboardingIntake
-        onCompleteProfile={handleCompleteImport}
-        onBack={() => setMode('hub')}
-      />
+      <Suspense fallback={<div className="flex-1 bg-[#141415]" />}>
+        <OnboardingIntake
+          onCompleteProfile={handleCompleteImport}
+          onBack={() => setMode('hub')}
+        />
+      </Suspense>
     );
   }
 
@@ -386,28 +395,6 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               </div>
             </header>
 
-            {isRoot && (
-              <nav
-                aria-label="On this page"
-                className="flex flex-wrap items-center gap-1 pb-6 -mt-4 text-[12px]"
-              >
-                {[
-                  { href: '#tokens', label: 'Base tokens' },
-                  { href: '#space', label: 'Space & corners' },
-                  { href: '#files', label: 'DESIGN.md & Connect agents' },
-                  { href: '#voice', label: 'Voice & copy' },
-                ].map((item) => (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    className="px-2.5 py-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/60 transition-colors"
-                  >
-                    {item.label}
-                  </a>
-                ))}
-              </nav>
-            )}
-
             {error && (
               <div className="mb-6 text-[13px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-4 py-3">
                 {error}
@@ -431,55 +418,24 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 }}
               />
             ) : (
-              <BrandFolderPanel
-                activeSub={activeSub}
-                activeGap={activeGap}
-                scopedAssets={scopedAssets}
-                openCodeId={openCodeId}
-                isRefining={isRefining}
-                onToggleCode={setOpenCodeId}
-                onCopy={copyText}
-                onDeriveGap={(gap: BrandReadinessGap) =>
-                  void handleRefine(
-                    `Resolve gap "${gap.title}" at "${gap.targetPath}": ${gap.suggestion}. Add concrete overrides and one asset, then remove this gap.`
-                  )
-                }
-              />
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] animate-pulse" />}>
+                <BrandFolderPanel
+                  activeSub={activeSub}
+                  activeGap={activeGap}
+                  scopedAssets={scopedAssets}
+                  openCodeId={openCodeId}
+                  isRefining={isRefining}
+                  onToggleCode={setOpenCodeId}
+                  onCopy={copyText}
+                  onDeriveGap={(gap: BrandReadinessGap) =>
+                    void handleRefine(
+                      `Resolve gap "${gap.title}" at "${gap.targetPath}": ${gap.suggestion}. Add concrete overrides and one asset, then remove this gap.`
+                    )
+                  }
+                />
+              </Suspense>
             )}
           </div>
-        </div>
-
-        <div className="border-t border-[rgba(237,237,237,0.08)] bg-[#141415] px-4 sm:px-6 lg:px-10 shrink-0">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleRefine(refineDraft);
-            }}
-            className="h-14 max-w-[1040px] mx-auto flex items-center gap-3"
-          >
-            <input
-              type="text"
-              value={refineDraft}
-              onChange={(e) => setRefineDraft(e.target.value)}
-              placeholder={`Update ${master.brandName} rules or add a folder`}
-              className="flex-1 min-w-0 bg-transparent text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none"
-            />
-            <QButton
-              variant="outline"
-              size="sm"
-              type="submit"
-              className="shrink-0"
-              disabled={isRefining || !refineDraft.trim()}
-              shortcut={['↵']}
-            >
-              {isRefining ? (
-                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-              ) : (
-                <CornerDownLeft className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
-              )}
-              <span>Apply</span>
-            </QButton>
-          </form>
         </div>
       </div>
     </div>

@@ -118,6 +118,12 @@ export const SAMPLE_BRAND_PROFILES: Record<OnboardingTrack, BrandSystemProfile> 
           headingCase: 'Sentence case',
           ctaVerbs: ['Entdecken', 'Konfigurieren', 'Abonnieren', 'Vergleichen', 'Losfahren'],
           avoid: ['Emojis', 'Exclamation marks', 'Auto-leasing jargon'],
+          axes: [
+            { id: 'formality', left: 'Formal', right: 'Casual', value: 4 },
+            { id: 'warmth', left: 'Matter-of-fact', right: 'Friendly', value: 4 },
+            { id: 'seriousness', left: 'Playful', right: 'Serious', value: 4 },
+            { id: 'directness', left: 'Expressive', right: 'Direct', value: 5 },
+          ],
         },
         voiceRules: [
           'Core claim: "Einfach Auto fahren" + subhead "Alles Inklusive. Außer Tanken."',

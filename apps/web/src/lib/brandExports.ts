@@ -1,5 +1,7 @@
 import type {
   BrandSystemProfile,
+  BrandVoiceAxis,
+  BrandVoiceExample,
   BrandVoiceSignals,
 } from '../types/brandSystem';
 import { resolveLogoForSurface } from './logoAsset';
@@ -11,19 +13,147 @@ export interface ResolvedVoiceSignals {
   headingCase: string;
   ctaVerbs: string[];
   avoid: string[];
+  axes: BrandVoiceAxis[];
+  examples: BrandVoiceExample[];
+}
+
+function clampAxisValue(val: number): number {
+  return Math.min(5, Math.max(1, Math.round(val)));
+}
+
+function inferDefaultAxes(profile: BrandSystemProfile, rulesText: string): BrandVoiceAxis[] {
+  const toneText = profile.master.intent.toneKeywords.join(' ').toLowerCase();
+  const combined = `${toneText} ${rulesText}`;
+
+  const formality =
+    /sie\b|formal|enterprise|executive/.test(combined)
+      ? 2
+      : /du\b|casual|approachable|friendly/.test(combined)
+        ? 4
+        : 3;
+  const warmth =
+    /warm|friendly|human|approachable|customer-centric/.test(combined)
+      ? 4
+      : /technical|crisp|understated|clinical/.test(combined)
+        ? 2
+        : 3;
+  const seriousness =
+    /playful|witty|fun|quirky/.test(combined)
+      ? 2
+      : /serious|trust|precision|technical|understated/.test(combined)
+        ? 4
+        : 3;
+  const directness =
+    /direct|concise|zero hype|crisp|simple|jargon/.test(combined)
+      ? 5
+      : /expressive|bold|storytelling/.test(combined)
+        ? 2
+        : 4;
+
+  return [
+    { id: 'formality', left: 'Formal', right: 'Casual', value: formality },
+    { id: 'warmth', left: 'Matter-of-fact', right: 'Friendly', value: warmth },
+    { id: 'seriousness', left: 'Playful', right: 'Serious', value: seriousness },
+    { id: 'directness', left: 'Expressive', right: 'Direct', value: directness },
+  ];
+}
+
+function buildVoiceExamples(
+  profile: BrandSystemProfile,
+  axes: BrandVoiceAxis[],
+  ctaVerbs: string[],
+  pronoun: string
+): BrandVoiceExample[] {
+  const byId = Object.fromEntries(axes.map((a) => [a.id, a.value]));
+  const casual = (byId.formality ?? 3) >= 3;
+  const friendly = (byId.warmth ?? 3) >= 4;
+  const playful = (byId.seriousness ?? 3) <= 2;
+  const expressive = (byId.directness ?? 4) <= 2;
+
+  const isGerman =
+    /\b(du|sie)\b/i.test(pronoun) ||
+    /[äöüß]|fahren|entdecken|abonnieren/i.test(
+      `${profile.master.tagline} ${ctaVerbs.join(' ')}`
+    );
+
+  const primaryVerb = ctaVerbs[0] || (isGerman ? 'Entdecken' : 'Explore');
+
+  if (isGerman) {
+    const headline = expressive
+      ? casual
+        ? 'Dein neues Auto wartet schon'
+        : 'Ihr neues Fahrzeug wartet bereits'
+      : playful
+        ? 'Schlüssel rein, Kopf frei'
+        : profile.master.tagline.split(/[—–-]/)[0]?.trim() || 'Einfach Auto fahren.';
+
+    const cta = expressive ? `${primaryVerb} — in 5 Minuten` : primaryVerb;
+
+    const error = !casual
+      ? friendly
+        ? 'Bitte prüfen Sie Ihre Kartendaten — es wurde nichts abgebucht.'
+        : 'Zahlung fehlgeschlagen. Bitte Kartendaten prüfen.'
+      : friendly
+        ? 'Prüf kurz deine Karte — es wurde nichts abgebucht.'
+        : 'Kartendaten ungültig. Bitte erneut versuchen.';
+
+    return [
+      { context: 'Headline', say: headline, avoid: 'Revolutioniere deine Mobilität jetzt!! 🚀' },
+      { context: 'CTA', say: cta, avoid: 'JETZT UNVERBINDLICH ANFRAGEN! ✨' },
+      { context: 'Error', say: error, avoid: 'FEHLER 402: Transaktion abgebrochen!' },
+    ];
+  }
+
+  const headline = expressive
+    ? `Build faster with ${profile.master.brandName}`
+    : playful
+      ? `${profile.master.brandName}, minus the busywork.`
+      : profile.master.tagline || `Clear workflows for ${profile.master.brandName}.`;
+
+  const cta = expressive ? `${primaryVerb} now` : primaryVerb;
+
+  const error = !casual
+    ? friendly
+      ? 'Please check your billing details. No charge was made.'
+      : 'Payment failed. Verify card details and retry.'
+    : friendly
+      ? 'Check your card details — nothing was charged.'
+      : 'Invalid card details. Try again.';
+
+  return [
+    { context: 'Headline', say: headline, avoid: `Supercharge ${profile.master.brandName} with AI!! 🚀` },
+    { context: 'CTA', say: cta, avoid: 'UNLOCK MAGIC NOW! ✨' },
+    { context: 'Error', say: error, avoid: 'ERROR 402: Transaction rejected!' },
+  ];
 }
 
 export function resolveVoiceSignals(profile: BrandSystemProfile): ResolvedVoiceSignals {
   const s: BrandVoiceSignals = profile.master.intent.signals ?? {};
   const rulesText = profile.master.intent.voiceRules.join(' ').toLowerCase();
 
+  const defaultAxes = inferDefaultAxes(profile, rulesText);
+  const axes: BrandVoiceAxis[] =
+    s.axes && s.axes.length > 0
+      ? s.axes.map((a) => ({ ...a, value: clampAxisValue(a.value) }))
+      : defaultAxes;
+
+  const formalityScore = axes.find((a) => a.id === 'formality')?.value ?? 3;
+  const isGermanRule =
+    /\b(du|sie)\b/i.test(s.pronoun ?? '') ||
+    /\b(du|sie)\b/i.test(rulesText) ||
+    /[äöüß]/i.test(profile.master.tagline);
+
   const pronoun =
     s.pronoun ||
-    (rulesText.includes('du')
-      ? 'Du (informal)'
-      : rulesText.includes('sie')
-        ? 'Sie (formal)'
-        : 'You-focused');
+    (isGermanRule
+      ? formalityScore >= 3
+        ? 'Du (informal)'
+        : 'Sie (formal)'
+      : formalityScore >= 4
+        ? 'Casual you'
+        : formalityScore <= 2
+          ? 'Formal you'
+          : 'You-focused');
 
   const headingCase =
     s.headingCase ||
@@ -40,11 +170,18 @@ export function resolveVoiceSignals(profile: BrandSystemProfile): ResolvedVoiceS
   if (rulesText.includes('jargon')) inferredAvoid.push('Jargon');
   if (inferredAvoid.length === 0) inferredAvoid.push('Generic marketing fluff', 'Off-palette hexes');
 
+  const examples =
+    s.examples && s.examples.length > 0
+      ? s.examples
+      : buildVoiceExamples(profile, axes, ctaVerbs, pronoun);
+
   return {
     pronoun,
     headingCase,
     ctaVerbs,
     avoid: s.avoid && s.avoid.length > 0 ? s.avoid : inferredAvoid,
+    axes,
+    examples,
   };
 }
 
@@ -108,8 +245,10 @@ export function buildAgentPrompt(
     `- Tone: ${master.intent.toneKeywords.join(' · ')}`,
     `- Pronoun stance: ${signals.pronoun}`,
     `- Headings: ${signals.headingCase}`,
+    ...signals.axes.map((a) => `- Spectrum (${a.left} 1–5 ${a.right}): ${a.value}/5`),
     `- Preferred CTA verbs: ${signals.ctaVerbs.join(' · ')}`,
     `- Avoid: ${signals.avoid.join(' · ')}`,
+    ...signals.examples.map((ex) => `- ${ex.context}: say "${ex.say}" (not "${ex.avoid}")`),
     ...master.intent.voiceRules.map((r) => `- Rule: ${r}`),
   ];
 

@@ -128,14 +128,25 @@ export function applyVisualCoverage(
 ): ExtractedBrandData {
   if (!report || report.clusters.length === 0) return data;
 
-  const colors: ExtractedColor[] = data.colors.map((c) => {
-    const rgb = hexToRgb(c.hex);
-    const match = report.clusters.find((cl) => rgbDistance(cl.rgb, rgb) <= 48);
-    return {
-      ...c,
-      coveragePct: match ? match.coveragePct : 0,
-    };
-  });
+  // Assign each visual cluster to at most ONE nearest extracted color (1-to-1) so percentages never double-count.
+  const colors: ExtractedColor[] = data.colors.map((c) => ({ ...c, coveragePct: 0 }));
+  const claimedColorIdx = new Set<number>();
+  for (const cl of report.clusters) {
+    let bestIdx = -1;
+    let bestDist = 32;
+    for (let i = 0; i < colors.length; i++) {
+      if (claimedColorIdx.has(i)) continue;
+      const dist = rgbDistance(cl.rgb, hexToRgb(colors[i].hex));
+      if (dist <= bestDist) {
+        bestDist = dist;
+        bestIdx = i;
+      }
+    }
+    if (bestIdx >= 0) {
+      claimedColorIdx.add(bestIdx);
+      colors[bestIdx].coveragePct = cl.coveragePct;
+    }
+  }
 
   // If a dominant saturated brand color (>= 4% of the rendered viewport) exists,
   // ensure it is elected `primary` rather than a 0–1% link color, button, or dot.

@@ -42,6 +42,13 @@ function isCleanSingleRadius(raw: string | undefined): raw is string {
   return Boolean(raw && /^\d+(?:\.\d+)?(?:px|rem|em|%)$/i.test(raw.trim()));
 }
 
+function isCardRadius(raw: string): boolean {
+  const m = raw.trim().match(/^(\d+(?:\.\d+)?)px$/i);
+  if (!m?.[1]) return false;
+  const px = Number(m[1]);
+  return Number.isFinite(px) && px >= 2 && px <= 32;
+}
+
 function electPrimaryButton(buttons: ExtractedBrandData["buttons"]) {
   const filledPrimary = buttons
     .filter((b) => b.variant === "primary" && b.backgroundHex && b.backgroundHex !== "transparent")
@@ -143,7 +150,7 @@ export function extractedToBrandProfile(
     (isCleanSingleRadius(primaryBtn?.borderRadius) ? primaryBtn.borderRadius.trim() : undefined) ??
     cleanRadii[0] ??
     (extracted.constraints?.controlRadius ? `${extracted.constraints.controlRadius.min}px` : "8px");
-  const cardRadius = cleanRadii.find((r) => r !== controlRadius);
+  const cardRadius = cleanRadii.find((r) => r !== controlRadius && isCardRadius(r));
   const baseUnit = extracted.spacing.baseUnitPx || 4;
   const { colors: normalizedColors, primaryColor, bgColor } = electColors(extracted, primaryBtn);
 
@@ -291,7 +298,7 @@ export function extractedToBrandProfile(
         role: c.role,
         hex: c.hex,
         usage:
-          typeof c.coveragePct === "number" && c.coveragePct > 0
+          typeof c.coveragePct === "number" && c.coveragePct > 0 && !(c.sampleUsage || "").includes("%")
             ? `${c.sampleUsage || c.role} (~${Math.round(c.coveragePct)}% rendered viewport)`
             : c.sampleUsage || `${c.role} (${c.occurrences} occurrences)`,
       })),

@@ -57,6 +57,25 @@ describe("pixelCoverage (rendered viewport % election)", () => {
     expect(applied.colors.find((c) => c.hex === "#0047DE")?.role).toBe("accent");
   });
 
+  it("assigns each visual pixel cluster 1-to-1 so total assigned coverage never exceeds 100%", () => {
+    const rgba: number[] = [];
+    for (let i = 0; i < 60; i++) rgba.push(239, 236, 228, 255); // #EFECE4
+    for (let i = 0; i < 40; i++) rgba.push(47, 93, 58, 255); // #2F5D3A
+    const report = analyzeRgbaPixels(rgba);
+    const base = aggregateExtractions(new URL("https://example.com/"), [], [], 300);
+    base.colors = [
+      { hex: "#EFECE4", role: "background", occurrences: 10, areaWeight: 500, sampleUsage: "bg" },
+      { hex: "#F6F2E9", role: "surface", occurrences: 8, areaWeight: 300, sampleUsage: "surface" },
+      { hex: "#DDD6C5", role: "border", occurrences: 5, areaWeight: 100, sampleUsage: "border" },
+      { hex: "#2F5D3A", role: "primary", occurrences: 6, areaWeight: 200, sampleUsage: "brand" },
+    ];
+    const applied = applyVisualCoverage(base, report);
+    const totalPct = applied.colors.reduce((sum, c) => sum + (c.coveragePct ?? 0), 0);
+    expect(totalPct).toBeLessThanOrEqual(100);
+    expect(applied.colors.find((c) => c.hex === "#EFECE4")?.coveragePct).toBe(60);
+    expect(applied.colors.find((c) => c.hex === "#F6F2E9")?.coveragePct).toBe(0);
+  });
+
   it("aggregates extracted UI icons and detects dominant filled style and color", () => {
     const result = aggregateExtractions(
       new URL("https://www.tegut.com/"),

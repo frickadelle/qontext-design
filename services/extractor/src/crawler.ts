@@ -15,7 +15,29 @@ import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
 const MAX_ASSET_BYTES = 450_000;
 const PAGE_TIMEOUT_MS = 18_000;
 const TRACKER_BLOCK_PATTERN =
-  /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust)/i;
+  /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint)/i;
+
+const COOKIE_ACCEPT_PATTERN =
+  /alle cookies erlauben|alle akzeptieren|alles akzeptieren|akzeptieren|zustimmen|accept all|allow all/i;
+
+async function dismissCookieBanner(page: import("playwright-core").Page): Promise<void> {
+  try {
+    const btn = page.getByRole("button", { name: COOKIE_ACCEPT_PATTERN }).first();
+    if (await btn.isVisible().catch(() => false)) {
+      await btn.click({ timeout: 1500 }).catch(() => undefined);
+      await page.waitForTimeout(450);
+    }
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll(
+        "#CybotCookiebotDialog, #CybotCookiebotDialogBodyUnderlay, #usercentrics-root, [id*='cookie-banner' i], [class*='cookie-banner' i], [id*='consent-modal' i]"
+      )) {
+        el.remove();
+      }
+    });
+  } catch {
+    // Non-fatal: continue extraction even if no consent dialog exists.
+  }
+}
 
 async function fetchSafeAsset(rawUrl: string): Promise<{ dataUri?: string; svgMarkup?: string }> {
   try {
@@ -96,8 +118,9 @@ async function crawlSinglePage(
     });
 
     await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MS });
-    // Brief settle for hydrated SPAs & web fonts
+    // Brief settle for hydrated SPAs & web fonts, then clear any EU cookie modal before measuring
     await page.waitForTimeout(900);
+    await dismissCookieBanner(page);
 
     const raw = await page.evaluate(evaluatePageDom);
     const coverage = captureCoverage ? await captureViewportCoverage(page) : null;

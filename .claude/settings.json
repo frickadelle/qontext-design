@@ -1,0 +1,14 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash -c 'root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); [ -x \"$root/scripts/check-main-drift.sh\" ] && \"$root/scripts/check-main-drift.sh\" --quiet-ok || true'"
+          }
+        ]
+      }
+    ]
+  }
+}

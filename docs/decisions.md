@@ -4,6 +4,7 @@ code_paths:
   - infra/
   - .github/workflows/
   - apps/web/src/lib/gemini.ts
+  - infra/ai/gemini.ts
   - scripts/
 update_rule: Add or update an ADR in the same PR whenever a durable architecture, tooling, or workflow decision is made or reversed.
 ---
@@ -61,10 +62,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Source:** [PR #1](https://github.com/frickadelle/qontext-design/pull/1), [`scripts/check-bundle-budget.mjs`](../scripts/check-bundle-budget.mjs), [`docs/meetings.md`](meetings.md)
 
 ## ADR-006 · Temporary Browser Gemini Client Until `services/api/` Lands (2026-11-28)
-- **Status:** Accepted (Transitional)
+- **Status:** Superseded by ADR-011
 - **Decision:** `apps/web/src/lib/gemini.ts` temporarily calls Gemini directly from the browser using a user-entered `localStorage` key (or local-only `VITE_GEMINI_API_KEY`).
 - **Why:** Unblocks interactive UI demos immediately before `services/api/` is implemented.
-- **Consequence / Exit:** Never commit `VITE_GEMINI_API_KEY`. Replace browser calls with `/api/v1/*` endpoints on `qontext-core` backed by Vertex AI ADC / Secret Manager (`gemini-api-key`) as soon as Track C lands.
+- **Consequence / Exit:** Never commit `VITE_GEMINI_API_KEY`. Replaced by `/api/gemini/chat` + `/api/gemini/status` on `qontext-core` (ADR-011).
 - **Source:** Commit `efc8e7b`, [`apps/web/src/lib/gemini.ts`](../apps/web/src/lib/gemini.ts)
 
 ## ADR-007 · Fast Trunk-Based PR Flow & Pre-Prompt Main Drift Sync (2026-11-28)
@@ -80,3 +81,24 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** Keeps `main` clean and merges fast PRs 24/7 without relying on a developer's laptop or paying for extra hosting; survives hackathon GCP teardown.
 - **Consequence / Exit:** Requires repo secret `GEMINI_API_KEY`; strictly skips external forks and PRs labeled `do-not-merge`/`wip`. If stricter human review is needed post-hackathon, raise `required_approving_review_count` in the `main` ruleset.
 - **Source:** `feat/gemini-pr-maintainer` PR
+
+## ADR-009 · Aikido Security Advisor Across Agent MCP, Supply Chain & CI (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Integrate Aikido Security across three layers: (1) `.mcp.json` (`@aikidosec/mcp`) for on-demand agent SAST/secret scans, (2) tokenless **Aikido Safe Chain** (`v1.5.30`, SHA256-pinned) wrapping `bun install` in `.github/workflows/ci.yml`, and (3) `.github/workflows/aikido.yml` running `aikidosecurity/local-scanner` PR/release gates whenever `AIKIDO_API_KEY` is configured (complementing the Aikido GitHub App at `app.aikido.dev`).
+- **Why:** Protects rapid multi-agent coding against supply-chain malware, SAST bugs, and leaked credentials without slowing down the sub-1-min Bun gate or blocking merges before an Aikido account token is added.
+- **Consequence / Exit:** Safe Chain and MCP work out of the box (MCP uses interactive `aikido_login` or `AIKIDO_API_KEY`); full SAST/SCA/IaC PR gating activates immediately via `app.aikido.dev` or `gh secret set AIKIDO_API_KEY`. Defer Aikido Zen (`@aikidosec/firewall`) until a Node-compatible API framework lands in `services/api/` (current `infra/server.core.ts` uses `Bun.serve`).
+- **Source:** `t3/add-akidio-security-advisor` PR
+
+## ADR-010 · F13 Espresso Vector Model Integration via Server Proxy (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Integrate F13's `espresso` OpenAI-compatible SVG model (`https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1`) server-side in `qontext-core` (`infra/ai/f13.ts`, `POST /api/f13/draw`, `GET /api/f13/status`), supporting both text prompts and reference images (`PNG`/`JPEG`/`WebP` ≤ 5 MB base64 data URLs → SVG), render returned SVGs via `data:image/svg+xml` on the Design Canvas, and raise `qontext-core` Cloud Run `--timeout=300`.
+- **Why:** F13 Espresso disallows direct browser calls, keeps `ESPRESSO_API_KEY` off the client, and vector drawings can take up to 300s (exceeding the previous 30s Cloud Run timeout and Bun's default 10s `idleTimeout`).
+- **Consequence / Exit:** Bind `ESPRESSO_API_KEY` via GCP Secret Manager (`espresso-api-key`) or supply a 48h hackathon key per session in the Design Chat key drawer; migrate the route into `services/api/` once Track C replaces `infra/server.core.ts`.
+- **Source:** [PR #15](https://github.com/frickadelle/qontext-design/pull/15), F13 Big Berlin Hack Espresso API guide
+
+## ADR-011 · Server-Side Gemini 3.8 Flash Proxy on `qontext-core` (2026-11-28)
+- **Status:** Accepted (Supersedes ADR-006)
+- **Decision:** Proxy Gemini chat through `qontext-core` (`infra/ai/gemini.ts`, `GET /api/gemini/status`, `POST /api/gemini/chat`) backed by Secret Manager `gemini-api-key`, and upgrade the default model from deprecated `gemini-2.5-flash` (404) to `gemini-3.8-flash` with `gemini-flash-latest` fallback.
+- **Why:** `gemini-2.5-flash` now returns HTTP 404 on new hackathon keys, and browser-only auth forced every visitor to supply a key instead of using `qontext-core`'s Secret Manager binding.
+- **Consequence / Exit:** Keep optional `x-gemini-api-key` header override for local testing; migrate routes into `services/api/` once Track C lands.
+- **Source:** [`infra/ai/gemini.ts`](../infra/ai/gemini.ts), [`apps/web/src/lib/gemini.ts`](../apps/web/src/lib/gemini.ts)

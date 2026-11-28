@@ -167,6 +167,7 @@ export function App() {
           <InsetPanel className="w-[356px] shrink-0">
             <ChatPanel
               mode="context"
+              workspaceId={workspaceId}
               contextTree={contextTree}
               onClose={() => setChatOpen(false)}
             />

@@ -32,7 +32,12 @@ export function filterAndTrimDiff(rawDiff, maxChars = MAX_DIFF_CHARS) {
     const firstLine = section.split("\n", 1)[0] ?? "";
     const match = firstLine.match(/^diff --git a\/(.+?) b\/(.+)$/);
     const filePath = match?.[2] ?? "";
-    if (IGNORED_DIFF_FILES.has(filePath) || filePath.endsWith(".png") || filePath.endsWith(".jpg")) {
+    if (
+      IGNORED_DIFF_FILES.has(filePath) ||
+      filePath.endsWith(".png") ||
+      filePath.endsWith(".jpg") ||
+      filePath.endsWith(".woff2")
+    ) {
       skipped.push(filePath);
       continue;
     }
@@ -329,7 +334,7 @@ async function callGeminiReview({ apiKey, models, pr, files, diffResult, agentsD
         contents: [{ role: "user", parts: [{ text: userPrompt }] }],
         generationConfig: {
           temperature: 0.1,
-          maxOutputTokens: 1600,
+          maxOutputTokens: 4096,
           responseMimeType: "application/json",
         },
       }),

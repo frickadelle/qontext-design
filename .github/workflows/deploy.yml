@@ -34,7 +34,6 @@ concurrency:
 
 permissions:
   contents: read
-  id-token: write
 
 env:
   GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID || 'berlinhack26ber-4372' }}
@@ -52,8 +51,10 @@ jobs:
       core: ${{ steps.filter.outputs.core }}
       extractor: ${{ steps.filter.outputs.extractor }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dorny/paths-filter@0e4a8c6effa4802afeda77dc8d303f8176d7dfad # v3
         id: filter
         with:
           filters: |
@@ -73,6 +74,9 @@ jobs:
 
   deploy-extractor:
     name: Deploy qontext-extractor
+    permissions:
+      contents: read
+      id-token: write
     needs: changes
     if: >-
       vars.GCP_WIF_PROVIDER != '' &&
@@ -81,25 +85,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Verify extractor entrypoint exists
         run: test -f services/extractor/src/index.ts
 
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOYER_SA }}
 
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Docker auth for Artifact Registry
         run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push qontext-extractor
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: infra/Dockerfile.extractor
@@ -134,6 +140,9 @@ jobs:
 
   deploy-core:
     name: Deploy qontext-core
+    permissions:
+      contents: read
+      id-token: write
     needs: [changes, deploy-extractor]
     if: >-
       always() &&
@@ -144,25 +153,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Verify core entrypoint exists
         run: test -f apps/web/package.json || test -f services/api/src/index.ts
 
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2
         with:
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOYER_SA }}
 
-      - uses: google-github-actions/setup-gcloud@v2
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Docker auth for Artifact Registry
         run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
 
       - name: Build and push qontext-core
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: infra/Dockerfile.core
@@ -175,14 +186,16 @@ jobs:
           cache-to: type=registry,ref=${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.GCP_ARTIFACT_REPO }}/qontext-core:buildcache,mode=max
 
       - name: Deploy qontext-core to Cloud Run
+        env:
+          REVISION_TAG: ${{ inputs.revision_tag }}
         run: |
           EXTRACTOR_URL="$(gcloud run services describe qontext-extractor --project="${GCP_PROJECT_ID}" --region="${GCP_REGION}" --format='value(status.url)' 2>/dev/null || echo '')"
           EXTRA_FLAGS=()
           if gcloud secrets versions list gemini-api-key --filter="state=ENABLED" --format="value(name)" --project="${GCP_PROJECT_ID}" 2>/dev/null | grep -q .; then
             EXTRA_FLAGS+=(--set-secrets="GEMINI_API_KEY=gemini-api-key:latest")
           fi
-          if [ -n "${{ inputs.revision_tag }}" ]; then
-            EXTRA_FLAGS+=(--tag="${{ inputs.revision_tag }}" --no-traffic)
+          if [ -n "${REVISION_TAG}" ]; then
+            EXTRA_FLAGS+=(--tag="${REVISION_TAG}" --no-traffic)
           fi
           gcloud run deploy qontext-core \
             --project="${GCP_PROJECT_ID}" \

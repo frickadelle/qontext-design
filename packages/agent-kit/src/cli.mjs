@@ -4,7 +4,7 @@
 //   qontext pull [--intent "..."] [--path /branch]         print the design brief for a branch
 //   qontext retrieve "<intent>" [--path /branch]           components (with code) matching an intent
 //   qontext check <file...> [--path /branch]               check files; exit 2 on violations
-//   qontext verify <file...> [--path /branch]              source check + rendered measurement (+ vision judge with GEMINI_API_KEY)
+//   qontext verify <file...> [--path /branch]              source check + rendered measurement in local Chrome
 //   qontext screenshot <file> [--out shot.png]             render a PNG for a qualitative look
 //   qontext hook <prompt|post-edit|stop>                   harness hook entrypoints (JSON on stdin)
 import { existsSync, readFileSync } from 'node:fs';
@@ -79,7 +79,7 @@ async function main() {
   if (command === 'verify') {
     if (rest.length === 0) throw new Error('Usage: qontext verify <file...>');
     const results = await Promise.all(rest.map((f) => verifyFile(resolve(f), profile, flags.path ?? config.treePath)));
-    const text = results.map((r, i) => `${r.report || `qontext verify: ${rest[i]} passed the check.`} [visual: ${r.visual}]`).join('\n\n');
+    const text = results.map((r, i) => `${r.report || `qontext verify: ${rest[i]} passed the check.`} [measurement: ${r.measured}]`).join('\n\n');
     return results.some((r) => !r.ok) ? { exitCode: 2, stdout: '', stderr: text } : { exitCode: 0, stdout: text, stderr: '' };
   }
   throw new Error('Usage: qontext <init|pull|retrieve|check|verify|screenshot|hook> (see header of cli.mjs)');

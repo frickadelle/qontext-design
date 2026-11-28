@@ -72,11 +72,11 @@ describe('hooks', () => {
     const dir = mkdtempSync(join(tmpdir(), 'qontext-'));
     const bad = join(dir, 'bad.html'); const good = join(dir, 'good.css'); const other = join(dir, 'notes.md');
     writeFileSync(bad, '<p style="color:#ff00aa">x</p>'); writeFileSync(good, 'p{color:#1a1a1a}'); writeFileSync(other, '#ff00aa');
-    const blocked = onPostEdit({ tool_input: { file_path: bad } }, profile, config);
+    const blocked = onPostEdit({ cwd: dir, tool_input: { file_path: bad } }, profile, config);
     expect(blocked.exitCode).toBe(2);
     expect(blocked.stderr).toContain('#FF00AA');
-    expect(onPostEdit({ tool_input: { file_path: good } }, profile, config).exitCode).toBe(0);
-    expect(onPostEdit({ tool_input: { file_path: other } }, profile, config).exitCode).toBe(0);
+    expect(onPostEdit({ cwd: dir, tool_input: { file_path: good } }, profile, config).exitCode).toBe(0);
+    expect(onPostEdit({ cwd: dir, tool_input: { file_path: other } }, profile, config).exitCode).toBe(0);
   });
 });
 

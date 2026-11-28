@@ -13,8 +13,17 @@ file or URL, i.e. whatever the extraction publishes.
    and rules, and a component catalog (ids and one-liners only).
 3. **Code on demand.** `qontext retrieve "<intent>"` returns matching components with code (branch filter
    first, then keyword ranking on tags and text).
-4. **Check every output.** `qontext check <files>` flags colours and font families that are not in the
-   design system and suggests the nearest brand colour. Exit code 2 on violations.
+4. **Verify every output.** `qontext verify <files>` runs the checks below, cheapest first. Exit code 2 on violations.
+
+| Check | When | Needs | Catches |
+|---|---|---|---|
+| Source check (`qontext check`) | every edit, ms | nothing | off-palette colours and foreign fonts in code, with the nearest brand colour |
+| Rendered measurement | before finishing, ~1s/file | local Chrome/Chromium | rendered colours and fonts (named colours, browser defaults), control height and radius vs. the surface rules |
+| Self-review | before finishing, once the numbers pass | an agent that can read images | density, hierarchy, tone: the Stop hook screenshots the output and has the working agent compare it with the brief (max 2 looks). No second model, no API key. |
+
+The measurement needs no vision model, so it works the same for every LLM. Numeric rules come from
+`subLayer.constraints.{controlHeight,controlRadius}` (`{min,max}` in px) when the extraction provides them,
+otherwise from px ranges in the override text (e.g. "28–32px controls").
 
 ## Enforcement
 
@@ -22,7 +31,7 @@ file or URL, i.e. whatever the extraction publishes.
 
 | File | Effect |
 |---|---|
-| `.claude/settings.json` | `UserPromptSubmit` hook injects the scoped brief for UI prompts; `PostToolUse` hook checks every written/edited UI file and feeds violations back to the model. The harness runs both; the model is not asked. |
+| `.claude/settings.json` | `UserPromptSubmit` injects the scoped brief for UI prompts. `PostToolUse` runs the source check on every edited UI file. `Stop` is the hard gate: the agent cannot finish until the files it touched pass `verify` (max 3 rounds, then it lets go) and it has looked at screenshots of its own output. The harness runs all three; the model is not asked. |
 | `AGENTS.md` | The four rules above for agents without hooks (Cursor, Codex, ...). |
 | `.qontext/config.json` | Source and default tree path. |
 
@@ -37,7 +46,8 @@ cd <any-repo> && node <qontext-design>/packages/agent-kit/src/cli.mjs init --sou
 
 ## Known limits
 
-- The check covers colours and fonts only; spacing, radius, imagery and tone need the visual verify step (next).
-- The `PostToolUse` hook is feedback, not a hard gate: if the user explicitly asks for an off-brand value the
-  model keeps it and reports the conflict. Hard gates belong in a `Stop` hook and CI.
+- Measured rules cover colours, fonts, control height and radius. Spacing, imagery and tone rely on the
+  agent's self-review (as good as its vision, and it grades its own work) or a human; numeric constraints per surface should come from the extraction.
+- Enforcement needs a harness with hooks (wired for Claude Code). Other agents get the same steps as
+  instructions in `AGENTS.md`, which they can skip; a CI gate is the backstop for those.
 - Retrieval is keyword based until the extraction exposes a vector index.

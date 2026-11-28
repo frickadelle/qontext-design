@@ -109,3 +109,24 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** MCP/API access is optional for the model; hooks run deterministically in the harness. A delivery eval (7 variants x 4 formats) showed the biggest gain comes from the design system being in context at all (brand score 2.5 -> 6-7, colour compliance 35% -> 100%), so loading must be automatic.
 - **Consequence / Exit:** The kit depends only on the profile shape, not on storage; point `--source` at the API once Track C serves profiles. Colour/font checks are deterministic; visual verification (screenshot judge, `Stop` hook) and a CI gate follow in separate PRs.
 - **Source:** [`packages/agent-kit/README.md`](../packages/agent-kit/README.md)
+
+## ADR-013 · Firestore Native Vector Search + 4-Dimension Brand RAG on `qontext-core` (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Implement Brand RAG directly in `qontext-core` (`infra/rag/`, `GET /api/rag/status`, `POST /api/rag/index`, `POST /api/rag/retrieve`) using Firestore Native Vector Search (`findNearest` COSINE on `brand_assets`, 768-dim composite index provisioned in `infra/bootstrap.sh`) and Gemini embeddings (`gemini-embedding-001` with `text-embedding-004` fallback), extending `treePath` scoping with `audience` (`global | external | internal | content`), `channel`, and a first-class `logo` category.
+- **Why:** Zero extra infrastructure beyond existing Firestore + Cloud Run IAM, sub-200ms pre-filtered ancestor retrieval (`companyId` + `treePath IN ancestors`), and strict audience isolation so internal-tooling tokens never leak into external customer or social content outputs.
+- **Consequence / Exit:** Falls back cleanly to an in-memory deterministic cosine store in local dev and offline tests; migrate handlers into `services/api/` once Track C lands.
+- **Source:** [`infra/rag/service.ts`](../infra/rag/service.ts), [`infra/bootstrap.sh`](../infra/bootstrap.sh)
+
+## ADR-014 · Stop-Hook Gate with Rendered Measurement and Agent Self-Review (2026-11-28)
+- **Status:** Accepted (extends ADR-012)
+- **Decision:** `qontext verify` checks agent output cheapest-first: source check, then a rendered measurement in the developer's local headless Chrome (rendered colours, fonts, control height and radius against the surface rules). `qontext init` registers it as a `Stop` hook that blocks finishing for at most 3 rounds; once the numbers pass, the hook screenshots the output and has the working agent itself compare it with the brief (max 2 looks). No second model or API key is involved (an earlier optional Gemini judge was removed).
+- **Why:** Enforcement must work from installing the kit alone, independent of repo/org CI setup, and must not depend on the working LLM's vision quality. Measuring numbers is deterministic, costs about 1s per file and needs no API key.
+- **Consequence / Exit:** Numeric rules are read from px ranges in sub-layer override text until the extraction emits `subLayer.constraints.{controlHeight,controlRadius}`. Hooks are wired for Claude Code; other agents get the same steps via `AGENTS.md`.
+- **Source:** [`packages/agent-kit/README.md`](../packages/agent-kit/README.md)
+
+## ADR-015 · Open-Source-First Policy, `dembrandt`, and `DESIGN.md` Standard (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Adopt an Open-Source-First policy in `AGENTS.md` (symlinked by `CLAUDE.md`) requiring agents to evaluate verifiable, permissively licensed (`MIT`/`Apache-2.0`/`BSD`/`ISC`) OSS tools before building non-trivial subsystems from scratch, and standardize on `dembrandt` (MIT) for brand extraction and the `DESIGN.md` open format (`google-labs-code/design.md` & `VoltAgent/awesome-design-md`) alongside W3C DTCG.
+- **Why:** Rebuilding solved extraction/token/protocol layers from scratch wastes hackathon velocity while verified OSS tools already outperform custom heuristics; enforcing stars, maintenance, permissive licenses (blocking `AGPL` copyleft), and Aikido Safe Chain prevents supply-chain and legal risks.
+- **Consequence / Exit:** All coding agents working in this repo receive the OSS-first nudge automatically via `AGENTS.md`/`CLAUDE.md`; individual tracks adopt pre-vetted OSS packages in dedicated small PRs while keeping `apps/web` within Brotli budgets.
+- **Source:** [`AGENTS.md`](../AGENTS.md)

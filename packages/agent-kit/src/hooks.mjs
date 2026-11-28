@@ -1,10 +1,18 @@
 // Harness hook handlers (Claude Code / Codex hook JSON on stdin). The harness runs these
 // deterministically; the model is never asked whether it wants to. Each returns { exitCode, stdout, stderr }.
-import { existsSync, readFileSync } from 'node:fs';
-import { extname } from 'node:path';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { basename, extname, join } from 'node:path';
 import { renderBrief } from './brief.mjs';
 import { CHECKED_EXTENSIONS, checkText, formatReport } from './check.mjs';
 import { resolveTreePath } from './scope.mjs';
+import { findBrowser, RENDERABLE_EXTENSIONS, screenshot } from './render.mjs';
+import { CONFIG_DIR } from './source.mjs';
+import { readState, STATE_DIR, withFile, withReview, withStopRound, writeState } from './state.mjs';
+import { verifyFile } from './verify.mjs';
+
+export const MAX_STOP_ROUNDS = 3;
+const MAX_VERIFIED_FILES = 3;
+export const MAX_SELF_REVIEWS = 2;
 
 const UI_INTENT = /\b(ui|ux|design|page|landing|screen|component|button|form|table|dashboard|layout|style|css|html|frontend|website|post|slide|banner|instagram|linkedin|email|mockup|seite|oberfläche|tool)\b/i;
 const PASS = { exitCode: 0, stdout: '', stderr: '' };
@@ -23,9 +31,58 @@ export function onPrompt(input, profile, config) {
 export function onPostEdit(input, profile, config) {
   const file = input.tool_input?.file_path;
   if (!file || !CHECKED_EXTENSIONS.includes(extname(file).toLowerCase()) || !existsSync(file)) return PASS;
+  const cwd = input.cwd || process.cwd();
+  writeState(cwd, input.session_id, withFile(readState(cwd, input.session_id), file)); // remembered for the Stop gate
   const result = checkText(readFileSync(file, 'utf8'), profile, config.treePath);
   if (result.ok) return PASS;
   return { exitCode: 2, stdout: '', stderr: formatReport(file, result, profile.master.brandName) };
 }
 
-export const HOOK_HANDLERS = { prompt: onPrompt, 'post-edit': onPostEdit };
+/** Screenshots the renderable files so the working agent can look at its own output. Returns PNG paths. */
+export function takeScreenshots(files, cwd, env = process.env) {
+  const browser = findBrowser(env);
+  if (!browser) return [];
+  const dir = join(cwd, CONFIG_DIR, STATE_DIR, 'shots');
+  mkdirSync(dir, { recursive: true });
+  return files.filter((f) => RENDERABLE_EXTENSIONS.includes(extname(f).toLowerCase())).flatMap((f) => {
+    try { return [screenshot(browser, f, join(dir, `${basename(f)}.png`))]; } catch { return []; }
+  });
+}
+
+function selfReviewRequest(shots, profile, treePath, round) {
+  return [`[qontext] Qualitative check (${round}/${MAX_SELF_REVIEWS}): the numbers pass. Now LOOK at what you built before you finish.`,
+    `Open ${shots.length > 1 ? 'these screenshots' : 'this screenshot'} with your file/image reader:`, ...shots.map((s) => `- ${s}`),
+    'Compare with the design system below as a strict brand designer would: density and spacing, hierarchy, component style, tone, and the goal and rules of this surface.',
+    'Fix what does not fit. If everything fits, say so in one line and finish. If you cannot view images, say that explicitly and finish.',
+    '', renderBrief(profile, treePath)].join('\n');
+}
+
+/**
+ * Stop: the hard gate. Before the agent may finish, every UI file it touched in this session must pass the
+ * source check and rendered measurement; then the agent reviews screenshots of its own output against the
+ * brief (any model that can read images; no extra API key). Exit 2 keeps the agent working. Both loops are capped.
+ */
+export async function onStop(input, profile, config, deps = { verify: verifyFile, takeScreenshots }) {
+  const cwd = input.cwd || process.cwd();
+  const state = readState(cwd, input.session_id);
+  const files = state.files.filter((f) => existsSync(f)).slice(-MAX_VERIFIED_FILES);
+  if (files.length === 0) return PASS;
+  const results = await Promise.all(files.map((f) => deps.verify(f, profile, config.treePath)));
+  const failed = results.filter((r) => !r.ok);
+  if (failed.length > 0) {
+    if (state.stopRounds >= MAX_STOP_ROUNDS) {
+      return { exitCode: 0, stdout: '', stderr: `qontext: design issues remain after ${MAX_STOP_ROUNDS} rounds; letting the agent stop.` };
+    }
+    writeState(cwd, input.session_id, withStopRound(state));
+    const header = `[qontext] Not done yet (round ${state.stopRounds + 1}/${MAX_STOP_ROUNDS}): the output must follow the design system before you finish.`;
+    return { exitCode: 2, stdout: '', stderr: [header, ...failed.map((r) => r.report)].join('\n\n') };
+  }
+  const changedSinceReview = state.edits !== state.reviewedEdits;
+  if (!changedSinceReview || state.reviews >= MAX_SELF_REVIEWS) return PASS;
+  const shots = deps.takeScreenshots(files, cwd);
+  if (shots.length === 0) return PASS;
+  writeState(cwd, input.session_id, withReview(state));
+  return { exitCode: 2, stdout: '', stderr: selfReviewRequest(shots, profile, config.treePath, state.reviews + 1) };
+}
+
+export const HOOK_HANDLERS = { prompt: onPrompt, 'post-edit': onPostEdit, stop: onStop };

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { Check, Copy, Download, Pencil, Plus, Upload } from 'lucide-react';
+import { HexColorPicker } from 'react-colorful';
 import { resolveVoiceSignals } from '../../lib/brandExports';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
@@ -270,10 +271,14 @@ export function BrandSpecimenRoot({
             <div className="grid grid-cols-[repeat(auto-fit,minmax(185px,1fr))] gap-2">
               {master.colors.slice(0, 6).map((c, idx) => {
                 const isEditing = editingColorIdx === idx;
+                const activeHex =
+                  isEditing && /^#[0-9a-fA-F]{6}$/.test(hexDraft.trim())
+                    ? hexDraft.trim().toUpperCase()
+                    : c.hex;
                 return (
                   <div
                     key={`${c.name}-${idx}`}
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415] hover:border-[rgba(237,237,237,0.16)] transition-colors min-w-0"
+                    className="relative flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415] hover:border-[rgba(237,237,237,0.16)] transition-colors min-w-0"
                   >
                     <button
                       type="button"
@@ -282,7 +287,7 @@ export function BrandSpecimenRoot({
                     >
                       <span
                         className="w-6 h-6 rounded-[6px] shrink-0 border border-white/15"
-                        style={{ backgroundColor: c.hex }}
+                        style={{ backgroundColor: activeHex }}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] leading-[16px] font-medium text-[#ededed] truncate">
@@ -335,6 +340,35 @@ export function BrandSpecimenRoot({
                         <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
                       )}
                     </button>
+                    {isEditing && (
+                      <div
+                        className="absolute left-0 top-full mt-2 z-30 p-3 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.14)] shadow-xl space-y-2"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <HexColorPicker
+                          color={activeHex}
+                          onChange={(nextHex) => setHexDraft(nextHex.toUpperCase())}
+                          style={{ width: 180, height: 140 }}
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono-code text-[11px] text-[#a1a1a6] tabular-nums">
+                            {activeHex}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (/^#[0-9a-fA-F]{6}$/.test(hexDraft.trim())) {
+                                onUpdateColor(idx, hexDraft.trim().toUpperCase());
+                              }
+                              setEditingColorIdx(null);
+                            }}
+                            className="px-2 py-0.5 rounded-[5px] bg-[#27272a] hover:bg-[#3f3f46] text-[11px] font-medium text-[#fafafa] transition-colors cursor-pointer"
+                          >
+                            Apply
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })}

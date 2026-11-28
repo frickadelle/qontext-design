@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify';
 import type { BrandLogoAsset, BrandSystemProfile } from '../types/brandSystem';
 
 function parseColor(raw: string): [number, number, number] | null {
@@ -42,9 +43,17 @@ function saturation([r, g, b]: [number, number, number]): number {
 export function ensureStandaloneSvg(rawMarkup: string): string {
   let svg = rawMarkup.trim();
   if (!/^<svg\b/i.test(svg)) return svg;
-  svg = svg
-    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
-    .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  if (typeof window !== 'undefined' && typeof DOMPurify?.sanitize === 'function') {
+    svg = DOMPurify.sanitize(svg, {
+      USE_PROFILES: { svg: true, svgFilters: true },
+      FORBID_TAGS: ['script', 'foreignObject'],
+    });
+  } else {
+    svg = svg
+      .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+      .replace(/<foreignObject\b[\s\S]*?<\/foreignObject>/gi, '')
+      .replace(/\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+  }
   const openTagMatch = svg.match(/^<svg\b[^>]*>/i);
   if (openTagMatch && !/\bxmlns\s*=/i.test(openTagMatch[0])) {
     svg = svg.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');

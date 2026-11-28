@@ -102,3 +102,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** `gemini-2.5-flash` now returns HTTP 404 on new hackathon keys, and browser-only auth forced every visitor to supply a key instead of using `qontext-core`'s Secret Manager binding.
 - **Consequence / Exit:** Keep optional `x-gemini-api-key` header override for local testing; migrate routes into `services/api/` once Track C lands.
 - **Source:** [`infra/ai/gemini.ts`](../infra/ai/gemini.ts), [`apps/web/src/lib/gemini.ts`](../apps/web/src/lib/gemini.ts)
+
+## ADR-012 · Agent-Side Design Enforcement via Zero-Dependency Hook Kit (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Ship `packages/agent-kit/` (`qontext init | pull | retrieve | check | hook`), a zero-dependency Node CLI that reads the onboarding `BrandSystemProfile` JSON from a file or URL, scopes it by brand-tree path, and enforces it in consumer repos through harness hooks (`UserPromptSubmit` injects the scoped brief, `PostToolUse` checks every edited UI file) plus `AGENTS.md` rules for hook-less agents.
+- **Why:** MCP/API access is optional for the model; hooks run deterministically in the harness. A delivery eval (7 variants x 4 formats) showed the biggest gain comes from the design system being in context at all (brand score 2.5 -> 6-7, colour compliance 35% -> 100%), so loading must be automatic.
+- **Consequence / Exit:** The kit depends only on the profile shape, not on storage; point `--source` at the API once Track C serves profiles. Colour/font checks are deterministic; visual verification (screenshot judge, `Stop` hook) and a CI gate follow in separate PRs.
+- **Source:** [`packages/agent-kit/README.md`](../packages/agent-kit/README.md)

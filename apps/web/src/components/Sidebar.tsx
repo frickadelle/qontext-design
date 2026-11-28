@@ -72,7 +72,6 @@ export function Sidebar({
     {
       id: 'design',
       label: 'Design',
-      badge: 'New',
       icon: <DesignPaletteIcon className="w-[16px] h-[16px] shrink-0" />,
     },
     {
@@ -86,31 +85,31 @@ export function Sidebar({
     /* Borderless on the right — the inset paper box provides the crisp 1px edge */
     <aside
       className={`${
-        collapsed ? 'w-[58px]' : 'w-[224px]'
-      } shrink-0 bg-[#0d0d10] flex flex-col select-none transition-[width] duration-150 relative z-20`}
+        collapsed ? 'w-[60px]' : 'w-[240px]'
+      } shrink-0 bg-[#0f0f10] flex flex-col select-none transition-[width] duration-150 relative z-20`}
     >
-      {/* Top workspace switcher */}
-      <div className="h-[52px] px-3 flex items-center justify-between relative">
+      {/* Top workspace switcher — 56px header on 4px grid */}
+      <div className="h-14 px-3 flex items-center justify-between relative">
         {!collapsed ? (
           <button
             type="button"
             onClick={() => setWsOpen((v) => !v)}
-            className="flex items-center gap-2 px-1.5 py-1 rounded-[8px] hover:bg-[#27272a]/70 transition-colors text-left cursor-pointer"
+            className="h-8 flex items-center gap-2 px-2 rounded-[8px] hover:bg-[#232325] transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b96fd]/55"
           >
-            <span className="w-6 h-6 rounded-[6px] bg-[#18181b] border border-white/10 flex items-center justify-center text-[11px] font-medium text-[#d4d4d8]">
+            <span className="w-6 h-6 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed]">
               {currentWs.initial}
             </span>
-            <span className="text-[13.5px] font-semibold text-[#fafafa] tracking-[-0.01em] truncate max-w-[110px]">
+            <span className="text-[14px] font-medium text-[#ededed] truncate max-w-[120px]">
               {currentWs.name}
             </span>
-            <ChevronsUpDown className="w-3.5 h-3.5 text-[#9f9fa9]" />
+            <ChevronsUpDown className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
           </button>
         ) : (
           <button
             type="button"
             onClick={onToggleCollapse}
             title="Expand sidebar"
-            className="mx-auto w-7 h-7 rounded-[6px] bg-[#18181b] border border-white/10 flex items-center justify-center text-[12px] font-semibold text-[#fafafa] hover:border-white/20 cursor-pointer"
+            className="mx-auto w-8 h-8 rounded-[8px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed] hover:border-[rgba(237,237,237,0.16)] cursor-pointer"
           >
             {currentWs.initial}
           </button>
@@ -121,17 +120,15 @@ export function Sidebar({
             type="button"
             onClick={onToggleCollapse}
             title="Collapse sidebar"
-            className="w-7 h-7 rounded-[7px] flex items-center justify-center text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/70 transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
           >
-            <PanelLeftClose className="w-4 h-4" />
+            <PanelLeftClose className="w-4 h-4" strokeWidth={1.5} />
           </button>
         )}
 
         {wsOpen && !collapsed && (
-          <div className="absolute left-3 top-[48px] w-[200px] bg-[#18181b] border border-white/10 rounded-[10px] shadow-xl p-1 z-50">
-            <div className="px-2 py-1 text-[11px] font-medium text-[#9f9fa9]">
-              Workspaces
-            </div>
+          <div className="absolute left-3 top-14 w-[216px] bg-[#19191b] border border-[rgba(237,237,237,0.10)] rounded-[12px] p-1 z-50">
+            <div className="px-2 py-1 text-[12px] text-[#85858b]">Workspaces</div>
             {WORKSPACES.map((ws) => (
               <button
                 key={ws.id}
@@ -140,16 +137,16 @@ export function Sidebar({
                   onSelectWorkspace(ws.id);
                   setWsOpen(false);
                 }}
-                className="w-full flex items-center justify-between px-2 py-1.5 rounded-[7px] text-[13.5px] hover:bg-[#27272a] text-[#fafafa] cursor-pointer"
+                className="w-full h-8 flex items-center justify-between px-2 rounded-[8px] text-[14px] hover:bg-[#232325] text-[#ededed] cursor-pointer"
               >
                 <span className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-[5px] bg-[#27272a] border border-white/10 flex items-center justify-center text-[11px] font-medium text-[#d4d4d8]">
+                  <span className="w-5 h-5 rounded-[4px] bg-[#232325] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed]">
                     {ws.initial}
                   </span>
                   <span>{ws.name}</span>
                 </span>
                 {ws.id === workspaceId && (
-                  <Check className="w-3.5 h-3.5 text-[#fafafa]" />
+                  <Check className="w-4 h-4 text-[#ededed]" strokeWidth={1.5} />
                 )}
               </button>
             ))}
@@ -157,8 +154,8 @@ export function Sidebar({
         )}
       </div>
 
-      {/* Primary navigation — strictly monochrome matching app.qontext.ai */}
-      <nav className="px-2.5 pt-1 flex-1 space-y-0.5" aria-label="Main navigation">
+      {/* Primary navigation — 32px rows, 4px gap, aligned 16px icon column */}
+      <nav className="px-3 pt-2 flex-1 space-y-1" aria-label="Main navigation">
         {navItems.map((item) => {
           const isActive = activeSection === item.id;
           return (
@@ -168,25 +165,19 @@ export function Sidebar({
               onClick={() => onSelectSection(item.id)}
               title={collapsed ? item.label : undefined}
               className={`w-full h-8 ${
-                collapsed ? 'justify-center px-0' : 'justify-between px-2.5'
-              } flex items-center rounded-[8px] text-[13.5px] transition-colors cursor-pointer ${
+                collapsed ? 'justify-center px-0' : 'justify-between px-3'
+              } flex items-center rounded-[8px] text-[14px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b96fd]/55 ${
                 isActive
-                  ? 'bg-[#27272a] text-[#fafafa] font-medium'
-                  : 'text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50'
+                  ? 'bg-[#232325] text-[#ededed] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                  : 'text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60'
               }`}
             >
-              <span className="flex items-center gap-2.5 min-w-0">
-                <span className={isActive ? 'text-[#fafafa]' : 'text-[#9f9fa9]'}>
+              <span className="flex items-center gap-2 min-w-0">
+                <span className={isActive ? 'text-[#ededed]' : 'text-[#85858b]'}>
                   {item.icon}
                 </span>
                 {!collapsed && <span className="truncate">{item.label}</span>}
               </span>
-
-              {!collapsed && item.badge && (
-                <span className="text-[10.5px] leading-none font-medium px-1.5 py-[3px] rounded-[5px] bg-white/[0.08] text-[#d4d4d8] border border-white/10">
-                  {item.badge}
-                </span>
-              )}
             </button>
           );
         })}
@@ -196,74 +187,73 @@ export function Sidebar({
             type="button"
             onClick={onToggleCollapse}
             title="Expand sidebar"
-            className="w-full h-8 mt-2 flex items-center justify-center rounded-[8px] text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50 cursor-pointer"
+            className="w-full h-8 mt-2 flex items-center justify-center rounded-[8px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/60 cursor-pointer"
           >
-            <PanelLeftOpen className="w-4 h-4" />
+            <PanelLeftOpen className="w-4 h-4" strokeWidth={1.5} />
           </button>
         )}
       </nav>
 
-      {/* Bottom credits + profile footer */}
-      <div className="mt-auto pb-1">
+      {/* Bottom credits + profile footer — quiet graphite, no glowing dots */}
+      <div className="mt-auto pb-2">
         {!collapsed ? (
           <>
             <button
               type="button"
               onClick={() => onSelectSection('billing')}
-              className={`w-full px-3.5 py-2.5 flex items-center justify-between text-[13px] transition-colors cursor-pointer ${
+              className={`w-full h-10 px-4 flex items-center justify-between text-[13px] transition-colors cursor-pointer ${
                 activeSection === 'billing'
-                  ? 'text-[#fafafa]'
-                  : 'text-[#9f9fa9] hover:text-[#fafafa]'
+                  ? 'text-[#ededed]'
+                  : 'text-[#a1a1a6] hover:text-[#ededed]'
               }`}
             >
               <span className="flex items-center gap-2">
-                <CreditsCoinsIcon className="w-4 h-4 text-[#9f9fa9]" />
+                <CreditsCoinsIcon className="w-4 h-4 text-[#85858b]" />
                 <span>Credits</span>
               </span>
-              <span className="tabular-nums text-[12px]">
-                <span className="text-[#fafafa]">99.9K</span>
-                <span className="text-[#71717b]"> / 100K</span>
+              <span className="tabular-nums font-mono-code text-[12px]">
+                <span className="text-[#ededed]">99.9K</span>
+                <span className="text-[#85858b]"> / 100K</span>
               </span>
             </button>
 
-            <div className="mx-3 border-t border-white/10" />
+            <div className="mx-3 border-t border-[rgba(237,237,237,0.08)]" />
 
-            <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+            <div className="px-3 py-3 flex items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={() => onSelectSection('billing')}
-                className="flex items-center gap-2.5 min-w-0 text-left group cursor-pointer"
+                className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
               >
-                <span className="w-7 h-7 shrink-0 rounded-full bg-[#18181b] border border-white/10 flex items-center justify-center text-[11px] font-medium text-[#e4e4e7]">
+                <span className="w-8 h-8 shrink-0 rounded-full bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed]">
                   JH
                 </span>
                 <span className="min-w-0 leading-tight">
-                  <span className="block text-[13px] font-medium text-[#fafafa] truncate">
+                  <span className="block text-[13px] font-medium text-[#ededed] truncate">
                     Jan Heiselbetz
                   </span>
-                  <span className="block text-[11.5px] text-[#9f9fa9] truncate">
-                    jan.heiselbetz@finn.co...
+                  <span className="block text-[12px] text-[#85858b] truncate">
+                    jan.heiselbetz@finn.com
                   </span>
                 </span>
               </button>
 
               <button
                 type="button"
-                title="Help and what's new"
-                className="relative p-1 rounded-[7px] text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/70 shrink-0 cursor-pointer"
+                title="Help"
+                className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] shrink-0 transition-colors cursor-pointer"
               >
-                <HelpCircle className="w-4 h-4" />
-                <span className="w-[6px] h-[6px] rounded-full bg-[#412bcf] absolute top-0.5 right-0.5 ring-2 ring-[#0d0d10]" />
+                <HelpCircle className="w-4 h-4" strokeWidth={1.5} />
               </button>
             </div>
           </>
         ) : (
-          <div className="border-t border-white/10 py-3 flex flex-col items-center gap-2.5">
+          <div className="border-t border-[rgba(237,237,237,0.08)] py-3 flex flex-col items-center gap-2">
             <button
               type="button"
               onClick={() => onSelectSection('billing')}
               title="Credits: 99.9K / 100K"
-              className="p-1.5 rounded-[7px] text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50 cursor-pointer"
+              className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/60 cursor-pointer"
             >
               <CreditsCoinsIcon className="w-4 h-4" />
             </button>
@@ -271,7 +261,7 @@ export function Sidebar({
               type="button"
               onClick={() => onSelectSection('billing')}
               title="Jan Heiselbetz"
-              className="w-7 h-7 rounded-full bg-[#18181b] border border-white/10 flex items-center justify-center text-[11px] font-medium text-[#e4e4e7] cursor-pointer"
+              className="w-8 h-8 rounded-full bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed] cursor-pointer"
             >
               JH
             </button>

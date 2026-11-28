@@ -12,7 +12,7 @@ export function InsetPanel({
 }) {
   return (
     <div
-      className={`h-full bg-[#111114] border border-white/[0.11] rounded-[12px] overflow-hidden flex min-w-0 ${className}`}
+      className={`h-full bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[14px] overflow-hidden flex min-w-0 ${className}`}
     >
       {children}
     </div>

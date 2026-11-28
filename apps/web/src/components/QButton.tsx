@@ -29,13 +29,13 @@ export function QButton({
     size === 'icon'
       ? 'h-8 w-8 p-0 justify-center'
       : size === 'sm'
-        ? 'h-7 px-2.5 text-[13px] gap-1.5'
-        : 'h-8 px-3 text-[13.5px] gap-1.5';
+        ? 'h-8 px-3 text-[13px] gap-2'
+        : 'h-8 px-3 text-[14px] gap-2';
 
   return (
     <button
       type={props.type ?? 'button'}
-      className={`inline-flex items-center font-medium whitespace-nowrap select-none cursor-pointer disabled:cursor-default ${variantClass} ${sizeClass} ${className}`}
+      className={`inline-flex items-center font-medium whitespace-nowrap select-none cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b96fd]/55 focus-visible:ring-offset-1 focus-visible:ring-offset-[#141415] ${variantClass} ${sizeClass} ${className}`}
       {...props}
     >
       {children}

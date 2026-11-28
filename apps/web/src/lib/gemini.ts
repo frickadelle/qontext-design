@@ -1,7 +1,7 @@
 import type { ChatMessage, ContextNode, DesignBoard, DesignCanvasNode } from '../types';
 
 const STORAGE_KEY = 'qontext_gemini_api_key';
-const MODEL_ID = 'gemini-2.5-flash';
+const MODEL_ID = 'gemini-3.8-flash';
 
 export function getGeminiApiKey(): string {
   const fromEnv = (import.meta.env.VITE_GEMINI_API_KEY as string | undefined)?.trim();

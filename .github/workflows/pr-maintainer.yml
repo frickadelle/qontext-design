@@ -5,6 +5,9 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, unlabeled]
   push:
     branches: [main]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
   schedule:
     - cron: "*/10 * * * *"
   workflow_dispatch:
@@ -65,6 +68,7 @@ jobs:
     if: >
       github.event_name == 'schedule' ||
       github.event_name == 'push' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
       (github.event_name == 'workflow_dispatch' && github.event.inputs.pr_number == '')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -77,9 +81,10 @@ jobs:
         with:
           bun-version: "1.2.15"
 
-      - name: Update behind PR branches, review unreviewed SHAs, and flag conflicts
+      - name: Update behind PR branches, review unreviewed SHAs, and merge ready PRs
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.MAINTAINER_PAT || secrets.GITHUB_TOKEN }}
+          CAN_TRIGGER_CI: ${{ secrets.MAINTAINER_PAT != '' }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_REVIEW_MODEL: ${{ vars.GEMINI_REVIEW_MODEL || 'gemini-3.8-flash' }}

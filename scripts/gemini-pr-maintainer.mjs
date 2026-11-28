@@ -104,6 +104,30 @@ export function normalizeReview(raw) {
   return { verdict, summary, safe_to_automerge: safeToAutomerge, blockers, suggestions, adr_note: adrNote };
 }
 
+export function isPrConflicting(pr) {
+  return pr?.mergeable === false || pr?.mergeable_state === "dirty";
+}
+
+export function shouldUpdateBehindBranch({ pr, canTriggerCi = false }) {
+  // Never call update-branch with default GITHUB_TOKEN: commits authored by GITHUB_TOKEN
+  // do not trigger CI workflows, which permanently stalls required status checks.
+  return Boolean(canTriggerCi && pr?.mergeable === true && pr?.mergeable_state === "behind");
+}
+
+export async function fetchPrWithMergeable(gh, prNumber, { maxAttempts = 4, delayMs = 2000 } = {}) {
+  let pr = await gh.request(`/repos/${gh.repoFullName}/pulls/${prNumber}`);
+  for (let attempt = 1; attempt < maxAttempts; attempt += 1) {
+    if (pr.mergeable !== null && pr.mergeable !== undefined && pr.mergeable_state !== "unknown") {
+      return pr;
+    }
+    if (delayMs > 0) {
+      await new Promise((r) => setTimeout(r, delayMs * attempt));
+    }
+    pr = await gh.request(`/repos/${gh.repoFullName}/pulls/${prNumber}`);
+  }
+  return pr;
+}
+
 export function evaluateAutoMergeGate({ pr, repoFullName, review }) {
   if (!pr || pr.state !== "open") return { allow: false, reason: "PR is not open" };
   if (pr.head?.repo?.full_name !== repoFullName) {
@@ -113,6 +137,12 @@ export function evaluateAutoMergeGate({ pr, repoFullName, review }) {
     return { allow: false, reason: `Author association ${pr.author_association} is not a repo collaborator` };
   }
   if (pr.draft) return { allow: false, reason: "PR is still a draft" };
+  if (isPrConflicting(pr)) {
+    return { allow: false, reason: "PR has merge conflicts with main" };
+  }
+  if (pr.changed_files === 0) {
+    return { allow: false, reason: "PR has 0 changed files (already superseded on main)" };
+  }
   const labels = (pr.labels ?? []).map((l) => String(l.name ?? "").toLowerCase());
   const hold = labels.find((l) => HOLD_LABELS.has(l));
   if (hold) return { allow: false, reason: `Hold label "${hold}" is present` };
@@ -237,6 +267,20 @@ class GitHubClient {
     });
   }
 
+  async deleteCommentByMarker(prNumber, marker) {
+    const comments = await this.request(`/repos/${this.repoFullName}/issues/${prNumber}/comments?per_page=100`);
+    const existing = comments.find((c) => typeof c.body === "string" && c.body.includes(marker));
+    if (!existing) return false;
+    try {
+      await this.request(`/repos/${this.repoFullName}/issues/comments/${existing.id}`, {
+        method: "DELETE",
+      });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   async enableAutoMergeOrMerge(pr) {
     try {
       await this.graphql(
@@ -308,6 +352,7 @@ export async function callGeminiReview({
     "  1. Leaked secrets/API keys (.env, AIza..., GCP service account JSON, hardcoded credentials).",
     "  2. Clear runtime bugs, broken imports, broken Cloud Run/Docker entrypoints, or data-loss risks.",
     "  3. Direct violations of explicit guardrails in AGENTS.md / docs/decisions.md (e.g. breaking SPA fallback or auth boundaries).",
+    "  4. Accidental progress loss or regressions: reverting, deleting, or overwriting newer features already on main (e.g. from a stale branch).",
     "Missing ADRs, style preferences, or small refactors belong in `suggestions` or `adr_note`, NOT `blockers`.",
     "Return ONLY valid JSON matching:",
     '{"verdict":"APPROVE"|"CHANGES_REQUESTED","summary":"1-2 sentences","safe_to_automerge":true|false,"blockers":[{"file":"path","line":12,"issue":"...","fix":"..."}],"suggestions":[{"file":"path","issue":"..."}],"adr_note":""}',
@@ -371,8 +416,23 @@ export async function callGeminiReview({
   throw lastErr ?? new Error("All Gemini models failed");
 }
 
+async function flagConflict(gh, pr) {
+  await gh.disableAutoMerge(pr);
+  const notice = [
+    CONFLICT_MARKER,
+    `### Merge conflict detected (\`${pr.head.sha.slice(0, 7)}\`)`,
+    "",
+    "This branch has conflicts with `main`. Auto-merge is paused so no progress is lost.",
+    "Sync locally, preserve both `main` and branch changes, and push:",
+    "```bash",
+    "bun run sync --merge",
+    "```",
+  ].join("\n");
+  await gh.upsertComment(pr.number, CONFLICT_MARKER, notice);
+}
+
 async function runReview(gh, prNumber, { failOnBlocker = true } = {}) {
-  const pr = await gh.request(`/repos/${gh.repoFullName}/pulls/${prNumber}`);
+  const pr = await fetchPrWithMergeable(gh, prNumber);
 
   if (pr.head?.repo?.full_name !== gh.repoFullName) {
     console.log(`Skipping PR #${prNumber}: external fork (${pr.head?.repo?.full_name}).`);
@@ -381,6 +441,15 @@ async function runReview(gh, prNumber, { failOnBlocker = true } = {}) {
   if (!ALLOWED_ASSOCIATIONS.has(pr.author_association)) {
     console.log(`Skipping PR #${prNumber}: non-collaborator (${pr.author_association}).`);
     return;
+  }
+
+  if (isPrConflicting(pr)) {
+    await flagConflict(gh, pr);
+    console.log(`PR #${prNumber}: merge conflict detected; paused auto-merge.`);
+    return;
+  }
+  if (pr.mergeable === true) {
+    await gh.deleteCommentByMarker(prNumber, CONFLICT_MARKER);
   }
 
   const apiKey = (process.env.GEMINI_API_KEY ?? "").trim();
@@ -460,6 +529,7 @@ async function runSweep(gh) {
   const prs = await gh.request(`/repos/${gh.repoFullName}/pulls?state=open&per_page=30`);
   console.log(`Sweeping ${prs.length} open PR(s) in ${gh.repoFullName}...`);
   const hasGeminiKey = Boolean((process.env.GEMINI_API_KEY ?? "").trim());
+  const canTriggerCi = process.env.CAN_TRIGGER_CI === "true";
 
   for (const summary of prs) {
     if (summary.draft || summary.head?.repo?.full_name !== gh.repoFullName) continue;
@@ -467,23 +537,23 @@ async function runSweep(gh) {
     const labels = (summary.labels ?? []).map((l) => String(l.name ?? "").toLowerCase());
     if (labels.some((l) => HOLD_LABELS.has(l))) continue;
 
-    const pr = await gh.request(`/repos/${gh.repoFullName}/pulls/${summary.number}`);
-    if (pr.mergeable === false || pr.mergeable_state === "dirty") {
-      const notice = [
-        CONFLICT_MARKER,
-        `### Merge conflict detected (\`${pr.head.sha.slice(0, 7)}\`)`,
-        "",
-        "This branch has conflicts with `main`. Sync locally and push:",
-        "```bash",
-        "bun run sync",
-        "```",
-      ].join("\n");
-      await gh.upsertComment(pr.number, CONFLICT_MARKER, notice);
+    const pr = await fetchPrWithMergeable(gh, summary.number);
+    if (isPrConflicting(pr)) {
+      await flagConflict(gh, pr);
       console.log(`PR #${pr.number}: merge conflict flagged.`);
       continue;
     }
 
-    if (pr.mergeable_state === "behind" && pr.mergeable === true) {
+    if (pr.mergeable === true) {
+      await gh.deleteCommentByMarker(pr.number, CONFLICT_MARKER);
+    }
+
+    if (pr.changed_files === 0) {
+      console.log(`PR #${pr.number}: 0 changed files vs main (already superseded); skipping merge.`);
+      continue;
+    }
+
+    if (shouldUpdateBehindBranch({ pr, canTriggerCi })) {
       try {
         await gh.request(`/repos/${gh.repoFullName}/pulls/${pr.number}/update-branch`, {
           method: "PUT",
@@ -510,15 +580,15 @@ async function runSweep(gh) {
       continue;
     }
 
-    // If already approved by Gemini on this exact SHA and mergeable, complete merge.
-    if (
-      tag &&
-      tag.sha === pr.head.sha &&
-      tag.verdict === "APPROVE" &&
-      (pr.mergeable_state === "clean" || pr.mergeable_state === "unstable")
-    ) {
-      const result = await gh.enableAutoMergeOrMerge(pr);
-      console.log(`PR #${pr.number}: ready & Gemini-approved -> ${result}`);
+    // If already approved by Gemini on this exact SHA and mergeable, complete merge (or re-arm auto-merge).
+    if (tag && tag.sha === pr.head.sha && tag.verdict === "APPROVE" && pr.mergeable === true) {
+      if (pr.mergeable_state === "clean" || pr.mergeable_state === "unstable") {
+        const result = await gh.enableAutoMergeOrMerge(pr);
+        console.log(`PR #${pr.number}: ready & Gemini-approved -> ${result}`);
+      } else if (pr.mergeable_state === "blocked" && !pr.auto_merge) {
+        const result = await gh.enableAutoMergeOrMerge(pr);
+        console.log(`PR #${pr.number}: awaiting checks, armed auto-merge -> ${result}`);
+      }
     }
   }
 }

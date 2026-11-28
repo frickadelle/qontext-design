@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   FileCode2,
@@ -10,7 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { ONBOARDING_TRACKS } from '../../data/onboardingPresets';
-import { getGeminiApiKey, hasEnvGeminiKey, setStoredGeminiApiKey } from '../../lib/gemini';
+import {
+  fetchGeminiStatus,
+  getGeminiApiKey,
+  hasEnvGeminiKey,
+  setStoredGeminiApiKey,
+} from '../../lib/gemini';
 import { readFileAsOnboardingAsset } from '../../lib/onboardingAgent';
 import type { OnboardingTrack, UploadedOnboardingAsset } from '../../types/brandSystem';
 import { QButton } from '../QButton';
@@ -54,10 +59,21 @@ export function OnboardingIntake({
   const [isDragging, setIsDragging] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [showKeyInput, setShowKeyInput] = useState(false);
+  const [serverGeminiReady, setServerGeminiReady] = useState(false);
   const [keyDraft, setKeyDraft] = useState(() => (hasEnvGeminiKey() ? '' : getGeminiApiKey()));
 
-  const envKeyPresent = hasEnvGeminiKey();
-  const hasAnyKey = Boolean(getGeminiApiKey());
+  useEffect(() => {
+    let active = true;
+    void fetchGeminiStatus().then((status) => {
+      if (active && status.configured) setServerGeminiReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const envKeyPresent = hasEnvGeminiKey() || serverGeminiReady;
+  const hasAnyKey = envKeyPresent || Boolean(getGeminiApiKey());
   const activeTrack = ONBOARDING_TRACKS.find((t) => t.id === track) ?? ONBOARDING_TRACKS[0];
 
   const handleFiles = async (fileList: FileList | null) => {
@@ -87,15 +103,22 @@ export function OnboardingIntake({
             <span>Back</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setShowKeyInput((v) => !v)}
-            className="h-8 inline-flex items-center gap-2 text-[12px] px-3 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
-          >
-            <KeyRound className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
-            <span className={`w-1.5 h-1.5 rounded-full ${hasAnyKey ? 'bg-[#4cc38a]' : 'bg-[#e5a93c]'}`} />
-            <span>{envKeyPresent ? 'Gemini connected' : hasAnyKey ? 'Key saved' : 'Add API key'}</span>
-          </button>
+          {envKeyPresent ? (
+            <span className="h-8 inline-flex items-center gap-2 text-[12px] text-[#85858b]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
+              <span>Extractor and Gemini ready</span>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowKeyInput((v) => !v)}
+              className="h-8 inline-flex items-center gap-2 text-[12px] px-3 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
+            >
+              <KeyRound className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+              <span className={`w-1.5 h-1.5 rounded-full ${hasAnyKey ? 'bg-[#4cc38a]' : 'bg-[#e5a93c]'}`} />
+              <span>{hasAnyKey ? 'Key saved' : 'Add API key'}</span>
+            </button>
+          )}
         </div>
 
         {showKeyInput && !envKeyPresent && (
@@ -125,11 +148,10 @@ export function OnboardingIntake({
             Import brand context
           </h1>
           <p className="text-[14px] text-[#a1a1a6]">
-            Upload guidelines, loose screenshots, or an intent brief to build a scoped folder tree
+            Paste a live website URL, upload guidelines, or describe your brand intent
           </p>
         </header>
 
-        {/* Quiet 3-segment starting point selector */}
         <div className="grid grid-cols-3 gap-1 p-1 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.08)]">
           {ONBOARDING_TRACKS.map((option) => (
             <button
@@ -147,7 +169,6 @@ export function OnboardingIntake({
           ))}
         </div>
 
-        {/* Single clean card — nested radius: 12px card, 20px padding -> 8px controls */}
         <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
@@ -161,7 +182,7 @@ export function OnboardingIntake({
               type="text"
               value={urls}
               onChange={(e) => onChangeUrls(e.target.value)}
-              placeholder="Reference URL"
+              placeholder="Website URL (e.g. https://finn.com)"
               className="h-9 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.24)] transition-colors"
             />
           </div>
@@ -194,9 +215,9 @@ export function OnboardingIntake({
                 e.target.value = '';
               }}
             />
-            <Upload className="w-4 h-4 text-[#76767d] mx-auto mb-2" strokeWidth={1.5} />
+            <Upload className="w-4 h-4 text-[#85858b] mx-auto mb-2" strokeWidth={1.5} />
             <div className="text-[14px] text-[#ededed]">{activeTrack.hint}</div>
-            <div className="text-[12px] text-[#76767d] mt-1">
+            <div className="text-[12px] text-[#85858b] mt-1">
               PDF up to 50 MB, PNG, JPG, SVG, Markdown, CSS or JSON
             </div>
           </div>
@@ -212,20 +233,20 @@ export function OnboardingIntake({
               {uploads.map((item) => (
                 <span
                   key={item.id}
-                  className="h-8 inline-flex items-center gap-2 rounded-[6px] border border-white/[0.08] bg-[#111114] px-2.5 text-[12px] text-[#ededed]"
+                  className="h-8 inline-flex items-center gap-2 rounded-[6px] border border-[rgba(237,237,237,0.08)] bg-[#141415] px-2.5 text-[12px] text-[#ededed]"
                 >
                   {item.mimeType.includes('pdf') ? (
-                    <FileText className="w-4 h-4 text-[#76767d]" strokeWidth={1.5} />
+                    <FileText className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
                   ) : item.kind === 'text' ? (
-                    <FileCode2 className="w-4 h-4 text-[#76767d]" strokeWidth={1.5} />
+                    <FileCode2 className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
                   ) : (
-                    <FileImage className="w-4 h-4 text-[#76767d]" strokeWidth={1.5} />
+                    <FileImage className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
                   )}
                   <span className="max-w-[180px] truncate">{item.name}</span>
                   <button
                     type="button"
                     onClick={() => onRemoveUpload(item.id)}
-                    className="text-[#76767d] hover:text-[#ededed] cursor-pointer"
+                    className="text-[#85858b] hover:text-[#ededed] cursor-pointer"
                   >
                     <X className="w-4 h-4" strokeWidth={1.5} />
                   </button>
@@ -239,7 +260,7 @@ export function OnboardingIntake({
             value={promptNotes}
             onChange={(e) => onChangePromptNotes(e.target.value)}
             placeholder={activeTrack.placeholder}
-            className="w-full p-3 rounded-[8px] bg-[#111114] border border-white/[0.10] text-[14px] text-[#ededed] placeholder:text-[#76767d] outline-none focus:border-white/25 resize-none leading-[1.5]"
+            className="w-full p-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.10)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.24)] resize-none leading-[1.5]"
           />
 
           {error && (

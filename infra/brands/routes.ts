@@ -1,0 +1,199 @@
+/**
+ * Unified Brand CRUD, DESIGN.md export, Auto-RAG indexing, and Human-Review
+ * escalation routes mounted on qontext-core.
+ */
+import type { ExtractedBrandData } from "../../packages/schema/src/index";
+import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import type { BrandRagService } from "../rag/service";
+import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
+import type { BrandStore } from "./store";
+
+export interface BrandRouteDeps {
+  store: BrandStore;
+  rag: BrandRagService;
+  jsonHeaders: (extra?: Record<string, string>) => Record<string, string>;
+  securityHeaders: Record<string, string>;
+}
+
+async function indexProfileInRag(rag: BrandRagService, profile: BrandSystemProfile, overrideKey?: string) {
+  if (!Array.isArray(profile.assets) || profile.assets.length === 0) return;
+  try {
+    await rag.index({ companyId: profile.id, assets: profile.assets }, overrideKey);
+  } catch {
+    // Non-fatal: brand persistence succeeds even if embedding fails transiently.
+  }
+}
+
+export async function handleBrandRoute(
+  req: Request,
+  url: URL,
+  deps: BrandRouteDeps
+): Promise<Response | null> {
+  const { store, rag, jsonHeaders, securityHeaders } = deps;
+
+  if (url.pathname === "/api/brands" && req.method === "GET") {
+    return Response.json({ brands: store.listBrands() }, { headers: jsonHeaders() });
+  }
+
+  // Convert ExtractedBrandData -> BrandSystemProfile, persist & auto-index RAG
+  if (url.pathname === "/api/brands/from-extract" && req.method === "POST") {
+    try {
+      const body = (await req.json()) as {
+        extracted?: ExtractedBrandData;
+        brandId?: string;
+        brandName?: string;
+      };
+      if (!body.extracted || typeof body.extracted !== "object") {
+        return Response.json(
+          { error: { code: "invalid_request", message: "Field 'extracted' is required." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const mapped = extractedToBrandProfile(body.extracted, {
+        id: body.brandId,
+        brandName: body.brandName,
+      });
+      const saved = await store.saveBrand(mapped.id, mapped);
+      const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      await indexProfileInRag(rag, saved.profile, overrideKey);
+      return Response.json(saved, { headers: jsonHeaders() });
+    } catch {
+      return Response.json(
+        { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
+  }
+
+  // Match /api/brands/:id, /api/brands/:id/design.md, /api/brands/:id/reviews[/:reviewId]
+  const match = url.pathname.match(/^\/api\/brands\/([^/]+)(?:\/([^/]+)(?:\/([^/]+))?)?$/);
+  if (!match) return null;
+
+  let brandId: string;
+  try {
+    brandId = decodeURIComponent(match[1]);
+  } catch {
+    return Response.json({ error: { code: "bad_id", message: "Invalid brand id." } }, { status: 400, headers: jsonHeaders() });
+  }
+  const sub = match[2];
+  const subId = match[3];
+
+  if (!sub && req.method === "GET") {
+    const profile = await store.getBrand(brandId);
+    if (!profile) {
+      return Response.json(
+        { error: { code: "not_found", message: `Brand "${brandId}" not found.` } },
+        { status: 404, headers: jsonHeaders() }
+      );
+    }
+    return Response.json(profile, { headers: jsonHeaders() });
+  }
+
+  if (!sub && req.method === "PUT") {
+    try {
+      const profile = (await req.json()) as BrandSystemProfile;
+      if (!profile || typeof profile !== "object" || !profile.master || !Array.isArray(profile.master.colors)) {
+        return Response.json(
+          { error: { code: "invalid_profile", message: "Expected a valid BrandSystemProfile JSON body." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const saved = await store.saveBrand(brandId, profile);
+      const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      await indexProfileInRag(rag, saved.profile, overrideKey);
+      return Response.json(saved, { headers: jsonHeaders() });
+    } catch {
+      return Response.json(
+        { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
+  }
+
+  if (sub === "design.md" && req.method === "GET") {
+    const profile = await store.getBrand(brandId);
+    if (!profile) {
+      return new Response(`Brand "${brandId}" not found.\n`, { status: 404, headers: securityHeaders });
+    }
+    const md = profile.designMd || serializeProfileToDesignMd(profile);
+    return new Response(md, {
+      headers: {
+        ...securityHeaders,
+        "Content-Type": "text/markdown; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  if (sub === "reviews" && !subId && req.method === "GET") {
+    return Response.json({ reviews: store.listReviews(brandId) }, { headers: jsonHeaders() });
+  }
+
+  if (sub === "reviews" && !subId && req.method === "POST") {
+    try {
+      const body = (await req.json()) as Record<string, unknown>;
+      const title = typeof body.title === "string" ? body.title.trim() : "";
+      const summary = typeof body.summary === "string" ? body.summary.trim() : "";
+      if (!title || !summary) {
+        return Response.json(
+          { error: { code: "invalid_request", message: "Fields 'title' and 'summary' are required." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const review = await store.addReview({
+        brandId,
+        treePath: typeof body.treePath === "string" ? body.treePath : "/",
+        kind: body.kind === "proposal" ? "proposal" : "escalation",
+        title,
+        summary,
+        sourceAgent: typeof body.sourceAgent === "string" ? body.sourceAgent : "agent-kit",
+        file: typeof body.file === "string" ? body.file : undefined,
+        violations: Array.isArray(body.violations)
+          ? body.violations.map((v) => String(v))
+          : undefined,
+        proposedRule: typeof body.proposedRule === "string" ? body.proposedRule : undefined,
+      });
+      return Response.json(review, { status: 201, headers: jsonHeaders() });
+    } catch {
+      return Response.json(
+        { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
+  }
+
+  if (sub === "reviews" && subId && req.method === "PATCH") {
+    try {
+      const body = (await req.json()) as { status?: string };
+      if (body.status !== "approved" && body.status !== "rejected") {
+        return Response.json(
+          { error: { code: "invalid_request", message: "Status must be 'approved' or 'rejected'." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const updated = await store.updateReviewStatus(decodeURIComponent(subId), body.status);
+      if (!updated) {
+        return Response.json(
+          { error: { code: "not_found", message: "Review item not found." } },
+          { status: 404, headers: jsonHeaders() }
+        );
+      }
+      // If a proposed rule was approved, append it to the brand's voice rules and persist.
+      if (updated.status === "approved" && updated.proposedRule) {
+        const profile = await store.getBrand(brandId);
+        if (profile && !profile.master.intent.voiceRules.includes(updated.proposedRule)) {
+          profile.master.intent.voiceRules.push(updated.proposedRule);
+          await store.saveBrand(brandId, profile);
+        }
+      }
+      return Response.json(updated, { headers: jsonHeaders() });
+    } catch {
+      return Response.json(
+        { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
+  }
+
+  return null;
+}

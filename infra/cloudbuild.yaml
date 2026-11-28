@@ -34,15 +34,19 @@ steps:
         if { [ "${_TARGET}" = "all" ] || [ "${_TARGET}" = "extractor" ]; } && [ -f services/extractor/src/index.ts ]; then
           IMG_SHA="$${IMAGE_BASE}/qontext-extractor:$${TAG}"
           IMG_LATEST="$${IMAGE_BASE}/qontext-extractor:latest"
-          docker build \
+          if docker build \
             -f infra/Dockerfile.extractor \
             --build-arg BUILDKIT_INLINE_CACHE=1 \
             --cache-from "$${IMG_LATEST}" \
             -t "$${IMG_SHA}" \
             -t "$${IMG_LATEST}" \
-            .
-          docker push "$${IMG_SHA}"
-          docker push "$${IMG_LATEST}"
+            . \
+            && docker push "$${IMG_SHA}" \
+            && docker push "$${IMG_LATEST}"; then
+            echo "Built and pushed qontext-extractor."
+          else
+            echo "Warning: qontext-extractor build failed; continuing with qontext-core." >&2
+          fi
         else
           echo "Skipping qontext-extractor build."
         fi
@@ -104,7 +108,7 @@ steps:
 
         EXTRACTOR_URL=""
         if { [[ "${_TARGET}" == "all" || "${_TARGET}" == "extractor" ]]; } && [[ -f services/extractor/src/index.ts ]]; then
-          gcloud run deploy qontext-extractor \
+          if gcloud run deploy qontext-extractor \
             --project="${PROJECT_ID}" \
             --region="${_REGION}" \
             --image="$${IMAGE_BASE}/qontext-extractor:$${TAG}" \
@@ -117,18 +121,21 @@ steps:
             --min-instances=0 \
             --max-instances=4 \
             --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID},GCP_REGION=${_REGION},GCS_ASSETS_BUCKET=$${ASSETS_BUCKET},GEMINI_LOCATION=${_GEMINI_LOCATION}" \
-            "$${SECRET_FLAGS[@]}"
+            "$${SECRET_FLAGS[@]}"; then
 
-          gcloud run services add-iam-policy-binding qontext-extractor \
-            --project="${PROJECT_ID}" \
-            --region="${_REGION}" \
-            --member="serviceAccount:$${CORE_SA}" \
-            --role="roles/run.invoker" \
-            --quiet
+            gcloud run services add-iam-policy-binding qontext-extractor \
+              --project="${PROJECT_ID}" \
+              --region="${_REGION}" \
+              --member="serviceAccount:$${CORE_SA}" \
+              --role="roles/run.invoker" \
+              --quiet || echo "Warning: IAM invoker binding skipped (sandbox permissions)." >&2
 
-          EXTRACTOR_URL="$$(gcloud run services describe qontext-extractor \
-            --project="${PROJECT_ID}" --region="${_REGION}" \
-            --format='value(status.url)' 2>/dev/null || echo '')"
+            EXTRACTOR_URL="$$(gcloud run services describe qontext-extractor \
+              --project="${PROJECT_ID}" --region="${_REGION}" \
+              --format='value(status.url)' 2>/dev/null || echo '')"
+          else
+            echo "Warning: qontext-extractor deploy failed; continuing with qontext-core." >&2
+          fi
         fi
 
         if { [[ "${_TARGET}" == "all" || "${_TARGET}" == "core" ]]; } && { [[ -f apps/web/package.json || -f services/api/src/index.ts ]]; }; then

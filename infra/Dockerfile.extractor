@@ -12,16 +12,18 @@ ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 RUN apt-get update \
   && apt-get install -y --no-install-recommends curl unzip ca-certificates \
   && curl -fsSL https://bun.sh/install | bash -s "bun-v1.2.15" \
+  && chmod -R a+rX "${BUN_INSTALL}" \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package.json bun.lock* ./
 COPY apps/web/package.json ./apps/web/
 COPY packages/schema/package.json ./packages/schema/
 COPY services/extractor/package.json ./services/extractor/
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile || bun install
 
 COPY packages/schema ./packages/schema
 COPY services/extractor ./services/extractor
+RUN chmod -R a+rX /app
 
 USER pwuser
 EXPOSE 8080

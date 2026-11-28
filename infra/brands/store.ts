@@ -1,0 +1,202 @@
+/**
+ * Persistent Brand & Human-Review store backed by Firestore REST v1 on Cloud Run
+ * with automatic in-memory fallback (seeded with FINN) for local dev and offline tests.
+ */
+import { SAMPLE_BRAND_PROFILES } from "../../apps/web/src/data/onboardingPresets";
+import type { BrandReviewItem, BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import { slugifyBrandId } from "./bridge";
+
+const METADATA_TOKEN_URL =
+  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
+
+export interface BrandStoreOptions {
+  projectId?: string;
+  accessToken?: string;
+  fetchImpl?: typeof fetch;
+  seedDefault?: boolean;
+}
+
+export interface BrandSummary {
+  id: string;
+  brandName: string;
+  tagline: string;
+  updatedAt: string;
+  completenessScore: number;
+  sourceSummary: string;
+}
+
+export class BrandStore {
+  readonly projectId: string;
+  private readonly staticToken: string;
+  private readonly fetchImpl: typeof fetch;
+  private cachedToken: { value: string; expiresAt: number } | null = null;
+  private readonly brands = new Map<string, BrandSystemProfile>();
+  private readonly reviews = new Map<string, BrandReviewItem>();
+  private mode: "firestore" | "memory" = "memory";
+
+  constructor(options: BrandStoreOptions = {}) {
+    this.projectId = (options.projectId ?? process.env.GCP_PROJECT_ID ?? "").trim();
+    this.staticToken = (options.accessToken ?? process.env.GCP_ACCESS_TOKEN ?? "").trim();
+    this.fetchImpl = options.fetchImpl ?? fetch;
+
+    if (options.seedDefault !== false) {
+      const finn = structuredClone(SAMPLE_BRAND_PROFILES["existing-brand"]);
+      finn.id = "finn";
+      this.brands.set("finn", finn);
+    }
+  }
+
+  getStatus(): { mode: "firestore" | "memory"; count: number; pendingReviews: number } {
+    let pendingReviews = 0;
+    for (const r of this.reviews.values()) {
+      if (r.status === "pending") pendingReviews += 1;
+    }
+    return { mode: this.mode, count: this.brands.size, pendingReviews };
+  }
+
+  private async resolveAccessToken(): Promise<string | null> {
+    if (this.staticToken) return this.staticToken;
+    if (!this.projectId) return null;
+    if (this.cachedToken && Date.now() < this.cachedToken.expiresAt) return this.cachedToken.value;
+    try {
+      const res = await this.fetchImpl(METADATA_TOKEN_URL, {
+        headers: { "Metadata-Flavor": "Google" },
+        signal: AbortSignal.timeout(1500),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { access_token?: string; expires_in?: number };
+      if (!body.access_token) return null;
+      const ttlMs = Math.max(60, (body.expires_in ?? 300) - 60) * 1000;
+      this.cachedToken = { value: body.access_token, expiresAt: Date.now() + ttlMs };
+      return body.access_token;
+    } catch {
+      return null;
+    }
+  }
+
+  private docUrl(collection: string, docId: string): string {
+    return `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(this.projectId)}/databases/(default)/documents/${encodeURIComponent(collection)}/${encodeURIComponent(docId)}`;
+  }
+
+  private async writeJsonDoc(collection: string, docId: string, payload: unknown): Promise<"firestore" | "memory"> {
+    const token = await this.resolveAccessToken();
+    if (!token || !this.projectId) {
+      this.mode = "memory";
+      return "memory";
+    }
+    try {
+      const res = await this.fetchImpl(this.docUrl(collection, docId), {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fields: {
+            id: { stringValue: docId },
+            json: { stringValue: JSON.stringify(payload) },
+            updatedAt: { stringValue: new Date().toISOString() },
+          },
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      this.mode = res.ok ? "firestore" : "memory";
+      return this.mode;
+    } catch {
+      this.mode = "memory";
+      return "memory";
+    }
+  }
+
+  private async readJsonDoc<T>(collection: string, docId: string): Promise<T | null> {
+    const token = await this.resolveAccessToken();
+    if (!token || !this.projectId) return null;
+    try {
+      const res = await this.fetchImpl(this.docUrl(collection, docId), {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!res.ok) return null;
+      const body = (await res.json()) as { fields?: { json?: { stringValue?: string } } };
+      const raw = body.fields?.json?.stringValue;
+      if (!raw) return null;
+      this.mode = "firestore";
+      return JSON.parse(raw) as T;
+    } catch {
+      return null;
+    }
+  }
+
+  async getBrand(rawId: string): Promise<BrandSystemProfile | null> {
+    const id = slugifyBrandId(rawId);
+    const local = this.brands.get(id);
+    if (local) return local;
+    const remote = await this.readJsonDoc<BrandSystemProfile>("brands", id);
+    if (remote) {
+      this.brands.set(id, remote);
+      return remote;
+    }
+    return null;
+  }
+
+  async saveBrand(rawId: string, profile: BrandSystemProfile): Promise<{ profile: BrandSystemProfile; mode: "firestore" | "memory" }> {
+    const id = slugifyBrandId(rawId || profile.id || profile.master.brandName);
+    const normalized: BrandSystemProfile = {
+      ...profile,
+      id,
+      updatedAt: new Date().toISOString(),
+    };
+    this.brands.set(id, normalized);
+    const mode = await this.writeJsonDoc("brands", id, normalized);
+    return { profile: normalized, mode };
+  }
+
+  listBrands(): BrandSummary[] {
+    return [...this.brands.values()]
+      .map((b) => ({
+        id: b.id,
+        brandName: b.master.brandName,
+        tagline: b.master.tagline,
+        updatedAt: b.updatedAt,
+        completenessScore: b.master.completenessScore,
+        sourceSummary: b.sourceSummary,
+      }))
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  async addReview(item: Omit<BrandReviewItem, "id" | "status" | "createdAt">): Promise<BrandReviewItem> {
+    const review: BrandReviewItem = {
+      ...item,
+      id: `rev-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      brandId: slugifyBrandId(item.brandId),
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    this.reviews.set(review.id, review);
+    await this.writeJsonDoc("brand_reviews", review.id, review);
+    return review;
+  }
+
+  listReviews(brandId?: string): BrandReviewItem[] {
+    const target = brandId ? slugifyBrandId(brandId) : null;
+    return [...this.reviews.values()]
+      .filter((r) => !target || r.brandId === target)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async updateReviewStatus(
+    reviewId: string,
+    status: "approved" | "rejected"
+  ): Promise<BrandReviewItem | null> {
+    const existing = this.reviews.get(reviewId);
+    if (!existing) return null;
+    const updated: BrandReviewItem = { ...existing, status };
+    this.reviews.set(reviewId, updated);
+    await this.writeJsonDoc("brand_reviews", reviewId, updated);
+    return updated;
+  }
+}
+
+let singleton: BrandStore | null = null;
+
+export function getBrandStore(): BrandStore {
+  if (!singleton) singleton = new BrandStore();
+  return singleton;
+}

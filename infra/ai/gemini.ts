@@ -348,6 +348,90 @@ export class GeminiClient {
 
     throw lastError ?? new GeminiApiError("Gemini request failed.", 502, "upstream_error");
   }
+
+  async generateStructuredJson(
+    request: {
+      systemInstruction: string;
+      userParts: Record<string, unknown>[];
+      temperature?: number;
+      maxOutputTokens?: number;
+    },
+    overrideKey?: string
+  ): Promise<{ model: string; data: Record<string, unknown>; durationMs: number }> {
+    if (!request.systemInstruction?.trim() || !Array.isArray(request.userParts) || request.userParts.length === 0) {
+      throw new GeminiApiError("systemInstruction and userParts are required.", 400, "invalid_request");
+    }
+
+    const key = this.resolveKey(overrideKey);
+    const payload = {
+      systemInstruction: { parts: [{ text: request.systemInstruction }] },
+      contents: [{ role: "user", parts: request.userParts }],
+      generationConfig: {
+        temperature: request.temperature ?? 0.25,
+        maxOutputTokens: request.maxOutputTokens ?? 16384,
+        responseMimeType: "application/json",
+      },
+    };
+
+    const candidates = [this.model, this.fallbackModel].filter(
+      (value, idx, arr) => value.length > 0 && arr.indexOf(value) === idx
+    );
+
+    const startedAt = Date.now();
+    let lastError: GeminiApiError | null = null;
+
+    for (const modelId of candidates) {
+      let res: Response;
+      try {
+        res = await this.fetchImpl(
+          `${this.baseUrl}/models/${encodeURIComponent(modelId)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              Accept: "application/json",
+              "x-goog-api-key": key,
+            },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(Math.max(this.timeoutMs, 90_000)),
+          }
+        );
+      } catch (err) {
+        const isTimeout =
+          err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+        throw new GeminiApiError(
+          isTimeout ? "Gemini structured request timed out." : "Failed to reach Gemini API.",
+          isTimeout ? 504 : 502,
+          isTimeout ? "timeout" : "upstream_network_error"
+        );
+      }
+
+      const body = (await res.json().catch(() => null)) as GenerateContentResponse | null;
+      if (res.ok) {
+        const raw =
+          body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("")?.trim() ?? "";
+        const cleaned = raw.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        try {
+          const parsed = JSON.parse(cleaned) as Record<string, unknown>;
+          return { model: modelId, data: parsed, durationMs: Math.max(1, Date.now() - startedAt) };
+        } catch {
+          throw new GeminiApiError("Gemini returned invalid JSON.", 502, "invalid_model_json");
+        }
+      }
+
+      const detail = body?.error?.message || `Gemini API returned HTTP ${res.status}.`;
+      const code =
+        res.status === 401 || res.status === 403
+          ? "invalid_api_key"
+          : res.status === 429
+            ? "rate_limit_exceeded"
+            : `http_${res.status}`;
+      lastError = new GeminiApiError(detail, res.status, code);
+      if (res.status !== 404 && res.status !== 503) throw lastError;
+    }
+
+    throw lastError ?? new GeminiApiError("Gemini structured request failed.", 502, "upstream_error");
+  }
 }
 
 let singleton: GeminiClient | null = null;

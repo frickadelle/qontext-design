@@ -124,6 +124,13 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Consequence / Exit:** Numeric rules are read from px ranges in sub-layer override text until the extraction emits `subLayer.constraints.{controlHeight,controlRadius}`. Hooks are wired for Claude Code; other agents get the same steps via `AGENTS.md`.
 - **Source:** [`packages/agent-kit/README.md`](../packages/agent-kit/README.md)
 
+## ADR-015 · Unified Brand Store, Extractor→Profile Bridge, Structured Gemini Proxy & Stateless MCP (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Unify `services/extractor`, `apps/web`, `infra/rag`, and `packages/agent-kit` through `qontext-core`: add `infra/brands/` (`GET/PUT /api/brands/:id`, `GET /api/brands/:id/design.md`, `POST /api/brands/from-extract`, human review `/reviews`), `POST /api/gemini/structured`, and a zero-dependency stateless JSON-RPC 2.0 `POST /mcp` handler (`infra/mcp/handler.ts`) reusing `BrandStore`, `BrandRagService`, and `agent-kit`'s `checkText`.
+- **Why:** Previously all five subsystems operated as isolated islands (no persistence across page reloads, onboarding bypassed `/api/gemini/*` and `/api/extract`, `/api/rag/*` had zero callers, and there was no human escalation loop or MCP server).
+- **Consequence / Exit:** Saving any brand automatically re-indexes Firestore RAG; `qontext init --source https://.../api/brands/:id` uses live vector retrieval and escalates unresolved Stop-hook drift directly into `ChangesView` for human sign-off.
+- **Source:** [`infra/brands/routes.ts`](../infra/brands/routes.ts), [`infra/mcp/handler.ts`](../infra/mcp/handler.ts)
+
 ## ADR-015 · Open-Source-First Policy, `dembrandt`, and `DESIGN.md` Standard (2026-11-28)
 - **Status:** Accepted
 - **Decision:** Adopt an Open-Source-First policy in `AGENTS.md` (symlinked by `CLAUDE.md`) requiring agents to evaluate verifiable, permissively licensed (`MIT`/`Apache-2.0`/`BSD`/`ISC`) OSS tools before building non-trivial subsystems from scratch, and standardize on `dembrandt` (MIT) for brand extraction and the `DESIGN.md` open format (`google-labs-code/design.md` & `VoltAgent/awesome-design-md`) alongside W3C DTCG.

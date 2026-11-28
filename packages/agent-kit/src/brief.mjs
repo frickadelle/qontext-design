@@ -2,6 +2,36 @@
 // the branch's overrides/rules, and a component catalog (code is fetched on demand via `retrieve`).
 import { findSubLayer, isInScope, normalizeTreePath } from './scope.mjs';
 
+function describeLogo(logo, label) {
+  const surfaceHint =
+    logo.surface === 'dark'
+      ? 'light/white logo for dark or saturated brand bars — place directly on dark/brand background, NEVER inside a white box'
+      : logo.surface === 'light'
+        ? 'dark logo for white/light backgrounds — place on light surface, NEVER on a dark bar'
+        : 'check contrast against header background before placing';
+  const ref = logo.imageUrl ? logo.imageUrl : 'inline SVG via `qontext retrieve "logo"`';
+  return `- ${label} (${surfaceHint}): ${ref}`;
+}
+
+function describeImage(img) {
+  const w = Number(img.width) || 0;
+  const h = Number(img.height) || 0;
+  let geom = '';
+  if (w > 0 && h > 0) {
+    const ratio = w / h;
+    if (ratio >= 1.7 || img.kind === 'hero') {
+      geom = ` (${w}×${h} wide banner — render full-width; do NOT crop into a narrow vertical column or wash out with heavy white gradients)`;
+    } else if (ratio >= 1.15) {
+      geom = ` (${w}×${h} landscape)`;
+    } else {
+      geom = ` (${w}×${h})`;
+    }
+  } else if (img.kind === 'hero') {
+    geom = ' (wide hero banner — render full-width; do NOT crop into a narrow vertical column or wash out with heavy white gradients)';
+  }
+  return `- [${img.kind}] ${img.alt || 'Brand visual'}${geom}: ${img.url}`;
+}
+
 export function renderBrief(profile, treePath = '/') {
   const path = normalizeTreePath(treePath);
   const { master } = profile;
@@ -25,18 +55,22 @@ export function renderBrief(profile, treePath = '/') {
     '## Rules & Creative Direction',
     '- Aim for high visual craft: clear focal hierarchy, generous breathing room, and expressive layout—use these tokens as a creative foundation, not a minimalist straitjacket.',
     '- Anti-slop: do NOT default to generic SaaS templates (no invented 3-column KPI stat strips, no eyebrow status dots, no floating discount badges pasted over photos that already contain text, no dark-mode hero on a light-mode brand).',
+    '- Layout polish: center primary search/action cards cleanly over full-width hero banners, keep headlines balanced without orphaned currency symbols (e.g. wrap "ab 4,99 €" with `white-space: nowrap`), and never hide a white logo inside a white box.',
     ...master.intent.voiceRules.map((r) => `- ${r}`),
   ];
-  const primaryLogo = profile.logos?.onLight ?? profile.logos?.onDark;
-  if (primaryLogo?.imageUrl || primaryLogo?.svgMarkup) {
-    lines.push('', '## Brand Logo',
-      primaryLogo.imageUrl
-        ? `- Use the real extracted logo image instead of a text placeholder: ${primaryLogo.imageUrl}`
-        : '- Use the real extracted inline SVG logo from `qontext retrieve "logo"` instead of a text placeholder.');
+  const logoLines = [];
+  if (profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.svgMarkup) {
+    logoLines.push(describeLogo(profile.logos.onDark, 'On-dark / brand-bar logo'));
+  }
+  if (profile.logos?.onLight?.imageUrl || profile.logos?.onLight?.svgMarkup) {
+    logoLines.push(describeLogo(profile.logos.onLight, 'On-light logo'));
+  }
+  if (logoLines.length) {
+    lines.push('', '## Brand Logo (use real logo, never a text placeholder)', ...logoLines);
   }
   if (profile.images?.length) {
     lines.push('', '## Brand Imagery',
-      ...profile.images.slice(0, 3).map((img) => `- [${img.kind}] ${img.alt || 'Brand visual'}: ${img.url}`));
+      ...profile.images.slice(0, 3).map(describeImage));
   }
   if (sub) {
     lines.push('', `## This surface: ${sub.name}`, `Goal: ${sub.goal}`);

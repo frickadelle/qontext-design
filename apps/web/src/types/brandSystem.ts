@@ -137,6 +137,8 @@ export interface BrandImageAsset {
   dataUri?: string;
   kind: 'hero' | 'product' | 'background' | 'editorial';
   alt: string;
+  width?: number;
+  height?: number;
 }
 
 export interface BrandReviewItem {

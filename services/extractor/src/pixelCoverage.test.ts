@@ -35,6 +35,28 @@ describe("pixelCoverage (rendered viewport % election)", () => {
     expect(applied.visualCoverage?.dominantBrandHex).toBe("#FF661E");
   });
 
+  it("promotes a 7% dominant brand green (FlixBus-like) over a 0% link blue", () => {
+    const rgba: number[] = [];
+    const push = (r: number, g: number, b: number, n: number) => {
+      for (let i = 0; i < n; i++) rgba.push(r, g, b, 255);
+    };
+    push(248, 249, 248, 86);
+    push(151, 215, 0, 7); // #97D700 FlixBus green (7% viewport)
+    push(53, 53, 53, 7);
+
+    const report = analyzeRgbaPixels(rgba);
+    const base = aggregateExtractions(new URL("https://www.flixbus.de/"), [], [], 400);
+    base.colors = [
+      { hex: "#FFFFFF", role: "background", occurrences: 100, areaWeight: 1_000_000, sampleUsage: "body" },
+      { hex: "#0047DE", role: "primary", occurrences: 12, areaWeight: 10_000, sampleUsage: "link blue" },
+      { hex: "#97D700", role: "accent", occurrences: 15, areaWeight: 80_000, sampleUsage: "brand green" },
+    ];
+
+    const applied = applyVisualCoverage(base, report);
+    expect(applied.colors.find((c) => c.role === "primary")?.hex).toBe("#97D700");
+    expect(applied.colors.find((c) => c.hex === "#0047DE")?.role).toBe("accent");
+  });
+
   it("aggregates extracted UI icons and detects dominant filled style and color", () => {
     const result = aggregateExtractions(
       new URL("https://www.tegut.com/"),

@@ -372,6 +372,8 @@ export function extractedToBrandProfile(
       dataUri: img.dataUri,
       kind: img.kind,
       alt: img.alt,
+      width: img.width,
+      height: img.height,
     })),
     questions: extracted.questions.map((q) => ({ ...q })),
     constraints: extracted.constraints,

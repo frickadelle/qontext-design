@@ -132,10 +132,23 @@ export function parseFigmaDocumentToBrandData(
     }
   };
 
-  // 1. Ingest Figma Local Variables first (highest determinism)
-  for (const v of Object.values(opts.variables?.meta?.variables ?? {})) {
+  // 1. Ingest Figma Local Variables first (highest determinism, resolving VARIABLE_ALIAS chains)
+  const allVars = opts.variables?.meta?.variables ?? {};
+  const resolveVariableValue = (val: unknown, depth = 0): unknown => {
+    if (depth > 8 || !val || typeof val !== "object") return val;
+    const rec = val as Record<string, unknown>;
+    if (rec.type === "VARIABLE_ALIAS" && typeof rec.id === "string") {
+      const target = allVars[rec.id];
+      const nextVal = target ? Object.values(target.valuesByMode ?? {})[0] : undefined;
+      return resolveVariableValue(nextVal, depth + 1);
+    }
+    return val;
+  };
+
+  for (const v of Object.values(allVars)) {
     const vName = (v.name || "").toLowerCase();
-    const firstVal = Object.values(v.valuesByMode ?? {})[0];
+    const rawVal = Object.values(v.valuesByMode ?? {})[0];
+    const firstVal = resolveVariableValue(rawVal);
     if (v.resolvedType === "COLOR" && firstVal && typeof firstVal === "object" && "r" in firstVal) {
       const hex = figmaColorToHex(firstVal as FigmaColor);
       const roleHint: ExtractedColor["role"] | undefined =

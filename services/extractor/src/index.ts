@@ -2,6 +2,7 @@ import type { ExtractRequest, FigmaExtractRequest, SocialExtractRequest } from "
 import { runBrandExtraction } from "./crawler";
 import { runFigmaExtraction } from "./figmaConnector";
 import { runInstagramGraphExtraction } from "./socialConnector";
+import { parseTokensJsonToBrandData } from "./tokensConnector";
 
 const PORT = Number(process.env.PORT || 8080);
 
@@ -88,6 +89,18 @@ const server = Bun.serve({
         const message = err instanceof Error ? err.message : "Social extraction failed";
         const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
         return Response.json({ error: { code: "social_extract_failed", message } }, { status, headers: HEADERS });
+      }
+    }
+
+    if ((url.pathname === "/extract/tokens" || url.pathname === "/api/extract/tokens") && req.method === "POST") {
+      try {
+        const body = (await req.json()) as { tokens?: Record<string, unknown>; brandName?: string; sourceName?: string };
+        const tokensObj = body.tokens ?? (body as unknown as Record<string, unknown>);
+        const data = parseTokensJsonToBrandData(tokensObj, { brandName: body.brandName, sourceName: body.sourceName });
+        return Response.json(data, { headers: HEADERS });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Tokens JSON extraction failed";
+        return Response.json({ error: { code: "tokens_extract_failed", message } }, { status: 400, headers: HEADERS });
       }
     }
 

@@ -173,7 +173,7 @@ export interface ExtractedBrandData {
   images: ExtractedImage[];
   confidence: number;
   questions: OnboardingQuestion[];
-  extractorEngine?: "dembrandt+playwright" | "playwright" | "figma" | "instagram-graph";
+  extractorEngine?: "dembrandt+playwright" | "playwright" | "figma" | "tokens-json" | "instagram-graph";
   designMd?: string;
   dtcgTokens?: Record<string, unknown>;
   constraints?: ExtractedConstraints;

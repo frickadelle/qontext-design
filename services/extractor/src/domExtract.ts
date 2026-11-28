@@ -107,13 +107,19 @@ export function evaluatePageDom(): RawPageExtraction {
   const logos: RawLogoSample[] = [];
   const seenLogoKeys = new Set<string>();
 
-  function scoreLogoElement(el: Element, placement: "header" | "footer"): number {
+  function scoreLogoElement(el: Element, placement: "header" | "footer", isFirstInRegion: boolean): number {
     let s = placement === "header" ? 30 : 20;
+    if (isFirstInRegion && placement === "header") s += 30;
     const anchor = el.closest("a");
     if (anchor) {
       try {
         const u = new URL(anchor.href, location.href);
-        if (u.pathname === "/" || u.pathname === "" || u.pathname === "/de" || u.pathname === "/en") {
+        if (
+          u.pathname === "/" ||
+          u.pathname === "" ||
+          u.pathname === "/home" ||
+          /^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(u.pathname)
+        ) {
           s += 35;
         }
       } catch {
@@ -126,13 +132,15 @@ export function evaluatePageDom(): RawPageExtraction {
       el.getAttribute("title"),
       el.getAttribute("class"),
       el.getAttribute("id"),
+      el.getAttribute("data-testid"),
       anchor?.getAttribute("aria-label"),
       anchor?.getAttribute("class"),
+      anchor?.getAttribute("data-testid"),
     ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    if (/logo|brand|wordmark|home/i.test(attrBlob)) s += 25;
+    if (/logo|brand|wordmark|home|vercel|finn|sixt/i.test(attrBlob)) s += 25;
     if (/cookie|social|facebook|twitter|linkedin|instagram|youtube|visa|mastercard|paypal|apple|google-play/i.test(attrBlob)) {
       s -= 60;
     }
@@ -148,11 +156,14 @@ export function evaluatePageDom(): RawPageExtraction {
   }
 
   for (const { root, placement } of regions) {
+    let regionIdx = 0;
     for (const el of root.querySelectorAll("svg, img")) {
       if (!isVisible(el)) continue;
       const rect = el.getBoundingClientRect();
-      if (rect.width < 18 || rect.height < 12 || rect.width > 420 || rect.height > 160) continue;
-      const score = scoreLogoElement(el, placement);
+      if (rect.width < 16 || rect.height < 12 || rect.width > 420 || rect.height > 160) continue;
+      const isFirst = regionIdx === 0;
+      regionIdx++;
+      const score = scoreLogoElement(el, placement, isFirst);
       if (score < 35) continue;
 
       const bgCss = findOpaqueBg(el.parentElement);
@@ -263,7 +274,9 @@ export function evaluatePageDom(): RawPageExtraction {
     { role: "mono", sel: "code, pre" },
   ];
   for (const { role, sel } of typoSelectors) {
-    const el = [...document.querySelectorAll(sel)].find((n) => isVisible(n) && (n.textContent || "").trim().length > 1);
+    const el = [...document.querySelectorAll(sel)].find(
+      (n) => isVisible(n) && (n.textContent || "").trim().length > 1 && parseFloat(getComputedStyle(n).fontSize) >= 10
+    );
     if (!el) continue;
     const st = getComputedStyle(el);
     typography.push({

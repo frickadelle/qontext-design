@@ -106,9 +106,14 @@ export function aggregateExtractions(
   const textSorted = [...allEntries]
     .filter(([, v]) => v.usages.has("text"))
     .sort((a, b) => b[1].occurrences - a[1].occurrences);
+  const BROWSER_DEFAULT_LINKS = new Set(["#0000EE", "#551A8B"]);
   const accentSorted = [...allEntries]
-    .filter(([, v]) => colorSaturation(v.rgb) >= 0.28 || v.btnScore > 0)
-    .sort((a, b) => b[1].btnScore * 50000 + b[1].areaWeight - (a[1].btnScore * 50000 + a[1].areaWeight));
+    .filter(([hex, v]) => !BROWSER_DEFAULT_LINKS.has(hex) && (colorSaturation(v.rgb) >= 0.28 || v.btnScore > 0))
+    .sort((a, b) => {
+      const aScore = (a[1].btnScore > 0 && colorSaturation(a[1].rgb) >= 0.25 ? 10_000_000 : 0) + a[1].btnScore * 100_000 + a[1].areaWeight;
+      const bScore = (b[1].btnScore > 0 && colorSaturation(b[1].rgb) >= 0.25 ? 10_000_000 : 0) + b[1].btnScore * 100_000 + b[1].areaWeight;
+      return bScore - aScore;
+    });
 
   const colors: ExtractedColor[] = [];
   const usedHex = new Set<string>();

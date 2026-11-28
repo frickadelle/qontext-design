@@ -13,12 +13,16 @@ const BrandArtifactsExplorer = lazy(() =>
 const BrandInActionCard = lazy(() =>
   import('./BrandInActionCard').then((m) => ({ default: m.BrandInActionCard }))
 );
+const BrandInActionShowcase = lazy(() =>
+  import('./BrandInActionShowcase').then((m) => ({ default: m.BrandInActionShowcase }))
+);
 const BrandVoiceSection = lazy(() =>
   import('./BrandVoiceSection').then((m) => ({ default: m.BrandVoiceSection }))
 );
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
+  variant?: 'legacy' | 'clean';
   logoMode: 'dark' | 'light';
   onChangeLogoMode: (mode: 'dark' | 'light') => void;
   onCopy: (value: string, label: string) => void;
@@ -51,6 +55,7 @@ function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: strin
 
 export function BrandSpecimenRoot({
   profile,
+  variant = 'legacy',
   logoMode,
   onChangeLogoMode,
   onCopy,
@@ -438,27 +443,35 @@ export function BrandSpecimenRoot({
       {/* Corner geometry graph & live demo button */}
       <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
 
-      {/* Actionable coding-agent connect & editable brand files */}
-      <LazySection minHeight={320}>
-        <BrandArtifactsExplorer
-          profile={profile}
-          onCopy={onCopy}
-          onPublishFile={onPublishFile}
-        />
-      </LazySection>
+      {variant === 'clean' ? (
+        <LazySection minHeight={360}>
+          <BrandInActionShowcase profile={profile} />
+        </LazySection>
+      ) : (
+        <>
+          {/* Actionable coding-agent connect & editable brand files */}
+          <LazySection minHeight={320}>
+            <BrandArtifactsExplorer
+              profile={profile}
+              onCopy={onCopy}
+              onPublishFile={onPublishFile}
+            />
+          </LazySection>
 
-      {/* Voice & Copy Spectrum + Concise Do/Don't Examples */}
-      <LazySection minHeight={260}>
-        <BrandVoiceSection
-          profile={profile}
-          onUpdateVoiceAxis={onUpdateVoiceAxis}
-          onAddVoiceRule={onAddVoiceRule}
-        />
-      </LazySection>
+          {/* Voice & Copy Spectrum + Concise Do/Don't Examples */}
+          <LazySection minHeight={260}>
+            <BrandVoiceSection
+              profile={profile}
+              onUpdateVoiceAxis={onUpdateVoiceAxis}
+              onAddVoiceRule={onAddVoiceRule}
+            />
+          </LazySection>
 
-      <LazySection minHeight={260}>
-        <BrandInActionCard profile={profile} />
-      </LazySection>
+          <LazySection minHeight={260}>
+            <BrandInActionCard profile={profile} />
+          </LazySection>
+        </>
+      )}
     </div>
   );
 }

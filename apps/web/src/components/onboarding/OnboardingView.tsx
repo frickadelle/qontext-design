@@ -6,6 +6,7 @@ import {
   Folder,
   FolderOpen,
   Plus,
+  Terminal,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
@@ -32,9 +33,15 @@ import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 const BrandFolderPanel = lazy(() =>
   import('./BrandFolderPanel').then((m) => ({ default: m.BrandFolderPanel }))
 );
+const SetupInstructionsPanel = lazy(() =>
+  import('./SetupInstructionsPanel').then((m) => ({ default: m.SetupInstructionsPanel }))
+);
 const OnboardingIntake = lazy(() =>
   import('./OnboardingIntake').then((m) => ({ default: m.OnboardingIntake }))
 );
+
+const CLEAN_BRANDBOOK_PATH = '/__v2/brandbook';
+const CLEAN_SETUP_PATH = '/__v2/setup';
 
 interface OnboardingViewProps {
   workspaceId: string;
@@ -305,18 +312,49 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       );
     });
 
+  const isCleanBrandbook = selectedPath === CLEAN_BRANDBOOK_PATH;
+  const isCleanSetup = selectedPath === CLEAN_SETUP_PATH;
+
   return (
     <div className="flex-1 flex min-w-0 h-full bg-[#141415]">
       <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex-col p-4 gap-6 select-none">
         <div className="flex items-baseline justify-between px-2">
           <span className="text-[12px] leading-[16px] text-[#85858b]">Folders</span>
           <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b] tabular-nums">
-            {flatNodes.length}
+            {flatNodes.length + 2}
           </span>
         </div>
 
         <nav className="flex-1 overflow-y-auto space-y-1" aria-label="Brand folders">
           {renderFolderTree(profile.contextTree)}
+
+          <div className="pt-4 mt-4 border-t border-[rgba(237,237,237,0.08)] space-y-1">
+            <div className="px-2 pb-1 text-[11px] font-mono-code text-[#85858b]">
+              Clean v2 (Compare)
+            </div>
+            {[
+              { path: CLEAN_BRANDBOOK_PATH, label: 'Brandbook', icon: BookOpen },
+              { path: CLEAN_SETUP_PATH, label: 'Setup Instructions', icon: Terminal },
+            ].map((item) => {
+              const active = selectedPath === item.path;
+              const ItemIcon = item.icon;
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => setSelectedPath(item.path)}
+                  className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                    active
+                      ? 'bg-[#232325] text-[#ededed] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                      : 'text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/50'
+                  }`}
+                >
+                  <ItemIcon className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
+                  <span className="text-[14px] truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
         <div className="pt-4 border-t border-[rgba(237,237,237,0.08)] space-y-1">
@@ -347,7 +385,11 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <div className="lg:hidden border-b border-[rgba(237,237,237,0.08)] bg-[#121213] px-3 py-2 flex items-center gap-2 shrink-0">
           <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
-            {flatNodes.map((node) => {
+            {[
+              ...flatNodes.map((n) => ({ id: n.id, path: n.path, label: n.label })),
+              { id: 'v2-brandbook', path: CLEAN_BRANDBOOK_PATH, label: 'Brandbook (v2)' },
+              { id: 'v2-setup', path: CLEAN_SETUP_PATH, label: 'Setup Instructions' },
+            ].map((node) => {
               const active = selectedPath === node.path;
               return (
                 <button
@@ -376,10 +418,23 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[rgba(237,237,237,0.08)]">
               <div className="flex items-baseline gap-3 flex-wrap">
                 <h1 className="text-[24px] leading-[28px] font-medium text-[#ededed]">
-                  {isRoot ? master.brandName : selectedNode.label}
+                  {isCleanBrandbook
+                    ? `${master.brandName} · Brandbook`
+                    : isCleanSetup
+                      ? 'Setup Instructions'
+                      : isRoot
+                        ? master.brandName
+                        : selectedNode.label}
                 </h1>
                 <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b]">
-                  {statusText ?? (isRoot ? `/api/brands/${brandSlug}` : selectedNode.path)}
+                  {statusText ??
+                    (isCleanBrandbook
+                      ? `/api/brands/${brandSlug}`
+                      : isCleanSetup
+                        ? `${brandSlug} · agent setup`
+                        : isRoot
+                          ? `/api/brands/${brandSlug}`
+                          : selectedNode.path)}
                 </span>
               </div>
 
@@ -401,7 +456,28 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               </div>
             )}
 
-            {isRoot ? (
+            {isCleanSetup ? (
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] animate-pulse" />}>
+                <SetupInstructionsPanel profile={profile} onCopy={copyText} />
+              </Suspense>
+            ) : isCleanBrandbook ? (
+              <BrandSpecimenRoot
+                profile={profile}
+                variant="clean"
+                logoMode={logoMode}
+                onChangeLogoMode={setLogoMode}
+                onCopy={copyText}
+                onUpdateColor={handleUpdateColor}
+                onUpdateVoiceAxis={handleUpdateVoiceAxis}
+                onAddVoiceRule={handleAddVoiceRule}
+                onResolveQuestion={handleResolveQuestion}
+                onUploadLogo={handleUploadLogo}
+                onPublishFile={(filename, content) => {
+                  onPublishToContext(filename, content);
+                  flashStatus(`Saved /design-system/${filename} to Context`);
+                }}
+              />
+            ) : isRoot ? (
               <BrandSpecimenRoot
                 profile={profile}
                 logoMode={logoMode}

@@ -72,7 +72,30 @@ export async function extractBrandFromTokensJson(
   return body;
 }
 
-export async function extractBrandFromUrl(url: string): Promise<Record<string, unknown> | null> {
+const EXTRACT_TIMEOUT_MS = 70_000;
+const CONVERT_TIMEOUT_MS = 25_000;
+
+function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  if (!externalSignal) return timeoutSignal;
+  if (typeof AbortSignal.any === 'function') {
+    return AbortSignal.any([externalSignal, timeoutSignal]);
+  }
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (externalSignal.aborted) {
+    controller.abort(externalSignal.reason);
+  } else {
+    externalSignal.addEventListener('abort', abort, { once: true });
+    timeoutSignal.addEventListener('abort', abort, { once: true });
+  }
+  return controller.signal;
+}
+
+export async function extractBrandFromUrl(
+  url: string,
+  opts: { signal?: AbortSignal; timeoutMs?: number } = {}
+): Promise<Record<string, unknown> | null> {
   try {
     const res = await fetch('/api/extract', {
       method: 'POST',
@@ -84,6 +107,7 @@ export async function extractBrandFromUrl(url: string): Promise<Record<string, u
         includeDtcg: true,
         includeImageDataUris: true,
       }),
+      signal: combineSignals(opts.timeoutMs ?? EXTRACT_TIMEOUT_MS, opts.signal),
     });
     if (!res.ok) return null;
     return (await res.json()) as Record<string, unknown>;
@@ -94,13 +118,14 @@ export async function extractBrandFromUrl(url: string): Promise<Record<string, u
 
 export async function convertExtractedToProfile(
   extracted: Record<string, unknown>,
-  opts: { brandId?: string; brandName?: string } = {}
+  opts: { brandId?: string; brandName?: string; signal?: AbortSignal } = {}
 ): Promise<BrandSystemProfile | null> {
   try {
     const res = await fetch('/api/brands/from-extract', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ extracted, brandId: opts.brandId, brandName: opts.brandName }),
+      signal: combineSignals(CONVERT_TIMEOUT_MS, opts.signal),
     });
     if (!res.ok) return null;
     const body = (await res.json()) as { profile?: BrandSystemProfile };

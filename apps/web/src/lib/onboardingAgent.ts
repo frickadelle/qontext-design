@@ -224,6 +224,7 @@ async function callGeminiStructured(
         ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
       },
       body: JSON.stringify({ systemInstruction, userParts, temperature: 0.25 }),
+      signal: AbortSignal.timeout(45_000),
     });
     if (proxyRes.ok) {
       const payload = (await proxyRes.json()) as { data?: Record<string, unknown> };
@@ -351,15 +352,18 @@ export async function runOnboardingExtraction(params: {
   intentNotes: string;
   discovery: OnboardingDiscovery;
   uploads: UploadedOnboardingAsset[];
+  skipUrlExtract?: boolean;
+  signal?: AbortSignal;
 }): Promise<BrandSystemProfile> {
-  // 1. If a live URL was provided, run the real Playwright + dembrandt extractor first.
-  const firstUrl = extractFirstUrl(params.urls);
+  // 1. If a live URL was provided (and not already attempted by caller), run Playwright + dembrandt first.
+  const firstUrl = params.skipUrlExtract ? null : extractFirstUrl(params.urls);
   let extractedProfile: BrandSystemProfile | null = null;
   if (firstUrl) {
-    const rawExtracted = await extractBrandFromUrl(firstUrl);
+    const rawExtracted = await extractBrandFromUrl(firstUrl, { signal: params.signal });
     if (rawExtracted) {
       extractedProfile = await convertExtractedToProfile(rawExtracted, {
         brandName: params.brandName.trim() || undefined,
+        signal: params.signal,
       });
       // When only a URL is given, return the real measured brand system directly (zero hallucination).
       if (extractedProfile && params.uploads.length === 0 && !params.intentNotes.trim()) {

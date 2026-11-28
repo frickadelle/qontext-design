@@ -163,6 +163,17 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     );
   };
 
+  const handleToggleExcludeImage = (imageId: string) => {
+    const images = (profile.images ?? []).map((img) =>
+      img.id === imageId ? { ...img, excluded: !img.excluded } : img
+    );
+    const toggled = images.find((i) => i.id === imageId);
+    void persistProfile(
+      { ...profile, images },
+      toggled?.excluded ? 'Excluded reference photo' : 'Restored reference photo'
+    );
+  };
+
   const handleUpdateVoiceAxis = (axisId: string, value: number) => {
     setProfile((prev) => {
       const resolved = resolveVoiceSignals(prev);
@@ -472,6 +483,11 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
+                onProfileUpdated={(next, msg) => {
+                  setProfile(next);
+                  flashStatus(msg);
+                }}
+                onToggleExcludeImage={handleToggleExcludeImage}
                 onPublishFile={(filename, content) => {
                   onPublishToContext(filename, content);
                   flashStatus(`Saved /design-system/${filename} to Context`);
@@ -488,6 +504,11 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
+                onProfileUpdated={(next, msg) => {
+                  setProfile(next);
+                  flashStatus(msg);
+                }}
+                onToggleExcludeImage={handleToggleExcludeImage}
                 onPublishFile={(filename, content) => {
                   onPublishToContext(filename, content);
                   flashStatus(`Saved /design-system/${filename} to Context`);

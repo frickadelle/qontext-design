@@ -1,0 +1,14 @@
+{
+  "name": "qontext-design",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "bun run --filter @qontext/web dev",
+    "build": "bun run --filter @qontext/web build",
+    "typecheck": "bun run --filter @qontext/web typecheck"
+  }
+}

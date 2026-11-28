@@ -2,11 +2,10 @@ import { describe, expect, test } from 'bun:test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { renderBrief, renderBriefReminder, renderCompactBrief } from '../src/brief.mjs';
+import { renderBrief } from '../src/brief.mjs';
 import { allowedColors, checkText, normalizeHex } from '../src/check.mjs';
 import { onPostEdit, onPrompt } from '../src/hooks.mjs';
 import { init, mergeHooks } from '../src/init.mjs';
-import { classifyLocal, classifyPrompt } from '../src/router.mjs';
 import { isInScope, resolveTreePath, retrieve } from '../src/scope.mjs';
 import { assertProfile } from '../src/source.mjs';
 
@@ -96,61 +95,12 @@ describe('check', () => {
   });
 });
 
-describe('router + hooks', () => {
-  test('classifyLocal catches implicit DE/EN visual prompts and blocks FP traps', () => {
-    expect(classifyLocal('Bau mir eine neue Preisübersicht für unsere Kunden', profile).visual).toBe(true);
-    expect(classifyLocal('Build an Instagram post for our EV offer', profile).visual).toBe(true);
-    expect(classifyLocal('Fix the HTTP POST endpoint in auth.ts', profile).visual).toBe(false);
-    expect(classifyLocal('Add a column to the users database table migration', profile).visual).toBe(false);
-    expect(classifyLocal('Write a technical system design doc for Redis caching', profile).visual).toBe(false);
-    expect(classifyLocal('Build a CLI tool to export CSV logs', profile).visual).toBe(false);
-    expect(classifyLocal('Add a pricing comparison card for our 3 tiers', profile).ambiguous).toBe(true);
+describe('hooks', () => {
+  test('prompt hook injects the scoped brief only for UI intents', () => {
+    expect(onPrompt({ prompt: 'fix the flaky sync script' }, profile, config).stdout).toBe('');
+    const out = onPrompt({ prompt: 'Build an Instagram post for our EV offer' }, profile, config).stdout;
+    expect(out).toContain('scope `/social`');
   });
-
-  test('hybrid router calls Gemini Decision Model only on ambiguous prompts', async () => {
-    let fetchCalls = 0;
-    const mockFetch = async () => {
-      fetchCalls++;
-      return {
-        ok: true,
-        json: async () => ({ visual: true, confidence: 0.92, treePath: '/portal', reason: 'pricing UI card', model: 'gemini-3.5-flash-lite' }),
-      };
-    };
-    const cfg = { source: 'https://qontext.example/api/brands/finn', treePath: '/', hookMode: 'hybrid' };
-
-    const strong = await classifyPrompt('Build a responsive landing page', profile, cfg, { fetchImpl: mockFetch });
-    expect(strong.visual).toBe(true);
-    expect(strong.llmCalled).toBe(false);
-
-    const skip = await classifyPrompt('Fix the HTTP POST endpoint in auth.ts', profile, cfg, { fetchImpl: mockFetch });
-    expect(skip.visual).toBe(false);
-    expect(skip.llmCalled).toBe(false);
-    expect(fetchCalls).toBe(0);
-
-    const ambig = await classifyPrompt('Add a pricing comparison card for our 3 tiers', profile, cfg, { fetchImpl: mockFetch });
-    expect(ambig.visual).toBe(true);
-    expect(ambig.llmCalled).toBe(true);
-    expect(ambig.treePath).toBe('/portal');
-    expect(fetchCalls).toBe(1);
-  });
-
-  test('prompt hook injects compact brief once per session+scope and uses tiny reminder on follow-up turns', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'qontext-session-'));
-    const cfg = { source: 'x', treePath: '/', hookMode: 'keywords', briefMode: 'compact' };
-
-    const nonUi = await onPrompt({ prompt: 'fix the flaky sync script', cwd: dir, session_id: 's1' }, profile, cfg);
-    expect(nonUi.stdout).toBe('');
-
-    const turn1 = await onPrompt({ prompt: 'Build an Instagram post for our EV offer', cwd: dir, session_id: 's1' }, profile, cfg);
-    expect(turn1.stdout).toContain('scope `/social`');
-    expect(turn1.stdout.length).toBeLessThan(renderBrief(profile, '/social').length);
-
-    const turn2 = await onPrompt({ prompt: 'Make the Instagram headline bigger', cwd: dir, session_id: 's1' }, profile, cfg);
-    expect(turn2.stdout).toBe(renderBriefReminder(profile, '/social'));
-    expect(turn2.stdout.length).toBeLessThan(200);
-    expect(renderCompactBrief(profile, '/social').length).toBeLessThan(renderBrief(profile, '/social').length);
-  });
-
   test('post-edit hook blocks with exit 2 on violations and passes clean or non-UI files', () => {
     const dir = mkdtempSync(join(tmpdir(), 'qontext-'));
     const bad = join(dir, 'bad.html'); const good = join(dir, 'good.css'); const other = join(dir, 'notes.md');
@@ -175,29 +125,11 @@ describe('init + source', () => {
     expect(twice.hooks.PostToolUse).toHaveLength(1);
     expect(existing.hooks.UserPromptSubmit).toHaveLength(1);
   });
-  test('writes config, settings, .mcp.json, AGENTS.md and Cursor rules idempotently', () => {
+  test('writes config, settings and AGENTS.md', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'qontext-init-'));
-    init({ cwd, source: 'https://example.test/api/brands/finn', treePath: '/portal', cli: 'node cli.mjs', mode: 'all' });
-    init({ cwd, source: 'https://example.test/api/brands/finn', treePath: '/portal', cli: 'node cli.mjs', mode: 'all' });
-    const cfg = JSON.parse(readFileSync(join(cwd, '.qontext/config.json'), 'utf8'));
-    expect(cfg.treePath).toBe('/portal');
-    expect(cfg.hookMode).toBe('hybrid');
-    expect(cfg.briefMode).toBe('compact');
-    const mcp = JSON.parse(readFileSync(join(cwd, '.mcp.json'), 'utf8'));
-    expect(mcp.mcpServers['qontext-design'].url).toBe('https://example.test/mcp');
-    expect(mcp.mcpServers['qontext-design'].headers['X-Qontext-Brand']).toBe('finn');
+    init({ cwd, source: 'https://example.test/finn.json', treePath: '/portal', cli: 'node cli.mjs' });
+    init({ cwd, source: 'https://example.test/finn.json', treePath: '/portal', cli: 'node cli.mjs' });
+    expect(JSON.parse(readFileSync(join(cwd, '.qontext/config.json'), 'utf8')).treePath).toBe('/portal');
     expect(readFileSync(join(cwd, 'AGENTS.md'), 'utf8').match(/qontext:design-system/g)).toHaveLength(1);
-    expect(readFileSync(join(cwd, '.cursor/rules/qontext-design.mdc'), 'utf8')).toContain('get_brand_brief');
-  });
-  test('supports dedicated mcp-only and cli-only connection modes', () => {
-    const mcpDir = mkdtempSync(join(tmpdir(), 'qontext-mcp-'));
-    init({ cwd: mcpDir, source: 'https://example.test/api/brands/finn', cli: 'node cli.mjs', mode: 'mcp' });
-    expect(readFileSync(join(mcpDir, 'AGENTS.md'), 'utf8')).toContain('get_brand_brief');
-    expect(JSON.parse(readFileSync(join(mcpDir, '.mcp.json'), 'utf8')).mcpServers['qontext-design'].url).toBe('https://example.test/mcp');
-
-    const cliDir = mkdtempSync(join(tmpdir(), 'qontext-cli-'));
-    init({ cwd: cliDir, source: '/tmp/finn.json', cli: 'node cli.mjs', mode: 'cli' });
-    expect(readFileSync(join(cliDir, 'AGENTS.md'), 'utf8')).toContain('pull --intent');
-    expect(readFileSync(join(cliDir, '.cursor/rules/qontext-design.mdc'), 'utf8')).toContain('pull --intent');
   });
 });

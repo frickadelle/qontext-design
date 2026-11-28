@@ -25,24 +25,15 @@ The measurement needs no vision model, so it works the same for every LLM. Numer
 `subLayer.constraints.{controlHeight,controlRadius}` (`{min,max}` in px) when the extraction provides them,
 otherwise from px ranges in the override text (e.g. "28–32px controls").
 
-## Connection Modes & Implicit Enforcement
+## Enforcement
 
-`qontext init --source <file-or-url> [--path /internal-tooling] [--mode all|hook|mcp|cli] [--hook-mode hybrid|keywords|llm] [--brief-mode compact|full]` wires a consumer repo so employees use Qontext **implicitly** without ever needing to mention the design system:
+`qontext init --source <file-or-url> [--path /internal-tooling]` wires a consumer repo:
 
-| Mode | Files written | Best for |
-|---|---|---|
-| `--mode all` *(default)* | `.qontext/config.json`, `.claude/settings.json`, `.mcp.json`, `AGENTS.md`, `.cursor/rules/qontext-design.mdc` | Full team rollout across Claude Code, Cursor, Codex & Windsurf |
-| `--mode hook` | `.qontext/config.json`, `.claude/settings.json`, `AGENTS.md` | Deterministic zero-escape enforcement in Claude Code |
-| `--mode mcp` | `.mcp.json`, `AGENTS.md`, `.cursor/rules/qontext-design.mdc` | Live Streamable HTTP MCP tools + implicit agent instructions |
-| `--mode cli` | `.qontext/config.json`, `AGENTS.md`, `.cursor/rules/qontext-design.mdc` | Local zero-dependency CLI + implicit agent instructions |
-
-### Token-Efficient 3-Tier Prompt Hook (`--hook-mode hybrid`)
-
-1. **Tier 0/1 — Local Bilingual Keyword & File-Ext DB (`router.mjs`, 0 tokens, <1ms):** Instantly skips pure engineering prompts (including false-positive traps like `HTTP POST`, `database table`, `system design doc`, `CLI tool`) and directly injects on unambiguous visual prompts (`landing page`, `Preisübersicht`, `.tsx/.css`).
-2. **Tier 2 — Gemini Decision Model (`POST /api/hook/classify`, `gemini-4-neon` + `gemini-3.5-flash-lite` fallback + TTL cache):** Called **only on ambiguous prompts** (~8% of prompts vs 100%), achieving **100% F1** at **227.3ms** avg latency (14.1× faster than always-LLM) with **92.5% fewer classifier tokens**.
-3. **Session Deduplication + Compact Brief:** Injects the compact brief (~160 tokens vs ~663 full) once per `(session, treePath)` and sends only a ~34-token reminder on follow-up UI turns — cutting 10-turn session hook tokens by **91.6%**.
-
-Test any prompt locally with `qontext classify "<prompt>" [--hook-mode hybrid|keywords|llm]` or run `node scripts/benchmark-application-layer.mjs`.
+| File | Effect |
+|---|---|
+| `.claude/settings.json` | `UserPromptSubmit` injects the scoped brief for UI prompts. `PostToolUse` runs the source check on every edited UI file. `Stop` is the hard gate: the agent cannot finish until the files it touched pass `verify` (max 3 rounds, then it lets go) and it has looked at screenshots of its own output. The harness runs all three; the model is not asked. |
+| `AGENTS.md` | The four rules above for agents without hooks (Cursor, Codex, ...). |
+| `.qontext/config.json` | Source and default tree path. |
 
 A failing hook never blocks the developer (unexpected errors exit 1); only real violations exit 2.
 

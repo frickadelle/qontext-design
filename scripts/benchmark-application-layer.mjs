@@ -158,9 +158,8 @@ async function callGeminiDecisionLive(prompt, apiKey) {
         contents: [{ role: 'user', parts: [{ text: userText }] }],
         generationConfig: {
           temperature: 0,
-          maxOutputTokens: 512,
+          maxOutputTokens: 1024,
           responseMimeType: 'application/json',
-          thinkingConfig: { thinkingBudget: 0 },
           responseSchema: {
             type: 'OBJECT',
             properties: {
@@ -173,7 +172,7 @@ async function callGeminiDecisionLive(prompt, apiKey) {
           },
         },
       }),
-      signal: AbortSignal.timeout(12000),
+      signal: AbortSignal.timeout(15000),
     }
   );
   const body = await res.json();

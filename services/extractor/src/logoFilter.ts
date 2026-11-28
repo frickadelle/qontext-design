@@ -124,7 +124,7 @@ export interface JsonLdLogoCandidate {
 }
 
 const ORG_TYPE_RE =
-  /^(organization|corporation|localbusiness|brand|onlinebusiness|store|airline|automotivebusiness|newsmediaorganization|ngo|educationalorganization|governmentorganization|performinggroup|sportsorganization)$/i;
+  /^(?:.*(?:organization|business|store)|corporation|brand|airline|ngo|performinggroup)$/i;
 
 function hasOrgType(typeField: unknown): boolean {
   if (typeof typeField === "string") return ORG_TYPE_RE.test(typeField.trim());

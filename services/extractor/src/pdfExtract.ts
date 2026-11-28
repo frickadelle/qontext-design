@@ -1,6 +1,12 @@
 import { deflateSync } from "node:zlib";
+import type { ExtractedBrandData, ExtractedColor, ExtractedImage } from "@qontext/schema";
 import { extractImages, extractText, getDocumentProxy, getMeta } from "unpdf";
-import { areColorsPerceptuallyClose } from "./aggregate";
+import {
+  areColorsPerceptuallyClose,
+  colorSaturation,
+  parseCssColorToRgb,
+  relativeLuminance,
+} from "./aggregate";
 
 export interface PdfExtractedImage {
   id: string;
@@ -201,4 +207,96 @@ export async function extractBrandFromPdf(
   } finally {
     await pdf.destroy().catch(() => undefined);
   }
+}
+
+export function pdfExtractionToBrandData(
+  extracted: PdfBrandExtraction,
+  opts: { sourceName?: string } = {}
+): ExtractedBrandData {
+  const sourceName = opts.sourceName?.trim() || "brandbook.pdf";
+  const slug = extracted.brandName.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "pdf-brand";
+
+  const colors: ExtractedColor[] = extracted.colors.slice(0, 8).map((hex, idx) => {
+    const rgb = parseCssColorToRgb(hex) ?? [128, 128, 128];
+    const lum = relativeLuminance(rgb);
+    const sat = colorSaturation(rgb);
+    const role: ExtractedColor["role"] =
+      lum >= 0.88
+        ? "background"
+        : lum <= 0.12 && sat < 0.2
+          ? "foreground"
+          : sat >= 0.28 && idx === 0
+            ? "primary"
+            : sat >= 0.25
+              ? "accent"
+              : idx === 0
+                ? "primary"
+                : "secondary";
+    return {
+      hex,
+      role,
+      occurrences: Math.max(1, 10 - idx),
+      areaWeight: role === "background" ? 400_000 : role === "primary" ? 200_000 : 50_000,
+      sampleUsage: `Extracted from ${sourceName}`,
+    };
+  });
+
+  const images: ExtractedImage[] = extracted.images.slice(0, 8).map((img, idx) => ({
+    id: img.id,
+    url: `pdf://${slug}/${img.id}.png`,
+    dataUri: img.dataUri,
+    kind: idx === 0 ? "hero" : "editorial",
+    alt: `${extracted.brandName} brandbook page ${img.page} visual`,
+    width: img.width,
+    height: img.height,
+    area: img.width * img.height,
+    aboveFold: img.page === 1,
+  }));
+
+  const firstLine = extracted.text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .find((l) => l.length >= 12 && l.length <= 160);
+  const tagline =
+    firstLine ||
+    `Brand guidelines extracted from ${sourceName} (${extracted.totalPages} pages, ${images.length} embedded visuals)`;
+
+  const excerpt = extracted.text.trim().slice(0, 2000);
+  const designMd = [
+    `# ${extracted.brandName} — Brand PDF Context`,
+    ``,
+    `- **Source:** \`${sourceName}\` (${extracted.totalPages} pages)`,
+    `- **Extracted Colors:** ${colors.map((c) => `\`${c.hex}\` (${c.role})`).join(", ") || "None detected"}`,
+    `- **Reference Images:** ${images.length} embedded PNG visuals extracted`,
+    ...(excerpt ? ["", "## Brandbook Excerpt", "", excerpt] : []),
+  ].join("\n");
+
+  return {
+    url: `pdf://${sourceName}`,
+    domain: sourceName,
+    brandName: extracted.brandName,
+    tagline,
+    extractedAt: new Date().toISOString(),
+    durationMs: extracted.durationMs,
+    pagesCrawled: [
+      {
+        url: `pdf://${sourceName}`,
+        archetype: "docs",
+        title: `${extracted.brandName} (${extracted.totalPages}p PDF)`,
+        status: "ok",
+        durationMs: extracted.durationMs,
+        colorCount: colors.length,
+        logoCount: 0,
+        imageCount: images.length,
+      },
+    ],
+    colors,
+    logos: { all: [] },
+    typography: [],
+    buttons: [],
+    spacing: { baseUnitPx: 8, borderRadii: ["8px"] },
+    images,
+    questions: [],
+    designMd,
+  };
 }

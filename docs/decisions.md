@@ -144,3 +144,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** Reuses `dembrandt`'s battle-tested semantic color, typography, WCAG, and control-geometry extractors without launching a second Chromium process while preserving Qontext's multi-page logo surface pairing and hero imagery; gracefully degrades to pure Playwright extraction if `dembrandt` fails on a site.
 - **Consequence / Exit:** Connects Track B extraction directly to Track C Brand RAG (`POST /api/extract` proxy on `qontext-core`) and `packages/agent-kit`'s `Stop`-hook measurement rules (`subLayer.constraints`); Cloud Build deploys `qontext-extractor` automatically on merge to `main`.
 - **Source:** [PR #24](https://github.com/frickadelle/qontext-design/pull/24), [`services/extractor/src/dembrandtBridge.ts`](../services/extractor/src/dembrandtBridge.ts)
+
+## ADR-017 · OSS Upgrades for SVG Hygiene, Perceptual Color, Palette Editing & PDF Brandbook Extraction (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Adopt `dompurify` (Apache-2.0) and `react-colorful` (MIT) in `apps/web/`, and `culori` (MIT), `svgo` (MIT), and `unpdf` (MIT) in `services/extractor/` + `qontext-core` (`POST /api/extract/pdf`), converting embedded PDF and crawled website visuals into reusable PNG/image data URIs surfaced directly in F13 Design Chat.
+- **Why:** Replaces brittle hand-rolled color/SVG regexes with standards-compliant perceptual color math (OKLCH/CIEDE2000), XSS-safe SVG handling, live palette editing within the 150 KiB Brotli budget, and deterministic brandbook PDF ingestion (including embedded reference images for F13 / image generation) with zero Chromium or native binary dependencies.
+- **Consequence / Exit:** `qontext-core` handles `/api/extract/pdf` directly in-process using `unpdf` + pure-JS PNG encoding; `ChatPanel` automatically surfaces extracted brand visuals as 1-click F13 reference images.
+- **Source:** [PR #58](https://github.com/frickadelle/qontext-design/pull/58), [PR #59](https://github.com/frickadelle/qontext-design/pull/59), [`services/extractor/src/pdfExtract.ts`](../services/extractor/src/pdfExtract.ts)

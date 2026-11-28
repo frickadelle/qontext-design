@@ -5,7 +5,7 @@ import { selectRepresentativeSubpages } from "./archetypes";
 import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
 import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
-import { encodeRawPixelsToPng, extractHexColorsFromText } from "./pdfExtract";
+import { encodeRawPixelsToPng, extractHexColorsFromText, pdfExtractionToBrandData } from "./pdfExtract";
 import { isBlockedIp, normalizeAndValidateUrl } from "./urlSafety";
 
 describe("urlSafety (SSRF protection)", () => {
@@ -369,5 +369,32 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
 
     const pdfColors = extractHexColorsFromText("Primary #412BCF, hover #422CD0, accent #FF5F00");
     expect(pdfColors).toEqual(["#412BCF", "#FF5F00"]);
+
+    const brandData = pdfExtractionToBrandData(
+      {
+        brandName: "FINN",
+        totalPages: 4,
+        text: "FINN Brand Guidelines\nPrimary #412BCF and dark surface #111114",
+        colors: ["#412BCF", "#111114", "#FFFFFF"],
+        images: [
+          {
+            id: "pdf-p1-img-1",
+            page: 1,
+            width: 800,
+            height: 600,
+            channels: 3,
+            mimeType: "image/png",
+            dataUri: "data:image/png;base64,iVBORw0KGgo=",
+            byteLength: 1024,
+          },
+        ],
+        durationMs: 42,
+      },
+      { sourceName: "finn-brandbook.pdf" }
+    );
+    expect(brandData.brandName).toBe("FINN");
+    expect(brandData.colors.map((c) => c.role)).toEqual(["primary", "foreground", "background"]);
+    expect(brandData.images[0]?.dataUri).toBe("data:image/png;base64,iVBORw0KGgo=");
+    expect(brandData.designMd).toContain("finn-brandbook.pdf");
   });
 });

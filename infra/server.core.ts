@@ -10,6 +10,7 @@ import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/ge
 import { handleBrandRoute } from "./brands/routes";
 import { getBrandStore } from "./brands/store";
 import { runFigmaExtraction } from "../services/extractor/src/figmaConnector";
+import { extractBrandFromPdf, pdfExtractionToBrandData } from "../services/extractor/src/pdfExtract";
 import { runInstagramGraphExtraction } from "../services/extractor/src/socialConnector";
 import { parseTokensJsonToBrandData } from "../services/extractor/src/tokensConnector";
 import { handleMcpRequest } from "./mcp/handler";
@@ -496,6 +497,7 @@ const server = Bun.serve({
             { id: "authenticated_web", name: "Private Web Tool (Bearer / Session Cookie)", authRequired: true, configured: Boolean(EXTRACTOR_URL) },
             { id: "figma", name: "Figma File (REST API + Variables)", authRequired: true, serverTokenConfigured: Boolean(process.env.FIGMA_ACCESS_TOKEN) },
             { id: "tokens_json", name: "Tokens Studio / W3C DTCG JSON", authRequired: false, configured: true },
+            { id: "pdf_brandbook", name: "Brandbook PDF (unpdf + embedded PNGs)", authRequired: false, configured: true },
             { id: "instagram", name: "Instagram Business (Meta Graph OAuth)", authRequired: true, serverTokenConfigured: Boolean(process.env.INSTAGRAM_ACCESS_TOKEN) },
           ],
         },
@@ -544,6 +546,57 @@ const server = Bun.serve({
       } catch (err) {
         const message = err instanceof Error ? err.message : "Tokens JSON extraction failed.";
         return Response.json({ error: { code: "tokens_extract_failed", message } }, { status: 400, headers: jsonHeaders() });
+      }
+    }
+
+    if (url.pathname === "/api/extract/pdf" && req.method === "POST") {
+      try {
+        const contentType = req.headers.get("content-type") ?? "";
+        let pdfBytes: Uint8Array;
+        let brandName: string | undefined;
+        let sourceName: string | undefined;
+        let maxPages: number | undefined;
+        let maxImages: number | undefined;
+
+        if (contentType.includes("application/pdf")) {
+          pdfBytes = new Uint8Array(await req.arrayBuffer());
+          brandName = url.searchParams.get("brandName") ?? undefined;
+          sourceName = url.searchParams.get("sourceName") ?? undefined;
+        } else {
+          const body = (await req.json()) as {
+            pdfBase64?: string;
+            brandName?: string;
+            sourceName?: string;
+            maxPages?: number;
+            maxImages?: number;
+          };
+          const rawB64 = (body?.pdfBase64 ?? "").replace(/^data:application\/pdf;base64,/i, "").trim();
+          if (!rawB64) {
+            return Response.json(
+              { error: { code: "invalid_request", message: "Field 'pdfBase64' or raw application/pdf body is required." } },
+              { status: 400, headers: jsonHeaders() }
+            );
+          }
+          pdfBytes = new Uint8Array(Buffer.from(rawB64, "base64"));
+          brandName = body.brandName;
+          sourceName = body.sourceName;
+          maxPages = body.maxPages;
+          maxImages = body.maxImages;
+        }
+
+        if (pdfBytes.byteLength === 0 || pdfBytes.byteLength > 15 * 1024 * 1024) {
+          return Response.json(
+            { error: { code: "invalid_request", message: "PDF must be between 1 byte and 15 MB." } },
+            { status: 400, headers: jsonHeaders() }
+          );
+        }
+
+        const pdfResult = await extractBrandFromPdf(pdfBytes, { brandName, maxPages, maxImages });
+        const data = pdfExtractionToBrandData(pdfResult, { sourceName });
+        return Response.json(data, { headers: jsonHeaders() });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "PDF extraction failed.";
+        return Response.json({ error: { code: "pdf_extract_failed", message } }, { status: 422, headers: jsonHeaders() });
       }
     }
 

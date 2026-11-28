@@ -1,21 +1,19 @@
 #!/usr/bin/env node
 // qontext agent kit CLI. Zero dependencies; runs on Node >= 18 or Bun.
-//   qontext init --source <file-or-url> [--path /branch] [--mode all|hook|mcp|cli] [--hook-mode hybrid|keywords|llm] [--brief-mode compact|full]
-//   qontext pull [--intent "..."] [--path /branch] [--compact]  print the design brief for a branch
-//   qontext retrieve "<intent>" [--path /branch]                components (with code) matching an intent
-//   qontext classify "<prompt>" [--hook-mode hybrid|keywords|llm] test how the 3-tier router classifies a prompt
-//   qontext check <file...> [--path /branch]                    check files; exit 2 on violations
-//   qontext verify <file...> [--path /branch]                   source check + rendered measurement in local Chrome
-//   qontext screenshot <file> [--out shot.png]                  render a PNG for a qualitative look
-//   qontext hook <prompt|post-edit|stop>                        harness hook entrypoints (JSON on stdin)
+//   qontext init --source <file-or-url> [--path /branch]   wire hooks + AGENTS.md into this repo
+//   qontext pull [--intent "..."] [--path /branch]         print the design brief for a branch
+//   qontext retrieve "<intent>" [--path /branch]           components (with code) matching an intent
+//   qontext check <file...> [--path /branch]               check files; exit 2 on violations
+//   qontext verify <file...> [--path /branch]              source check + rendered measurement in local Chrome
+//   qontext screenshot <file> [--out shot.png]             render a PNG for a qualitative look
+//   qontext hook <prompt|post-edit|stop>                   harness hook entrypoints (JSON on stdin)
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderAsset, renderBrief, renderCompactBrief } from './brief.mjs';
+import { renderAsset, renderBrief } from './brief.mjs';
 import { checkText, formatReport } from './check.mjs';
 import { HOOK_HANDLERS } from './hooks.mjs';
 import { init } from './init.mjs';
-import { classifyPrompt } from './router.mjs';
 import { resolveTreePath, retrieve } from './scope.mjs';
 import { findBrowser, screenshot } from './render.mjs';
 import { loadProfile, readConfig } from './source.mjs';
@@ -24,11 +22,7 @@ import { verifyFile } from './verify.mjs';
 function parseArgs(argv) {
   const flags = {}; const rest = [];
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) {
-      const key = argv[i].slice(2);
-      const next = argv[i + 1];
-      if (!next || next.startsWith('--')) { flags[key] = true; } else { flags[key] = next; i++; }
-    } else rest.push(argv[i]);
+    if (argv[i].startsWith('--')) { flags[argv[i].slice(2)] = argv[i + 1]; i++; } else rest.push(argv[i]);
   }
   return { flags, rest };
 }
@@ -49,28 +43,10 @@ async function main() {
 
   if (command === 'init') {
     const cli = `node ${JSON.stringify(fileURLToPath(import.meta.url))}`;
-    const written = init({
-      cwd,
-      source: flags.source,
-      treePath: flags.path,
-      cli,
-      mode: flags.mode || 'all',
-      hookMode: flags['hook-mode'] || 'hybrid',
-      briefMode: flags['brief-mode'] || 'compact',
-    });
+    const written = init({ cwd, source: flags.source, treePath: flags.path, cli });
     return { exitCode: 0, stdout: `qontext init: wrote\n${written.map((w) => `- ${w}`).join('\n')}`, stderr: '' };
   }
   if (command === 'hook') return runHook(rest[0]);
-  if (command === 'classify') {
-    const config = readConfig(cwd);
-    const profile = config.source ? await loadProfile(config.source, cwd).catch(() => null) : null;
-    const promptText = rest.join(' ');
-    const decision = await classifyPrompt(promptText, profile, {
-      ...config,
-      hookMode: flags['hook-mode'] || config.hookMode,
-    });
-    return { exitCode: 0, stdout: JSON.stringify(decision, null, 2), stderr: '' };
-  }
   if (command === 'screenshot') {
     const browser = findBrowser();
     if (!rest[0] || !existsSync(rest[0])) throw new Error('Usage: qontext screenshot <file> [--out shot.png]');
@@ -84,10 +60,7 @@ async function main() {
   const intent = flags.intent ?? rest.join(' ');
   const treePath = flags.path ?? resolveTreePath(profile, intent, config.treePath);
 
-  if (command === 'pull') {
-    const out = flags.compact ? renderCompactBrief(profile, treePath) : renderBrief(profile, treePath);
-    return { exitCode: 0, stdout: out, stderr: '' };
-  }
+  if (command === 'pull') return { exitCode: 0, stdout: renderBrief(profile, treePath), stderr: '' };
   if (command === 'retrieve') {
     // Prefer live semantic vector RAG when source points to a qontext-core /api/brands/:id endpoint.
     const brandApiMatch = /^https?:\/\/[^/]+\/api\/brands\/([^/?#]+)/i.exec(config.source || '');

@@ -74,6 +74,20 @@ export interface BrandReadinessGap {
   resolved?: boolean;
 }
 
+export interface BrandVoiceAxis {
+  id: 'formality' | 'warmth' | 'seriousness' | 'directness' | string;
+  left: string;
+  right: string;
+  /** 1 (left pole) to 5 (right pole) */
+  value: number;
+}
+
+export interface BrandVoiceExample {
+  context: string;
+  say: string;
+  avoid: string;
+}
+
 export interface BrandVoiceSignals {
   /** Pronoun stance, e.g. "Du (informal)" | "Sie (formal)" | "You-focused" */
   pronoun?: string;
@@ -83,6 +97,10 @@ export interface BrandVoiceSignals {
   ctaVerbs?: string[];
   /** Words, punctuation, or visual habits to avoid */
   avoid?: string[];
+  /** Bipolar 1–5 voice spectrum ratings (e.g. Formal ↔ Casual) */
+  axes?: BrandVoiceAxis[];
+  /** Concise on-brand vs off-brand copy pairs */
+  examples?: BrandVoiceExample[];
 }
 
 export interface BrandMasterLayer {

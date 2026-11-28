@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { SAMPLE_BRAND_PROFILES } from '../src/data/onboardingPresets';
 import { buildBrandArtifactGroups, buildDesignMd, buildDtcgTokensJson, buildMcpConfigJson } from '../src/lib/brandArtifacts';
+import { resolveVoiceSignals } from '../src/lib/brandExports';
 import { ensureStandaloneSvg, resolveLogoForSurface } from '../src/lib/logoAsset';
 
 describe('brandArtifacts (designlang-inspired accessible MDs & agent emitters)', () => {
@@ -13,6 +14,32 @@ describe('brandArtifacts (designlang-inspired accessible MDs & agent emitters)',
     expect(md).toContain('## Colors');
     expect(md).toContain('## Typography');
     expect(md).toContain('## Voice & Copy Rules');
+    expect(md).toContain('Formal ↔ Casual: **4/5**');
+    expect(md).toContain('Say:');
+  });
+
+  it('resolves calibrated voice spectrum axes and adapts Do/Don\'t copy examples', () => {
+    const casual = resolveVoiceSignals(profile);
+    expect(casual.axes).toHaveLength(4);
+    expect(casual.examples).toHaveLength(3);
+    expect(casual.examples.find((e) => e.context === 'Error')?.say).toContain('deine');
+
+    const formalProfile = {
+      ...profile,
+      master: {
+        ...profile.master,
+        intent: {
+          ...profile.master.intent,
+          signals: {
+            ...profile.master.intent.signals,
+            pronoun: 'Sie (formal)',
+            axes: casual.axes.map((a) => (a.id === 'formality' ? { ...a, value: 1 } : a)),
+          },
+        },
+      },
+    };
+    const formal = resolveVoiceSignals(formalProfile);
+    expect(formal.examples.find((e) => e.context === 'Error')?.say).toContain('Sie');
   });
 
   it('emits valid W3C DTCG JSON and Streamable HTTP MCP config JSON', () => {

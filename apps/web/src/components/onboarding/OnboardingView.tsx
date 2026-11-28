@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
-import { renderBrandBookHtml } from '../../lib/brandExports';
+import { renderBrandBookHtml, resolveVoiceSignals } from '../../lib/brandExports';
 import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
 import {
   refineBrandProfileWithGemini,
@@ -147,6 +147,42 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       { ...profile, master: { ...profile.master, intent: { ...profile.master.intent, voiceRules } } },
       'Added rule'
     );
+  };
+
+  const handleUpdateVoiceAxis = (axisId: string, value: number) => {
+    setProfile((prev) => {
+      const resolved = resolveVoiceSignals(prev);
+      const axes = resolved.axes.map((axis) =>
+        axis.id === axisId ? { ...axis, value } : axis
+      );
+      const currentPronoun = prev.master.intent.signals?.pronoun ?? resolved.pronoun;
+      const isGerman = /\b(du|sie)\b/i.test(currentPronoun);
+      const nextPronoun =
+        axisId === 'formality' && isGerman
+          ? value >= 3
+            ? 'Du (informal, approachable)'
+            : 'Sie (formal)'
+          : prev.master.intent.signals?.pronoun;
+
+      const next: BrandSystemProfile = {
+        ...prev,
+        master: {
+          ...prev.master,
+          intent: {
+            ...prev.master.intent,
+            signals: {
+              ...prev.master.intent.signals,
+              ...(nextPronoun ? { pronoun: nextPronoun } : {}),
+              axes,
+            },
+          },
+        },
+      };
+      void saveBrandProfile(next).then((saved) => {
+        flashStatus(saved ? 'Updated voice calibration · RAG indexed' : 'Updated voice calibration');
+      });
+      return next;
+    });
   };
 
   const handleUploadLogo = (surface: 'dark' | 'light', asset: BrandLogoAsset) => {
@@ -385,6 +421,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 onChangeLogoMode={setLogoMode}
                 onCopy={copyText}
                 onUpdateColor={handleUpdateColor}
+                onUpdateVoiceAxis={handleUpdateVoiceAxis}
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}

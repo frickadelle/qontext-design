@@ -99,8 +99,10 @@ export function buildDesignMd(profile: BrandSystemProfile): string {
     '',
     '## Voice & Copy Rules',
     '',
+    ...signals.axes.map((a) => `- ${a.left} ↔ ${a.right}: **${a.value}/5**`),
     `- Preferred CTA verbs: ${signals.ctaVerbs.map((v) => `\`${v}\``).join(' · ')}`,
     `- Avoid: ${signals.avoid.join(', ')}`,
+    ...signals.examples.map((ex) => `- ${ex.context} — Say: "${ex.say}" · Not: "${ex.avoid}"`),
     ...master.intent.voiceRules.map((r) => `- ${r}`),
   ];
 
@@ -253,6 +255,7 @@ export function buildCursorRulesMdc(profile: BrandSystemProfile): string {
     '',
     '## Copy & Guardrails',
     `- Tone: ${profile.master.intent.toneKeywords.join(', ')} (${signals.pronoun}, ${signals.headingCase})`,
+    ...signals.axes.map((a) => `- ${a.left} ↔ ${a.right}: ${a.value}/5`),
     `- Avoid: ${signals.avoid.join(', ')}`,
     ...profile.master.intent.voiceRules.map((r) => `- ${r}`),
     '',

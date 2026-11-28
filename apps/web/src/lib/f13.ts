@@ -1,3 +1,5 @@
+import { ensureStandaloneSvg } from './logoAsset';
+
 const STORAGE_KEY = 'qontext_espresso_api_key';
 
 export interface F13StatusResponse {
@@ -187,7 +189,7 @@ export async function drawWithF13(payload: F13DrawPayload): Promise<F13DrawRespo
 }
 
 export function svgToDataUrl(svg: string): string {
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ensureStandaloneSvg(svg))}`;
 }
 
 export function downloadSvgFile(svg: string, title: string): void {
@@ -197,7 +199,7 @@ export function downloadSvgFile(svg: string, title: string): void {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 48) || 'f13-espresso';
-  const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+  const blob = new Blob([ensureStandaloneSvg(svg)], { type: 'image/svg+xml;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

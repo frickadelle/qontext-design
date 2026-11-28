@@ -86,7 +86,8 @@ options:
   logging: CLOUD_LOGGING_ONLY
 steps:
   - name: 'gcr.io/cloud-builders/docker'
-    args: ['build', '-f', '${dockerfile}', '-t', '${image}', '-t', '${latest}', '.']
+    env: ['DOCKER_BUILDKIT=1']
+    args: ['build', '-f', '${dockerfile}', '--build-arg', 'BUILDKIT_INLINE_CACHE=1', '--cache-from', '${latest}', '-t', '${image}', '-t', '${latest}', '.']
 images:
   - '${image}'
   - '${latest}'

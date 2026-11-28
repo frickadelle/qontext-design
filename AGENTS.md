@@ -56,6 +56,7 @@ Before implementing any non-trivial subsystem from scratch (crawlers, design-tok
   - Track C · Core API, MCP & Hook: `services/api/` + `packages/schema/`
   - Track D · Infra & CI: `infra/` + `.github/` + `scripts/`
 - **Ship small and fast:** Target `< 300` changed lines per PR and `< 1h` branch lifetime. The hosted Gemini PR Maintainer (`.github/workflows/pr-maintainer.yml`) reviews collaborator PRs and enables squash auto-merge when zero blockers exist.
+- **Always merge ready PRs immediately:** After opening any non-draft PR (without `do-not-merge`/`wip`/`hold`), enable squash auto-merge immediately (`gh pr merge <num> --auto --squash --delete-branch`) or squash-merge as soon as the lightweight CI & automated review checks pass — never leave green, reviewed PRs sitting open.
 - **Auto-merge guardrails (always enforced):** External forks and non-collaborators are strictly skipped; draft PRs and PRs labeled `do-not-merge`, `wip`, or `hold` never auto-merge; `main` requires all 3 CI checks (`Secret Scan (Gitleaks)`, `Infra & Workflow Check`, `Sub-1-Min Bun Gate`) to pass before any merge.
 - **Shared files first:** Land changes to `package.json`, `bun.lock`, or `packages/schema/` in small dedicated PRs immediately rather than carrying them inside feature branches.
 - **Keep files modular:** Target `≤ 300` lines per source file so parallel edits avoid merge conflicts.

@@ -11,12 +11,11 @@ ENV PATH="${BUN_INSTALL}/bin:${PATH}"
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends curl unzip ca-certificates \
-  && curl -fsSL https://bun.sh/install | bash \
+  && curl -fsSL https://bun.sh/install | bash -s "bun-v1.2.15" \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package.json bun.lock* ./
 COPY apps/web/package.json ./apps/web/
-COPY packages/agent-kit/package.json ./packages/agent-kit/
 COPY packages/schema/package.json ./packages/schema/
 COPY services/extractor/package.json ./services/extractor/
 RUN bun install --frozen-lockfile

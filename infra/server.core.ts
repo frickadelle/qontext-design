@@ -114,6 +114,9 @@ const server = Bun.serve({
             model: gemini.model,
           },
           rag: rag.getStatus(),
+          extractor: {
+            configured: Boolean(EXTRACTOR_URL),
+          },
         },
         { headers: jsonHeaders() }
       );

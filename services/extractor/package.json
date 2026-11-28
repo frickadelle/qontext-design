@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@qontext/schema": "workspace:*",
+    "dembrandt": "0.42.0",
     "playwright-core": "1.52.0"
   }
 }

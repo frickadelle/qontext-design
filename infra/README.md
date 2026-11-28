@@ -33,7 +33,22 @@ Sign in with the temporary hackathon account that owns `berlinhack26ber-4372`. A
 - **Hackathon sandbox (`berlinhack26ber-4372`)**: Temporary `gcplab.me` accounts have `roles/editor` + service admins (`run.admin`, `storage.admin`, `secretmanager.admin`, `aiplatform.admin`), but not `resourcemanager.projectIamAdmin` / WIF admin. `bootstrap.sh` and `deploy.sh` detect this automatically, use the pre-authorized Compute SA (`333429242603-compute@developer.gserviceaccount.com`), bind resource-level `secretAccessor` / `run.invoker`, and deploy directly via `./infra/deploy.sh all --via-cloud-build`.
 - **Production GCP (Monday handover)**: With project IAM admin, `bootstrap.sh` creates dedicated least-privilege Service Accounts (`qontext-core-sa`, `qontext-extractor-sa`, `qontext-deployer-sa`) plus keyless GitHub Actions Workload Identity Federation and prints the `gh variable set` commands.
 
-## 3. Deploy Manually (Optional Fallback to GitHub Actions)
+## 3. Multi-Collaborator Auto-Deploy via Cloud Build (Recommended for Hackathon)
+
+Because hackathon sandboxes do not allow inviting external Google accounts or creating WIF pools, connect GitHub once in **Cloud Build** so every collaborator's merge to `main` deploys automatically with zero shared keys or `gcloud` logins:
+
+1. Open [Cloud Build Triggers (`europe-west3`)](https://console.cloud.google.com/cloud-build/triggers;region=europe-west3?project=berlinhack26ber-4372).
+2. Connect repository `frickadelle/qontext-design` (GitHub App OAuth).
+3. Create a trigger on branch `^main$`:
+   - **Configuration:** Cloud Build configuration file → `infra/cloudbuild.yaml`
+   - **Service account:** `333429242603-compute@developer.gserviceaccount.com`
+   - **Optional speed split:** Create two triggers with included-files filters:
+     - `deploy-core`: `apps/web/**`, `services/api/**`, `packages/schema/**`, `infra/Dockerfile.core` with substitution `_TARGET=core`
+     - `deploy-extractor`: `services/extractor/**`, `packages/schema/**`, `infra/Dockerfile.extractor` with substitution `_TARGET=extractor`
+
+Each teammate keeps their own hackathon account (`devstarXXXX@gcplab.me`) and local `.env` API key for local development so Gemini quota stays isolated per person.
+
+## 4. Deploy Manually (Optional Fallback)
 
 ```bash
 ./infra/deploy.sh all
@@ -41,7 +56,7 @@ Sign in with the temporary hackathon account that owns `berlinhack26ber-4372`. A
 ./infra/deploy.sh core --tag pr-12   # preview URL with zero prod traffic
 ```
 
-## 4. Export Everything Before Hackathon Teardown
+## 5. Export Everything Before Hackathon Teardown
 
 Temporary hackathon accounts are deleted the next day. Before finishing the hackathon, export all Firestore documents and GCS assets locally:
 
@@ -49,7 +64,7 @@ Temporary hackathon accounts are deleted the next day. Before finishing the hack
 ./infra/export-state.sh
 ```
 
-## 5. Monday Handover to Production GCP
+## 6. Monday Handover to Production GCP
 
 ```bash
 GCP_PROJECT_ID=qontext-prod GITHUB_REPO=qontext/qontext-design ./infra/bootstrap.sh

@@ -124,16 +124,17 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
 
   return (
     <section
+      id="preview"
       aria-labelledby="brand-in-action-heading"
       className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="brand-in-action-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
-            Brand in action — same prompt, before and after Qontext
+          <h2 id="brand-in-action-heading" className="text-[15px] leading-[20px] font-medium text-[#ededed]">
+            Live preview — same prompt, before and after Qontext
           </h2>
-          <p className="text-[12px] text-[#85858b] mt-0.5">
-            Prompt: &ldquo;Build a launch card for {master.brandName}&rdquo; · verified via <span className="font-mono-code">POST /mcp</span>
+          <p className="text-[12.5px] text-[#85858b] mt-0.5">
+            Prompt: &ldquo;Build a launch card for {master.brandName}&rdquo;
           </p>
         </div>
 
@@ -207,10 +208,14 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
             </button>
           </div>
 
-          <div className="space-y-1 font-mono-code text-[11.5px] text-[#85858b]">
+          <div className="space-y-1.5 text-[12px] text-[#a1a1a6]">
             {shownViolations.map((v, idx) => (
-              <div key={idx} className="truncate">
-                <span className="text-[#e5484d]">×</span> {v.kind} {v.value} → {v.fix}
+              <div key={idx} className="flex items-center gap-2 truncate">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#e5484d] shrink-0" />
+                <span className="truncate">
+                  <span className="capitalize text-[#ededed]">{v.kind}</span>{' '}
+                  <span className="text-[#85858b]">{v.value}</span> → {v.fix}
+                </span>
               </div>
             ))}
           </div>
@@ -271,17 +276,23 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
             </button>
           </div>
 
-          <div className="space-y-1 font-mono-code text-[11.5px] text-[#85858b]">
-            <div className="flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5 text-[#4cc38a] shrink-0" strokeWidth={1.5} />
-              <span className="truncate">
-                Palette {primaryHex} · Font {headingFont} · Control {controlHeight} / {radius}
+          <div className="space-y-1.5 text-[12px] text-[#a1a1a6]">
+            <div className="flex items-center gap-2">
+              <Check className="w-3.5 h-3.5 text-[#4cc38a] shrink-0" strokeWidth={1.75} />
+              <span className="inline-flex items-center gap-1.5 truncate">
+                <span
+                  className="w-2.5 h-2.5 rounded-[3px] border border-white/20 shrink-0"
+                  style={{ backgroundColor: primaryHex }}
+                />
+                <span>
+                  Matches brand color, {headingFont} font &amp; {radius} corners
+                </span>
               </span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <Check className="w-3.5 h-3.5 text-[#4cc38a] shrink-0" strokeWidth={1.5} />
+            <div className="flex items-center gap-2">
+              <Check className="w-3.5 h-3.5 text-[#4cc38a] shrink-0" strokeWidth={1.75} />
               <span className="truncate">
-                Voice verified ({voice.pronoun} · {voice.headingCase})
+                Follows brand voice ({voice.pronoun} · {voice.headingCase})
               </span>
             </div>
           </div>

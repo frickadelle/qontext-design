@@ -56,7 +56,7 @@ export function LivePreviewReadyCard({
           {master.brandName} is ready in Qontext
         </h1>
         <p className="text-[13px] text-[#a1a1a6]">
-          Live preview using your confirmed colors, SVG logo, typography, and voice rules.
+          Live preview using your confirmed colors, SVG logo, and typography.
         </p>
       </div>
 

@@ -18,7 +18,6 @@ import {
 } from '../../lib/gemini';
 import { readFileAsOnboardingAsset, runOnboardingExtraction } from '../../lib/onboardingAgent';
 import type {
-  BrandQuestion,
   BrandSystemProfile,
   UploadedOnboardingAsset,
 } from '../../types/brandSystem';
@@ -27,7 +26,6 @@ import { ColorPaletteStepCard } from './ColorPaletteStepCard';
 import { LivePreviewReadyCard } from './LivePreviewReadyCard';
 import { LogoSvgStepCard } from './LogoSvgStepCard';
 import { CrawlProgressCard, UrlEntryCard } from './OnboardingStepCards';
-import { ImageryStepCard, VoiceStepCard } from './VoiceAndImageryCards';
 import {
   buildCrawledStagesFromPages,
   buildPendingCrawlStages,
@@ -38,16 +36,14 @@ import {
   tintMonochromeSvg,
 } from './onboardingFlowUtils';
 
-type FlowStep = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+type FlowStep = 1 | 2 | 3 | 4 | 5;
 
 const STEP_LABELS: { id: FlowStep; label: string }[] = [
   { id: 1, label: '1. URL' },
   { id: 2, label: '2. Crawl' },
   { id: 3, label: '3. Colors' },
   { id: 4, label: '4. Logo' },
-  { id: 5, label: '5. Voice' },
-  { id: 6, label: '6. Media' },
-  { id: 7, label: '7. Preview' },
+  { id: 5, label: '5. Preview' },
 ];
 
 interface OnboardingIntakeProps {
@@ -89,7 +85,6 @@ export function OnboardingIntake({
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
   const [convertedByF13, setConvertedByF13] = useState(false);
-  const [excludedImgIds, setExcludedImgIds] = useState<string[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -209,7 +204,6 @@ export function OnboardingIntake({
       },
     };
     setError(null);
-    setExcludedImgIds([]);
     setConvertedByF13(false);
     setProfile(starter);
     setCrawlComplete(true);
@@ -234,7 +228,6 @@ export function OnboardingIntake({
 
     setError(null);
     setProfile(null);
-    setExcludedImgIds([]);
     setConvertedByF13(false);
     setStages(buildPendingCrawlStages(activeDomain));
     setStageIdx(0);
@@ -328,56 +321,9 @@ export function OnboardingIntake({
     }
   };
 
-  const handleUpdateSignals = (patch: { pronoun?: string; headingCase?: string; noEmojis?: boolean }) => {
-    if (!profile) return;
-    const prevIntent = profile.master.intent;
-    const prevAvoid = (prevIntent.signals?.avoid ?? []).filter((a) => !/emoji/i.test(a));
-    const prevRules = prevIntent.voiceRules.filter((r) => !/no emoji/i.test(r));
-    const nextNoEmoji = patch.noEmojis ?? prevIntent.voiceRules.some((r) => /no emoji/i.test(r));
-
-    setProfile({
-      ...profile,
-      master: {
-        ...profile.master,
-        intent: {
-          ...prevIntent,
-          voiceRules: nextNoEmoji ? [...prevRules, 'Strictly no emojis in UI or brand copy.'] : prevRules,
-          signals: {
-            ...prevIntent.signals,
-            ...(patch.pronoun ? { pronoun: patch.pronoun } : {}),
-            ...(patch.headingCase ? { headingCase: patch.headingCase } : {}),
-            avoid: nextNoEmoji ? [...prevAvoid, 'Emojis in UI or headings'] : prevAvoid,
-          },
-        },
-      },
-    });
-  };
-
-  const handleResolveQuestion = (question: BrandQuestion, value: string, label: string) => {
-    if (!profile) return;
-    setProfile({
-      ...profile,
-      questions: (profile.questions ?? []).map((q) =>
-        q.id === question.id ? { ...q, resolvedValue: value } : q
-      ),
-      master: {
-        ...profile.master,
-        gaps: profile.master.gaps.filter((g) => g.id !== `gap-${question.id}`),
-        intent: {
-          ...profile.master.intent,
-          voiceRules: [
-            ...profile.master.intent.voiceRules,
-            `Confirmed (${question.field.replace(/_/g, ' ')}): ${label}`,
-          ],
-        },
-      },
-    });
-  };
-
   const handleComplete = async () => {
     if (!profile) return;
-    const filteredImages = (profile.images ?? []).filter((img) => !excludedImgIds.includes(img.id));
-    await onCompleteProfile({ ...profile, images: filteredImages });
+    await onCompleteProfile(profile);
   };
 
   const activeStage = stages[Math.min(stageIdx, Math.max(0, stages.length - 1))];
@@ -553,37 +499,12 @@ export function OnboardingIntake({
           )}
 
           {step === 5 && profile && (
-            <VoiceStepCard
-              profile={profile}
-              onUpdateSignals={handleUpdateSignals}
-              onResolveQuestion={handleResolveQuestion}
-              onBack={() => setStep(4)}
-              onContinue={() => setStep(6)}
-            />
-          )}
-
-          {step === 6 && profile && (
-            <ImageryStepCard
-              brandName={profile.master.brandName}
-              images={profile.images ?? []}
-              excludedIds={excludedImgIds}
-              onToggleExclude={(id) =>
-                setExcludedImgIds((prev) =>
-                  prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-                )
-              }
-              onBack={() => setStep(5)}
-              onContinue={() => setStep(7)}
-            />
-          )}
-
-          {step === 7 && profile && (
             <LivePreviewReadyCard
               profile={profile}
               domain={domain}
               convertedByF13={convertedByF13}
               initCommand={initCommand}
-              onBack={() => setStep(6)}
+              onBack={() => setStep(4)}
               onOpenHub={() => void handleComplete()}
             />
           )}

@@ -18,7 +18,7 @@ import type {
   DesignCanvasNode,
 } from '../types';
 import { EmptyChatIllustration } from './Icons';
-import { askGemini, getGeminiApiKey } from '../lib/gemini';
+import { askGemini, fetchGeminiStatus, getGeminiApiKey } from '../lib/gemini';
 import {
   drawWithF13,
   F13_EXAMPLE_PROMPTS,
@@ -53,7 +53,7 @@ export function ChatPanel({
   onAddGeneratedNode,
 }: ChatPanelProps) {
   const [model, setModel] = useState<ChatModelId>(
-    mode === 'design' ? 'f13-espresso' : 'gemini-2.5-flash'
+    mode === 'design' ? 'f13-espresso' : 'gemini-3.8-flash'
   );
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState('');
@@ -64,9 +64,10 @@ export function ChatPanel({
   const [photo, setPhoto] = useState(false);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [f13ServerConfigured, setF13ServerConfigured] = useState(false);
+  const [geminiServerConfigured, setGeminiServerConfigured] = useState(false);
 
   useEffect(() => {
-    setModel(mode === 'design' ? 'f13-espresso' : 'gemini-2.5-flash');
+    setModel(mode === 'design' ? 'f13-espresso' : 'gemini-3.8-flash');
   }, [mode]);
 
   useEffect(() => {
@@ -74,6 +75,11 @@ export function ChatPanel({
     fetchF13Status()
       .then((status) => {
         if (active) setF13ServerConfigured(status.configured);
+      })
+      .catch(() => {});
+    fetchGeminiStatus()
+      .then((status) => {
+        if (active) setGeminiServerConfigured(status.configured);
       })
       .catch(() => {});
     return () => {
@@ -90,7 +96,7 @@ export function ChatPanel({
     return () => window.clearInterval(id);
   }, [loading]);
 
-  const geminiConfigured = Boolean(getGeminiApiKey());
+  const geminiConfigured = geminiServerConfigured || Boolean(getGeminiApiKey());
   const espressoConfigured = f13ServerConfigured || Boolean(getStoredEspressoApiKey());
   const activeKeyConfigured =
     model === 'f13-espresso' ? espressoConfigured : geminiConfigured;
@@ -148,6 +154,7 @@ export function ChatPanel({
       } else {
         const result = await askGemini({
           mode,
+          workspaceId,
           prompt: trimmed,
           history: previousMessages,
           contextTree,
@@ -165,7 +172,8 @@ export function ChatPanel({
             role: 'assistant',
             text: result.reply,
             timestamp: 'Just now',
-            model: 'gemini-2.5-flash',
+            model: 'gemini-3.8-flash',
+            durationMs: result.durationMs,
           },
         ]);
       }
@@ -242,15 +250,15 @@ export function ChatPanel({
           </button>
           <button
             type="button"
-            onClick={() => setModel('gemini-2.5-flash')}
+            onClick={() => setModel('gemini-3.8-flash')}
             className={`h-7 px-2 rounded-[7px] text-[12px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-              model === 'gemini-2.5-flash'
+              model === 'gemini-3.8-flash'
                 ? 'bg-[#27272a] text-[#fafafa] font-medium'
                 : 'text-[#9f9fa9] hover:text-[#fafafa]'
             }`}
           >
             <Sparkles className="w-3 h-3 shrink-0" />
-            <span className="truncate">Gemini 2.5</span>
+            <span className="truncate">Gemini 3.8</span>
             <span
               className={`w-1.5 h-1.5 rounded-full shrink-0 ${
                 geminiConfigured ? 'bg-[#00d294]' : 'bg-[#71717b]'
@@ -263,6 +271,7 @@ export function ChatPanel({
       {keyModalOpen && (
         <ChatKeyDrawer
           f13ServerConfigured={f13ServerConfigured}
+          geminiServerConfigured={geminiServerConfigured}
           geminiConfigured={geminiConfigured}
           onClose={() => setKeyModalOpen(false)}
         />

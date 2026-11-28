@@ -6,6 +6,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
+import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
 import { getTelemetry, type TelemetryEventInput } from "./telemetry/clickhouse";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -14,6 +15,7 @@ const INDEX_FILE = join(DIST_DIR, "index.html");
 
 const telemetry = getTelemetry();
 const f13 = getF13Client();
+const gemini = getGeminiClient();
 
 const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
@@ -86,9 +88,98 @@ const server = Bun.serve({
             configured: f13.isConfigured(),
             model: ESPRESSO_MODEL,
           },
+          gemini: {
+            configured: gemini.isConfigured(),
+            model: gemini.model,
+          },
         },
         { headers: jsonHeaders() }
       );
+    }
+
+    if (url.pathname === "/api/gemini/status" && req.method === "GET") {
+      const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      const shouldVerify = url.searchParams.get("verify") === "1";
+      const configured = gemini.isConfigured();
+      if (shouldVerify) {
+        const verification = await gemini.verifyKey(overrideKey);
+        return Response.json(
+          {
+            configured,
+            source: configured ? "server-env" : overrideKey ? "request-header" : "none",
+            model: gemini.model,
+            verified: verification.ok,
+            models: verification.models,
+            error: verification.error ?? null,
+          },
+          { status: verification.ok ? 200 : verification.status, headers: jsonHeaders() }
+        );
+      }
+      return Response.json(
+        {
+          configured,
+          source: configured ? "server-env" : "none",
+          model: gemini.model,
+        },
+        { headers: jsonHeaders() }
+      );
+    }
+
+    if (url.pathname === "/api/gemini/chat" && req.method === "POST") {
+      const startedAt = Date.now();
+      let workspaceId = "finn";
+      try {
+        const body = (await req.json()) as Record<string, unknown>;
+        if (typeof body.workspaceId === "string" && body.workspaceId.trim()) {
+          workspaceId = body.workspaceId.trim();
+        }
+        const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+        const chatReq: GeminiChatRequest = {
+          mode: body.mode === "design" ? "design" : "context",
+          prompt: typeof body.prompt === "string" ? body.prompt : "",
+          history: Array.isArray(body.history)
+            ? (body.history as GeminiChatRequest["history"])
+            : undefined,
+          contextTree: Array.isArray(body.contextTree)
+            ? (body.contextTree as GeminiChatRequest["contextTree"])
+            : undefined,
+          activeBoard:
+            body.activeBoard && typeof body.activeBoard === "object"
+              ? (body.activeBoard as GeminiChatRequest["activeBoard"])
+              : undefined,
+        };
+        const result = await gemini.chat(chatReq, overrideKey);
+        telemetry.track({
+          company_id: workspaceId,
+          event_type: "mcp_tool_call",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "gemini_chat",
+          latency_ms: result.durationMs,
+        });
+        return Response.json(result, { headers: jsonHeaders() });
+      } catch (err) {
+        const latencyMs = Math.max(1, Date.now() - startedAt);
+        if (err instanceof GeminiApiError) {
+          telemetry.track({
+            company_id: workspaceId,
+            event_type: "mcp_tool_call",
+            agent_client: "qontext-web",
+            decision: "error",
+            tool_name: "gemini_chat",
+            rule_key: err.code,
+            latency_ms: latencyMs,
+          });
+          return Response.json(
+            { error: { code: err.code, message: err.message } },
+            { status: err.status, headers: jsonHeaders() }
+          );
+        }
+        return Response.json(
+          { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
     }
 
     if (url.pathname === "/api/f13/status" && req.method === "GET") {

@@ -45,7 +45,7 @@ export type CanvasNodeKind =
   | 'context-ref'
   | 'vector';
 
-export type ChatModelId = 'f13-espresso' | 'gemini-2.5-flash';
+export type ChatModelId = 'f13-espresso' | 'gemini-3.8-flash';
 
 export interface DesignCanvasNode {
   id: string;

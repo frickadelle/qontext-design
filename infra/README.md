@@ -75,7 +75,19 @@ printf '%s' '<ESPRESSO_API_KEY>' | \
   CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack gcloud secrets versions add espresso-api-key --data-file=- --project=berlinhack26ber-4372
 ```
 
-## 6. Deploy Manually (Optional Fallback)
+## 6. Aikido Security Advisor (Code, Supply Chain, Cloud & Live App)
+
+- **Supply chain (active):** `.github/workflows/ci.yml` wraps `bun install` with tokenless **Aikido Safe Chain** (`v1.5.30`, SHA256-verified).
+- **Agent MCP (active):** `.mcp.json` registers `@aikidosec/mcp` and `.claude/skills/aikido-scan/SKILL.md` guides coding agents to scan modified files via `aikido_scan_paths`.
+- **PR & release SAST/SCA/IaC gating:** Connect `frickadelle/qontext-design` in [app.aikido.dev](https://app.aikido.dev) (recommended, 0 CI minutes + AutoFix PRs) and/or run `gh secret set AIKIDO_API_KEY --repo frickadelle/qontext-design` to activate `.github/workflows/aikido.yml`.
+- **Live URL DAST / AI Pentest:** Add `https://qontext-core-333429242603.europe-west3.run.app` under **Domains / Attack** in Aikido.
+- **GCP Cloud Posture (CSPM):** Grant read-only access with:
+  ```bash
+  ./infra/setup-aikido-gcp.sh <aikido-service-account-email>
+  ```
+- **Runtime firewall (Zen):** `infra/cloudbuild.yaml` auto-binds Secret Manager `aikido-token` -> `AIKIDO_TOKEN` when present (ready for Node-based `services/api/`).
+
+## 7. Deploy Manually (Optional Fallback)
 
 ```bash
 ./infra/deploy.sh all

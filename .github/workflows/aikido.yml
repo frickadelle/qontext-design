@@ -54,11 +54,12 @@ jobs:
       image: aikidosecurity/local-scanner:latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           path: ${{ github.event.repository.name }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Run Aikido PR security gate
         if: github.event_name == 'pull_request'

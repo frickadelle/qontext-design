@@ -157,6 +157,28 @@ export interface BrandImageAsset {
   alt: string;
   width?: number;
   height?: number;
+  /** Vision-classified role, so generators can ask for "a lifestyle shot" or "a product shot". */
+  role?: BrandPhotoRole;
+  /** What is in the photo, e.g. "SUV parked on a forest road". */
+  subject?: string;
+  description?: string;
+  tags?: string[];
+}
+
+export type BrandPhotoRole = 'product' | 'lifestyle' | 'people' | 'environment' | 'texture' | 'ui' | 'other';
+
+/** Shared look across a brand's photos; feeds image generators (e.g. Nano Banana) as a style reference. */
+export interface BrandPhotoStyle {
+  summary: string;
+  lighting: string;
+  color: string;
+  composition: string;
+  people: string;
+  settings: string;
+  mood: string;
+  avoid: string[];
+  /** Ready-to-prepend prompt prefix for image generation. */
+  generationPrompt: string;
 }
 
 export interface BrandReviewItem {
@@ -225,6 +247,7 @@ export interface BrandSystemProfile {
     mark?: BrandLogoAsset;
   };
   images?: BrandImageAsset[];
+  photoStyle?: BrandPhotoStyle;
   questions?: BrandQuestion[];
   constraints?: BrandConstraints;
   designMd?: string;

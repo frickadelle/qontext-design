@@ -9,6 +9,7 @@ import type { GeminiClient } from "../ai/gemini";
 import type { BrandRagService } from "../rag/service";
 import type { ClickHouseTelemetry } from "../telemetry/clickhouse";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
+import { analyzeBrandPhotos } from "./photoContext";
 import { runBrandPlayground } from "./playground";
 import type { BrandStore } from "./store";
 
@@ -59,8 +60,9 @@ export async function handleBrandRoute(
         id: body.brandId,
         brandName: body.brandName,
       });
-      const saved = await store.saveBrand(mapped.id, mapped);
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      const withPhotos = await analyzeBrandPhotos(mapped, deps.gemini, overrideKey);
+      const saved = await store.saveBrand(withPhotos.id, withPhotos);
       await indexProfileInRag(rag, saved.profile, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
@@ -104,8 +106,9 @@ export async function handleBrandRoute(
           { status: 400, headers: jsonHeaders() }
         );
       }
-      const saved = await store.saveBrand(brandId, profile);
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      const withPhotos = await analyzeBrandPhotos(profile, deps.gemini, overrideKey);
+      const saved = await store.saveBrand(brandId, withPhotos);
       await indexProfileInRag(rag, saved.profile, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {

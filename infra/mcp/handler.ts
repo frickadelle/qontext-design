@@ -47,6 +47,20 @@ const MCP_TOOLS = [
     },
   },
   {
+    name: "get_brand_photos",
+    description:
+      "Brand photo references for image generation (e.g. Nano Banana): photo style guide, ready-to-prepend generation prompt, and labeled reference photos filtered by role.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        role: { type: "string", enum: ["product", "lifestyle", "people", "environment", "texture", "ui", "other"] },
+        limit: { type: "number" },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
     name: "check_brand_compliance",
     description: "Deterministically check HTML/CSS/TSX/copy against brand palette, fonts, and voice rules.",
     inputSchema: {
@@ -156,6 +170,22 @@ export async function handleMcpRequest(
         limit: typeof args.limit === "number" ? args.limit : 6,
       });
       return ok(id, textResult(JSON.stringify(res, null, 2)));
+    }
+
+    if (name === "get_brand_photos") {
+      const brandId = String(args.brandId || fallbackBrand);
+      const profile = await deps.store.getBrand(brandId);
+      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      const role = typeof args.role === "string" ? args.role : undefined;
+      const limit = typeof args.limit === "number" ? args.limit : 6;
+      // URLs only: inline data URIs would blow up the agent's context window.
+      const photos = (profile.images ?? [])
+        .filter((img) => !role || img.role === role)
+        .slice(0, limit)
+        .map(({ id: photoId, url, role: r, kind, subject, description, tags, width, height }) => ({
+          id: photoId, url, role: r ?? kind, subject, description, tags, width, height,
+        }));
+      return ok(id, textResult(JSON.stringify({ brandId, style: profile.photoStyle ?? null, photos }, null, 2)));
     }
 
     if (name === "check_brand_compliance") {

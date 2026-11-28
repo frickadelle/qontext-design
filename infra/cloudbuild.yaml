@@ -173,9 +173,23 @@ steps:
           --format='value(status.url)' 2>/dev/null || echo '')"
 
         EXTRA_FLAGS=()
-        if gcloud secrets versions list gemini-api-key --filter="state=ENABLED" \
-          --format="value(name)" --project="${PROJECT_ID}" 2>/dev/null | grep -q .; then
-          EXTRA_FLAGS+=(--set-secrets="GEMINI_API_KEY=gemini-api-key:latest")
+        SECRET_PAIRS=()
+        for entry in \
+          "GEMINI_API_KEY:gemini-api-key" \
+          "CLICKHOUSE_URL:clickhouse-url" \
+          "CLICKHOUSE_USER:clickhouse-user" \
+          "CLICKHOUSE_PASSWORD:clickhouse-password"; do
+          env_name="$${entry%%:*}"
+          secret_name="$${entry#*:}"
+          if gcloud secrets versions list "$${secret_name}" --filter="state=ENABLED" \
+            --format="value(name)" --project="${PROJECT_ID}" 2>/dev/null | grep -q .; then
+            SECRET_PAIRS+=("$${env_name}=$${secret_name}:latest")
+          fi
+        done
+        if [[ $${#SECRET_PAIRS[@]} -gt 0 ]]; then
+          IFS=,
+          EXTRA_FLAGS+=(--set-secrets="$${SECRET_PAIRS[*]}")
+          unset IFS
         fi
 
         gcloud run deploy qontext-core \

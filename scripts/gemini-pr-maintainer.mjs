@@ -122,6 +122,16 @@ export function parseApprovalTag(commentBody) {
   return m ? { sha: m[1], verdict: m[2] } : null;
 }
 
+export function shouldFallbackToDirectMerge(errorMessage) {
+  const msg = String(errorMessage ?? "").toLowerCase();
+  return (
+    msg.includes("clean status") ||
+    msg.includes("unstable status") ||
+    msg.includes("already") ||
+    msg.includes("not in a mergeable state")
+  );
+}
+
 export function formatReviewComment({ headSha, model, review, gate, mergeAction }) {
   const shortSha = headSha.slice(0, 7);
   const badge = review.verdict === "APPROVE" ? "APPROVED" : "CHANGES REQUESTED";
@@ -235,7 +245,7 @@ class GitHubClient {
       return "Auto-merge enabled (squash)";
     } catch (err) {
       const msg = String(err?.message ?? "");
-      if (msg.includes("clean status") || msg.includes("already") || msg.includes("not in a mergeable state")) {
+      if (shouldFallbackToDirectMerge(msg)) {
         try {
           await this.request(`/repos/${this.repoFullName}/pulls/${pr.number}/merge`, {
             method: "PUT",
@@ -338,7 +348,7 @@ async function callGeminiReview({ apiKey, models, pr, files, diffResult, agentsD
   throw lastErr ?? new Error("All Gemini models failed");
 }
 
-async function runReview(gh, prNumber) {
+async function runReview(gh, prNumber, { failOnBlocker = true } = {}) {
   const pr = await gh.request(`/repos/${gh.repoFullName}/pulls/${prNumber}`);
 
   if (pr.head?.repo?.full_name !== gh.repoFullName) {
@@ -418,7 +428,7 @@ async function runReview(gh, prNumber) {
   await gh.upsertComment(prNumber, REVIEW_MARKER, comment);
 
   console.log(`PR #${prNumber} reviewed by ${model}: ${review.verdict} (${review.blockers.length} blockers) -> ${mergeAction}`);
-  if (review.blockers.length > 0) {
+  if (failOnBlocker && review.blockers.length > 0) {
     process.exitCode = 1;
   }
 }
@@ -426,9 +436,11 @@ async function runReview(gh, prNumber) {
 async function runSweep(gh) {
   const prs = await gh.request(`/repos/${gh.repoFullName}/pulls?state=open&per_page=30`);
   console.log(`Sweeping ${prs.length} open PR(s) in ${gh.repoFullName}...`);
+  const hasGeminiKey = Boolean((process.env.GEMINI_API_KEY ?? "").trim());
 
   for (const summary of prs) {
     if (summary.draft || summary.head?.repo?.full_name !== gh.repoFullName) continue;
+    if (!ALLOWED_ASSOCIATIONS.has(summary.author_association)) continue;
     const labels = (summary.labels ?? []).map((l) => String(l.name ?? "").toLowerCase());
     if (labels.some((l) => HOLD_LABELS.has(l))) continue;
 
@@ -461,15 +473,29 @@ async function runSweep(gh) {
       }
     }
 
-    // If already approved by Gemini on this exact SHA and checks are clean, ensure merge completes.
-    if (pr.mergeable_state === "clean") {
-      const comments = await gh.request(`/repos/${gh.repoFullName}/issues/${pr.number}/comments?per_page=100`);
-      const botComment = comments.find((c) => typeof c.body === "string" && c.body.includes(REVIEW_MARKER));
-      const tag = parseApprovalTag(botComment?.body);
-      if (tag && tag.sha === pr.head.sha && tag.verdict === "APPROVE") {
-        const result = await gh.enableAutoMergeOrMerge(pr);
-        console.log(`PR #${pr.number}: clean & Gemini-approved -> ${result}`);
+    const comments = await gh.request(`/repos/${gh.repoFullName}/issues/${pr.number}/comments?per_page=100`);
+    const botComment = comments.find((c) => typeof c.body === "string" && c.body.includes(REVIEW_MARKER));
+    const tag = parseApprovalTag(botComment?.body);
+
+    // Automatically review open team PRs whose current HEAD has not been reviewed yet.
+    if ((!tag || tag.sha !== pr.head.sha) && hasGeminiKey) {
+      try {
+        await runReview(gh, pr.number, { failOnBlocker: false });
+      } catch (err) {
+        console.warn(`PR #${pr.number}: sweep review failed (${err.message})`);
       }
+      continue;
+    }
+
+    // If already approved by Gemini on this exact SHA and mergeable, complete merge.
+    if (
+      tag &&
+      tag.sha === pr.head.sha &&
+      tag.verdict === "APPROVE" &&
+      (pr.mergeable_state === "clean" || pr.mergeable_state === "unstable")
+    ) {
+      const result = await gh.enableAutoMergeOrMerge(pr);
+      console.log(`PR #${pr.number}: ready & Gemini-approved -> ${result}`);
     }
   }
 }

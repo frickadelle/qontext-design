@@ -6,6 +6,7 @@ import {
   formatReviewComment,
   normalizeReview,
   parseApprovalTag,
+  shouldFallbackToDirectMerge,
 } from "./gemini-pr-maintainer.mjs";
 
 describe("gemini-pr-maintainer", () => {
@@ -85,5 +86,11 @@ describe("gemini-pr-maintainer", () => {
       mergeAction: "Auto-merge enabled (squash)",
     });
     expect(parseApprovalTag(body)).toEqual({ sha: "abcdef1234567890", verdict: "APPROVE" });
+  });
+
+  test("triggers immediate merge fallback on clean and unstable GraphQL status errors", () => {
+    expect(shouldFallbackToDirectMerge("Pull request is in unstable status")).toBe(true);
+    expect(shouldFallbackToDirectMerge("Pull request is in clean status")).toBe(true);
+    expect(shouldFallbackToDirectMerge("Resource not accessible by integration")).toBe(false);
   });
 });

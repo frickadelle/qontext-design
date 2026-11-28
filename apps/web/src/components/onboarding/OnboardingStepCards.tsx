@@ -9,6 +9,8 @@ const DEMO_DOMAINS = ['finn.com', 'linear.app', 'stripe.com'];
 interface UrlEntryCardProps {
   urlInput: string;
   onChangeUrl: (val: string) => void;
+  figmaToken: string;
+  onChangeFigmaToken: (val: string) => void;
   intentBrief: string;
   onChangeIntentBrief: (val: string) => void;
   uploads: UploadedOnboardingAsset[];
@@ -22,6 +24,8 @@ interface UrlEntryCardProps {
 export function UrlEntryCard({
   urlInput,
   onChangeUrl,
+  figmaToken,
+  onChangeFigmaToken,
   intentBrief,
   onChangeIntentBrief,
   uploads,
@@ -33,6 +37,7 @@ export function UrlEntryCard({
 }: UrlEntryCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [showBrief, setShowBrief] = useState(false);
+  const looksLikeFigma = /figma\.com/i.test(urlInput);
 
   return (
     <div className="space-y-4">
@@ -41,7 +46,7 @@ export function UrlEntryCard({
           Import brand context
         </h1>
         <p className="text-[13px] text-[#a1a1a6]">
-          Enter a website URL to extract colors, SVG logos, voice, and brand imagery.
+          Enter a website or Figma file URL, or upload a Tokens Studio / W3C DTCG JSON file.
         </p>
       </div>
 
@@ -58,8 +63,8 @@ export function UrlEntryCard({
             type="text"
             value={urlInput}
             onChange={(e) => onChangeUrl(e.target.value)}
-            placeholder="finn.com"
-            aria-label="Website URL"
+            placeholder="finn.com or https://www.figma.com/design/..."
+            aria-label="Website or Figma URL"
             autoFocus
             className="flex-1 min-w-0 h-9 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.14)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.28)] transition-colors"
           />
@@ -74,6 +79,30 @@ export function UrlEntryCard({
           </QButton>
         </div>
 
+        {looksLikeFigma && (
+          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.12)] p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="text-[#ededed] font-medium">Figma Personal Access Token</span>
+              <a
+                href="https://www.figma.com/developers/api#access-tokens"
+                target="_blank"
+                rel="noreferrer"
+                className="text-[#a1a1a6] hover:text-[#ededed] underline"
+              >
+                Get token (Read-only)
+              </a>
+            </div>
+            <input
+              type="password"
+              value={figmaToken}
+              onChange={(e) => onChangeFigmaToken(e.target.value)}
+              placeholder="figd_... (sent directly to Figma API, never stored)"
+              aria-label="Figma Personal Access Token"
+              className="w-full h-8 px-2.5 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.12)] text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.28)]"
+            />
+          </div>
+        )}
+
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
@@ -81,7 +110,7 @@ export function UrlEntryCard({
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-            <span className="truncate">Optional: attach brand PDF, logos, or screenshots</span>
+            <span className="truncate">Optional: attach tokens.json, brand PDF, logos, or screenshots</span>
           </span>
           <span className="font-mono-code text-[11px] shrink-0">Add file</span>
         </button>

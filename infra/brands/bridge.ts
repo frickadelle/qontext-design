@@ -113,6 +113,16 @@ export function extractedToBrandProfile(
     suggestion: q.reason,
   }));
 
+  const ctaVerbs = Array.from(
+    new Set(
+      extracted.buttons
+        .map((b) => (b.label || "").trim().split(/\s+/)[0] || "")
+        .map((w) => w.replace(/[^a-zA-ZäöüÄÖÜß-]/g, ""))
+        .filter((w) => w.length >= 2 && w.length <= 16)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    )
+  ).slice(0, 6);
+
   const profile: BrandSystemProfile = {
     id,
     updatedAt: extracted.extractedAt || new Date().toISOString(),
@@ -128,6 +138,12 @@ export function extractedToBrandProfile(
         targetAudience: `Visitors and customers of ${brandName}`,
         brandValues: ["Clarity", "Consistency", "Craft"],
         toneKeywords: ["Direct", "Confident", "Clear"],
+        signals: {
+          pronoun: "You-focused",
+          headingCase: "Sentence case",
+          ctaVerbs: ctaVerbs.length > 0 ? ctaVerbs : ["Start", "Explore", "Compare", "Continue"],
+          avoid: ["Exclamation marks", "Generic filler", "Off-palette hexes"],
+        },
         voiceRules: [
           "Avoid exclamation marks in interface labels and buttons",
           "Use sentence case for headings, tabs, and actions",
@@ -237,7 +253,28 @@ export function extractedToBrandProfile(
 
 export function serializeProfileToDesignMd(profile: BrandSystemProfile): string {
   const { master, subLayers } = profile;
+  const signals = master.intent.signals;
+  const primaryHex =
+    master.colors.find((c) => /primary|accent|action/i.test(`${c.role} ${c.name}`))?.hex ??
+    master.colors[0]?.hex ??
+    "";
+  const headingFont = master.typography[0]?.family ?? "";
+
   const lines: string[] = [
+    `---`,
+    `brand: "${master.brandName.replace(/"/g, '\\"')}"`,
+    `id: "${profile.id}"`,
+    ...(profile.sourceUrl ? [`source: "${profile.sourceUrl}"`] : []),
+    `updated_at: "${profile.updatedAt}"`,
+    `generator: "qontext-design"`,
+    `tokens:`,
+    ...(primaryHex ? [`  primary: "${primaryHex}"`] : []),
+    ...(headingFont ? [`  font_heading: "${headingFont}"`] : []),
+    `  voice_tone: "${master.intent.toneKeywords.join(", ")}"`,
+    ...(signals?.pronoun ? [`  pronoun: "${signals.pronoun}"`] : []),
+    ...(signals?.headingCase ? [`  heading_case: "${signals.headingCase}"`] : []),
+    `---`,
+    ``,
     `# ${master.brandName} — DESIGN.md`,
     ``,
     `> ${master.tagline}`,
@@ -251,8 +288,12 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     `## Spacing & Radii`,
     ...master.spacing.map((s) => `- **${s.token}**: \`${s.value}\` — ${s.usage}`),
     ``,
-    `## Voice & Tone`,
-    `Tone: ${master.intent.toneKeywords.join(", ")}`,
+    `## Voice & Copy`,
+    `- **Tone:** ${master.intent.toneKeywords.join(" · ")}`,
+    ...(signals?.pronoun ? [`- **Pronoun:** ${signals.pronoun}`] : []),
+    ...(signals?.headingCase ? [`- **Headings:** ${signals.headingCase}`] : []),
+    ...(signals?.ctaVerbs?.length ? [`- **Top CTA verbs:** ${signals.ctaVerbs.join(" · ")}`] : []),
+    ...(signals?.avoid?.length ? [`- **Avoid:** ${signals.avoid.join(" · ")}`] : []),
     ...master.intent.voiceRules.map((r) => `- ${r}`),
     ``,
     `## Scoped Surfaces`,

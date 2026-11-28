@@ -98,6 +98,12 @@ export const SAMPLE_BRAND_PROFILES: Record<OnboardingTrack, BrandSystemProfile> 
           'Adult drivers aged 25–55 seeking flexible 6–12 month all-inclusive car subscriptions without ownership hassles.',
         brandValues: ['Freedom', 'Simplicity', 'Trust'],
         toneKeywords: ['Casual yet serious', 'Customer-centric', 'Progressive', 'Approachable'],
+        signals: {
+          pronoun: 'Du (informal, approachable)',
+          headingCase: 'Sentence case',
+          ctaVerbs: ['Entdecken', 'Konfigurieren', 'Abonnieren', 'Vergleichen', 'Losfahren'],
+          avoid: ['Emojis', 'Exclamation marks', 'Auto-leasing jargon'],
+        },
         voiceRules: [
           'Core claim: "Einfach Auto fahren" + subhead "Alles Inklusive. Außer Tanken."',
           'Strictly NO emojis anywhere in UI or brand communication (use Google Material Icons filled).',

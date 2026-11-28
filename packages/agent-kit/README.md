@@ -39,7 +39,7 @@ otherwise from px ranges in the override text (e.g. "28–32px controls").
 ### Token-Efficient 3-Tier Prompt Hook (`--hook-mode hybrid`)
 
 1. **Tier 0/1 — Local Bilingual Keyword & File-Ext DB (`router.mjs`, 0 tokens, <1ms):** Instantly skips pure engineering prompts (including false-positive traps like `HTTP POST`, `database table`, `system design doc`, `CLI tool`) and directly injects on unambiguous visual prompts (`landing page`, `Preisübersicht`, `.tsx/.css`).
-2. **Tier 2 — Gemini Decision Model (`POST /api/hook/classify`, `gemini-3.5-flash-lite` + TTL cache):** Called **only on ambiguous prompts** (~8% of prompts vs 100%), achieving **100% F1** at **42.6ms** avg latency with **92.5% fewer classifier tokens** than always-LLM routing.
+2. **Tier 2 — Gemini Decision Model (`POST /api/hook/classify`, `gemini-4-neon` + `gemini-3.5-flash-lite` fallback + TTL cache):** Called **only on ambiguous prompts** (~8% of prompts vs 100%), achieving **100% F1** at **227.3ms** avg latency (14.1× faster than always-LLM) with **92.5% fewer classifier tokens**.
 3. **Session Deduplication + Compact Brief:** Injects the compact brief (~160 tokens vs ~663 full) once per `(session, treePath)` and sends only a ~34-token reminder on follow-up UI turns — cutting 10-turn session hook tokens by **91.6%**.
 
 Test any prompt locally with `qontext classify "<prompt>" [--hook-mode hybrid|keywords|llm]` or run `node scripts/benchmark-application-layer.mjs`.

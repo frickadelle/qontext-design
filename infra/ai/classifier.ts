@@ -5,8 +5,8 @@
  * temperature=0, and an in-memory TTL cache so ambiguous prompts are classified in ~150-350ms (or <2ms cached).
  */
 
-export const DECISION_DEFAULT_MODEL = "gemini-3.5-flash-lite";
-export const DECISION_FALLBACK_MODEL = "gemini-flash-lite-latest";
+export const DECISION_DEFAULT_MODEL = "gemini-4-neon";
+export const DECISION_FALLBACK_MODEL = "gemini-3.5-flash-lite";
 export const DECISION_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 const CACHE_MAX_ENTRIES = 500;
 const CACHE_TTL_MS = 15 * 60 * 1000;
@@ -84,7 +84,7 @@ export class PromptClassifier {
       process.env.GEMINI_DECISION_FALLBACK_MODEL ??
       DECISION_FALLBACK_MODEL
     ).trim();
-    this.timeoutMs = options.timeoutMs ?? 4_000;
+    this.timeoutMs = options.timeoutMs ?? 8_000;
     this.fetchImpl = options.fetchImpl ?? fetch;
   }
 
@@ -139,12 +139,15 @@ export class PromptClassifier {
     const userText = `defaultTreePath=${defaultTreePath}\navailablePaths=${availablePaths.join(", ")}\nprompt: ${rawPrompt}`;
     const estimatedInputTokens = estimateTokens(SYSTEM_INSTRUCTION) + estimateTokens(userText);
 
-    const payload = {
-      systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-      contents: [{ role: "user", parts: [{ text: userText }] }],
-      generationConfig: {
+    const candidates = [this.model, this.fallbackModel].filter(
+      (value, idx, arr) => value.length > 0 && arr.indexOf(value) === idx
+    );
+
+    let lastError = "Gemini classification failed.";
+    for (const modelId of candidates) {
+      const generationConfig: Record<string, unknown> = {
         temperature: 0,
-        maxOutputTokens: 256,
+        maxOutputTokens: 512,
         responseMimeType: "application/json",
         responseSchema: {
           type: "OBJECT",
@@ -156,15 +159,15 @@ export class PromptClassifier {
           },
           required: ["visual", "confidence", "treePath", "reason"],
         },
-      },
-    };
-
-    const candidates = [this.model, this.fallbackModel].filter(
-      (value, idx, arr) => value.length > 0 && arr.indexOf(value) === idx
-    );
-
-    let lastError = "Gemini classification failed.";
-    for (const modelId of candidates) {
+      };
+      if (modelId.startsWith("gemini-4-")) {
+        generationConfig.thinkingConfig = { thinkingBudget: 0 };
+      }
+      const payload = {
+        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+        contents: [{ role: "user", parts: [{ text: userText }] }],
+        generationConfig,
+      };
       const res = await this.fetchImpl(
         `${this.baseUrl}/models/${encodeURIComponent(modelId)}:generateContent`,
         {

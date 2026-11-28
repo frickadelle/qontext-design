@@ -278,45 +278,52 @@ export async function analyzeBrandPhotos(
   let latestClusters = profile.photoClusters ?? [];
   let anyMapSucceeded = false;
 
-  for (const batch of batches) {
-    const manifest = batch.map((slot, idx) => `index ${idx} = id "${slot.id}"`).join(", ");
-    const userParts: Record<string, unknown>[] = [
-      { text: `Brand: ${profile.master.brandName}. ${batch.length} photos follow in order (${manifest}).` },
-      ...batch.map(({ inline }) => ({ inlineData: inline })),
-    ];
-    try {
-      const { data } = await gemini.generateStructuredJson(
-        { systemInstruction: MAP_SYSTEM_INSTRUCTION, userParts, temperature: 0.2, maxOutputTokens: 4096 },
-        overrideKey
-      );
-      anyMapSucceeded = true;
-      for (const p of Array.isArray(data.photos) ? data.photos : []) {
-        const row = p as Record<string, unknown>;
-        const slot = batch[Number(row.index)];
-        if (!slot) continue;
-        nextImages[slot.i] = applyPhotoRow(nextImages[slot.i], row);
-      }
-      if (batches.length === 1 && alreadyLabeledCount === 0) {
-        latestStyle = parseStyle(data.style) ?? latestStyle;
-        const validIds = new Set(nextImages.map((img) => img.id));
-        const excludedIds = new Set(nextImages.filter((img) => img.excluded).map((img) => img.id));
-        const parsedClusters = parseClusters(data.clusters, validIds, excludedIds);
-        if (parsedClusters.length > 0) {
-          latestClusters = parsedClusters;
-          for (const cluster of parsedClusters) {
-            for (const gid of cluster.goldenReferenceIds) {
-              const found = nextImages.find((img) => img.id === gid);
-              if (found && !found.excluded) {
-                found.clusterId = cluster.id;
-                found.goldenCandidate = true;
+  // Run up to 3 Map vision batches in parallel to cut multi-batch latency ~3x without spiking quota.
+  const MAP_CONCURRENCY = 3;
+  for (let start = 0; start < batches.length; start += MAP_CONCURRENCY) {
+    const chunk = batches.slice(start, start + MAP_CONCURRENCY);
+    await Promise.all(
+      chunk.map(async (batch) => {
+        const manifest = batch.map((slot, idx) => `index ${idx} = id "${slot.id}"`).join(", ");
+        const userParts: Record<string, unknown>[] = [
+          { text: `Brand: ${profile.master.brandName}. ${batch.length} photos follow in order (${manifest}).` },
+          ...batch.map(({ inline }) => ({ inlineData: inline })),
+        ];
+        try {
+          const { data } = await gemini.generateStructuredJson(
+            { systemInstruction: MAP_SYSTEM_INSTRUCTION, userParts, temperature: 0.2, maxOutputTokens: 4096 },
+            overrideKey
+          );
+          anyMapSucceeded = true;
+          for (const p of Array.isArray(data.photos) ? data.photos : []) {
+            const row = p as Record<string, unknown>;
+            const slot = batch[Number(row.index)];
+            if (!slot) continue;
+            nextImages[slot.i] = applyPhotoRow(nextImages[slot.i], row);
+          }
+          if (batches.length === 1 && alreadyLabeledCount === 0) {
+            latestStyle = parseStyle(data.style) ?? latestStyle;
+            const validIds = new Set(nextImages.map((img) => img.id));
+            const excludedIds = new Set(nextImages.filter((img) => img.excluded).map((img) => img.id));
+            const parsedClusters = parseClusters(data.clusters, validIds, excludedIds);
+            if (parsedClusters.length > 0) {
+              latestClusters = parsedClusters;
+              for (const cluster of parsedClusters) {
+                for (const gid of cluster.goldenReferenceIds) {
+                  const found = nextImages.find((img) => img.id === gid);
+                  if (found && !found.excluded) {
+                    found.clusterId = cluster.id;
+                    found.goldenCandidate = true;
+                  }
+                }
               }
             }
           }
+        } catch {
+          // Continue with remaining batches; non-fatal.
         }
-      }
-    } catch {
-      // Continue with remaining batches; non-fatal.
-    }
+      })
+    );
   }
 
   if (!anyMapSucceeded) return profile;

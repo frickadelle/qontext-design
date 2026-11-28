@@ -149,7 +149,7 @@ async function callGeminiDecisionLive(prompt, apiKey) {
     'You are a fast binary router for a company design-system hook. Decide if the user prompt involves visual design, UI/frontend, layout, styling, CSS, brand copy, slides, emails, social graphics, logos, or visual charts. Pure backend/infra/data tasks (SQL/DB tables, HTTP POST endpoints, API routes, auth, tests, CI, Docker, git, CLI scripts, architecture docs, regex) MUST return visual:false. Return ONLY compact JSON: {"visual":boolean,"confidence":number,"treePath":string,"reason":"<=8 words"}.';
   const userText = `defaultTreePath=/\navailablePaths=/, /portal, /internal-tooling, /social\nprompt: ${prompt.slice(0, 400)}`;
   const res = await fetch(
-    'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
+    'https://generativelanguage.googleapis.com/v1beta/models/gemini-4-neon:generateContent',
     {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
@@ -158,8 +158,9 @@ async function callGeminiDecisionLive(prompt, apiKey) {
         contents: [{ role: 'user', parts: [{ text: userText }] }],
         generationConfig: {
           temperature: 0,
-          maxOutputTokens: 256,
+          maxOutputTokens: 512,
           responseMimeType: 'application/json',
+          thinkingConfig: { thinkingBudget: 0 },
           responseSchema: {
             type: 'OBJECT',
             properties: {
@@ -172,7 +173,7 @@ async function callGeminiDecisionLive(prompt, apiKey) {
           },
         },
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(12000),
     }
   );
   const body = await res.json();
@@ -184,7 +185,7 @@ async function callGeminiDecisionLive(prompt, apiKey) {
     confidence: parsed.confidence ?? 0.9,
     treePath: parsed.treePath || '/',
     reason: parsed.reason || 'gemini',
-    model: 'gemini-3.5-flash-lite',
+    model: 'gemini-4-neon',
     cached: false,
     latencyMs: Math.max(1, Date.now() - startedAt),
     classifierTokens: estTokens(sys) + estTokens(userText) + estTokens(raw),

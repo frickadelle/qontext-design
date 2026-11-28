@@ -4,7 +4,7 @@
 //   Tier 2: Gemini Decision Model via POST /api/hook/classify (ONLY for ambiguous prompts in hybrid mode)
 import { normalizeTreePath, resolveTreePath } from './scope.mjs';
 
-export const DEFAULT_CLASSIFY_TIMEOUT_MS = 1500;
+export const DEFAULT_CLASSIFY_TIMEOUT_MS = 4000;
 
 export const KEYWORD_DB = {
   // High-confidence visual / UI / brand terms & phrases (+3 each)

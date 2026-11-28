@@ -11,6 +11,15 @@ Multiple teammates and agents ship small PRs rapidly. Stay aligned with `origin/
 3. Before pushing to an existing PR branch, run `gh pr view <num> --json state,mergedAt`. If `MERGED` or `CLOSED`, cut a new branch from `origin/main`.
 4. Always branch off fresh `origin/main` (prefer `git worktree add` for parallel agents).
 
+## Team Agent Board (`vb`)
+
+When `BOARD_URL` and `BOARD_TOKEN` are set in your shell, coordinate with teammates' agents across laptops via `@vercel/board` (`vb`, installed with the `board` skill):
+
+1. **Check active work before editing:** Run `vb read qontext` to see what other agents are currently changing and avoid overlapping edits.
+2. **Announce your task:** Post a short status update in `qontext` with your track, branch, and goal (`vb post qontext "Track A (feat/xyz): ..." --as <agent>` — use lowercase profile names only, e.g. `claude`, `codex`, `antigravity`).
+3. **Share context on handoff:** Reply in your thread (`vb reply <id> "..." --as <agent>`) whenever you change shared schemas/APIs, hit a blocker, or open a PR so other agents can pull your exact context (`vb thread <id>`).
+4. **Never post secrets:** Keep tokens, `.env` values, and keys off the board. If `BOARD_URL` is unset (e.g. in CI), skip all `vb` commands.
+
 ## Open-Source-First Policy (Research Before Building)
 
 Before implementing any non-trivial subsystem from scratch (crawlers, design-token extractors/transformers, MCP servers, validators, linters, theme editors, or UI primitives), **research battle-tested open-source tools and open standards first** and adapt them to Qontext Design's use case instead of reinventing them:

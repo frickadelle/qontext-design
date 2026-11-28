@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  BookOpen,
   Check,
   CornerDownLeft,
   Download,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
+import { renderBrandBookHtml } from '../../lib/brandExports';
 import {
   refineBrandProfileWithGemini,
   runOnboardingExtraction,
@@ -199,6 +201,15 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     void persistProfile(profile, `Synced /design-system/${slug}-brand-dna.md`);
   };
 
+  const handleOpenBrandBook = () => {
+    const html = renderBrandBookHtml(profile);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    window.open(url, '_blank', 'noopener,noreferrer');
+    setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    flashStatus('Opened Brand Book (use Print -> Save as PDF)');
+  };
+
   if (mode === 'import') {
     return (
       <OnboardingIntake
@@ -275,6 +286,14 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             <Plus className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
             <span>Import brand</span>
           </QButton>
+          <button
+            type="button"
+            onClick={handleOpenBrandBook}
+            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <BookOpen className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+            <span>Open Brand Book</span>
+          </button>
           <a
             href={`/api/brands/${encodeURIComponent(brandSlug)}/design.md`}
             target="_blank"
@@ -300,10 +319,16 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 </span>
               </div>
 
-              <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
-                {statusText?.startsWith('Synced') && <Check className="w-4 h-4" strokeWidth={1.5} />}
-                <span>Save and sync</span>
-              </QButton>
+              <div className="flex items-center gap-2">
+                <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
+                  <BookOpen className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                  <span>Brand book</span>
+                </QButton>
+                <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
+                  {statusText?.startsWith('Synced') && <Check className="w-4 h-4" strokeWidth={1.5} />}
+                  <span>Save and sync</span>
+                </QButton>
+              </div>
             </header>
 
             {error && (

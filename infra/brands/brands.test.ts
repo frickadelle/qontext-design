@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { buildAgentPrompt } from "../../apps/web/src/lib/brandExports";
 import type { ExtractedBrandData } from "../../packages/schema/src/index";
 import { BrandRagService } from "../rag/service";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
@@ -47,7 +48,20 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     expect(profile.questions?.length).toBe(1);
     expect(profile.constraints?.controlHeight).toEqual({ min: 32, max: 40 });
     expect(profile.designMd).toContain("# Acme — DESIGN.md");
-    expect(serializeProfileToDesignMd(profile)).toContain("#2563EB");
+    expect(profile.master.intent.signals?.ctaVerbs).toContain("Get");
+    const serialized = serializeProfileToDesignMd(profile);
+    expect(serialized).toContain('brand: "Acme"');
+    expect(serialized).toContain("#2563EB");
+    expect(serialized).toContain("Top CTA verbs");
+
+    // Prompt pack across all 4 AI builder targets (zero [object Object] bugs)
+    for (const target of ["claude", "lovable", "v0", "cursor"] as const) {
+      const prompt = buildAgentPrompt(profile, target);
+      expect(prompt).toContain("#2563EB");
+      expect(prompt).toContain("Geist");
+      expect(prompt).toContain("Preferred CTA verbs: Get");
+      expect(prompt).not.toContain("[object Object]");
+    }
   });
 
   test("routes persist brands, auto-index into RAG, serve DESIGN.md, and approve human review rules", async () => {
@@ -86,6 +100,19 @@ describe("Unified Brand Bridge, Store & Routes", () => {
       deps
     );
     expect(await mdRes?.text()).toContain("Precision industrial sensors");
+
+    // 2b. Fetch shareable HTML/PDF Brand Book
+    const bookRes = await handleBrandRoute(
+      new Request("http://localhost/api/brands/acme/brand-book.html"),
+      new URL("http://localhost/api/brands/acme/brand-book.html"),
+      deps
+    );
+    expect(bookRes?.status).toBe(200);
+    expect(bookRes?.headers.get("Content-Type")).toContain("text/html");
+    const bookHtml = await bookRes?.text();
+    expect(bookHtml).toContain("Acme — Brand Book");
+    expect(bookHtml).toContain("window.print()");
+    expect(bookHtml).toContain("#2563EB");
 
     // 3. Create & approve human review proposal -> appends rule to profile
     const createRev = await handleBrandRoute(

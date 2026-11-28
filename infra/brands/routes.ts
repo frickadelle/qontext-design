@@ -4,6 +4,7 @@
  */
 import type { ExtractedBrandData } from "../../packages/schema/src/index";
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import { renderBrandBookHtml } from "../../apps/web/src/lib/brandExports";
 import type { BrandRagService } from "../rag/service";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
 import type { BrandStore } from "./store";
@@ -120,6 +121,29 @@ export async function handleBrandRoute(
       headers: {
         ...securityHeaders,
         "Content-Type": "text/markdown; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  if (sub === "brand-book.html" && req.method === "GET") {
+    const profile = await store.getBrand(brandId);
+    if (!profile) {
+      return new Response(`Brand "${brandId}" not found.\n`, { status: 404, headers: securityHeaders });
+    }
+    return new Response(renderBrandBookHtml(profile), {
+      headers: {
+        ...securityHeaders,
+        "Content-Security-Policy": [
+          "default-src 'none'",
+          "style-src 'unsafe-inline'",
+          "script-src 'unsafe-inline'",
+          "img-src 'self' data: blob: https:",
+          "base-uri 'none'",
+          "form-action 'none'",
+          "frame-ancestors 'none'",
+        ].join("; "),
+        "Content-Type": "text/html; charset=utf-8",
         "Cache-Control": "no-store",
       },
     });

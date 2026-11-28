@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Check, Copy, Pencil, Plus } from 'lucide-react';
+import { Check, Pencil, Plus } from 'lucide-react';
+import { resolveVoiceSignals } from '../../lib/brandExports';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { AgentPromptPackCard } from './AgentPromptPackCard';
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
@@ -49,11 +51,7 @@ export function BrandSpecimenRoot({
   const activeLogo = logoMode === 'dark' ? profile.logos?.onDark : profile.logos?.onLight;
   const activeLogoSrc = logoSrc(activeLogo);
   const openQuestions = (profile.questions ?? []).filter((q) => !q.resolvedValue);
-
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://qontext-core.run.app';
-  const liveProfileUrl = `${origin}/api/brands/${encodeURIComponent(brandSlug)}`;
-  const initCmd = `qontext init --source ${liveProfileUrl}`;
-  const mcpUrl = `${origin}/mcp`;
+  const voiceSignals = resolveVoiceSignals(profile);
 
   return (
     <div className="space-y-8">
@@ -279,15 +277,54 @@ export function BrandSpecimenRoot({
         </div>
       </section>
 
-      {/* Voice & Global Rules (with quiet inline add) */}
-      <section className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
+      {/* Voice & Copy Signals + Global Rules */}
+      <section className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-4">
         <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-[14px] font-medium text-[#ededed]">Voice and global rules</h2>
+          <h2 className="text-[14px] font-medium text-[#ededed]">Voice and copy</h2>
           <span className="text-[12px] text-[#85858b]">
             {master.intent.brandValues.join(' · ')}
           </span>
         </div>
-        <div className="divide-y divide-[rgba(237,237,237,0.08)]">
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] px-3 py-2.5">
+            <div className="text-[11px] text-[#85858b]">Tone</div>
+            <div className="text-[13px] text-[#ededed] mt-0.5 truncate">
+              {master.intent.toneKeywords.slice(0, 3).join(' · ')}
+            </div>
+          </div>
+          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] px-3 py-2.5">
+            <div className="text-[11px] text-[#85858b]">Pronoun stance</div>
+            <div className="text-[13px] text-[#ededed] mt-0.5 truncate">{voiceSignals.pronoun}</div>
+          </div>
+          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] px-3 py-2.5">
+            <div className="text-[11px] text-[#85858b]">Headings</div>
+            <div className="text-[13px] text-[#ededed] mt-0.5 truncate">{voiceSignals.headingCase}</div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[12px]">
+          <span className="text-[#85858b]">CTA verbs</span>
+          {voiceSignals.ctaVerbs.map((verb) => (
+            <span
+              key={verb}
+              className="px-2 py-0.5 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.08)] font-mono-code text-[#ededed]"
+            >
+              {verb}
+            </span>
+          ))}
+          <span className="text-[#85858b] ml-2">Avoid</span>
+          {voiceSignals.avoid.map((item) => (
+            <span
+              key={item}
+              className="px-2 py-0.5 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.08)] text-[#a1a1a6]"
+            >
+              {item}
+            </span>
+          ))}
+        </div>
+
+        <div className="divide-y divide-[rgba(237,237,237,0.08)] border-t border-[rgba(237,237,237,0.08)]">
           {master.intent.voiceRules.map((rule, i) => (
             <div key={i} className="py-3 text-[13px] leading-[20px] text-[#a1a1a6]">
               {rule}
@@ -317,35 +354,8 @@ export function BrandSpecimenRoot({
         </form>
       </section>
 
-      {/* Brand in Action — Live Agent Kit, DESIGN.md & MCP endpoints */}
-      <section className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
-        <div className="flex items-baseline justify-between gap-4">
-          <h2 className="text-[14px] font-medium text-[#ededed]">Agent delivery</h2>
-          <span className="font-mono-code text-[12px] text-[#85858b]">Hooks · MCP · DESIGN.md</span>
-        </div>
-        <div className="divide-y divide-[rgba(237,237,237,0.08)]">
-          <div className="py-2.5 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="text-[13px] text-[#ededed]">Install enforcement hooks</div>
-              <div className="font-mono-code text-[12px] text-[#85858b] truncate">{initCmd}</div>
-            </div>
-            <QButton variant="outline" size="sm" onClick={() => onCopy(initCmd, 'CLI command')}>
-              <Copy className="w-4 h-4" strokeWidth={1.5} />
-              <span>Copy</span>
-            </QButton>
-          </div>
-          <div className="py-2.5 flex items-center justify-between gap-4">
-            <div className="min-w-0">
-              <div className="text-[13px] text-[#ededed]">MCP endpoint</div>
-              <div className="font-mono-code text-[12px] text-[#85858b] truncate">{mcpUrl}</div>
-            </div>
-            <QButton variant="outline" size="sm" onClick={() => onCopy(mcpUrl, 'MCP URL')}>
-              <Copy className="w-4 h-4" strokeWidth={1.5} />
-              <span>Copy</span>
-            </QButton>
-          </div>
-        </div>
-      </section>
+      {/* 1-Click AI Prompt Pack (Claude / Lovable / v0 / Cursor) + CLI & MCP */}
+      <AgentPromptPackCard profile={profile} onCopy={onCopy} />
     </div>
   );
 }

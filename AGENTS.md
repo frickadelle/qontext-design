@@ -26,6 +26,7 @@ Multiple teammates and agents ship small PRs rapidly. Stay aligned with `origin/
 ## Verification & Hard Guardrails
 
 - **Zero secrets in Git:** Never commit `.env`, service-account JSONs, or API keys (including `VITE_GEMINI_API_KEY`). Gitleaks runs first in CI; any leaked key disables the hackathon GCP project.
+- **Aikido Security Advisor:** `.mcp.json` wires `@aikidosec/mcp` so coding agents can scan modified files for SAST/secrets (`aikido_scan_paths`) before opening a PR. CI wraps `bun install` with **Aikido Safe Chain** (tokenless malware blocking) and runs `.github/workflows/aikido.yml` (`aikidosecurity/local-scanner`) automatically when `AIKIDO_API_KEY` is configured (or pair with the zero-CI-minute Aikido GitHub App at `app.aikido.dev`).
 - **Run checks before opening a PR:**
   - `bun run test && bun run typecheck && bun run build && bun scripts/check-bundle-budget.mjs apps/web/dist`
   - `shellcheck -S warning infra/*.sh scripts/*.sh` (when editing shell scripts)

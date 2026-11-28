@@ -81,9 +81,16 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Consequence / Exit:** Requires repo secret `GEMINI_API_KEY`; strictly skips external forks and PRs labeled `do-not-merge`/`wip`. If stricter human review is needed post-hackathon, raise `required_approving_review_count` in the `main` ruleset.
 - **Source:** `feat/gemini-pr-maintainer` PR
 
-## ADR-009 · F13 Espresso Vector Model Integration via Server Proxy (2026-11-28)
+## ADR-009 · Aikido Security Advisor Across Agent MCP, Supply Chain & CI (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Integrate Aikido Security across three layers: (1) `.mcp.json` (`@aikidosec/mcp`) for on-demand agent SAST/secret scans, (2) tokenless **Aikido Safe Chain** (`v1.5.30`, SHA256-pinned) wrapping `bun install` in `.github/workflows/ci.yml`, and (3) `.github/workflows/aikido.yml` running `aikidosecurity/local-scanner` PR/release gates whenever `AIKIDO_API_KEY` is configured (complementing the Aikido GitHub App at `app.aikido.dev`).
+- **Why:** Protects rapid multi-agent coding against supply-chain malware, SAST bugs, and leaked credentials without slowing down the sub-1-min Bun gate or blocking merges before an Aikido account token is added.
+- **Consequence / Exit:** Safe Chain and MCP work out of the box (MCP uses interactive `aikido_login` or `AIKIDO_API_KEY`); full SAST/SCA/IaC PR gating activates immediately via `app.aikido.dev` or `gh secret set AIKIDO_API_KEY`. Defer Aikido Zen (`@aikidosec/firewall`) until a Node-compatible API framework lands in `services/api/` (current `infra/server.core.ts` uses `Bun.serve`).
+- **Source:** `t3/add-akidio-security-advisor` PR
+
+## ADR-010 · F13 Espresso Vector Model Integration via Server Proxy (2026-11-28)
 - **Status:** Accepted
 - **Decision:** Integrate F13's `espresso` OpenAI-compatible SVG model (`https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1`) server-side in `qontext-core` (`infra/ai/f13.ts`, `POST /api/f13/draw`, `GET /api/f13/status`), default Design Chat to `F13 Espresso` (with a switcher back to `Gemini 2.5`), render returned SVGs via `data:image/svg+xml` on the Design Canvas, and raise `qontext-core` Cloud Run `--timeout=300`.
 - **Why:** F13 Espresso disallows direct browser calls, keeps `ESPRESSO_API_KEY` off the client, and vector drawings can take up to 300s (exceeding the previous 30s Cloud Run timeout and Bun's default 10s `idleTimeout`).
 - **Consequence / Exit:** Bind `ESPRESSO_API_KEY` via GCP Secret Manager (`espresso-api-key`) or supply a 48h hackathon key per session in the Design Chat key drawer; migrate the route into `services/api/` once Track C replaces `infra/server.core.ts`.
-- **Source:** `t3/integrate-f13-model` PR, F13 Big Berlin Hack Espresso API guide
+- **Source:** [PR #15](https://github.com/frickadelle/qontext-design/pull/15), F13 Big Berlin Hack Espresso API guide

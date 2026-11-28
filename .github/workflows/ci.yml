@@ -65,6 +65,19 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock', 'package.json') }}
           restore-keys: bun-${{ runner.os }}-
 
+      - name: Enable Aikido Safe Chain (supply-chain guard)
+        if: steps.detect.outputs.has_pkg == 'true'
+        shell: bash
+        run: |
+          curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.30/install-safe-chain.sh -o /tmp/install-safe-chain.sh
+          echo "c2e65ef2ae0d51cd120866297089dde88a148a0e8a4816a111c43bd60ab8293d  /tmp/install-safe-chain.sh" | sha256sum -c -
+          sh /tmp/install-safe-chain.sh --ci
+          rm -f /tmp/install-safe-chain.sh
+          if [ -d "$HOME/.safe-chain/shims" ]; then
+            echo "$HOME/.safe-chain/shims" >> "$GITHUB_PATH"
+          fi
+          echo "$HOME/.safe-chain/bin" >> "$GITHUB_PATH"
+
       - name: Install dependencies
         if: steps.detect.outputs.has_pkg == 'true'
         run: bun install --frozen-lockfile

@@ -90,7 +90,8 @@ export function LogoSvgStepCard({
         </p>
       </div>
 
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+        <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center justify-between gap-3">
           <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[#4cc38a] bg-[#4cc38a]/10 border border-[#4cc38a]/25 px-2 py-0.5 rounded-[6px]">
             <Check className="w-3 h-3" strokeWidth={2} />

@@ -50,8 +50,9 @@ export function UrlEntryCard({
           e.preventDefault();
           onSubmit();
         }}
-        className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4"
+        className="q-onboarding-card rounded-[12px] p-5 space-y-4"
       >
+        <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center gap-2">
           <input
             type="text"
@@ -227,7 +228,11 @@ export function CrawlProgressCard({
         </p>
       </div>
 
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+        <span
+          className={`q-laser-edge ${crawlComplete ? '' : 'q-laser-edge-active'}`}
+          aria-hidden="true"
+        />
         <LiveCrawlPill
           label={liveLabel}
           isComplete={crawlComplete}

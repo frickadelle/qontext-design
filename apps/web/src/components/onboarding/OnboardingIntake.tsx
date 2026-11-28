@@ -406,8 +406,9 @@ export function OnboardingIntake({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto flex items-center justify-center px-6 py-10">
-        <div className="w-full max-w-[540px] space-y-4">
+      <div className="q-onboarding-dither flex-1 overflow-y-auto flex items-center justify-center px-6 py-10">
+        <div className="q-onboarding-halo" aria-hidden="true" />
+        <div className="relative z-10 w-full max-w-[540px] space-y-4">
           {showKeyInput && !envKeyPresent && (
             <div className="flex items-center gap-2 rounded-[10px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-2.5">
               <input

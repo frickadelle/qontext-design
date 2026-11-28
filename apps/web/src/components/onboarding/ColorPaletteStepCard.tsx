@@ -78,7 +78,8 @@ export function ColorPaletteStepCard({
         </p>
       </div>
 
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+        <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] text-[#85858b] font-mono-code tabular-nums">
             {colors.length} extracted {colors.length === 1 ? 'color' : 'colors'}

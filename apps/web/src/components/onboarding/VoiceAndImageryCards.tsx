@@ -46,7 +46,8 @@ export function VoiceStepCard({
         </p>
       </div>
 
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+        <span className="q-laser-edge" aria-hidden="true" />
         <div className="divide-y divide-[rgba(237,237,237,0.08)]">
           <div className="py-2.5 first:pt-0 flex items-center justify-between gap-3 flex-wrap">
             <span className="text-[13px] text-[#a1a1a6]">Address</span>
@@ -180,7 +181,8 @@ export function ImageryStepCard({
         </p>
       </div>
 
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+        <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center justify-between text-[12px]">
           <span className="text-[#a1a1a6]">On-brand references</span>
           <span className="font-mono-code text-[#85858b] tabular-nums">

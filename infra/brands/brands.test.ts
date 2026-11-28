@@ -179,5 +179,15 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     expect(profile.master.intent.signals?.headingCase).toBe("Uppercase display");
     expect(profile.master.intent.voiceRules.join(" ")).not.toMatch(/avoid exclamation/i);
     expect(profile.designMd).toContain("#E3ED55");
+    expect(profile.subLayers.map((s) => s.treePath)).toEqual(["/customer-web", "/social", "/internal-tooling"]);
+    expect(profile.designMd).toContain("## Visual & Anti-Slop Guidelines");
+    expect(profile.designMd).toContain("### Social & Instagram (`/social`)");
+  });
+
+  test("derives /customer-web cleanly when sourceChannel is social (bidirectional IG -> Web)", () => {
+    const profile = extractedToBrandProfile(SAMPLE_EXTRACTED, { sourceChannel: "social" });
+    expect(profile.contextTree[0].contextHint).toContain("(social)");
+    expect(profile.subLayers.some((s) => s.treePath === "/customer-web")).toBe(true);
+    expect(profile.subLayers.some((s) => s.treePath === "/social")).toBe(true);
   });
 });

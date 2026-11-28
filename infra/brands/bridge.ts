@@ -132,8 +132,9 @@ function deriveVoiceSignals(extracted: ExtractedBrandData, ctaVerbs: string[]) {
  */
 export function extractedToBrandProfile(
   extracted: ExtractedBrandData,
-  opts: { id?: string; track?: OnboardingTrack; brandName?: string } = {}
+  opts: { id?: string; track?: OnboardingTrack; brandName?: string; sourceChannel?: "web" | "social" | "figma" } = {}
 ): BrandSystemProfile {
+  const sourceChannel = opts.sourceChannel ?? "web";
   const brandName = (opts.brandName?.trim() || extracted.brandName || extracted.domain || "Brand").trim();
   const id = slugifyBrandId(opts.id || brandName || extracted.domain);
   const primaryBtn = electPrimaryButton(extracted.buttons);
@@ -152,14 +153,24 @@ export function extractedToBrandProfile(
       label: `${brandName} (Master)`,
       path: "/",
       kind: "root",
-      contextHint: `Extracted from ${extracted.domain}`,
+      contextHint: `Extracted from ${extracted.domain} (${sourceChannel})`,
       children: [
         {
           id: "node-customer",
           label: "Customer Web",
           path: "/customer-web",
           kind: "domain",
-          contextHint: `Live site: ${extracted.domain}`,
+          contextHint:
+            sourceChannel === "web"
+              ? `Live site: ${extracted.domain}`
+              : `Web landing pages & product surfaces derived from ${sourceChannel} master tokens`,
+        },
+        {
+          id: "node-social",
+          label: "Social & Instagram",
+          path: "/social",
+          kind: "domain",
+          contextHint: "Instagram 4:5 posts, carousels, stories & LinkedIn campaigns",
         },
         {
           id: "node-internal",
@@ -342,6 +353,31 @@ export function extractedToBrandProfile(
         constraints: extracted.constraints,
       },
       {
+        id: "social",
+        name: "Social & Instagram",
+        treePath: "/social",
+        contextHint: "Instagram 4:5 posts, carousels, stories & LinkedIn campaigns",
+        goal:
+          sourceChannel === "social"
+            ? `Match the live ${brandName} social visual language across carousels, reels, and stories`
+            : `Adapt ${brandName}'s master palette, typography, logo, and imagery into thumb-stopping social formats with zero web chrome`,
+        formats: ["Instagram 4:5 (1080×1350)", "Instagram Square 1:1 (1080×1080)", "Story 9:16", "LinkedIn Carousel"],
+        inheritedFromMaster: ["Colors", "Typography", "Logos", "Imagery", "Voice rules"],
+        overrides: [
+          ...(primaryColor
+            ? [{ property: "Focal brand accent", masterValue: primaryColor.hex, layerValue: primaryColor.hex, reason: "High-recognition feed anchor color" }]
+            : []),
+          { property: "Display headline scale", masterValue: "32–44px", layerValue: "44–64px bold mobile-first (max 6–8 words per slide)", reason: "Instant legibility on mobile feeds" },
+          { property: "Chrome & navigation", masterValue: "Header + footer", layerValue: "None (zero web navbar, links, or form inputs)", reason: "Native social visual composition" },
+          { property: "Safe margin", masterValue: "20–24px", layerValue: "≥ 56px outer safe zone", reason: "Prevents Instagram UI overlay clipping" },
+        ],
+        rules: [
+          `Anchor feed slides with ${primaryColor?.hex ?? "brand primary"} and ${bgColor?.hex ?? "#FFFFFF"} for unmistakable brand recognition`,
+          "Zero web navigation bars, footers, or form inputs — compose pure visual campaign slides",
+          "Keep copy punchy (one clear hook + one focal visual per slide) and place the real logo cleanly in a corner safe zone",
+        ],
+      },
+      {
         id: "internal-tooling",
         name: "Internal Tooling",
         treePath: "/internal-tooling",
@@ -381,7 +417,7 @@ export function extractedToBrandProfile(
     dtcgTokens: extracted.dtcgTokens,
   };
 
-  if (!profile.designMd || (primaryColor && !profile.designMd.toUpperCase().includes(primaryColor.hex.toUpperCase()))) {
+  if (!profile.designMd || !profile.designMd.includes("## Scoped Surfaces")) {
     profile.designMd = serializeProfileToDesignMd(profile);
   }
   return profile;
@@ -395,6 +431,18 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     master.colors[0]?.hex ??
     "";
   const headingFont = master.typography[0]?.family ?? "";
+
+  const logoLines: string[] = [];
+  if (profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.svgMarkup) {
+    logoLines.push(
+      `- **On-dark / brand-bar logo** (light/white logo — place directly on dark or brand color bar, NEVER inside a white box): ${profile.logos.onDark.imageUrl ?? "inline SVG"}`
+    );
+  }
+  if (profile.logos?.onLight?.imageUrl || profile.logos?.onLight?.svgMarkup) {
+    logoLines.push(
+      `- **On-light logo** (dark logo — place on white/light surface): ${profile.logos.onLight.imageUrl ?? "inline SVG"}`
+    );
+  }
 
   const lines: string[] = [
     `---`,
@@ -423,6 +471,16 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     ``,
     `## Spacing & Radii`,
     ...master.spacing.map((s) => `- **${s.token}**: \`${s.value}\` — ${s.usage}`),
+    ...(logoLines.length ? [``, `## Brand Logos`, ...logoLines] : []),
+    ...(profile.images?.length
+      ? [
+          ``,
+          `## Brand Imagery`,
+          ...profile.images.slice(0, 4).map(
+            (img) => `- **${img.kind}**${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
+          ),
+        ]
+      : []),
     ``,
     `## Voice & Copy`,
     `- **Tone:** ${master.intent.toneKeywords.join(" · ")}`,
@@ -432,10 +490,16 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     ...(signals?.avoid?.length ? [`- **Avoid:** ${signals.avoid.join(" · ")}`] : []),
     ...master.intent.voiceRules.map((r) => `- ${r}`),
     ``,
+    `## Visual & Anti-Slop Guidelines`,
+    `- Preserve the brand's actual light/dark canvas balance; never force a dark SaaS hero onto a light-mode brand.`,
+    `- Avoid generic AI template tropes (invented 3-column KPI stat strips, eyebrow status dots, floating badges over text-bearing photos).`,
+    `- Render wide panoramic hero banners full-width; never hide a white logo inside a white container.`,
+    ``,
     `## Scoped Surfaces`,
     ...subLayers.flatMap((s) => [
       `### ${s.name} (\`${s.treePath}\`)`,
       `${s.goal}`,
+      ...(s.formats?.length ? [`- Formats: ${s.formats.join(", ")}`] : []),
       ...s.overrides.map((o) => `- Override ${o.property}: ${o.layerValue} (${o.reason})`),
       ...s.rules.map((r) => `- ${r}`),
       ``,

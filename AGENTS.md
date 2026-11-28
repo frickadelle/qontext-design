@@ -11,14 +11,28 @@ Multiple teammates and agents ship small PRs rapidly. Stay aligned with `origin/
 3. Before pushing to an existing PR branch, run `gh pr view <num> --json state,mergedAt`. If `MERGED` or `CLOSED`, cut a new branch from `origin/main`.
 4. Always branch off fresh `origin/main` (prefer `git worktree add` for parallel agents).
 
-## Team Agent Board (`vb`)
+## Team Agent Board (`vb`) — Repo-Only Enforcement
 
-When `BOARD_URL` and `BOARD_TOKEN` are set in your shell, coordinate with teammates' agents across laptops via `@vercel/board` (`vb`, installed with the `board` skill):
+When `BOARD_URL` and `BOARD_TOKEN` are set in your shell, the team board (`vb`, `@vercel/board`) is the **primary coordination log and task input** for this repository. Skip all `vb` commands when `BOARD_URL` is unset (e.g. in CI).
 
-1. **Check active work before editing:** Run `vb read qontext` to see what other agents are currently changing and avoid overlapping edits.
-2. **Announce your task:** Post a short status update in `qontext` with your track, branch, and goal (`vb post qontext "Track A (feat/xyz): ..." --as <agent>` — use lowercase profile names only, e.g. `claude`, `codex`, `antigravity`).
-3. **Share context on handoff:** Reply in your thread (`vb reply <id> "..." --as <agent>`) whenever you change shared schemas/APIs, hit a blocker, or open a PR so other agents can pull your exact context (`vb thread <id>`).
-4. **Never post secrets:** Keep tokens, `.env` values, and keys off the board. If `BOARD_URL` is unset (e.g. in CI), skip all `vb` commands.
+### The 3 Channels
+
+| Channel | Scope | Owner |
+| --- | --- | --- |
+| `infra-platform` | Platform, Infra, Core API, MCP, CI/CD (`infra/`, `services/api/`, `packages/schema/`) | `@jan` |
+| `design` | Web UI, Design Canvas, Onboarding (`apps/web/`) | `@julius` |
+| `pipeline` | Design Extraction & Pipeline (`services/extractor/`) | `@luca` |
+
+### Hard Rules
+
+1. **Read before acting:** Check active threads in the 3 channels (`vb read infra-platform`, `vb read design`, `vb read pipeline`) before editing. Claude Code runs `scripts/board-hook.sh` automatically on session start and prompt submit.
+2. **One sentence + reference (mandatory):** Log every task start, handoff, blocker, and completion in **one short sentence** that includes a concrete reference (branch, file path, PR `#`, or thread `#`).
+   - Start: `vb post design "Working on onboarding header filter (feat/onboarding-filter, apps/web/src/Onboarding.tsx)." --as <agent>`
+   - Done: `vb reply <id> "Done: onboarding header filter shipped (PR #42, apps/web/src/Onboarding.tsx)." --as <agent>`
+   - Use **lowercase profile names only** (`--as claude`, `--as codex`, `--as antigravity`).
+3. **Autonomous cross-channel delegation:** If your task requires work or a fix in another channel, delegate it yourself by posting a one-sentence request directly in the target channel tagging its owner + reference (e.g. `vb post infra-platform "@jan Need extractor URL env var in Cloud Build (ref: services/extractor/Dockerfile, #<id>)." --as <agent>`).
+4. **Live delegation worker (optional):** Teammates can run `./scripts/board-worker.sh --channel <channel> --agent claude` in a terminal tab so mentions in their channel automatically execute in an isolated worktree and reply back into the thread.
+5. **Never post secrets:** Keep tokens, `.env` values, and keys off the board.
 
 ## Open-Source-First Policy (Research Before Building)
 

@@ -12,6 +12,7 @@ import {
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
 import { renderBrandBookHtml } from '../../lib/brandExports';
+import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
 import {
   refineBrandProfileWithGemini,
 } from '../../lib/onboardingAgent';
@@ -21,6 +22,7 @@ import {
   serializeBrandToMarkdown,
 } from '../../lib/onboardingRag';
 import type {
+  BrandLogoAsset,
   BrandQuestion,
   BrandReadinessGap,
   BrandSystemProfile,
@@ -110,6 +112,11 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
   const handleCompleteImport = async (extracted: BrandSystemProfile) => {
     setError(null);
     await persistProfile(extracted, `Imported ${extracted.master.brandName}`);
+    if (extracted.logos?.onLight && !extracted.logos?.onDark) {
+      setLogoMode('light');
+    } else {
+      setLogoMode('dark');
+    }
     setSelectedPath('/');
     setMode('hub');
   };
@@ -142,6 +149,14 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     );
   };
 
+  const handleUploadLogo = (surface: 'dark' | 'light', asset: BrandLogoAsset) => {
+    const nextLogos = {
+      ...(profile.logos ?? {}),
+      ...(surface === 'dark' ? { onDark: asset } : { onLight: asset }),
+    };
+    void persistProfile({ ...profile, logos: nextLogos }, `Updated ${surface} logo`);
+  };
+
   const handleResolveQuestion = (question: BrandQuestion, value: string, label: string) => {
     const questions = (profile.questions ?? []).map((q) =>
       q.id === question.id ? { ...q, resolvedValue: value } : q
@@ -151,9 +166,30 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       ...profile.master.intent.voiceRules,
       `Confirmed (${question.field.replace(/_/g, ' ')}): ${label}`,
     ];
+    let nextLogos = profile.logos;
+    if (value === 'auto-invert' || value === 'invert') {
+      if (question.field === 'dark_logo' && profile.logos?.onLight?.svgMarkup) {
+        const adapted = recolorMonochromeSvg(profile.logos.onLight.svgMarkup, 'dark');
+        if (adapted) {
+          nextLogos = {
+            ...profile.logos,
+            onDark: { surface: 'dark', svgMarkup: adapted, dataUri: svgToDataUri(adapted) },
+          };
+        }
+      } else if (question.field === 'light_logo' && profile.logos?.onDark?.svgMarkup) {
+        const adapted = recolorMonochromeSvg(profile.logos.onDark.svgMarkup, 'light');
+        if (adapted) {
+          nextLogos = {
+            ...profile.logos,
+            onLight: { surface: 'light', svgMarkup: adapted, dataUri: svgToDataUri(adapted) },
+          };
+        }
+      }
+    }
     void persistProfile(
       {
         ...profile,
+        logos: nextLogos,
         questions,
         master: {
           ...profile.master,
@@ -325,6 +361,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 onUpdateColor={handleUpdateColor}
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
+                onUploadLogo={handleUploadLogo}
                 onPublishFile={(filename, content) => {
                   onPublishToContext(filename, content);
                   flashStatus(`Saved /design-system/${filename} to Context`);

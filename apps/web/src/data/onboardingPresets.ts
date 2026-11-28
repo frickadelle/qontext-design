@@ -38,9 +38,24 @@ export const ONBOARDING_TRACKS: OnboardingTrackOption[] = [
 export const SAMPLE_BRAND_PROFILES: Record<OnboardingTrack, BrandSystemProfile> = {
   'existing-brand': {
     id: 'finn-brand-book-2025',
-    updatedAt: 'Extracted from FINN_Brand_Book_2025.pdf (112 pages) via Gemini 3.8 Flash',
+    updatedAt: 'Extracted from FINN_Brand_Book_2025.pdf + finn.com',
     track: 'existing-brand',
-    sourceSummary: 'FINN_Brand_Book_2025.pdf · 112 pages + 6 visual spreads',
+    sourceSummary: 'FINN_Brand_Book_2025.pdf · finn.com extracted SVG',
+    sourceUrl: 'https://www.finn.com/de-DE',
+    logos: {
+      onLight: {
+        surface: 'light',
+        sourceUrl: 'https://www.finn.com/de-DE',
+        svgMarkup:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="75" height="26" viewBox="0 0 75 26" aria-label="Auto Abo von FINN" role="img"><g clip-path="url(#FINN-black_svg__a)"><path fill="#191919" fill-rule="evenodd" d="M0 26V0h16.604v6.245H6.319v4.617h7.941v6.245H6.32V26zM26.454 0h-6.32v26h6.32zm17.949 13.19V0h6.319v26h-5.073l-9.355-14.17V26h-6.31V0h5.785zm24.278 0V0H75v26h-5.083l-9.345-14.17V26h-6.32V0h5.795z" clip-rule="evenodd"></path></g><defs><clipPath id="FINN-black_svg__a"><path fill="#fff" d="M0 0h75v26H0z"></path></clipPath></defs></svg>',
+      },
+      onDark: {
+        surface: 'dark',
+        sourceUrl: 'https://www.finn.com/de-DE',
+        svgMarkup:
+          '<svg xmlns="http://www.w3.org/2000/svg" width="75" height="26" viewBox="0 0 75 26" aria-label="Auto Abo von FINN" role="img"><g clip-path="url(#FINN-white_svg__a)"><path fill="#FFFFFF" fill-rule="evenodd" d="M0 26V0h16.604v6.245H6.319v4.617h7.941v6.245H6.32V26zM26.454 0h-6.32v26h6.32zm17.949 13.19V0h6.319v26h-5.073l-9.355-14.17V26h-6.31V0h5.785zm24.278 0V0H75v26h-5.083l-9.345-14.17V26h-6.32V0h5.795z" clip-rule="evenodd"></path></g><defs><clipPath id="FINN-white_svg__a"><path fill="#fff" d="M0 0h75v26H0z"></path></clipPath></defs></svg>',
+      },
+    },
     contextTree: [
       {
         id: 'node-root',

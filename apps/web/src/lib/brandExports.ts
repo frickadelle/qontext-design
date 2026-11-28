@@ -1,8 +1,8 @@
 import type {
-  BrandLogoAsset,
   BrandSystemProfile,
   BrandVoiceSignals,
 } from '../types/brandSystem';
+import { resolveLogoForSurface } from './logoAsset';
 
 export type PromptTarget = 'claude' | 'lovable' | 'v0' | 'cursor';
 
@@ -150,15 +150,6 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function logoImageSrc(logo?: BrandLogoAsset): string | null {
-  if (!logo) return null;
-  if (logo.dataUri) return logo.dataUri;
-  if (logo.svgMarkup) {
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logo.svgMarkup)}`;
-  }
-  return logo.imageUrl ?? null;
-}
-
 /**
  * Generates a clean, self-contained, print-ready HTML Brand Book that founders
  * and marketing teams can share via URL or save directly as PDF (Cmd/Ctrl+P).
@@ -166,8 +157,8 @@ function logoImageSrc(logo?: BrandLogoAsset): string | null {
 export function renderBrandBookHtml(profile: BrandSystemProfile): string {
   const { master, subLayers } = profile;
   const signals = resolveVoiceSignals(profile);
-  const darkLogo = logoImageSrc(profile.logos?.onDark);
-  const lightLogo = logoImageSrc(profile.logos?.onLight);
+  const darkLogo = resolveLogoForSurface(profile.logos, 'dark')?.src ?? null;
+  const lightLogo = resolveLogoForSurface(profile.logos, 'light')?.src ?? null;
   const accentHex =
     master.colors.find((c) => /primary|accent|action/i.test(`${c.role} ${c.name}`))?.hex ??
     master.colors[0]?.hex ??
@@ -308,11 +299,11 @@ export function renderBrandBookHtml(profile: BrandSystemProfile): string {
       <h2>Logo marks</h2>
       <div class="logo-grid">
         <div class="logo-box dark">
-          ${darkLogo ? `<img src="${escapeHtml(darkLogo)}" alt="${escapeHtml(master.brandName)} dark logo" />` : `<strong style="font-size:26px">${escapeHtml(master.brandName)}</strong>`}
+          ${darkLogo ? `<img src="${escapeHtml(darkLogo)}" alt="${escapeHtml(master.brandName)} dark logo" />` : `<span class="logo-caption">No dark-surface logo extracted</span>`}
           <span class="logo-caption">On dark surface</span>
         </div>
         <div class="logo-box light">
-          ${lightLogo ? `<img src="${escapeHtml(lightLogo)}" alt="${escapeHtml(master.brandName)} light logo" />` : `<strong style="font-size:26px">${escapeHtml(master.brandName)}</strong>`}
+          ${lightLogo ? `<img src="${escapeHtml(lightLogo)}" alt="${escapeHtml(master.brandName)} light logo" />` : `<span class="logo-caption">No light-surface logo extracted</span>`}
           <span class="logo-caption">On light surface</span>
         </div>
       </div>

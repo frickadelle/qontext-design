@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import { SAMPLE_BRAND_PROFILES } from '../src/data/onboardingPresets';
 import { buildBrandArtifactGroups, buildDesignMd, buildDtcgTokensJson, buildMcpConfigJson } from '../src/lib/brandArtifacts';
+import { ensureStandaloneSvg, resolveLogoForSurface } from '../src/lib/logoAsset';
 
 describe('brandArtifacts (designlang-inspired accessible MDs & agent emitters)', () => {
   const profile = SAMPLE_BRAND_PROFILES['existing-brand'];
@@ -32,5 +33,33 @@ describe('brandArtifacts (designlang-inspired accessible MDs & agent emitters)',
         expect(file.content.length).toBeGreaterThan(80);
       }
     }
+  });
+
+  it('resolves real extracted SVG logos with xmlns and adapts monochrome SVGs without faking plaintext', () => {
+    expect(profile.logos?.onLight?.svgMarkup).toContain('<path');
+    const darkResolved = resolveLogoForSurface(profile.logos, 'dark');
+    const lightResolved = resolveLogoForSurface(profile.logos, 'light');
+    expect(darkResolved?.src.startsWith('data:image/svg+xml')).toBe(true);
+    expect(lightResolved?.src.startsWith('data:image/svg+xml')).toBe(true);
+
+    // Single monochrome light logo automatically adapts to white-on-dark SVG
+    const adapted = resolveLogoForSurface(
+      {
+        onLight: {
+          surface: 'light',
+          svgMarkup: '<svg viewBox="0 0 115 100"><path fill="#171717" d="M57.5 0 115 100H0z"/></svg>',
+        },
+      },
+      'dark'
+    );
+    expect(adapted?.isAdapted).toBe(true);
+    expect(adapted?.svgMarkup).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(adapted?.svgMarkup).toContain('#FFFFFF');
+
+    // Missing logos return null (never fake plaintext)
+    expect(resolveLogoForSurface(undefined, 'dark')).toBeNull();
+    expect(ensureStandaloneSvg('<svg viewBox="0 0 10 10"><path d="M0 0h10"/></svg>')).toContain(
+      'xmlns="http://www.w3.org/2000/svg"'
+    );
   });
 });

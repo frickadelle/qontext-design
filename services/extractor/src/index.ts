@@ -1,5 +1,7 @@
-import type { ExtractRequest } from "@qontext/schema";
+import type { ExtractRequest, FigmaExtractRequest, SocialExtractRequest } from "@qontext/schema";
 import { runBrandExtraction } from "./crawler";
+import { runFigmaExtraction } from "./figmaConnector";
+import { runInstagramGraphExtraction } from "./socialConnector";
 
 const PORT = Number(process.env.PORT || 8080);
 
@@ -47,6 +49,7 @@ const server = Bun.serve({
           includeDesignMd: body.includeDesignMd !== false,
           includeDtcg: body.includeDtcg !== false,
           includeDarkMode: Boolean(body.includeDarkMode),
+          auth: body.auth,
         });
         return Response.json(data, { headers: HEADERS });
       } catch (err) {
@@ -56,6 +59,35 @@ const server = Bun.serve({
           { error: { code: isClientErr ? "bad_url" : "extract_failed", message } },
           { status: isClientErr ? 400 : 500, headers: HEADERS }
         );
+      }
+    }
+
+    if ((url.pathname === "/extract/figma" || url.pathname === "/api/extract/figma") && req.method === "POST") {
+      try {
+        const body = (await req.json()) as Partial<FigmaExtractRequest>;
+        const token = req.headers.get("x-figma-token") || process.env.FIGMA_ACCESS_TOKEN || "";
+        const data = await runFigmaExtraction({ fileUrlOrKey: body.fileUrlOrKey ?? "", brandName: body.brandName }, token);
+        return Response.json(data, { headers: HEADERS });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Figma extraction failed";
+        const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
+        return Response.json({ error: { code: "figma_extract_failed", message } }, { status, headers: HEADERS });
+      }
+    }
+
+    if ((url.pathname === "/extract/social" || url.pathname === "/api/extract/social") && req.method === "POST") {
+      try {
+        const body = (await req.json()) as Partial<SocialExtractRequest>;
+        const token = req.headers.get("x-instagram-token") || process.env.INSTAGRAM_ACCESS_TOKEN || "";
+        const data = await runInstagramGraphExtraction(
+          { platform: "instagram", handle: body.handle, brandName: body.brandName, limit: body.limit },
+          token
+        );
+        return Response.json(data, { headers: HEADERS });
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "Social extraction failed";
+        const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
+        return Response.json({ error: { code: "social_extract_failed", message } }, { status, headers: HEADERS });
       }
     }
 

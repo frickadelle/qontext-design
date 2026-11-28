@@ -1,5 +1,5 @@
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
-import type { ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
+import type { ExtractAuthSession, ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
 import { aggregateExtractions } from "./aggregate";
 import { selectRepresentativeSubpages, type PageArchetype } from "./archetypes";
 import {
@@ -99,11 +99,31 @@ async function captureViewportCoverage(page: import("playwright-core").Page): Pr
   }
 }
 
+function buildOriginAuthHeaders(auth?: ExtractAuthSession): Record<string, string> | null {
+  if (!auth) return null;
+  const out: Record<string, string> = {};
+  if (auth.bearerToken?.trim()) {
+    out.Authorization = auth.bearerToken.trim().startsWith("Bearer ")
+      ? auth.bearerToken.trim()
+      : `Bearer ${auth.bearerToken.trim()}`;
+  } else if (auth.basicAuth?.trim()) {
+    out.Authorization = auth.basicAuth.trim().startsWith("Basic ")
+      ? auth.basicAuth.trim()
+      : `Basic ${auth.basicAuth.trim()}`;
+  }
+  if (auth.cookieHeader?.trim()) {
+    out.Cookie = auth.cookieHeader.trim();
+  }
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 async function crawlSinglePage(
   context: BrowserContext,
   targetUrl: string,
   archetype: PageArchetype,
-  captureCoverage = false
+  captureCoverage = false,
+  allowedAuthOrigin?: string,
+  originAuthHeaders?: Record<string, string> | null
 ): Promise<{ raw: RawPageExtraction | null; summary: ExtractedPageSummary; coverage?: VisualCoverageReport | null }> {
   const startedAt = Date.now();
   const page = await context.newPage();
@@ -113,6 +133,15 @@ async function crawlSinglePage(
       const rType = route.request().resourceType();
       if (rType === "media" || TRACKER_BLOCK_PATTERN.test(reqUrl)) {
         return route.abort();
+      }
+      if (originAuthHeaders && allowedAuthOrigin) {
+        try {
+          if (new URL(reqUrl).origin === allowedAuthOrigin) {
+            return route.continue({ headers: { ...route.request().headers(), ...originAuthHeaders } });
+          }
+        } catch {
+          // ignore malformed sub-request URL
+        }
       }
       return route.continue();
     });
@@ -162,17 +191,19 @@ async function crawlSinglePage(
 async function crawlSitePages(
   browser: Browser,
   rootUrl: URL,
-  maxPages: number
+  maxPages: number,
+  auth?: ExtractAuthSession
 ): Promise<{ rawPages: RawPageExtraction[]; summaries: ExtractedPageSummary[]; visualCoverage: VisualCoverageReport | null }> {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     userAgent:
       "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
   });
+  const originAuthHeaders = buildOriginAuthHeaders(auth);
 
   try {
     // Layer 1: Landing page (+ rendered viewport pixel coverage)
-    const landingRes = await crawlSinglePage(context, rootUrl.toString(), "landing", true);
+    const landingRes = await crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders);
     const rawPages: RawPageExtraction[] = [];
     const summaries: ExtractedPageSummary[] = [landingRes.summary];
     if (landingRes.raw) rawPages.push(landingRes.raw);
@@ -183,7 +214,7 @@ async function crawlSitePages(
       for (let i = 0; i < subpages.length; i += 2) {
         const batch = subpages.slice(i, i + 2);
         const results = await Promise.all(
-          batch.map((sp) => crawlSinglePage(context, sp.url, sp.archetype))
+          batch.map((sp) => crawlSinglePage(context, sp.url, sp.archetype, false, rootUrl.origin, originAuthHeaders))
         );
         for (const r of results) {
           summaries.push(r.summary);
@@ -216,11 +247,13 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
     // Run Smart 2-Layer Archetype Crawl and dembrandt (MIT) in parallel on separate
     // BrowserContexts of the same Chromium process (~2x faster than sequential).
     const [{ rawPages, summaries, visualCoverage }, dembrandtOut] = await Promise.all([
-      crawlSitePages(browser, rootUrl, maxPages),
-      runDembrandtOnBrowser(browser, rootUrl.toString(), {
-        includeDarkMode: Boolean(req.includeDarkMode),
-        timeoutMs: PAGE_TIMEOUT_MS,
-      }),
+      crawlSitePages(browser, rootUrl, maxPages, req.auth),
+      req.auth
+        ? Promise.resolve(null)
+        : runDembrandtOnBrowser(browser, rootUrl.toString(), {
+            includeDarkMode: Boolean(req.includeDarkMode),
+            timeoutMs: PAGE_TIMEOUT_MS,
+          }),
     ]);
 
     const baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);

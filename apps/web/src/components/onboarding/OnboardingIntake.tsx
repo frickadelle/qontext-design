@@ -61,6 +61,13 @@ export function OnboardingIntake({
   onBack,
 }: OnboardingIntakeProps) {
   const runIdRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
 
   const [step, setStep] = useState<FlowStep>(1);
   const [urlInput, setUrlInput] = useState(initialUrl);
@@ -219,6 +226,9 @@ export function OnboardingIntake({
     }
 
     const currentRun = ++runIdRef.current;
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     const activeDomain = extractDisplayDomain(activeRawUrl || 'brand');
 
     setError(null);
@@ -234,11 +244,12 @@ export function OnboardingIntake({
     try {
       let resultProfile: BrandSystemProfile | null = null;
       let crawledPages: Array<{ url?: string; status?: string }> | undefined;
+      let alreadyTriedUrlExtract = false;
 
       if (isFigmaUrl(activeRawUrl)) {
         const rawExtracted = await extractBrandFromFigma(activeRawUrl, figmaToken);
         if (runIdRef.current !== currentRun) return;
-        resultProfile = await convertExtractedToProfile(rawExtracted);
+        resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
       } else if (!normalized && uploads.length === 1 && uploads[0].name.toLowerCase().endsWith('.json') && uploads[0].textContent) {
         const parsedTokens = JSON.parse(uploads[0].textContent) as Record<string, unknown>;
         const rawExtracted = await extractBrandFromTokensJson(parsedTokens, {
@@ -246,15 +257,16 @@ export function OnboardingIntake({
           sourceName: uploads[0].name,
         });
         if (runIdRef.current !== currentRun) return;
-        resultProfile = await convertExtractedToProfile(rawExtracted);
+        resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
       } else if (normalized && uploads.length === 0 && !intentBrief.trim()) {
-        const rawExtracted = await extractBrandFromUrl(normalized);
+        alreadyTriedUrlExtract = true;
+        const rawExtracted = await extractBrandFromUrl(normalized, { signal: controller.signal });
         if (runIdRef.current !== currentRun) return;
         if (rawExtracted) {
           if (Array.isArray(rawExtracted.pagesCrawled)) {
             crawledPages = rawExtracted.pagesCrawled as Array<{ url?: string; status?: string }>;
           }
-          resultProfile = await convertExtractedToProfile(rawExtracted);
+          resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
         }
       }
 
@@ -266,6 +278,8 @@ export function OnboardingIntake({
           intentNotes: intentBrief,
           discovery: { touchpoints: [], missingSurfaces: '' },
           uploads,
+          skipUrlExtract: alreadyTriedUrlExtract,
+          signal: controller.signal,
         });
       }
 
@@ -277,17 +291,20 @@ export function OnboardingIntake({
         setStageIdx((prev) => Math.min(prev, realStages.length - 1));
       }
 
-      const vectorized = await maybeVectorizeRasterLogo(resultProfile);
-      if (runIdRef.current !== currentRun) return;
-
-      setConvertedByF13(vectorized.viaF13);
-      setProfile(vectorized.profile);
+      // Unlock the UI immediately with the extracted profile; vectorize raster logos in the background
+      // so slow F13 calls never leave step 2 stuck on 4 / 5.
+      setProfile(resultProfile);
+      void maybeVectorizeRasterLogo(resultProfile).then((vectorized) => {
+        if (runIdRef.current !== currentRun || !vectorized.viaF13) return;
+        setConvertedByF13(true);
+        setProfile((prev) => (prev ? { ...prev, logos: vectorized.profile.logos } : prev));
+      });
     } catch (err) {
-      if (runIdRef.current !== currentRun) return;
+      if (runIdRef.current !== currentRun || controller.signal.aborted) return;
       const msg = err instanceof Error ? err.message : 'Extraction failed.';
       setError(
         msg === 'NO_API_KEY'
-          ? 'Could not reach the live extractor and no Gemini API key is configured. Add a key above or try a starter direction.'
+          ? `Could not extract ${activeDomain} (site may block crawlers or timed out) and no Gemini API key is configured. Add a key above, attach a PDF/screenshot, or try a starter direction.`
           : msg
       );
       setStep(1);
@@ -476,7 +493,11 @@ export function OnboardingIntake({
               stepComplete={stagePhase === 'done'}
               completedCount={completedCount}
               totalCount={stages.length}
-              onCancel={() => setStep(1)}
+              onCancel={() => {
+                runIdRef.current += 1;
+                abortRef.current?.abort();
+                setStep(1);
+              }}
               onContinue={() => setStep(3)}
             />
           )}

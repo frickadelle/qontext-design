@@ -5,6 +5,7 @@ import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { BrandArtifactsExplorer } from './BrandArtifactsExplorer';
+import { BrandInActionCard } from './BrandInActionCard';
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
@@ -525,6 +526,8 @@ export function BrandSpecimenRoot({
           </QButton>
         </form>
       </section>
+
+      <BrandInActionCard profile={profile} />
     </div>
   );
 }

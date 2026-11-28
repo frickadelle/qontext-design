@@ -423,6 +423,21 @@ export function extractedToBrandProfile(
   return profile;
 }
 
+function formatLogoLine(
+  label: string,
+  logo?: { surface: string; imageUrl?: string; sourceUrl?: string; svgMarkup?: string }
+): string | null {
+  if (!logo || (!logo.imageUrl && !logo.sourceUrl && !logo.svgMarkup)) return null;
+  const polarity =
+    logo.surface === "dark"
+      ? "for dark or saturated brand backgrounds — place directly on dark/brand surface, never inside a white box"
+      : logo.surface === "light"
+        ? "for light/white backgrounds — place on light surface with clear contrast"
+        : "verify contrast against the target background before placing";
+  const ref = logo.imageUrl || logo.sourceUrl || "inline SVG available in the brand profile JSON";
+  return `- **${label}** (${polarity}): ${ref}`;
+}
+
 export function serializeProfileToDesignMd(profile: BrandSystemProfile): string {
   const { master, subLayers } = profile;
   const signals = master.intent.signals;
@@ -431,6 +446,11 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     master.colors[0]?.hex ??
     "";
   const headingFont = master.typography[0]?.family ?? "";
+  const logoLines = [
+    formatLogoLine("On-dark / brand-bar logo", profile.logos?.onDark),
+    formatLogoLine("On-light logo", profile.logos?.onLight),
+    formatLogoLine("Brand mark", profile.logos?.mark),
+  ].filter((line): line is string => Boolean(line));
 
   const logoLines: string[] = [];
   if (profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.svgMarkup) {
@@ -482,6 +502,9 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
         ]
       : []),
     ``,
+    ...(logoLines.length
+      ? [`## Brand Logo`, ...logoLines, ``]
+      : []),
     `## Voice & Copy`,
     `- **Tone:** ${master.intent.toneKeywords.join(" · ")}`,
     ...(signals?.pronoun ? [`- **Pronoun:** ${signals.pronoun}`] : []),
@@ -504,6 +527,11 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
       ...s.rules.map((r) => `- ${r}`),
       ``,
     ]),
+    `## Post-Generation Self-Check`,
+    `After generating UI or visual media, visually inspect the rendered output against the tokens and reference assets above (using a VLM or screenshot check when available) before delivering:`,
+    `- **Logo fidelity:** Verify the rendered logo matches the provided reference asset and surface polarity — never approximate or hallucinate logos from memory.`,
+    `- **Spec fidelity:** Verify colors, corner radii, shadows, typography, and casing match the extracted tokens with no unrequested visual effects (such as extra rounding or text drop-shadows) that contradict the spec.`,
+    `- **Targeted revision:** If any mismatch is detected, run one focused revision pass to fix the specific deviations before returning the final output.`,
   ];
   return lines.join("\n").trim() + "\n";
 }

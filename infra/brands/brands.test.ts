@@ -53,6 +53,9 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     expect(serialized).toContain('brand: "Acme"');
     expect(serialized).toContain("#2563EB");
     expect(serialized).toContain("Top CTA verbs");
+    expect(serialized).toContain("## Brand Logo");
+    expect(serialized).toContain("https://acme.example/logo.svg");
+    expect(serialized).toContain("## Post-Generation Self-Check");
 
     // Prompt pack across all 4 AI builder targets (zero [object Object] bugs)
     for (const target of ["claude", "lovable", "v0", "cursor"] as const) {

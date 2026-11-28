@@ -7,16 +7,19 @@ import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import { renderBrandBookHtml } from "../../apps/web/src/lib/brandExports";
 import type { GeminiClient } from "../ai/gemini";
 import type { BrandRagService } from "../rag/service";
+import type { GcsAssetStore } from "../storage/gcs";
 import type { ClickHouseTelemetry } from "../telemetry/clickhouse";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
 import { analyzeBrandPhotos } from "./photoContext";
 import { runBrandPlayground } from "./playground";
+import { handleBrandSourcesRoute } from "./sources";
 import type { BrandStore } from "./store";
 
 export interface BrandRouteDeps {
   store: BrandStore;
   rag: BrandRagService;
   gemini?: GeminiClient;
+  assetStore?: GcsAssetStore;
   telemetry?: ClickHouseTelemetry;
   jsonHeaders: (extra?: Record<string, string>) => Record<string, string>;
   securityHeaders: Record<string, string>;
@@ -61,7 +64,7 @@ export async function handleBrandRoute(
         brandName: body.brandName,
       });
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
-      const withPhotos = await analyzeBrandPhotos(mapped, deps.gemini, overrideKey);
+      const withPhotos = await analyzeBrandPhotos(mapped, deps.gemini, overrideKey, { assetStore: deps.assetStore });
       const saved = await store.saveBrand(withPhotos.id, withPhotos);
       await indexProfileInRag(rag, saved.profile, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
@@ -107,7 +110,7 @@ export async function handleBrandRoute(
         );
       }
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
-      const withPhotos = await analyzeBrandPhotos(profile, deps.gemini, overrideKey);
+      const withPhotos = await analyzeBrandPhotos(profile, deps.gemini, overrideKey, { assetStore: deps.assetStore });
       const saved = await store.saveBrand(brandId, withPhotos);
       await indexProfileInRag(rag, saved.profile, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
@@ -117,6 +120,19 @@ export async function handleBrandRoute(
         { status: 400, headers: jsonHeaders() }
       );
     }
+  }
+
+  if (sub === "sources" || sub === "media") {
+    const sourceRes = await handleBrandSourcesRoute(req, url, brandId, sub, subId, {
+      store,
+      rag,
+      gemini: deps.gemini,
+      assetStore: deps.assetStore,
+      onIndexProfile: (p, key) => indexProfileInRag(rag, p, key),
+      jsonHeaders,
+      securityHeaders,
+    });
+    if (sourceRes) return sourceRes;
   }
 
   if (sub === "design.md" && req.method === "GET") {

@@ -3,7 +3,7 @@
  * with automatic in-memory fallback (seeded with FINN) for local dev and offline tests.
  */
 import { SAMPLE_BRAND_PROFILES } from "../../apps/web/src/data/onboardingPresets";
-import type { BrandReviewItem, BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import type { BrandReviewItem, BrandSourceRecord, BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import { serializeProfileToDesignMd, slugifyBrandId } from "./bridge";
 
 const METADATA_TOKEN_URL =
@@ -32,9 +32,11 @@ export class BrandStore {
   private cachedToken: { value: string; expiresAt: number } | null = null;
   private readonly brands = new Map<string, BrandSystemProfile>();
   private readonly reviews = new Map<string, BrandReviewItem>();
+  private readonly sources = new Map<string, BrandSourceRecord>();
   private mode: "firestore" | "memory" = "memory";
   private hydratedBrands = false;
   private hydratedReviews = false;
+  private hydratedSources = false;
 
   constructor(options: BrandStoreOptions = {}) {
     this.projectId = (options.projectId ?? process.env.GCP_PROJECT_ID ?? "").trim();
@@ -184,6 +186,18 @@ export class BrandStore {
     }
   }
 
+  async hydrateSources(): Promise<void> {
+    if (this.hydratedSources) return;
+    this.hydratedSources = true;
+    const remote = await this.listJsonDocs<BrandSourceRecord>("brand_sources", 200);
+    if (!remote) return;
+    for (const item of remote) {
+      if (item && typeof item.id === "string" && item.brandId) {
+        this.sources.set(item.id, item);
+      }
+    }
+  }
+
   async getBrand(rawId: string): Promise<BrandSystemProfile | null> {
     const id = slugifyBrandId(rawId);
     const local = this.brands.get(id);
@@ -283,6 +297,40 @@ export class BrandStore {
     this.reviews.set(reviewId, updated);
     await this.writeJsonDoc("brand_reviews", reviewId, updated);
     return updated;
+  }
+
+  async addSource(
+    item: Omit<BrandSourceRecord, "id" | "createdAt"> & { id?: string }
+  ): Promise<BrandSourceRecord> {
+    const record: BrandSourceRecord = {
+      ...item,
+      id: item.id || `src-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      brandId: slugifyBrandId(item.brandId),
+      createdAt: new Date().toISOString(),
+    };
+    this.sources.set(record.id, record);
+    await this.writeJsonDoc("brand_sources", record.id, record);
+    return record;
+  }
+
+  listSources(brandId?: string): BrandSourceRecord[] {
+    const target = brandId ? slugifyBrandId(brandId) : null;
+    return [...this.sources.values()]
+      .filter((s) => !target || s.brandId === target)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async listSourcesAsync(brandId?: string): Promise<BrandSourceRecord[]> {
+    await this.hydrateSources();
+    return this.listSources(brandId);
+  }
+
+  findSourceByHash(brandId: string, sha256: string): BrandSourceRecord | null {
+    const target = slugifyBrandId(brandId);
+    for (const s of this.sources.values()) {
+      if (s.brandId === target && s.sha256 === sha256 && s.status !== "error") return s;
+    }
+    return null;
   }
 }
 

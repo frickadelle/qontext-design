@@ -331,6 +331,28 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               </div>
             </header>
 
+            {isRoot && (
+              <nav
+                aria-label="On this page"
+                className="flex flex-wrap items-center gap-1 pb-6 -mt-4 text-[12px]"
+              >
+                {[
+                  { href: '#tokens', label: 'Base tokens' },
+                  { href: '#space', label: 'Space & corners' },
+                  { href: '#files', label: 'DESIGN.md & Connect agents' },
+                  { href: '#voice', label: 'Voice & copy' },
+                ].map((item) => (
+                  <a
+                    key={item.href}
+                    href={item.href}
+                    className="px-2.5 py-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/60 transition-colors"
+                  >
+                    {item.label}
+                  </a>
+                ))}
+              </nav>
+            )}
+
             {error && (
               <div className="mb-6 text-[13px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-4 py-3">
                 {error}
@@ -346,6 +368,10 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 onUpdateColor={handleUpdateColor}
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
+                onPublishFile={(filename, content) => {
+                  onPublishToContext(filename, content);
+                  flashStatus(`Saved /design-system/${filename} to Context`);
+                }}
               />
             ) : (
               <BrandFolderPanel

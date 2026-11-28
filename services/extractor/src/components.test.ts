@@ -188,4 +188,73 @@ describe("semantic button roles, component-scoped radii, and :root tokens", () =
     expect(classifyButtonSize(40)).toBe("md");
     expect(classifyButtonSize(56)).toBe("lg");
   });
+
+  it("preserves rare primary-cta over frequent icon buttons and keeps circle radius strictly circular", () => {
+    const iconBtns = Array.from({ length: 6 }, (_, i) => ({
+      label: `Header icon ${i}`,
+      bgCss: "rgba(0, 0, 0, 0)",
+      textCss: `rgb(${20 + i}, 26, 26)`,
+      borderCss: "rgb(255, 255, 255)",
+      borderRadius: "2px",
+      padding: "8px 8px",
+      fontSize: "16px",
+      fontWeight: "600",
+      placement: "header" as const,
+      heightPx: 40,
+      widthPx: 40,
+      hasIcon: true,
+      iconOnly: true,
+    }));
+
+    const page: RawPageExtraction = {
+      url: "https://finn.com/de-DE",
+      title: "FINN",
+      description: "",
+      links: [],
+      colors: [{ cssColor: "rgb(255, 255, 255)", usage: "background", area: 1_000_000 }],
+      logos: [],
+      typography: [],
+      buttons: [
+        ...iconBtns,
+        ...iconBtns,
+        {
+          label: "Links",
+          bgCss: "rgb(243, 243, 243)",
+          textCss: "rgb(26, 26, 26)",
+          borderCss: "",
+          borderRadius: "9999px",
+          padding: "8px 8px",
+          fontSize: "16px",
+          fontWeight: "600",
+          placement: "main",
+          heightPx: 48,
+          widthPx: 48,
+          hasIcon: true,
+          iconOnly: true,
+        },
+        {
+          label: "Auto entdecken",
+          bgCss: "rgb(0, 114, 234)",
+          textCss: "rgb(255, 255, 255)",
+          borderCss: "",
+          borderRadius: "2px",
+          padding: "16px 32px",
+          fontSize: "16px",
+          fontWeight: "600",
+          placement: "hero",
+          heightPx: 56,
+          widthPx: 180,
+        },
+      ],
+      radii: ["2px", "9999px"],
+      images: [],
+    };
+
+    const result = aggregateExtractions(new URL("https://finn.com/"), [page], [], 500);
+    expect(result.buttons[0]?.role).toBe("primary-cta");
+    expect(result.buttons[0]?.label).toBe("Auto entdecken");
+    expect(result.buttons.filter((b) => b.role === "icon-circle").length).toBeLessThanOrEqual(2);
+    expect(result.componentRadii?.button).toBe("2px");
+    expect(result.componentRadii?.circle).toBe("9999px");
+  });
 });

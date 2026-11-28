@@ -10,7 +10,13 @@
   },
   "dependencies": {
     "@qontext/schema": "workspace:*",
+    "culori": "^4.0.2",
     "dembrandt": "0.41.0",
-    "playwright-core": "1.52.0"
+    "playwright-core": "1.52.0",
+    "svgo": "^4.1.0",
+    "unpdf": "^2.2.3"
+  },
+  "devDependencies": {
+    "@types/culori": "^4.0.1"
   }
 }

@@ -2,6 +2,25 @@ export interface ExtractRequest {
   url: string;
   maxPages?: number;
   includeImageDataUris?: boolean;
+  includeDesignMd?: boolean;
+  includeDtcg?: boolean;
+  includeDarkMode?: boolean;
+}
+
+export interface ControlRange {
+  min: number;
+  max: number;
+}
+
+export interface ExtractedConstraints {
+  controlHeight?: ControlRange;
+  controlRadius?: ControlRange;
+}
+
+export interface WcagSummary {
+  totalPairs: number;
+  passingAA: number;
+  failingAA: number;
 }
 
 export type LogoSurface = "dark" | "light" | "unknown";
@@ -109,4 +128,11 @@ export interface ExtractedBrandData {
   images: ExtractedImage[];
   confidence: number;
   questions: OnboardingQuestion[];
+  extractorEngine?: "dembrandt+playwright" | "playwright";
+  designMd?: string;
+  dtcgTokens?: Record<string, unknown>;
+  constraints?: ExtractedConstraints;
+  frameworks?: string[];
+  wcag?: WcagSummary;
+  darkModeColors?: ExtractedColor[];
 }

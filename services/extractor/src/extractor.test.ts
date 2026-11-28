@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import type { BrandingResult } from "dembrandt/types";
 import { aggregateExtractions, classifySurfaceFromBg, parseCssColorToRgb, rgbToHex } from "./aggregate";
 import { selectRepresentativeSubpages } from "./archetypes";
+import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
 import { isBlockedIp, normalizeAndValidateUrl } from "./urlSafety";
 
@@ -135,5 +137,99 @@ describe("aggregateExtractions", () => {
     // Should ask about missing dark logo and internal tooling theme (since public site is light)
     expect(result.questions.map((q) => q.field)).toContain("dark_logo");
     expect(result.questions.map((q) => q.field)).toContain("internal_tooling_theme");
+  });
+});
+
+describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constraints)", () => {
+  it("enriches brand data with semantic colors, DESIGN.md, DTCG tokens, WCAG, and control constraints", () => {
+    const base = aggregateExtractions(new URL("https://finn.com/"), [], [], 800);
+    const mockDembrandt = {
+      url: "https://finn.com/",
+      extractedAt: "2026-11-28T16:00:00.000Z",
+      siteName: "FINN",
+      colors: {
+        semantic: {
+          primary: "#412bcf",
+          background: "#ffffff",
+          text: "#111114",
+        },
+        palette: [
+          {
+            color: "#412bcf",
+            normalized: "#412bcf",
+            count: 24,
+            score: 0.92,
+            confidence: "high",
+            role: "accent",
+            tokens: ["--brand-primary"],
+          },
+          {
+            color: "#f5f5f7",
+            normalized: "#f5f5f7",
+            count: 14,
+            score: 0.7,
+            confidence: "high",
+            role: "surface",
+          },
+        ],
+      },
+      typography: { styles: [], sources: { googleFonts: ["Inter"] } },
+      spacing: { scaleType: "base-4", commonValues: [{ px: 8, display: "8px", count: 12 }] },
+      borderRadius: { values: [{ value: "6px", count: 10, confidence: "high" }] },
+      borders: {},
+      shadows: [],
+      components: {
+        buttons: [
+          {
+            states: { default: { backgroundColor: "#412bcf", color: "#ffffff", borderRadius: "6px" } },
+            box: { height: 32, boxSizing: "border-box", lineHeight: "20px", minHeight: "0px", derivedHeight: 32 },
+          },
+          {
+            states: { default: { backgroundColor: "#111114", color: "#ffffff", borderRadius: "8px" } },
+            box: { height: 40, boxSizing: "border-box", lineHeight: "20px", minHeight: "0px", derivedHeight: 40 },
+          },
+        ],
+        inputs: [
+          {
+            borderRadius: "6px",
+            box: { height: 36, boxSizing: "border-box", lineHeight: "20px", minHeight: "0px", derivedHeight: 36 },
+          },
+        ],
+        links: [],
+        badges: [],
+      },
+      breakpoints: [],
+      iconSystem: [],
+      frameworks: [{ name: "Next.js", version: "15", confidence: "high" }],
+      wcag: [
+        { fg: "#111114", bg: "#ffffff", ratio: 18.8, aa: true, aaLarge: true, aaa: true, passAA: true },
+        { fg: "#999999", bg: "#ffffff", ratio: 2.8, aa: false, aaLarge: false, aaa: false, passAA: false },
+      ],
+    } as unknown as BrandingResult;
+
+    const enriched = enrichBrandDataWithDembrandt(base, mockDembrandt, {
+      includeDesignMd: true,
+      includeDtcg: true,
+    });
+
+    expect(enriched.extractorEngine).toBe("dembrandt+playwright");
+    expect(enriched.brandName).toBe("FINN");
+    expect(enriched.spacing.baseUnitPx).toBe(4);
+    expect(enriched.colors.some((c) => c.hex === "#412BCF" && c.role === "primary")).toBe(true);
+    expect(enriched.constraints).toEqual({
+      controlHeight: { min: 32, max: 40 },
+      controlRadius: { min: 6, max: 8 },
+    });
+    expect(enriched.frameworks).toEqual(["Next.js 15"]);
+    expect(enriched.wcag).toEqual({ totalPairs: 2, passingAA: 1, failingAA: 1 });
+    expect(typeof enriched.designMd).toBe("string");
+    expect(enriched.designMd!.length).toBeGreaterThan(80);
+    expect(enriched.dtcgTokens).toBeDefined();
+    expect(typeof enriched.dtcgTokens).toBe("object");
+  });
+
+  it("derives fallback controlRadius constraints when dembrandt result is absent", () => {
+    const fallback = deriveControlConstraints(null, [], ["4px", "8px"]);
+    expect(fallback).toEqual({ controlRadius: { min: 4, max: 8 } });
   });
 });

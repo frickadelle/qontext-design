@@ -66,6 +66,9 @@ export function svgToDataUri(rawMarkup: string): string {
 }
 
 export function isMonochromeSvg(rawMarkup: string): boolean {
+  if (/<(?:linearGradient|radialGradient)\b/i.test(rawMarkup) || /\bfill\s*[:=]\s*["']?url\(/i.test(rawMarkup)) {
+    return false;
+  }
   const withoutDefs = rawMarkup
     .replace(/<defs\b[\s\S]*?<\/defs>/gi, '')
     .replace(/<clipPath\b[\s\S]*?<\/clipPath>/gi, '')
@@ -82,6 +85,11 @@ export function isMonochromeSvg(rawMarkup: string): boolean {
     if (rgb) colors.push(rgb);
   }
   if (colors.length === 0) return true;
+  // Two-tone emblems that intentionally mix dark and light paints (e.g. black shield + white interior)
+  // would collapse into a flat blob if recolored to a single ink.
+  const hasDark = colors.some((rgb) => relativeLum(rgb) < 0.25);
+  const hasLight = colors.some((rgb) => relativeLum(rgb) > 0.75);
+  if (hasDark && hasLight) return false;
   // Monochrome neutrals OR single-ink very dark/very light marks (e.g. Stripe #061B31 navy)
   return colors.every((rgb) => saturation(rgb) < 0.18 || relativeLum(rgb) > 0.85 || relativeLum(rgb) < 0.14);
 }

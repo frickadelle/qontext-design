@@ -23,6 +23,8 @@ const server = Bun.serve({
           ok: true,
           service: "qontext-extractor",
           runtime: "bun-playwright",
+          engine: "dembrandt+playwright",
+          standards: ["DESIGN.md@0.4", "W3C-DTCG@2025.10"],
         },
         { headers: HEADERS }
       );
@@ -42,6 +44,9 @@ const server = Bun.serve({
           url: body.url,
           maxPages: typeof body.maxPages === "number" ? body.maxPages : 5,
           includeImageDataUris: body.includeImageDataUris !== false,
+          includeDesignMd: body.includeDesignMd !== false,
+          includeDtcg: body.includeDtcg !== false,
+          includeDarkMode: Boolean(body.includeDarkMode),
         });
         return Response.json(data, { headers: HEADERS });
       } catch (err) {

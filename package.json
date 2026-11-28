@@ -13,5 +13,10 @@
     "test": "bun test infra/telemetry infra/ai infra/rag scripts packages/agent-kit services/extractor/src",
     "sync": "bash scripts/sync-main.sh",
     "sync:check": "bash scripts/check-main-drift.sh --force"
+  },
+  "overrides": {
+    "hono": "4.13.19",
+    "ip-address": "10.7.6",
+    "raw-body": "4.0.0"
   }
 }

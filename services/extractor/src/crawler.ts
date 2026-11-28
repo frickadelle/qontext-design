@@ -2,6 +2,11 @@ import { chromium, type Browser, type BrowserContext } from "playwright-core";
 import type { ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
 import { aggregateExtractions } from "./aggregate";
 import { selectRepresentativeSubpages, type PageArchetype } from "./archetypes";
+import {
+  deriveControlConstraints,
+  enrichBrandDataWithDembrandt,
+  runDembrandtOnBrowser,
+} from "./dembrandtBridge";
 import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
 import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
 
@@ -129,7 +134,25 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
 
     await context.close();
 
-    const aggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+    // Run dembrandt (MIT) against the same Chromium browser for semantic tokens,
+    // DESIGN.md (v0.4), W3C DTCG (2025.10), WCAG contrast, frameworks, and control geometry.
+    const dembrandtOut = await runDembrandtOnBrowser(browser, rootUrl.toString(), {
+      includeDarkMode: Boolean(req.includeDarkMode),
+      timeoutMs: PAGE_TIMEOUT_MS,
+    });
+
+    const baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+    const aggregated = dembrandtOut
+      ? enrichBrandDataWithDembrandt(baseAggregated, dembrandtOut.primary, {
+          includeDesignMd: req.includeDesignMd !== false,
+          includeDtcg: req.includeDtcg !== false,
+          darkModeResult: dembrandtOut.darkMode,
+        })
+      : {
+          ...baseAggregated,
+          extractorEngine: "playwright" as const,
+          constraints: deriveControlConstraints(null, baseAggregated.buttons, baseAggregated.spacing.borderRadii),
+        };
 
     // Inline safe data URIs for raster logos & top 4 brand images (CSP-compatible)
     if (includeImageDataUris) {

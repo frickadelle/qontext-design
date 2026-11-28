@@ -130,3 +130,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** Rebuilding solved extraction/token/protocol layers from scratch wastes hackathon velocity while verified OSS tools already outperform custom heuristics; enforcing stars, maintenance, permissive licenses (blocking `AGPL` copyleft), and Aikido Safe Chain prevents supply-chain and legal risks.
 - **Consequence / Exit:** All coding agents working in this repo receive the OSS-first nudge automatically via `AGENTS.md`/`CLAUDE.md`; individual tracks adopt pre-vetted OSS packages in dedicated small PRs while keeping `apps/web` within Brotli budgets.
 - **Source:** [`AGENTS.md`](../AGENTS.md)
+
+## ADR-016 · Hybrid Brand Extractor Powered by `dembrandt` (MIT) + Smart Playwright Crawl (2026-11-28)
+- **Status:** Accepted (implements ADR-015 for Track B)
+- **Decision:** Run `dembrandt@0.41.0` (`dembrandt/extractors`, `dembrandt/markdown`, `dembrandt/dtcg-export`) directly against the existing Playwright `Browser` in `services/extractor/` alongside our Smart 2-Layer Archetype Crawl (SSRF-guarded, light/dark surface SVG logo pairing, inline brand images), emitting `designMd` (`@google/design.md` v0.4), `dtcgTokens` (W3C DTCG 2025.10), `constraints.{controlHeight,controlRadius}` for `packages/agent-kit`, WCAG summary, and detected frameworks.
+- **Why:** Reuses `dembrandt`'s battle-tested semantic color, typography, WCAG, and control-geometry extractors without launching a second Chromium process while preserving Qontext's multi-page logo surface pairing and hero imagery; gracefully degrades to pure Playwright extraction if `dembrandt` fails on a site.
+- **Consequence / Exit:** Connects Track B extraction directly to Track C Brand RAG (`POST /api/extract` proxy on `qontext-core`) and `packages/agent-kit`'s `Stop`-hook measurement rules (`subLayer.constraints`); Cloud Build deploys `qontext-extractor` automatically on merge to `main`.
+- **Source:** [PR #24](https://github.com/frickadelle/qontext-design/pull/24), [`services/extractor/src/dembrandtBridge.ts`](../services/extractor/src/dembrandtBridge.ts)

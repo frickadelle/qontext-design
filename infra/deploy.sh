@@ -101,9 +101,25 @@ EOF
 }
 
 secret_flag_if_ready() {
-  if gcloud secrets versions list gemini-api-key --filter="state=ENABLED" \
-    --format="value(name)" --project="${GCP_PROJECT_ID}" 2>/dev/null | grep -q .; then
-    echo "GEMINI_API_KEY=gemini-api-key:latest"
+  local pairs=()
+  local mappings=(
+    "GEMINI_API_KEY:gemini-api-key"
+    "CLICKHOUSE_URL:clickhouse-url"
+    "CLICKHOUSE_USER:clickhouse-user"
+    "CLICKHOUSE_PASSWORD:clickhouse-password"
+  )
+  local entry env_name secret_name
+  for entry in "${mappings[@]}"; do
+    env_name="${entry%%:*}"
+    secret_name="${entry#*:}"
+    if gcloud secrets versions list "${secret_name}" --filter="state=ENABLED" \
+      --format="value(name)" --project="${GCP_PROJECT_ID}" 2>/dev/null | grep -q .; then
+      pairs+=("${env_name}=${secret_name}:latest")
+    fi
+  done
+  if [[ ${#pairs[@]} -gt 0 ]]; then
+    local IFS=","
+    echo "${pairs[*]}"
   fi
 }
 

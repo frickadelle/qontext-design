@@ -138,14 +138,16 @@ else
   echo "Cloud Tasks queue '${CLOUD_TASKS_QUEUE}' already exists."
 fi
 
-log "Ensuring Secret Manager placeholder 'gemini-api-key' (optional fallback to Vertex AI ADC)"
-if ! gcloud secrets describe gemini-api-key --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
-  gcloud secrets create gemini-api-key \
-    --replication-policy="automatic" \
-    --project="${GCP_PROJECT_ID}"
-else
-  echo "Secret 'gemini-api-key' already exists."
-fi
+log "Ensuring Secret Manager placeholders (Gemini fallback + optional ClickHouse Cloud telemetry)"
+for secret_name in gemini-api-key clickhouse-url clickhouse-user clickhouse-password; do
+  if ! gcloud secrets describe "${secret_name}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud secrets create "${secret_name}" \
+      --replication-policy="automatic" \
+      --project="${GCP_PROJECT_ID}"
+  else
+    echo "Secret '${secret_name}' already exists."
+  fi
+done
 
 ensure_sa() {
   local name="$1"
@@ -254,10 +256,12 @@ gh variable set GCP_ARTIFACT_REPO  --repo "${GITHUB_REPO}" --body "${ARTIFACT_RE
 EOF
 else
   log "Hackathon sandbox detected (no projectIamAdmin) — using pre-authorized Compute SA (${COMPUTE_SA})"
-  gcloud secrets add-iam-policy-binding gemini-api-key \
-    --member="serviceAccount:${COMPUTE_SA}" \
-    --role="roles/secretmanager.secretAccessor" \
-    --project="${GCP_PROJECT_ID}" --quiet >/dev/null
+  for secret_name in gemini-api-key clickhouse-url clickhouse-user clickhouse-password; do
+    gcloud secrets add-iam-policy-binding "${secret_name}" \
+      --member="serviceAccount:${COMPUTE_SA}" \
+      --role="roles/secretmanager.secretAccessor" \
+      --project="${GCP_PROJECT_ID}" --quiet >/dev/null
+  done
 
   log "Bootstrap complete (hackathon sandbox mode)!"
   cat <<EOF

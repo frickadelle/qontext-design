@@ -134,6 +134,7 @@ export function App() {
 
           {activeSection === 'changes' && (
             <ChangesView
+              workspaceId={workspaceId}
               chatOpen={chatOpen}
               onToggleChat={() => setChatOpen((o) => !o)}
             />
@@ -158,7 +159,10 @@ export function App() {
           )}
 
           {activeSection === 'design' && (
-            <DesignView onPublishBrandToContext={handlePublishBrandToContext} />
+            <DesignView
+              workspaceId={workspaceId}
+              onPublishBrandToContext={handlePublishBrandToContext}
+            />
           )}
         </InsetPanel>
 

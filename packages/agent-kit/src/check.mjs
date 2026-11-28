@@ -43,10 +43,37 @@ function fontViolations(line, lineNo, families) {
     .map((first) => ({ line: lineNo, kind: 'font', value: first, fix: 'use a brand font family' }));
 }
 
+const EMOJI = /\p{Extended_Pictographic}/u;
+
+function voiceViolations(line, lineNo, voiceRules = []) {
+  const out = [];
+  const bansExclamation = voiceRules.some((r) => /no exclamation|zero exclamation|avoid exclamation|keine ausrufezeichen|never use !/i.test(r));
+  const bansEmoji = voiceRules.some((r) => /no emoji|zero emoji|avoid emoji|keine emoji/i.test(r));
+  if (bansExclamation) {
+    // Match visible HTML/JSX text nodes containing '!' while ignoring code expressions and '!important'.
+    const textMatch = line.match(/>([^<>{}]*![^<>{}]*)</);
+    if (textMatch && !/!important/i.test(textMatch[1])) {
+      out.push({ line: lineNo, kind: 'voice', value: `"${textMatch[1].trim().slice(0, 48)}"`, fix: 'remove exclamation mark per brand voice rules' });
+    }
+  }
+  if (bansEmoji) {
+    const emojiMatch = line.match(EMOJI);
+    if (emojiMatch) {
+      out.push({ line: lineNo, kind: 'voice', value: emojiMatch[0], fix: 'remove emoji per brand voice rules' });
+    }
+  }
+  return out;
+}
+
 export function checkText(content, profile, treePath = '/') {
   const palette = allowedColors(profile, treePath);
   const families = [...new Set(profile.master.typography.map((t) => fontKey(t.family)))];
-  const all = content.split('\n').flatMap((line, i) => [...colorViolations(line, i + 1, palette), ...fontViolations(line, i + 1, families)]);
+  const voiceRules = profile.master.intent?.voiceRules ?? [];
+  const all = content.split('\n').flatMap((line, i) => [
+    ...colorViolations(line, i + 1, palette),
+    ...fontViolations(line, i + 1, families),
+    ...voiceViolations(line, i + 1, voiceRules),
+  ]);
   const unique = all.filter((v, i) => all.findIndex((o) => o.kind === v.kind && o.value === v.value) === i);
   return { ok: unique.length === 0, total: unique.length, violations: unique.slice(0, MAX_VIOLATIONS), palette };
 }

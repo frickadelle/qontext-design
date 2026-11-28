@@ -1,3 +1,4 @@
+import { convertExtractedToProfile, extractBrandFromUrl } from './brandApi';
 import { getGeminiApiKey } from './gemini';
 import type {
   BrandSystemProfile,
@@ -213,6 +214,34 @@ async function callGeminiStructured(
   userParts: Record<string, unknown>[]
 ): Promise<Record<string, unknown>> {
   const apiKey = getGeminiApiKey();
+
+  // Prefer server-side qontext-core proxy (uses Secret Manager GEMINI_API_KEY, no browser key needed).
+  try {
+    const proxyRes = await fetch('/api/gemini/structured', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(apiKey ? { 'x-gemini-api-key': apiKey } : {}),
+      },
+      body: JSON.stringify({ systemInstruction, userParts, temperature: 0.25 }),
+    });
+    if (proxyRes.ok) {
+      const payload = (await proxyRes.json()) as { data?: Record<string, unknown> };
+      if (payload.data && typeof payload.data === 'object') return payload.data;
+    } else if (proxyRes.status !== 404 && proxyRes.status !== 502 && proxyRes.status !== 503) {
+      const errBody = (await proxyRes.json().catch(() => null)) as { error?: { code?: string; message?: string } } | null;
+      if (errBody?.error?.code === 'missing_api_key' && !apiKey) {
+        throw new Error('NO_API_KEY');
+      }
+      if (errBody?.error?.message) {
+        throw new Error(errBody.error.message);
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message === 'NO_API_KEY') throw err;
+    // Fall through to direct browser call only when running Vite standalone without server.core.ts.
+  }
+
   if (!apiKey) throw new Error('NO_API_KEY');
 
   const res = await fetch(
@@ -306,6 +335,15 @@ function normalizeProfile(
   };
 }
 
+function extractFirstUrl(raw: string): string | null {
+  const token = raw
+    .split(/[\s,]+/)
+    .map((s) => s.trim())
+    .find((s) => /^https?:\/\//i.test(s) || /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/.*)?$/i.test(s));
+  if (!token) return null;
+  return /^https?:\/\//i.test(token) ? token : `https://${token}`;
+}
+
 export async function runOnboardingExtraction(params: {
   track: OnboardingTrack;
   brandName: string;
@@ -314,53 +352,98 @@ export async function runOnboardingExtraction(params: {
   discovery: OnboardingDiscovery;
   uploads: UploadedOnboardingAsset[];
 }): Promise<BrandSystemProfile> {
+  // 1. If a live URL was provided, run the real Playwright + dembrandt extractor first.
+  const firstUrl = extractFirstUrl(params.urls);
+  let extractedProfile: BrandSystemProfile | null = null;
+  if (firstUrl) {
+    const rawExtracted = await extractBrandFromUrl(firstUrl);
+    if (rawExtracted) {
+      extractedProfile = await convertExtractedToProfile(rawExtracted, {
+        brandName: params.brandName.trim() || undefined,
+      });
+      // When only a URL is given, return the real measured brand system directly (zero hallucination).
+      if (extractedProfile && params.uploads.length === 0 && !params.intentNotes.trim()) {
+        return extractedProfile;
+      }
+    }
+  }
+
   const systemPrompt = `You are Qontext Design's Onboarding Agent.
-Transform uploaded brand PDFs, images, SVGs, CSS/MD files, URLs, and upfront Discovery answers into a COMPANY-ADAPTIVE Brand Context Tree ready for Vertex AI RAG & MCP delivery.
+Transform uploaded brand PDFs, images, SVGs, CSS/MD files, measured URL extractions, and Discovery notes into a COMPANY-ADAPTIVE Brand Context Tree ready for RAG & MCP delivery.
 
 CRITICAL ARCHITECTURE RULES:
-1. Do NOT use a rigid "technical vs non-technical" split as the tree root. Instead, generate a dynamic \`contextTree\` reflecting WHERE someone works in this specific company — using the company's own wording extracted from the Discovery answers & design docs (e.g., Customer-Facing Portal / Frontend Repo, Internal Tooling like Sally/BAAM, Social Media / Instagram, Brand Film & TV Commercials, Sales Decks, Docs/CLI).
-2. Extract the Master Layer (Root \`/\`): Design Intent (target group, values, tone, copy/styling rules like exclamation-mark policies), exact Hex colors, fonts, spacing/radius.
-3. Attach Sub-Layers to exact \`treePath\` nodes inheriting Master DNA and overriding only context-specific differences (e.g. 28px buttons in Internal Tooling vs 48px checkout CTAs; TV commercial color grading & pacing).
-4. Cluster recurring patterns across uploaded files into \`detectedPattern\` and flag missing surfaces or contradictions in \`gaps\`.
-5. Attach every asset to its exact \`treePath\` (or \`/\` for global voice/styling rules) with rich RAG \`description\`, retrieval \`tags\`, and optional HTML/CSS \`specCode\`.
-6. Keep output crisp and well-bounded: max 8 core colors, max 5 typography roles, max 5 subLayers, max 8–10 highest-signal tagged assets (concise descriptions, compact HTML specCode).
+1. Generate a dynamic \`contextTree\` reflecting WHERE someone works in this specific company (e.g., Customer Web, Internal Tooling, Social Media, Docs).
+2. Extract the Master Layer (Root \`/\`): Design Intent (target group, values, tone, concrete voice rules), exact Hex colors, fonts, spacing/radius. Preserve exact hex codes and fonts from any measured URL extraction.
+3. Attach Sub-Layers to exact \`treePath\` nodes inheriting Master DNA and overriding only context-specific differences.
+4. Cluster recurring patterns into \`detectedPattern\` and flag ambiguities or missing surfaces in \`gaps\`.
+5. Attach every asset to its exact \`treePath\` with concise RAG \`description\`, retrieval \`tags\`, and compact HTML/CSS \`specCode\`.
+6. Keep output bounded: max 8 core colors, max 5 typography roles, max 5 subLayers, max 8–10 highest-signal tagged assets.
 ${SCHEMA_GUIDE}`;
 
   const textSummary = [
     `Onboarding track: ${params.track}`,
     params.brandName.trim() ? `Brand name: ${params.brandName.trim()}` : '',
     params.discovery.touchpoints.length > 0
-      ? `Company touchpoints / repos / channels (from upfront Discovery):\n- ${params.discovery.touchpoints.join('\n- ')}`
+      ? `Company touchpoints:\n- ${params.discovery.touchpoints.join('\n- ')}`
       : '',
     params.discovery.missingSurfaces.trim()
-      ? `Missing surfaces to derive / flag: ${params.discovery.missingSurfaces.trim()}`
+      ? `Missing surfaces: ${params.discovery.missingSurfaces.trim()}`
       : '',
     params.urls.trim() ? `Reference URLs: ${params.urls.trim()}` : '',
+    extractedProfile
+      ? `Measured live URL extraction (GROUND TRUTH — preserve these hex codes and font families):\n${JSON.stringify({
+          brandName: extractedProfile.master.brandName,
+          tagline: extractedProfile.master.tagline,
+          colors: extractedProfile.master.colors,
+          typography: extractedProfile.master.typography,
+          spacing: extractedProfile.master.spacing,
+          constraints: extractedProfile.constraints,
+        })}`
+      : '',
     params.intentNotes.trim() ? `Additional design intent & rules:\n${params.intentNotes.trim()}` : '',
     params.uploads.length > 0
       ? `Uploaded files (${params.uploads.length}): ${params.uploads.map((u) => u.name).join(', ')}`
-      : 'No files attached — build the Brand Context Tree from the Discovery answers, URLs, and intent brief, flagging missing visual assets as gaps.',
+      : 'No files attached — build the Brand Context Tree from the measured URL extraction and intent brief.',
   ]
     .filter(Boolean)
     .join('\n\n');
 
   const apiKey = getGeminiApiKey();
-  if (!apiKey) throw new Error('NO_API_KEY');
+  const hasLargeFile = params.uploads.some((u) => u.kind === 'binary' && u.rawFile && !u.base64Data);
+  if (hasLargeFile && !apiKey) throw new Error('NO_API_KEY');
 
   const uploadParts = await buildPartsFromUploads(params.uploads, apiKey);
-  const raw = await callGeminiStructured(systemPrompt, [
-    { text: textSummary },
-    ...uploadParts,
-  ]);
+  try {
+    const raw = await callGeminiStructured(systemPrompt, [
+      { text: textSummary },
+      ...uploadParts,
+    ]);
 
-  const sourceSummary =
-    [
-      ...params.uploads.map((u) => u.name),
-      ...(params.urls.trim() ? [params.urls.trim()] : []),
-      ...(params.discovery.touchpoints.length ? [`${params.discovery.touchpoints.length} touchpoints`] : []),
-    ].join(' · ') || 'Discovery Brief';
+    const sourceSummary =
+      [
+        ...params.uploads.map((u) => u.name),
+        ...(params.urls.trim() ? [params.urls.trim()] : []),
+        ...(params.discovery.touchpoints.length ? [`${params.discovery.touchpoints.length} touchpoints`] : []),
+      ].join(' · ') || 'Discovery Brief';
 
-  return normalizeProfile(raw, params.track, sourceSummary);
+    const synthesized = normalizeProfile(raw, params.track, sourceSummary);
+    if (!extractedProfile) return synthesized;
+    return {
+      ...synthesized,
+      id: extractedProfile.id,
+      sourceUrl: extractedProfile.sourceUrl,
+      logos: extractedProfile.logos,
+      images: extractedProfile.images,
+      questions: extractedProfile.questions,
+      constraints: extractedProfile.constraints,
+      designMd: extractedProfile.designMd,
+      dtcgTokens: extractedProfile.dtcgTokens,
+    };
+  } catch (err) {
+    // Graceful degradation: if Gemini is unavailable but real URL extraction succeeded, return it.
+    if (extractedProfile) return extractedProfile;
+    throw err;
+  }
 }
 
 export async function refineBrandProfileWithGemini(
@@ -386,5 +469,16 @@ ${SCHEMA_GUIDE}`;
     },
   ]);
 
-  return normalizeProfile(raw, current.track, current.sourceSummary);
+  const updated = normalizeProfile(raw, current.track, current.sourceSummary);
+  return {
+    ...updated,
+    id: current.id,
+    sourceUrl: current.sourceUrl,
+    logos: current.logos,
+    images: current.images,
+    questions: current.questions,
+    constraints: current.constraints,
+    designMd: current.designMd,
+    dtcgTokens: current.dtcgTokens,
+  };
 }

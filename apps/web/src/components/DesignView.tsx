@@ -3,10 +3,11 @@ import { Suspense, lazy } from 'react';
 const OnboardingView = lazy(() => import('./onboarding/OnboardingView'));
 
 interface DesignViewProps {
+  workspaceId: string;
   onPublishBrandToContext: (fileName: string, content: string) => void;
 }
 
-export function DesignView({ onPublishBrandToContext }: DesignViewProps) {
+export function DesignView({ workspaceId, onPublishBrandToContext }: DesignViewProps) {
   return (
     <Suspense
       fallback={
@@ -15,7 +16,7 @@ export function DesignView({ onPublishBrandToContext }: DesignViewProps) {
         </div>
       }
     >
-      <OnboardingView onPublishToContext={onPublishBrandToContext} />
+      <OnboardingView workspaceId={workspaceId} onPublishToContext={onPublishBrandToContext} />
     </Suspense>
   );
 }

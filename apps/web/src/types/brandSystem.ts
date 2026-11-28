@@ -74,6 +74,17 @@ export interface BrandReadinessGap {
   resolved?: boolean;
 }
 
+export interface BrandVoiceSignals {
+  /** Pronoun stance, e.g. "Du (informal)" | "Sie (formal)" | "You-focused" */
+  pronoun?: string;
+  /** Heading capitalization, e.g. "Sentence case" | "Title Case" */
+  headingCase?: string;
+  /** Action verbs used on buttons and primary CTAs */
+  ctaVerbs?: string[];
+  /** Words, punctuation, or visual habits to avoid */
+  avoid?: string[];
+}
+
 export interface BrandMasterLayer {
   brandName: string;
   tagline: string;
@@ -83,6 +94,7 @@ export interface BrandMasterLayer {
     brandValues: string[];
     toneKeywords: string[];
     voiceRules: string[];
+    signals?: BrandVoiceSignals;
   };
   colors: BrandColorToken[];
   typography: BrandTypographyToken[];
@@ -97,6 +109,51 @@ export interface SubLayerOverride {
   reason: string;
 }
 
+export interface BrandConstraints {
+  controlHeight?: { min: number; max: number };
+  controlRadius?: { min: number; max: number };
+}
+
+export interface BrandLogoAsset {
+  surface: 'dark' | 'light' | 'unknown';
+  svgMarkup?: string;
+  imageUrl?: string;
+  dataUri?: string;
+  sourceUrl?: string;
+}
+
+export interface BrandQuestion {
+  id: string;
+  field: 'dark_logo' | 'light_logo' | 'internal_tooling_theme' | 'primary_accent' | 'brand_images';
+  question: string;
+  reason: string;
+  options: { label: string; value: string }[];
+  resolvedValue?: string;
+}
+
+export interface BrandImageAsset {
+  id: string;
+  url: string;
+  dataUri?: string;
+  kind: 'hero' | 'product' | 'background' | 'editorial';
+  alt: string;
+}
+
+export interface BrandReviewItem {
+  id: string;
+  brandId: string;
+  treePath: string;
+  kind: 'escalation' | 'proposal';
+  title: string;
+  summary: string;
+  sourceAgent: string;
+  status: 'pending' | 'approved' | 'rejected';
+  file?: string;
+  violations?: string[];
+  proposedRule?: string;
+  createdAt: string;
+}
+
 export interface BrandSubLayer {
   id: string;
   name: string;
@@ -109,6 +166,7 @@ export interface BrandSubLayer {
   inheritedFromMaster: string[];
   overrides: SubLayerOverride[];
   rules: string[];
+  constraints?: BrandConstraints;
 }
 
 export interface TaggedBrandAsset {
@@ -133,9 +191,20 @@ export interface BrandSystemProfile {
   updatedAt: string;
   track: OnboardingTrack;
   sourceSummary: string;
+  sourceUrl?: string;
   /** Dynamic company-adapted Brand Context Tree generated from discovery answers + uploaded docs */
   contextTree: BrandTreeNode[];
   master: BrandMasterLayer;
   subLayers: BrandSubLayer[];
   assets: TaggedBrandAsset[];
+  logos?: {
+    onDark?: BrandLogoAsset;
+    onLight?: BrandLogoAsset;
+    mark?: BrandLogoAsset;
+  };
+  images?: BrandImageAsset[];
+  questions?: BrandQuestion[];
+  constraints?: BrandConstraints;
+  designMd?: string;
+  dtcgTokens?: Record<string, unknown>;
 }

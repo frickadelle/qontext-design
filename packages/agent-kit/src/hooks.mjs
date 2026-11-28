@@ -62,6 +62,31 @@ function selfReviewRequest(shots, profile, treePath, round) {
  * source check and rendered measurement; then the agent reviews screenshots of its own output against the
  * brief (any model that can read images; no extra API key). Exit 2 keeps the agent working. Both loops are capped.
  */
+async function escalateToHumanReview(config, treePath, failed) {
+  const match = /^https?:\/\/[^/]+\/api\/brands\/([^/?#]+)/i.exec(config?.source || '');
+  if (!match) return false;
+  try {
+    const origin = new URL(config.source).origin;
+    const brandId = decodeURIComponent(match[1]);
+    const res = await fetch(`${origin}/api/brands/${encodeURIComponent(brandId)}/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'escalation',
+        treePath,
+        title: `Unresolved brand drift after ${MAX_STOP_ROUNDS} rounds`,
+        summary: failed.map((r) => r.report).join('\n').slice(0, 1200),
+        sourceAgent: 'agent-kit-stop-hook',
+        violations: failed.map((r) => r.report.split('\n')[0]),
+      }),
+      signal: AbortSignal.timeout(2500),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function onStop(input, profile, config, deps = { verify: verifyFile, takeScreenshots }) {
   const cwd = input.cwd || process.cwd();
   const state = readState(cwd, input.session_id);
@@ -71,7 +96,9 @@ export async function onStop(input, profile, config, deps = { verify: verifyFile
   const failed = results.filter((r) => !r.ok);
   if (failed.length > 0) {
     if (state.stopRounds >= MAX_STOP_ROUNDS) {
-      return { exitCode: 0, stdout: '', stderr: `qontext: design issues remain after ${MAX_STOP_ROUNDS} rounds; letting the agent stop.` };
+      const escalated = await escalateToHumanReview(config, config.treePath, failed);
+      const note = escalated ? ' Escalated to human review in Qontext Changes.' : '';
+      return { exitCode: 0, stdout: '', stderr: `qontext: design issues remain after ${MAX_STOP_ROUNDS} rounds; letting the agent stop.${note}` };
     }
     writeState(cwd, input.session_id, withStopRound(state));
     const header = `[qontext] Not done yet (round ${state.stopRounds + 1}/${MAX_STOP_ROUNDS}): the output must follow the design system before you finish.`;

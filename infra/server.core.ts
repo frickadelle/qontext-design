@@ -7,6 +7,9 @@ import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
+import { handleBrandRoute } from "./brands/routes";
+import { getBrandStore } from "./brands/store";
+import { handleMcpRequest } from "./mcp/handler";
 import {
   getBrandRagService,
   RagValidationError,
@@ -23,6 +26,7 @@ const telemetry = getTelemetry();
 const f13 = getF13Client();
 const gemini = getGeminiClient();
 const rag = getBrandRagService();
+const brandStore = getBrandStore();
 const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/+$/, "");
 
 async function getCloudRunIdToken(audience: string): Promise<string | null> {
@@ -114,12 +118,68 @@ const server = Bun.serve({
             model: gemini.model,
           },
           rag: rag.getStatus(),
+          brands: brandStore.getStatus(),
+          mcp: { endpoint: "/mcp" },
           extractor: {
             configured: Boolean(EXTRACTOR_URL),
           },
         },
         { headers: jsonHeaders() }
       );
+    }
+
+    if (url.pathname === "/mcp" && req.method === "POST") {
+      try {
+        const body = (await req.json()) as Record<string, unknown>;
+        const result = await handleMcpRequest(body, { store: brandStore, rag });
+        return Response.json(result, { headers: jsonHeaders() });
+      } catch {
+        return Response.json(
+          { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+    }
+
+    if (url.pathname.startsWith("/api/brands")) {
+      const brandRes = await handleBrandRoute(req, url, {
+        store: brandStore,
+        rag,
+        jsonHeaders,
+        securityHeaders: SECURITY_HEADERS,
+      });
+      if (brandRes) return brandRes;
+    }
+
+    if (url.pathname === "/api/gemini/structured" && req.method === "POST") {
+      try {
+        const body = (await req.json()) as {
+          systemInstruction?: string;
+          userParts?: Record<string, unknown>[];
+          temperature?: number;
+        };
+        const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+        const result = await gemini.generateStructuredJson(
+          {
+            systemInstruction: body.systemInstruction ?? "",
+            userParts: Array.isArray(body.userParts) ? body.userParts : [],
+            temperature: typeof body.temperature === "number" ? body.temperature : undefined,
+          },
+          overrideKey
+        );
+        return Response.json(result, { headers: jsonHeaders() });
+      } catch (err) {
+        if (err instanceof GeminiApiError) {
+          return Response.json(
+            { error: { code: err.code, message: err.message } },
+            { status: err.status, headers: jsonHeaders() }
+          );
+        }
+        return Response.json(
+          { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
     }
 
     if (url.pathname === "/api/rag/status" && req.method === "GET") {

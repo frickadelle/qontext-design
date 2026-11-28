@@ -62,6 +62,27 @@ async function main() {
 
   if (command === 'pull') return { exitCode: 0, stdout: renderBrief(profile, treePath), stderr: '' };
   if (command === 'retrieve') {
+    // Prefer live semantic vector RAG when source points to a qontext-core /api/brands/:id endpoint.
+    const brandApiMatch = /^https?:\/\/[^/]+\/api\/brands\/([^/?#]+)/i.exec(config.source || '');
+    if (brandApiMatch) {
+      try {
+        const origin = new URL(config.source).origin;
+        const ragRes = await fetch(`${origin}/api/rag/retrieve`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ companyId: decodeURIComponent(brandApiMatch[1]), query: intent, treePath, limit: 6 }),
+          signal: AbortSignal.timeout(3000),
+        });
+        if (ragRes.ok) {
+          const data = await ragRes.json();
+          if (Array.isArray(data.results) && data.results.length > 0) {
+            return { exitCode: 0, stdout: data.results.map((r) => renderAsset(r.asset)).join('\n\n'), stderr: '' };
+          }
+        }
+      } catch {
+        // Fall through cleanly to local keyword retrieval when offline.
+      }
+    }
     const hits = retrieve(profile, intent, treePath);
     const stdout = hits.length ? hits.map((h) => renderAsset(h.asset)).join('\n\n')
       : `No component matches "${intent}" in ${treePath}. Build it from the tokens and rules in \`qontext pull\`.`;

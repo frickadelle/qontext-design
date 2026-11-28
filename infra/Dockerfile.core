@@ -27,10 +27,14 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/infra/server.core.ts ./infra/server.core.ts
 COPY --from=build /app/infra/ai ./infra/ai
+COPY --from=build /app/infra/brands ./infra/brands
+COPY --from=build /app/infra/mcp ./infra/mcp
 COPY --from=build /app/infra/rag ./infra/rag
 COPY --from=build /app/infra/telemetry ./infra/telemetry
 COPY --from=build /app/services ./services
 COPY --from=build /app/packages ./packages
+COPY --from=build /app/apps/web/src/types/brandSystem.ts ./apps/web/src/types/brandSystem.ts
+COPY --from=build /app/apps/web/src/data/onboardingPresets.ts ./apps/web/src/data/onboardingPresets.ts
 # Keep dist as the final layer so frontend-only edits push only ~300 KB
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 

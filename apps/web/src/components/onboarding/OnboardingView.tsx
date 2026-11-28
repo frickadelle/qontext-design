@@ -1,15 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Check,
-  Code2,
-  Copy,
   CornerDownLeft,
+  Download,
   Folder,
   FolderOpen,
   Loader2,
   Plus,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
+import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
 import {
   refineBrandProfileWithGemini,
   runOnboardingExtraction,
@@ -18,22 +18,26 @@ import {
   flattenTreeNodes,
   searchBrandRag,
   serializeBrandToMarkdown,
-  serializeBrandToVertexRagJsonl,
 } from '../../lib/onboardingRag';
 import type {
+  BrandQuestion,
+  BrandReadinessGap,
   BrandSystemProfile,
   BrandTreeNode,
   OnboardingTrack,
   UploadedOnboardingAsset,
 } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { BrandFolderPanel } from './BrandFolderPanel';
+import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 import { OnboardingIntake } from './OnboardingIntake';
 
 interface OnboardingViewProps {
+  workspaceId: string;
   onPublishToContext: (fileName: string, markdown: string) => void;
 }
 
-export default function OnboardingView({ onPublishToContext }: OnboardingViewProps) {
+export default function OnboardingView({ workspaceId, onPublishToContext }: OnboardingViewProps) {
   const [mode, setMode] = useState<'hub' | 'import'>('hub');
   const [profile, setProfile] = useState<BrandSystemProfile>(
     SAMPLE_BRAND_PROFILES['existing-brand']
@@ -43,18 +47,29 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
   const [statusText, setStatusText] = useState<string | null>(null);
   const [openCodeId, setOpenCodeId] = useState<string | null>(null);
 
-  // Import state
   const [track, setTrack] = useState<OnboardingTrack>('existing-brand');
   const [brandName, setBrandName] = useState('');
   const [urls, setUrls] = useState('');
   const [promptNotes, setPromptNotes] = useState('');
   const [uploads, setUploads] = useState<UploadedOnboardingAsset[]>([]);
 
-  // Agent state
   const [isRunning, setIsRunning] = useState(false);
   const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [refineDraft, setRefineDraft] = useState('');
+
+  // Load persisted brand profile for the active workspace (falls back cleanly to FINN preset).
+  useEffect(() => {
+    let active = true;
+    void fetchBrandProfile(workspaceId).then((loaded) => {
+      if (!active || !loaded) return;
+      setProfile(loaded);
+      setSelectedPath('/');
+    });
+    return () => {
+      active = false;
+    };
+  }, [workspaceId]);
 
   const { master, subLayers } = profile;
   const flatNodes = useMemo(() => flattenTreeNodes(profile.contextTree), [profile.contextTree]);
@@ -69,12 +84,7 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
   }, [isRoot, subLayers, selectedNode.path]);
 
   const scopedAssets = useMemo(
-    () =>
-      searchBrandRag(profile, {
-        query: '',
-        treePath: selectedNode.path,
-        category: 'all',
-      }),
+    () => searchBrandRag(profile, { query: '', treePath: selectedNode.path, category: 'all' }),
     [profile, selectedNode.path]
   );
 
@@ -90,7 +100,14 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
 
   const flashStatus = (msg: string) => {
     setStatusText(msg);
-    setTimeout(() => setStatusText(null), 1600);
+    setTimeout(() => setStatusText(null), 2200);
+  };
+
+  const persistProfile = async (next: BrandSystemProfile, message: string) => {
+    setProfile(next);
+    const saved = await saveBrandProfile(next);
+    if (saved?.profile) setProfile(saved.profile);
+    flashStatus(saved ? `${message} · RAG indexed` : message);
   };
 
   const copyText = (value: string, label: string) => {
@@ -110,15 +127,14 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
         discovery: { touchpoints: [], missingSurfaces: '' },
         uploads,
       });
-      setProfile(extracted);
+      await persistProfile(extracted, `Imported ${extracted.master.brandName}`);
       setSelectedPath('/');
       setMode('hub');
-      flashStatus(`Imported ${extracted.master.brandName}`);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unexpected Gemini error';
+      const msg = err instanceof Error ? err.message : 'Unexpected extraction error';
       setError(
         msg === 'NO_API_KEY'
-          ? 'No Gemini API key found. Add a key above or set VITE_GEMINI_API_KEY'
+          ? 'No Gemini key configured on server or browser. Add a key above to continue.'
           : msg
       );
     } finally {
@@ -132,9 +148,8 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
     setIsRefining(true);
     try {
       const updated = await refineBrandProfileWithGemini(profile, instruction);
-      setProfile(updated);
+      await persistProfile(updated, 'Updated');
       setRefineDraft('');
-      flashStatus('Updated');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update design system');
     } finally {
@@ -142,14 +157,46 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
     }
   };
 
+  const handleUpdateColor = (index: number, hex: string) => {
+    const colors = profile.master.colors.map((c, i) => (i === index ? { ...c, hex } : c));
+    void persistProfile({ ...profile, master: { ...profile.master, colors } }, `Updated ${hex}`);
+  };
+
+  const handleAddVoiceRule = (rule: string) => {
+    const voiceRules = [...profile.master.intent.voiceRules, rule];
+    void persistProfile(
+      { ...profile, master: { ...profile.master, intent: { ...profile.master.intent, voiceRules } } },
+      'Added rule'
+    );
+  };
+
+  const handleResolveQuestion = (question: BrandQuestion, value: string, label: string) => {
+    const questions = (profile.questions ?? []).map((q) =>
+      q.id === question.id ? { ...q, resolvedValue: value } : q
+    );
+    const gaps = profile.master.gaps.filter((g) => g.id !== `gap-${question.id}`);
+    const voiceRules = [
+      ...profile.master.intent.voiceRules,
+      `Confirmed (${question.field.replace(/_/g, ' ')}): ${label}`,
+    ];
+    void persistProfile(
+      {
+        ...profile,
+        questions,
+        master: {
+          ...profile.master,
+          gaps,
+          intent: { ...profile.master.intent, voiceRules },
+        },
+      },
+      'Confirmed intent'
+    );
+  };
+
   const handleSyncToContext = () => {
-    const slug =
-      master.brandName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '') || 'brand';
+    const slug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
     onPublishToContext(`${slug}-brand-dna.md`, serializeBrandToMarkdown(profile));
-    flashStatus(`Synced /design-system/${slug}-brand-dna.md`);
+    void persistProfile(profile, `Synced /design-system/${slug}-brand-dna.md`);
   };
 
   if (mode === 'import') {
@@ -174,15 +221,7 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
     );
   }
 
-  const brandSlug = master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
-  const primaryDisplayFont = master.typography[0]?.family ?? 'Geist';
-  const primaryBodyFont =
-    master.typography.find((t) => t.role.toLowerCase().includes('body'))?.family ?? 'Inter';
-  const typeScaleLine = master.typography
-    .slice(0, 4)
-    .map((t) => t.size.replace('px', ''))
-    .reverse()
-    .join(' / ');
+  const brandSlug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
 
   const renderFolderTree = (nodes: BrandTreeNode[]) =>
     nodes.map((node) => {
@@ -205,10 +244,7 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
               <span className="text-[14px] truncate">{node.label}</span>
             </span>
             {hasGap && (
-              <span
-                className="w-1.5 h-1.5 rounded-full bg-[#e5a93c] shrink-0"
-                title="Missing rules detected"
-              />
+              <span className="w-1.5 h-1.5 rounded-full bg-[#e5a93c] shrink-0" title="Open rule gap" />
             )}
           </button>
           {node.children && node.children.length > 0 && (
@@ -222,7 +258,6 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
 
   return (
     <div className="flex-1 flex min-w-0 h-full bg-[#141415]">
-      {/* Left: Folder-based Brand Context Tree — strict 240px, 4px grid, aligned 16px icons */}
       <aside className="w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex flex-col p-4 gap-6 select-none">
         <div className="flex items-baseline justify-between px-2">
           <span className="text-[12px] leading-[16px] text-[#85858b]">Folders</span>
@@ -236,43 +271,38 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
         </nav>
 
         <div className="pt-4 border-t border-[rgba(237,237,237,0.08)] space-y-1">
-          <QButton
-            variant="outline"
-            className="w-full justify-center"
-            onClick={() => setMode('import')}
-          >
+          <QButton variant="outline" className="w-full justify-center" onClick={() => setMode('import')}>
             <Plus className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
             <span>Import brand</span>
           </QButton>
-          <button
-            type="button"
-            onClick={() => copyText(serializeBrandToVertexRagJsonl(profile), 'RAG JSONL')}
-            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b96fd]/55"
+          <a
+            href={`/api/brands/${encodeURIComponent(brandSlug)}/design.md`}
+            target="_blank"
+            rel="noreferrer"
+            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors"
           >
-            <Copy className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
-            <span>Copy RAG JSONL</span>
-          </button>
+            <Download className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+            <span>Open DESIGN.md</span>
+          </a>
         </div>
       </aside>
 
-      {/* Right: Meta-design system (on root) OR Folder overrides & assets (on sub-folder) */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <div className="flex-1 overflow-y-auto px-8 lg:px-10 pt-8 pb-12">
           <div className="max-w-[1040px] mx-auto">
-            {/* Page header */}
             <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[rgba(237,237,237,0.08)]">
               <div className="flex items-baseline gap-3 flex-wrap">
                 <h1 className="text-[24px] leading-[28px] font-medium text-[#ededed]">
-                  {isRoot ? 'Meta-design system' : selectedNode.label}
+                  {isRoot ? master.brandName : selectedNode.label}
                 </h1>
                 <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b]">
-                  {statusText ?? (isRoot ? `/design-system/${brandSlug}-brand-dna.md` : selectedNode.path)}
+                  {statusText ?? (isRoot ? `/api/brands/${brandSlug}` : selectedNode.path)}
                 </span>
               </div>
 
               <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
                 {statusText?.startsWith('Synced') && <Check className="w-4 h-4" strokeWidth={1.5} />}
-                <span>Sync to Context</span>
+                <span>Save and sync</span>
               </QButton>
             </header>
 
@@ -282,304 +312,35 @@ export default function OnboardingView({ onPublishToContext }: OnboardingViewPro
               </div>
             )}
 
-            {/* ROOT: Exact unslopped Meta-Design System Bento from proposal HTML */}
             {isRoot ? (
-              <div className="space-y-8">
-                <section aria-labelledby="meta-heading">
-                  <div className="flex items-baseline justify-between gap-4 mb-3">
-                    <h2 id="meta-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
-                      Base tokens
-                    </h2>
-                    <span className="text-[12px] leading-[16px] text-[#85858b]">
-                      Inherited by all folders in {master.brandName}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-1 xl:grid-cols-[240px_1.45fr_1fr] gap-4">
-                    {/* Logos */}
-                    <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
-                      <div className="flex items-center justify-between h-6">
-                        <span className="text-[13px] font-medium text-[#a1a1a6]">Logos</span>
-                        <div
-                          className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]"
-                          role="group"
-                          aria-label="Logo surface"
-                        >
-                          {(['dark', 'light'] as const).map((m) => (
-                            <button
-                              key={m}
-                              type="button"
-                              onClick={() => setLogoMode(m)}
-                              className={`px-2 py-1 rounded-[4px] text-[12px] leading-[16px] capitalize transition-colors cursor-pointer ${
-                                logoMode === m
-                                  ? 'bg-[#232325] text-[#ededed]'
-                                  : 'text-[#85858b] hover:text-[#ededed]'
-                              }`}
-                            >
-                              {m}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div
-                        className={`h-[120px] rounded-[8px] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[28px] font-semibold tracking-[-0.02em] transition-colors select-none ${
-                          logoMode === 'dark'
-                            ? 'bg-[#0f0f10] text-[#ededed]'
-                            : 'bg-[#fafafa] text-[#1a1a1a]'
-                        }`}
-                      >
-                        {master.brandName}.
-                      </div>
-
-                      <div className="flex items-center justify-between font-mono-code text-[12px] leading-[16px] text-[#85858b]">
-                        <span>{logoMode === 'dark' ? `${brandSlug}-white.svg` : `${brandSlug}-black.svg`}</span>
-                        <span>SVG</span>
-                      </div>
-                    </div>
-
-                    {/* Colors */}
-                    <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
-                      <div className="flex items-center justify-between h-6">
-                        <span className="text-[13px] font-medium text-[#a1a1a6]">Colors</span>
-                        <span className="font-mono-code text-[12px] text-[#85858b]">Click to copy</span>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        {master.colors.slice(0, 6).map((c) => (
-                          <button
-                            key={`${c.name}-${c.hex}`}
-                            type="button"
-                            onClick={() => copyText(c.hex, c.hex)}
-                            className="flex items-center gap-3 px-3 py-2 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415] hover:bg-[#232325] hover:border-[rgba(237,237,237,0.16)] text-left transition-colors cursor-pointer"
-                          >
-                            <span
-                              className="w-6 h-6 rounded-[6px] shrink-0 border border-white/15"
-                              style={{ backgroundColor: c.hex }}
-                            />
-                            <span className="min-w-0">
-                              <span className="block text-[13px] leading-[16px] font-medium text-[#ededed] truncate">
-                                {c.name}
-                              </span>
-                              <span className="block font-mono-code text-[12px] leading-[16px] text-[#85858b] mt-[2px]">
-                                {c.hex}
-                              </span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Typography */}
-                    <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
-                      <div className="flex items-center justify-between h-6">
-                        <span className="text-[13px] font-medium text-[#a1a1a6]">Typography</span>
-                        <span className="font-mono-code text-[12px] text-[#85858b]">{primaryDisplayFont}</span>
-                      </div>
-
-                      <div className="text-[40px] leading-[44px] font-medium tracking-[-0.02em] text-[#ededed]">
-                        Aa Bb
-                      </div>
-
-                      <div className="flex flex-col border-t border-[rgba(237,237,237,0.08)] pt-2">
-                        <div className="h-8 flex items-center justify-between text-[13px]">
-                          <span className="text-[#a1a1a6]">Heading</span>
-                          <span className="font-mono-code text-[12px] text-[#85858b]">{primaryDisplayFont}</span>
-                        </div>
-                        <div className="h-8 flex items-center justify-between text-[13px]">
-                          <span className="text-[#a1a1a6]">Body</span>
-                          <span className="font-mono-code text-[12px] text-[#85858b]">{primaryBodyFont}</span>
-                        </div>
-                        <div className="h-8 flex items-center justify-between text-[13px]">
-                          <span className="text-[#a1a1a6]">Scale</span>
-                          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">{typeScaleLine} px</span>
-                        </div>
-                        <div className="h-8 flex items-center justify-between text-[13px]">
-                          <span className="text-[#a1a1a6]">Radius</span>
-                          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-                            {master.spacing[master.spacing.length - 1]?.value ?? '4 px'} · 4 px grid
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </section>
-
-                {/* Voice & global rules */}
-                <section className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
-                  <div className="flex items-baseline justify-between gap-4">
-                    <h2 className="text-[14px] font-medium text-[#ededed]">Voice and global rules</h2>
-                    <span className="text-[12px] text-[#85858b]">
-                      {master.intent.brandValues.join(' · ')}
-                    </span>
-                  </div>
-                  <div className="divide-y divide-[rgba(237,237,237,0.08)]">
-                    {master.intent.voiceRules.map((rule, i) => (
-                      <div key={i} className="py-3 text-[13px] leading-[20px] text-[#a1a1a6]">
-                        {rule}
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              </div>
+              <BrandSpecimenRoot
+                profile={profile}
+                logoMode={logoMode}
+                onChangeLogoMode={setLogoMode}
+                onCopy={copyText}
+                onUpdateColor={handleUpdateColor}
+                onAddVoiceRule={handleAddVoiceRule}
+                onResolveQuestion={handleResolveQuestion}
+              />
             ) : (
-              /* SUB-FOLDER VIEW: Clean 3-column Override Panel + Scoped Assets */
-              <div className="space-y-6">
-                {activeSub && (
-                  <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-5">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                      <div>
-                        <div className="text-[12px] leading-[16px] font-medium text-[#85858b] mb-2">
-                          Overrides
-                        </div>
-                        {activeSub.overrides.map((ov, idx) => (
-                          <div
-                            key={idx}
-                            className="min-h-8 py-1.5 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] last:border-b-0 text-[13px]"
-                          >
-                            <span className="text-[#a1a1a6] truncate">{ov.property}</span>
-                            <span className="font-mono-code text-[12px] text-[#ededed] text-right">
-                              {ov.layerValue}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div>
-                        <div className="text-[12px] leading-[16px] font-medium text-[#85858b] mb-2">
-                          Context and formats
-                        </div>
-                        <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                          <span className="text-[#a1a1a6]">Location</span>
-                          <span className="font-mono-code text-[12px] text-[#ededed] truncate">
-                            {activeSub.contextHint}
-                          </span>
-                        </div>
-                        <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                          <span className="text-[#a1a1a6]">Formats</span>
-                          <span className="font-mono-code text-[12px] text-[#ededed] truncate">
-                            {activeSub.formats?.join(' · ') ?? 'Responsive'}
-                          </span>
-                        </div>
-                        <div className="h-8 flex items-center justify-between gap-3 text-[13px]">
-                          <span className="text-[#a1a1a6]">Goal</span>
-                          <span className="text-[12px] text-[#ededed] truncate max-w-[180px]">
-                            {activeSub.goal}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div>
-                        <div className="text-[12px] leading-[16px] font-medium text-[#85858b] mb-2">
-                          Inheritance
-                        </div>
-                        <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                          <span className="text-[#a1a1a6]">Parent</span>
-                          <span className="font-mono-code text-[12px] text-[#ededed]">
-                            Meta-design system
-                          </span>
-                        </div>
-                        <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                          <span className="text-[#a1a1a6]">Inherited</span>
-                          <span className="font-mono-code text-[12px] text-[#ededed] truncate max-w-[170px]">
-                            {activeSub.inheritedFromMaster.join(' · ')}
-                          </span>
-                        </div>
-                        <div className="h-8 flex items-center justify-between gap-3 text-[13px]">
-                          <span className="text-[#a1a1a6]">Key rule</span>
-                          <span className="text-[12px] text-[#ededed] truncate max-w-[170px]">
-                            {activeSub.rules[0] ?? 'Follows Master DNA'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {activeGap && (
-                      <div className="pt-4 border-t border-[rgba(237,237,237,0.08)] flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 text-[13px] min-w-0">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#e5a93c] shrink-0" />
-                          <span className="text-[#ededed]">{activeGap.title}</span>
-                        </div>
-                        <QButton
-                          variant="outline"
-                          size="sm"
-                          disabled={isRefining}
-                          onClick={() =>
-                            void handleRefine(
-                              `Resolve gap "${activeGap.title}" at "${activeGap.targetPath}": ${activeGap.suggestion}. Add concrete overrides and one asset, then remove this gap.`
-                            )
-                          }
-                        >
-                          {isRefining && <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />}
-                          <span>Derive rules</span>
-                        </QButton>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                {/* Scoped assets for this folder */}
-                <section className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-2">
-                  <div className="flex items-baseline justify-between">
-                    <h2 className="text-[14px] font-medium text-[#ededed]">Assets and rules</h2>
-                    <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-                      {scopedAssets.length}
-                    </span>
-                  </div>
-                  <div className="divide-y divide-[rgba(237,237,237,0.08)]">
-                    {scopedAssets.map(({ asset, inheritedFromRoot }) => {
-                      const codeOpen = openCodeId === asset.id;
-                      return (
-                        <div key={asset.id} className="py-3 space-y-2">
-                          <div className="flex items-center justify-between gap-3 flex-wrap">
-                            <div className="flex items-baseline gap-2.5">
-                              <span className="text-[13px] font-medium text-[#ededed]">
-                                {asset.title}
-                              </span>
-                              <span className="font-mono-code text-[12px] text-[#85858b]">
-                                {asset.category}
-                                {inheritedFromRoot ? ' · inherited' : ''}
-                              </span>
-                            </div>
-                            {asset.specCode && (
-                              <div className="flex items-center gap-1">
-                                <QButton
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => setOpenCodeId(codeOpen ? null : asset.id)}
-                                >
-                                  <Code2 className="w-4 h-4" strokeWidth={1.5} />
-                                  <span>{codeOpen ? 'Hide' : 'Code'}</span>
-                                </QButton>
-                                <QButton
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => copyText(asset.specCode ?? '', asset.title)}
-                                >
-                                  <Copy className="w-4 h-4" strokeWidth={1.5} />
-                                </QButton>
-                              </div>
-                            )}
-                          </div>
-                          <p className="text-[13px] leading-[20px] text-[#a1a1a6] max-w-[75ch]">
-                            {asset.description}
-                          </p>
-                          {codeOpen && asset.specCode && (
-                            <pre className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-3 text-[12px] font-mono-code text-[#cad5e2] overflow-x-auto">
-                              {asset.specCode}
-                            </pre>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </section>
-              </div>
+              <BrandFolderPanel
+                activeSub={activeSub}
+                activeGap={activeGap}
+                scopedAssets={scopedAssets}
+                openCodeId={openCodeId}
+                isRefining={isRefining}
+                onToggleCode={setOpenCodeId}
+                onCopy={copyText}
+                onDeriveGap={(gap: BrandReadinessGap) =>
+                  void handleRefine(
+                    `Resolve gap "${gap.title}" at "${gap.targetPath}": ${gap.suggestion}. Add concrete overrides and one asset, then remove this gap.`
+                  )
+                }
+              />
             )}
           </div>
         </div>
 
-        {/* Quiet bottom refinement bar — aligned with max-w-[1040px] content column */}
         <div className="border-t border-[rgba(237,237,237,0.08)] bg-[#141415] px-8 lg:px-10 shrink-0">
           <form
             onSubmit={(e) => {

@@ -193,4 +193,19 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     expect(profile.subLayers.some((s) => s.treePath === "/customer-web")).toBe(true);
     expect(profile.subLayers.some((s) => s.treePath === "/social")).toBe(true);
   });
+
+  test("never elects pill radii (999px/9999px) as card-radius and avoids duplicate viewport % strings", () => {
+    const profile = extractedToBrandProfile({
+      ...SAMPLE_EXTRACTED,
+      colors: [
+        { hex: "#2F5D3A", role: "primary", occurrences: 8, areaWeight: 200, sampleUsage: "Dominant brand color (~14% viewport)", coveragePct: 14 },
+      ],
+      buttons: [
+        { variant: "primary", label: "Order", backgroundHex: "#2F5D3A", textHex: "#FFFFFF", borderRadius: "999px", padding: "12px 24px", fontSize: "14px", fontWeight: "700", count: 4 },
+      ],
+      spacing: { baseUnitPx: 8, borderRadii: ["999px", "9999px", "12px"] },
+    });
+    expect(profile.master.spacing.find((s) => s.token === "card-radius")?.value).toBe("12px");
+    expect(profile.master.colors[0].usage).toBe("Dominant brand color (~14% viewport)");
+  });
 });

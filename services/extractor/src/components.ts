@@ -86,6 +86,22 @@ export function classifyButtonRole(
   return { variant: "secondary", role: "secondary" };
 }
 
+const ROLE_PRIORITY: ButtonRole[] = [
+  "primary-cta",
+  "secondary",
+  "outlined",
+  "ghost",
+  "nav-action",
+  "text-action",
+  "icon-circle",
+];
+
+function isCircularButton(btn: ExtractedButton): boolean {
+  const radiusPx = parsePx(btn.borderRadius) ?? 0;
+  const minHalf = Math.max(12, (btn.heightPx ?? 24) / 2 - 2);
+  return radiusPx >= minHalf;
+}
+
 export function aggregateButtons(rawPages: RawPageExtraction[], helpers: ColorHelpers): ExtractedButton[] {
   const buckets = new Map<string, ExtractedButton>();
   for (const page of rawPages) {
@@ -130,7 +146,38 @@ export function aggregateButtons(rawPages: RawPageExtraction[], helpers: ColorHe
       }
     }
   }
-  return [...buckets.values()].sort((a, b) => b.count - a.count).slice(0, 8);
+
+  const allSorted = [...buckets.values()].sort((a, b) => b.count - a.count);
+  const selected: ExtractedButton[] = [];
+  const picked = new Set<ExtractedButton>();
+
+  // Pass 1: guarantee at least 1 representative per semantic role (primary-cta first)
+  for (const role of ROLE_PRIORITY) {
+    if (selected.length >= 8) break;
+    const match =
+      role === "icon-circle"
+        ? allSorted.find((b) => b.role === role && isCircularButton(b)) ?? allSorted.find((b) => b.role === role)
+        : allSorted.find((b) => b.role === role);
+    if (match && !picked.has(match)) {
+      picked.add(match);
+      selected.push(match);
+    }
+  }
+
+  // Pass 2: fill remaining slots by frequency, capping icon-circle at 2 entries
+  let iconCount = selected.filter((b) => b.role === "icon-circle").length;
+  for (const btn of allSorted) {
+    if (selected.length >= 8) break;
+    if (picked.has(btn)) continue;
+    if (btn.role === "icon-circle") {
+      if (iconCount >= 2) continue;
+      iconCount += 1;
+    }
+    picked.add(btn);
+    selected.push(btn);
+  }
+
+  return selected;
 }
 
 function dominantRadius(values: string[]): string | undefined {
@@ -148,8 +195,8 @@ export function aggregateComponentRadii(
   rawPages: RawPageExtraction[],
   buttons: ExtractedButton[]
 ): ComponentRadii | undefined {
-  const btnRadii = buttons.filter((b) => b.role !== "icon-circle").map((b) => b.borderRadius);
-  const circleRadii = buttons.filter((b) => b.role === "icon-circle").map((b) => b.borderRadius);
+  const btnRadii = buttons.filter((b) => !isCircularButton(b)).map((b) => b.borderRadius);
+  const circleRadii = buttons.filter((b) => isCircularButton(b)).map((b) => b.borderRadius);
   const inputRadii: string[] = [];
   const badgeRadii: string[] = [];
   const cardRadii: string[] = [];

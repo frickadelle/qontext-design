@@ -262,7 +262,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
   return (
     <div className="flex-1 flex min-w-0 h-full bg-[#141415]">
-      <aside className="w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex flex-col p-4 gap-6 select-none">
+      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex-col p-4 gap-6 select-none">
         <div className="flex items-baseline justify-between px-2">
           <span className="text-[12px] leading-[16px] text-[#85858b]">Folders</span>
           <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b] tabular-nums">
@@ -300,7 +300,33 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <div className="flex-1 overflow-y-auto px-8 lg:px-10 pt-8 pb-12">
+        <div className="lg:hidden border-b border-[rgba(237,237,237,0.08)] bg-[#121213] px-3 py-2 flex items-center gap-2 shrink-0">
+          <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
+            {flatNodes.map((node) => {
+              const active = selectedPath === node.path;
+              return (
+                <button
+                  key={node.id}
+                  type="button"
+                  onClick={() => setSelectedPath(node.path)}
+                  className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#232325] text-[#ededed] font-medium'
+                      : 'text-[#85858b] hover:text-[#ededed]'
+                  }`}
+                >
+                  {node.label}
+                </button>
+              );
+            })}
+          </div>
+          <QButton variant="outline" size="sm" className="shrink-0" onClick={() => setMode('import')}>
+            <Plus className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+            <span>Import</span>
+          </QButton>
+        </div>
+
+        <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 pb-10 sm:pb-12">
           <div className="max-w-[1040px] mx-auto">
             <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[rgba(237,237,237,0.08)]">
               <div className="flex items-baseline gap-3 flex-wrap">
@@ -312,7 +338,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 </span>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
                   <BookOpen className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
                   <span>Brand book</span>
@@ -386,7 +412,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
           </div>
         </div>
 
-        <div className="border-t border-[rgba(237,237,237,0.08)] bg-[#141415] px-8 lg:px-10 shrink-0">
+        <div className="border-t border-[rgba(237,237,237,0.08)] bg-[#141415] px-4 sm:px-6 lg:px-10 shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -399,12 +425,13 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               value={refineDraft}
               onChange={(e) => setRefineDraft(e.target.value)}
               placeholder={`Update ${master.brandName} rules or add a folder`}
-              className="flex-1 bg-transparent text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none"
+              className="flex-1 min-w-0 bg-transparent text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none"
             />
             <QButton
               variant="outline"
               size="sm"
               type="submit"
+              className="shrink-0"
               disabled={isRefining || !refineDraft.trim()}
               shortcut={['↵']}
             >

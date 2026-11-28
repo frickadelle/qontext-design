@@ -33,8 +33,8 @@ export function PageScroll({
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[#111114]">
       <div
-        className={`max-w-[1040px] mx-auto px-10 pt-14 pb-16 ${
-          withSubnav ? 'flex gap-10 items-start' : ''
+        className={`max-w-[1040px] mx-auto px-4 sm:px-8 lg:px-10 pt-6 sm:pt-10 lg:pt-14 pb-12 sm:pb-16 ${
+          withSubnav ? 'flex flex-col md:flex-row gap-6 md:gap-10 items-start' : ''
         }`}
       >
         {children}

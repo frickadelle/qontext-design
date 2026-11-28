@@ -59,7 +59,25 @@ export function LiveCrawlPill({
               }`}
               aria-hidden="true"
             >
-              <span className="w-3.5 h-3.5 rounded-full border-[1.5px] border-[rgba(237,237,237,0.16)] border-t-[#ededed] animate-spin" />
+              <svg
+                className="w-3.5 h-3.5 animate-spin"
+                viewBox="0 0 16 16"
+                fill="none"
+              >
+                <circle
+                  cx="8"
+                  cy="8"
+                  r="6"
+                  stroke="rgba(237,237,237,0.16)"
+                  strokeWidth="1.75"
+                />
+                <path
+                  d="M8 2a6 6 0 0 1 6 6"
+                  stroke="#ededed"
+                  strokeWidth="1.75"
+                  strokeLinecap="round"
+                />
+              </svg>
             </span>
 
             <span

@@ -352,25 +352,25 @@ export function OnboardingIntake({
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full bg-[#141415] overflow-hidden">
-      <header className="h-12 px-5 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-4 shrink-0">
-        <div className="flex items-center gap-3 min-w-0">
+      <header className="h-12 px-3 sm:px-5 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3 shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 whitespace-nowrap">
           <button
             type="button"
             onClick={onBack}
-            className="h-7 inline-flex items-center gap-1.5 text-[13px] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
+            className="h-7 inline-flex items-center gap-1.5 text-[13px] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer shrink-0"
           >
-            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
             <span>Back</span>
           </button>
-          <span className="text-[rgba(237,237,237,0.14)]">/</span>
-          <span className="text-[13px] font-medium text-[#ededed]">Import brand</span>
-          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+          <span className="text-[rgba(237,237,237,0.14)] shrink-0">/</span>
+          <span className="text-[13px] font-medium text-[#ededed] truncate">Import brand</span>
+          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums shrink-0">
             {step} / {STEP_LABELS.length}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
-          <nav className="hidden lg:inline-flex items-center gap-0.5" aria-label="Onboarding steps">
+        <div className="flex items-center gap-2 shrink-0">
+          <nav className="hidden xl:inline-flex items-center gap-0.5" aria-label="Onboarding steps">
             {STEP_LABELS.map((item) => {
               const reachable = item.id === 1 || item.id <= step || Boolean(profile);
               return (
@@ -379,7 +379,7 @@ export function OnboardingIntake({
                   type="button"
                   disabled={!reachable}
                   onClick={() => reachable && setStep(item.id)}
-                  className={`h-6 px-2 rounded-[6px] font-mono-code text-[11px] transition-colors ${
+                  className={`h-6 px-2 rounded-[6px] font-mono-code text-[11px] whitespace-nowrap shrink-0 transition-colors ${
                     step === item.id
                       ? 'bg-[#232325] text-[#ededed] border border-[rgba(237,237,237,0.08)]'
                       : reachable
@@ -397,7 +397,7 @@ export function OnboardingIntake({
             <button
               type="button"
               onClick={() => setShowKeyInput((v) => !v)}
-              className="h-7 inline-flex items-center gap-1.5 text-[12px] px-2.5 rounded-[6px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
+              className="h-7 inline-flex items-center gap-1.5 text-[12px] px-2.5 rounded-[6px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer shrink-0"
             >
               <KeyRound className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
               <span className={`w-1.5 h-1.5 rounded-full ${hasAnyKey ? 'bg-[#4cc38a]' : 'bg-[#e5a93c]'}`} />
@@ -406,7 +406,7 @@ export function OnboardingIntake({
         </div>
       </header>
 
-      <div className="q-onboarding-dither flex-1 overflow-y-auto flex items-center justify-center px-6 py-10">
+      <div className="q-onboarding-dither flex-1 overflow-y-auto flex items-start sm:items-center justify-center px-4 sm:px-6 py-6 sm:py-10">
         <div className="q-onboarding-halo" aria-hidden="true" />
         <div className="relative z-10 w-full max-w-[540px] space-y-4">
           {showKeyInput && !envKeyPresent && (

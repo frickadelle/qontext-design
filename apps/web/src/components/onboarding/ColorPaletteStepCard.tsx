@@ -78,7 +78,7 @@ export function ColorPaletteStepCard({
         </p>
       </div>
 
-      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-4 sm:p-5 space-y-4">
         <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center justify-between gap-2">
           <span className="text-[12px] text-[#85858b] font-mono-code tabular-nums">
@@ -97,7 +97,7 @@ export function ColorPaletteStepCard({
         </div>
 
         {/* Swatch selector grid */}
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {colors.map((c, idx) => {
             const isSelected = idx === safeIdx;
             return (
@@ -105,7 +105,7 @@ export function ColorPaletteStepCard({
                 key={`${c.name}-${idx}`}
                 type="button"
                 onClick={() => setSelectedIdx(idx)}
-                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] border text-left transition-colors cursor-pointer ${
+                className={`flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] border text-left transition-colors cursor-pointer min-w-0 ${
                   isSelected
                     ? 'bg-[#232325] border-[rgba(237,237,237,0.26)]'
                     : 'bg-[#141415] border-[rgba(237,237,237,0.08)] hover:border-[rgba(237,237,237,0.16)]'
@@ -119,7 +119,7 @@ export function ColorPaletteStepCard({
                   <span className="block text-[12.5px] leading-[16px] font-medium text-[#ededed] truncate">
                     {c.name}
                   </span>
-                  <span className="block font-mono-code text-[11px] leading-[15px] text-[#85858b]">
+                  <span className="block font-mono-code text-[11px] leading-[15px] text-[#85858b] truncate">
                     {c.hex} · {c.role}
                   </span>
                 </span>
@@ -185,7 +185,7 @@ export function ColorPaletteStepCard({
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-[rgba(237,237,237,0.08)] text-[11.5px]">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[rgba(237,237,237,0.08)] text-[11.5px]">
               <span className="font-mono-code text-[#85858b] tabular-nums">
                 Contrast: {contrastOnDark}:1 dark · {contrastOnLight}:1 light
               </span>

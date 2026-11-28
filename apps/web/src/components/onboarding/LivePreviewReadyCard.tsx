@@ -60,11 +60,11 @@ export function LivePreviewReadyCard({
         </p>
       </div>
 
-      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-4 sm:p-5 space-y-4">
         <span className="q-laser-edge" aria-hidden="true" />
         {/* Live Agent Output Preview */}
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[12px] text-[#85858b]">Agent output preview</span>
             <div className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]">
               {(
@@ -98,7 +98,7 @@ export function LivePreviewReadyCard({
               fontFamily: `${headingFont}, -apple-system, BlinkMacSystemFont, Inter, sans-serif`,
             }}
           >
-            <div className="flex items-center justify-between gap-3 mb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
               <img
                 src={activeLogoSrc}
                 alt={master.brandName}

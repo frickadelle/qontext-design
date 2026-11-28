@@ -130,9 +130,9 @@ export function BrandSpecimenRoot({
       )}
 
       {/* Specimen Grid: Logos, Colors (inline editable), Typography */}
-      <section id="tokens" aria-labelledby="meta-heading">
-        <div className="flex items-baseline justify-between gap-4 mb-3">
-          <h2 id="meta-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+      <section id="tokens" aria-labelledby="meta-heading" className="min-w-0">
+        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+          <h2 id="meta-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed] whitespace-nowrap">
             Base tokens
           </h2>
           <span className="text-[12px] leading-[16px] text-[#85858b]">
@@ -261,30 +261,30 @@ export function BrandSpecimenRoot({
           </div>
 
           {/* Colors (click to copy, pencil to edit hex inline) */}
-          <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
-            <div className="flex items-center justify-between h-6">
+          <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-4 sm:p-5 flex flex-col gap-4 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-2 min-h-6">
               <span className="text-[13px] font-medium text-[#a1a1a6]">Colors</span>
               <span className="font-mono-code text-[12px] text-[#85858b]">Click to copy or edit</span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(185px,1fr))] gap-2">
               {master.colors.slice(0, 6).map((c, idx) => {
                 const isEditing = editingColorIdx === idx;
                 return (
                   <div
                     key={`${c.name}-${idx}`}
-                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415] hover:border-[rgba(237,237,237,0.16)] transition-colors"
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415] hover:border-[rgba(237,237,237,0.16)] transition-colors min-w-0"
                   >
                     <button
                       type="button"
                       onClick={() => onCopy(c.hex, c.hex)}
-                      className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                     >
                       <span
                         className="w-6 h-6 rounded-[6px] shrink-0 border border-white/15"
                         style={{ backgroundColor: c.hex }}
                       />
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="block text-[13px] leading-[16px] font-medium text-[#ededed] truncate">
                           {c.name}
                         </span>
@@ -307,7 +307,7 @@ export function BrandSpecimenRoot({
                             autoFocus
                           />
                         ) : (
-                          <span className="block font-mono-code text-[12px] leading-[16px] text-[#85858b] mt-[2px] tabular-nums">
+                          <span className="block font-mono-code text-[12px] leading-[16px] text-[#85858b] mt-[2px] tabular-nums truncate">
                             {c.hex}
                           </span>
                         )}
@@ -327,7 +327,7 @@ export function BrandSpecimenRoot({
                           setHexDraft(c.hex);
                         }
                       }}
-                      className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                      className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
                     >
                       {isEditing ? (
                         <Check className="w-3.5 h-3.5" strokeWidth={1.5} />

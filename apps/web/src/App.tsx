@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ContextView } from './components/ContextView';
 import { ChangesView } from './components/ChangesView';
@@ -20,8 +20,18 @@ import type { ContextNode, NavSection } from './types';
 export function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('design');
   const [workspaceId, setWorkspaceId] = useState<string>('finn');
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth < 1024
+  );
   const [chatOpen, setChatOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(max-width: 1023px)');
+    const onChange = (e: MediaQueryListEvent) => setSidebarCollapsed(e.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
 
   const [contextTree, setContextTree] = useState<ContextNode[]>(INITIAL_CONTEXT_TREE);
 

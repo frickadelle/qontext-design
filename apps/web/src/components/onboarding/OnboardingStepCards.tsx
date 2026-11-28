@@ -50,7 +50,7 @@ export function UrlEntryCard({
           e.preventDefault();
           onSubmit();
         }}
-        className="q-onboarding-card rounded-[12px] p-5 space-y-4"
+        className="q-onboarding-card rounded-[12px] p-4 sm:p-5 space-y-4"
       >
         <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center gap-2">
@@ -61,12 +61,12 @@ export function UrlEntryCard({
             placeholder="finn.com"
             aria-label="Website URL"
             autoFocus
-            className="flex-1 h-9 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.14)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.28)] transition-colors"
+            className="flex-1 min-w-0 h-9 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.14)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.28)] transition-colors"
           />
           <QButton
             type="submit"
             variant="primary"
-            className="h-9 px-3.5"
+            className="h-9 px-3 sm:px-3.5 shrink-0"
             shortcut={['↵']}
             disabled={!urlInput.trim() && uploads.length === 0 && !intentBrief.trim()}
           >
@@ -77,11 +77,11 @@ export function UrlEntryCard({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-[8px] border border-dashed border-[rgba(237,237,237,0.12)] bg-[#141415] text-[12px] text-[#85858b] hover:border-[rgba(237,237,237,0.22)] hover:text-[#a1a1a6] transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between gap-2 sm:gap-3 px-3 py-2.5 rounded-[8px] border border-dashed border-[rgba(237,237,237,0.12)] bg-[#141415] text-[12px] text-[#85858b] hover:border-[rgba(237,237,237,0.22)] hover:text-[#a1a1a6] transition-colors cursor-pointer"
         >
-          <span className="inline-flex items-center gap-2 truncate">
+          <span className="inline-flex items-center gap-2 min-w-0">
             <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-            <span>Optional: attach brand PDF, logos, or screenshots</span>
+            <span className="truncate">Optional: attach brand PDF, logos, or screenshots</span>
           </span>
           <span className="font-mono-code text-[11px] shrink-0">Add file</span>
         </button>
@@ -161,7 +161,7 @@ export function UrlEntryCard({
         )}
 
         <div className="flex items-center justify-between gap-2 text-[12px] text-[#85858b] flex-wrap">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
             <span>Try:</span>
             {DEMO_DOMAINS.map((preset) => (
               <button

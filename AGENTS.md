@@ -18,7 +18,7 @@ Multiple teammates and agents ship small PRs rapidly. Stay aligned with `origin/
   - Track B · Extractor worker: `services/extractor/`
   - Track C · Core API, MCP & Hook: `services/api/` + `packages/schema/`
   - Track D · Infra & CI: `infra/` + `.github/` + `scripts/`
-- **Ship small and fast:** Target `< 300` changed lines per PR and `< 1h` branch lifetime. Merge via `gh pr merge --auto --squash` (`main` uses squash-only auto-merge with 0 required approvals once CI is green).
+- **Ship small and fast:** Target `< 300` changed lines per PR and `< 1h` branch lifetime. The hosted Gemini PR Maintainer (`.github/workflows/pr-maintainer.yml`) reviews collaborator PRs and enables squash auto-merge when zero blockers exist; add label `do-not-merge` to hold a PR.
 - **Shared files first:** Land changes to `package.json`, `bun.lock`, or `packages/schema/` in small dedicated PRs immediately rather than carrying them inside feature branches.
 - **Keep files modular:** Target `≤ 300` lines per source file so parallel edits avoid merge conflicts.
 

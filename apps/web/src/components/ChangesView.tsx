@@ -3,6 +3,7 @@ import { Check, MessageCircle, X } from 'lucide-react';
 import { decideBrandReview, fetchBrandReviews } from '../lib/brandApi';
 import type { BrandReviewItem } from '../types/brandSystem';
 import { EmptyChangesIllustration } from './Icons';
+import { EmptyState, SplitHeader, SplitMain, SplitPane, SplitSidebar } from './PageShell';
 import { QButton } from './QButton';
 
 interface ChangesViewProps {
@@ -40,14 +41,14 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
   };
 
   return (
-    <div className="flex-1 flex min-w-0 h-full bg-[#141415]">
-      <aside className="w-[260px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex flex-col select-none">
-        <div className="h-14 px-4 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between">
+    <SplitPane>
+      <SplitSidebar>
+        <SplitHeader>
           <span className="text-[13px] font-medium text-[#ededed]">Human review</span>
           <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
             {reviews.filter((r) => r.status === 'pending').length} open
           </span>
-        </div>
+        </SplitHeader>
 
         {reviews.length === 0 ? (
           <div className="px-4 pt-10 flex flex-col items-center text-center text-[#85858b]">
@@ -86,10 +87,10 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
             })}
           </div>
         )}
-      </aside>
+      </SplitSidebar>
 
-      <div className="flex-1 flex flex-col min-w-0 bg-[#141415]">
-        <div className="h-14 px-6 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between">
+      <SplitMain>
+        <SplitHeader className="px-6">
           <span className="font-mono-code text-[12px] text-[#85858b]">
             {selected ? `${selected.sourceAgent} · ${selected.status}` : 'Escalations from agent hooks and MCP'}
           </span>
@@ -102,18 +103,14 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
           >
             <MessageCircle className="w-4 h-4" strokeWidth={1.5} />
           </QButton>
-        </div>
+        </SplitHeader>
 
         {!selected ? (
-          <div className="m-auto text-center pb-14 select-none px-6">
-            <div className="flex justify-center mb-4">
-              <EmptyChangesIllustration className="w-24 h-16" />
-            </div>
-            <h2 className="text-[15px] font-medium text-[#ededed] mb-1">Queue is clear</h2>
-            <p className="text-[13px] text-[#85858b] max-w-[42ch]">
-              When an agent escalates unresolved brand drift or proposes a new rule via MCP, it lands here for approval
-            </p>
-          </div>
+          <EmptyState
+            illustration={<EmptyChangesIllustration className="w-24 h-16" />}
+            title="Queue is clear"
+            description="When an agent escalates unresolved brand drift or proposes a new rule via MCP, it lands here for approval"
+          />
         ) : (
           <div className="flex-1 overflow-y-auto p-8">
             <div className="max-w-[720px] space-y-6">
@@ -164,7 +161,7 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </SplitMain>
+    </SplitPane>
   );
 }

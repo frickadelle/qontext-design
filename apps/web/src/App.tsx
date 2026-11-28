@@ -118,7 +118,7 @@ export function App() {
     (activeSection === 'context' || activeSection === 'changes');
 
   return (
-    /* Outer Qontext #0d0d10 shell hosting the borderless sidebar + floating inset #111114 boxes */
+    /* Outer Qontext #0f0f10 shell hosting the borderless sidebar + floating inset #141415 boxes */
     <div className="h-screen w-screen overflow-hidden bg-[#0f0f10] text-[#ededed] flex">
       <Sidebar
         activeSection={activeSection}
@@ -159,7 +159,7 @@ export function App() {
           {activeSection === 'analytics' && (
             <Suspense
               fallback={
-                <div className="flex-1 h-full flex items-center justify-center bg-[#111114] text-[13px] text-[#9f9fa9]">
+                <div className="flex-1 h-full flex items-center justify-center bg-[#141415] text-[13px] text-[#85858b]">
                   Loading analytics…
                 </div>
               }

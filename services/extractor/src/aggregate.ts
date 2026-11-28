@@ -1,6 +1,5 @@
 import type {
   ExtractedBrandData,
-  ExtractedButton,
   ExtractedColor,
   ExtractedIconSample,
   ExtractedImage,
@@ -12,6 +11,13 @@ import type {
   OnboardingQuestion,
 } from "@qontext/schema";
 import { converter, differenceCiede2000, formatHex, parse, wcagLuminance } from "culori";
+import {
+  aggregateButtons,
+  aggregateComponentRadii,
+  aggregateComponents,
+  aggregateCssVariables,
+  normalizeRadiusToken,
+} from "./components";
 import type { RawPageExtraction } from "./domExtract";
 import { ensureStandaloneSvg, inferSurfaceFromSvg, svgToDataUri } from "./logoSvg";
 
@@ -235,62 +241,15 @@ export function aggregateExtractions(
     }
   }
 
-  // 4. Aggregate Buttons
-  const buttonBuckets = new Map<string, ExtractedButton>();
-  for (const page of rawPages) {
-    for (const b of page.buttons) {
-      const bgRgb = parseCssColorToRgb(b.bgCss);
-      const fgRgb = parseCssColorToRgb(b.textCss);
-      if (!fgRgb) continue;
-      const bgHex = bgRgb ? rgbToHex(bgRgb) : "transparent";
-      const fgHex = rgbToHex(fgRgb);
-      const borderRgb = b.borderCss ? parseCssColorToRgb(b.borderCss) : null;
-      const borderHex = borderRgb ? rgbToHex(borderRgb) : undefined;
-      const variant: ExtractedButton["variant"] =
-        bgHex === "transparent"
-          ? borderHex
-            ? "secondary"
-            : "ghost"
-          : bgRgb && colorSaturation(bgRgb) > 0.2
-            ? "primary"
-            : "secondary";
+  // 4. Aggregate Buttons (with semantic roles, placement & sizes)
+  const colorHelpers = { parseCssColorToRgb, rgbToHex, colorSaturation };
+  const buttons = aggregateButtons(rawPages, colorHelpers);
 
-      const key = `${variant}:${bgHex}:${fgHex}:${b.borderRadius}`;
-      const existing = buttonBuckets.get(key);
-      if (existing) {
-        existing.count += 1;
-      } else {
-        buttonBuckets.set(key, {
-          variant,
-          label: b.label,
-          backgroundHex: bgHex,
-          textHex: fgHex,
-          borderHex,
-          borderRadius: b.borderRadius,
-          padding: b.padding,
-          fontSize: b.fontSize,
-          fontWeight: b.fontWeight,
-          count: 1,
-        });
-      }
-    }
-  }
-  const buttons = [...buttonBuckets.values()].sort((a, b) => b.count - a.count).slice(0, 6);
-
-function normalizeRadiusValue(raw: string): string {
-  const m = raw.trim().match(/^(\d+(?:\.\d+)?(?:e\+\d+)?)\s*px$/i);
-  if (m?.[1]) {
-    const px = Number(m[1]);
-    if (Number.isFinite(px) && px >= 999) return "9999px";
-  }
-  return raw.trim();
-}
-
-  // 5. Radii
+  // 5. Radii (global top-4 + component-scoped radii, components & :root CSS variables)
   const radiusCount = new Map<string, number>();
   for (const page of rawPages) {
     for (const r of page.radii) {
-      const normalized = normalizeRadiusValue(r);
+      const normalized = normalizeRadiusToken(r);
       radiusCount.set(normalized, (radiusCount.get(normalized) ?? 0) + 1);
     }
   }
@@ -298,6 +257,9 @@ function normalizeRadiusValue(raw: string): string {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4)
     .map(([r]) => r);
+  const componentRadii = aggregateComponentRadii(rawPages, buttons);
+  const components = aggregateComponents(rawPages, colorHelpers);
+  const cssVariables = aggregateCssVariables(rawPages);
 
   // 6. Deduplicate & Rank Brand Images
   const images: ExtractedImage[] = [];
@@ -450,6 +412,9 @@ function normalizeRadiusValue(raw: string): string {
     images,
     icons: icons.length > 0 ? icons : undefined,
     iconStyle,
+    componentRadii,
+    components,
+    cssVariables,
     confidence: Math.min(100, confidence),
     questions,
   };

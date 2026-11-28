@@ -4,24 +4,33 @@ import {
   getStoredEspressoApiKey,
   setStoredEspressoApiKey,
 } from '../lib/f13';
-import { hasEnvGeminiKey, setStoredGeminiApiKey } from '../lib/gemini';
+import {
+  fetchGeminiStatus,
+  getGeminiApiKey,
+  hasEnvGeminiKey,
+  setStoredGeminiApiKey,
+} from '../lib/gemini';
 import { QButton } from './QButton';
 
 interface ChatKeyDrawerProps {
   f13ServerConfigured: boolean;
+  geminiServerConfigured: boolean;
   geminiConfigured: boolean;
   onClose: () => void;
 }
 
 export function ChatKeyDrawer({
   f13ServerConfigured,
+  geminiServerConfigured,
   geminiConfigured,
   onClose,
 }: ChatKeyDrawerProps) {
   const [espressoDraft, setEspressoDraft] = useState('');
   const [geminiDraft, setGeminiDraft] = useState('');
   const [verifyNotice, setVerifyNotice] = useState<string | null>(null);
+  const [geminiVerifyNotice, setGeminiVerifyNotice] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
+  const [verifyingGemini, setVerifyingGemini] = useState(false);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,6 +43,7 @@ export function ChatKeyDrawer({
       setGeminiDraft('');
     }
     setVerifyNotice(null);
+    setGeminiVerifyNotice(null);
     onClose();
   };
 
@@ -52,6 +62,24 @@ export function ChatKeyDrawer({
       );
     } finally {
       setVerifying(false);
+    }
+  };
+
+  const handleVerifyGemini = async () => {
+    setVerifyingGemini(true);
+    setGeminiVerifyNotice(null);
+    try {
+      const res = await fetchGeminiStatus({
+        verify: true,
+        overrideKey: geminiDraft.trim() || undefined,
+      });
+      setGeminiVerifyNotice(
+        res.verified
+          ? `Connected (${res.models?.join(', ') || res.model})`
+          : res.error || 'Key verification failed'
+      );
+    } finally {
+      setVerifyingGemini(false);
     }
   };
 
@@ -97,20 +125,35 @@ export function ChatKeyDrawer({
         <div className="flex items-center justify-between text-[12px]">
           <span className="font-medium text-[#fafafa]">Gemini API key</span>
           <span className="text-[#9f9fa9]">
-            {hasEnvGeminiKey()
-              ? 'Loaded from .env.local'
-              : geminiConfigured
-                ? 'Stored locally'
-                : 'Not set'}
+            {geminiServerConfigured
+              ? 'Server secret active'
+              : hasEnvGeminiKey()
+                ? 'Loaded from .env.local'
+                : getGeminiApiKey() || geminiConfigured
+                  ? 'Stored locally'
+                  : 'Not set'}
           </span>
         </div>
-        <input
-          type="password"
-          value={geminiDraft}
-          onChange={(e) => setGeminiDraft(e.target.value)}
-          placeholder="AIza... (optional override)"
-          className="w-full h-8 px-2.5 rounded-[7px] bg-[#111114] border border-white/15 text-[12px] text-[#fafafa] placeholder:text-[#71717b] outline-none focus:border-white/30"
-        />
+        <div className="flex gap-1.5">
+          <input
+            type="password"
+            value={geminiDraft}
+            onChange={(e) => setGeminiDraft(e.target.value)}
+            placeholder="AIza... (optional override)"
+            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[#111114] border border-white/15 text-[12px] text-[#fafafa] placeholder:text-[#71717b] outline-none focus:border-white/30"
+          />
+          <QButton
+            variant="outline"
+            size="sm"
+            onClick={handleVerifyGemini}
+            disabled={verifyingGemini}
+          >
+            {verifyingGemini ? '…' : 'Test'}
+          </QButton>
+        </div>
+        {geminiVerifyNotice && (
+          <div className="text-[11px] text-[#9f9fa9]">{geminiVerifyNotice}</div>
+        )}
       </div>
 
       <div className="flex justify-end gap-1.5">

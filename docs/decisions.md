@@ -4,6 +4,7 @@ code_paths:
   - infra/
   - .github/workflows/
   - apps/web/src/lib/gemini.ts
+  - infra/ai/gemini.ts
   - scripts/
 update_rule: Add or update an ADR in the same PR whenever a durable architecture, tooling, or workflow decision is made or reversed.
 ---
@@ -61,10 +62,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Source:** [PR #1](https://github.com/frickadelle/qontext-design/pull/1), [`scripts/check-bundle-budget.mjs`](../scripts/check-bundle-budget.mjs), [`docs/meetings.md`](meetings.md)
 
 ## ADR-006 · Temporary Browser Gemini Client Until `services/api/` Lands (2026-11-28)
-- **Status:** Accepted (Transitional)
+- **Status:** Superseded by ADR-011
 - **Decision:** `apps/web/src/lib/gemini.ts` temporarily calls Gemini directly from the browser using a user-entered `localStorage` key (or local-only `VITE_GEMINI_API_KEY`).
 - **Why:** Unblocks interactive UI demos immediately before `services/api/` is implemented.
-- **Consequence / Exit:** Never commit `VITE_GEMINI_API_KEY`. Replace browser calls with `/api/v1/*` endpoints on `qontext-core` backed by Vertex AI ADC / Secret Manager (`gemini-api-key`) as soon as Track C lands.
+- **Consequence / Exit:** Never commit `VITE_GEMINI_API_KEY`. Replaced by `/api/gemini/chat` + `/api/gemini/status` on `qontext-core` (ADR-011).
 - **Source:** Commit `efc8e7b`, [`apps/web/src/lib/gemini.ts`](../apps/web/src/lib/gemini.ts)
 
 ## ADR-007 · Fast Trunk-Based PR Flow & Pre-Prompt Main Drift Sync (2026-11-28)
@@ -94,3 +95,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** F13 Espresso disallows direct browser calls, keeps `ESPRESSO_API_KEY` off the client, and vector drawings can take up to 300s (exceeding the previous 30s Cloud Run timeout and Bun's default 10s `idleTimeout`).
 - **Consequence / Exit:** Bind `ESPRESSO_API_KEY` via GCP Secret Manager (`espresso-api-key`) or supply a 48h hackathon key per session in the Design Chat key drawer; migrate the route into `services/api/` once Track C replaces `infra/server.core.ts`.
 - **Source:** [PR #15](https://github.com/frickadelle/qontext-design/pull/15), F13 Big Berlin Hack Espresso API guide
+
+## ADR-011 · Server-Side Gemini 3.8 Flash Proxy on `qontext-core` (2026-11-28)
+- **Status:** Accepted (Supersedes ADR-006)
+- **Decision:** Proxy Gemini chat through `qontext-core` (`infra/ai/gemini.ts`, `GET /api/gemini/status`, `POST /api/gemini/chat`) backed by Secret Manager `gemini-api-key`, and upgrade the default model from deprecated `gemini-2.5-flash` (404) to `gemini-3.8-flash` with `gemini-flash-latest` fallback.
+- **Why:** `gemini-2.5-flash` now returns HTTP 404 on new hackathon keys, and browser-only auth forced every visitor to supply a key instead of using `qontext-core`'s Secret Manager binding.
+- **Consequence / Exit:** Keep optional `x-gemini-api-key` header override for local testing; migrate routes into `services/api/` once Track C lands.
+- **Source:** [`infra/ai/gemini.ts`](../infra/ai/gemini.ts), [`apps/web/src/lib/gemini.ts`](../apps/web/src/lib/gemini.ts)

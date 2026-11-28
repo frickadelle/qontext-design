@@ -236,6 +236,27 @@ export function extractedToBrandProfile(
     });
   }
 
+  if (extracted.patternComponents?.length) {
+    for (const pat of extracted.patternComponents.slice(0, 36)) {
+      const variantSummary = pat.variants.length
+        ? `Variants (${pat.variants.length}): ${pat.variants.slice(0, 6).join(" · ")}`
+        : "Reusable design-system pattern component";
+      assets.push({
+        id: pat.id,
+        title: pat.name,
+        category: "component",
+        treePath: pat.category === "navigation" || pat.category === "hero" || pat.category === "card" ? "/customer-web" : "/",
+        contextLabel: pat.category === "navigation" || pat.category === "hero" || pat.category === "card" ? "Customer Web" : `${brandName} (Master)`,
+        tags: ["pattern", "component", pat.category, id],
+        description: pat.description ? `${pat.description} — ${variantSummary}` : variantSummary,
+        specCode: pat.variants.length
+          ? `// ${pat.name} (${pat.category})\n// Variants:\n${pat.variants.map((v) => `// - ${v}`).join("\n")}`
+          : undefined,
+        sourceFile: pat.sourceUrl ?? extracted.url,
+      });
+    }
+  }
+
   assets.push({
     id: `asset-${id}-tokens`,
     title: `${brandName} core color and type tokens`,
@@ -453,6 +474,9 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     master.colors[0]?.hex ??
     "";
   const headingFont = master.typography[0]?.family ?? "";
+  const patternAssets = (profile.assets ?? []).filter(
+    (a) => a.category === "component" && a.tags.includes("pattern")
+  );
   const logoLines = [
     formatLogoLine("On-dark / brand-bar logo", profile.logos?.onDark),
     formatLogoLine("On-light logo", profile.logos?.onLight),
@@ -486,6 +510,13 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     ``,
     `## Spacing & Radii`,
     ...master.spacing.map((s) => `- **${s.token}**: \`${s.value}\` — ${s.usage}`),
+    ...(patternAssets.length
+      ? [
+          ``,
+          `## Component & Pattern Library (${patternAssets.length})`,
+          ...patternAssets.slice(0, 36).map((p) => `- **${p.title}**: ${p.description}`),
+        ]
+      : []),
     ...(logoLines.length ? [``, `## Brand Logo`, ...logoLines] : []),
     ...(profile.images?.length
       ? [

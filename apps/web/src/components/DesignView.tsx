@@ -11,6 +11,7 @@ import {
   LayoutGrid,
   MessageCircle,
   Minus,
+  PenTool,
   Plus,
   RotateCcw,
   Settings,
@@ -20,6 +21,7 @@ import {
 import type { CanvasNodeKind, DesignBoard, DesignCanvasNode } from '../types';
 import { DesignPaletteIcon } from './Icons';
 import { QButton } from './QButton';
+import { VectorPreview } from './VectorPreview';
 
 interface DesignViewProps {
   boards: DesignBoard[];
@@ -33,6 +35,7 @@ interface DesignViewProps {
   onOpenContextDoc: () => void;
   chatOpen: boolean;
   onToggleChat: () => void;
+  onOpenChat: () => void;
 }
 
 const TOKEN_COLORS = [
@@ -95,6 +98,7 @@ export function DesignView({
   onOpenContextDoc,
   chatOpen,
   onToggleChat,
+  onOpenChat,
 }: DesignViewProps) {
   const [subMode, setSubMode] = useState<'canvas' | 'system'>('canvas');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
@@ -265,6 +269,14 @@ export function DesignView({
         width: 290,
         height: 148,
         content: 'Live excerpt synced from your Qontext repository.',
+      },
+      vector: {
+        title: 'F13 Vector Frame',
+        subtitle: 'F13 Espresso · SVG',
+        tag: 'F13 SVG',
+        width: 380,
+        height: 290,
+        content: 'Generate an editable SVG using F13 Espresso in Design chat.',
       },
     };
 
@@ -544,6 +556,16 @@ export function DesignView({
                   </button>
                 );
               })}
+              <div className="w-px h-4 bg-white/10 mx-0.5" />
+              <button
+                type="button"
+                onClick={onOpenChat}
+                title="Generate an editable SVG on this canvas with F13 Espresso"
+                className="h-7 px-2.5 rounded-[6px] text-[13px] text-[#fafafa] hover:bg-[#27272a] flex items-center gap-1.5 transition-colors cursor-pointer select-none"
+              >
+                <PenTool className="w-3.5 h-3.5 text-[#8b96fd]" />
+                <span>F13 SVG</span>
+              </button>
             </div>
           )}
 
@@ -903,6 +925,19 @@ export function DesignView({
                           </p>
                         </div>
                       )}
+
+                      {node.kind === 'vector' &&
+                        (node.svg ? (
+                          <VectorPreview
+                            svg={node.svg}
+                            title={node.title}
+                            photoDataUrl={node.photoDataUrl}
+                          />
+                        ) : (
+                          <p className="text-[12.5px] text-[#9f9fa9] leading-relaxed">
+                            {node.content ?? 'Open Design chat to generate a vector SVG with F13 Espresso.'}
+                          </p>
+                        ))}
 
                       {node.kind === 'note' &&
                         (isEditing ? (

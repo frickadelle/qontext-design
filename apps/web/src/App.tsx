@@ -181,6 +181,7 @@ export function App() {
               onOpenContextDoc={() => setActiveSection('context')}
               chatOpen={chatOpen}
               onToggleChat={() => setChatOpen((o) => !o)}
+              onOpenChat={() => setChatOpen(true)}
             />
           )}
         </div>
@@ -190,6 +191,7 @@ export function App() {
           <div className="pl-[8px] bg-[#0d0d10] h-full shrink-0 flex">
             <ChatPanel
               mode={activeSection === 'design' ? 'design' : 'context'}
+              workspaceId={workspaceId}
               contextTree={contextTree}
               activeBoard={activeBoard}
               onClose={() => setChatOpen(false)}

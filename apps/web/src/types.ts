@@ -37,7 +37,15 @@ export interface ApiKeyRow {
   expiry: string;
 }
 
-export type CanvasNodeKind = 'artboard' | 'component' | 'token-set' | 'note' | 'context-ref';
+export type CanvasNodeKind =
+  | 'artboard'
+  | 'component'
+  | 'token-set'
+  | 'note'
+  | 'context-ref'
+  | 'vector';
+
+export type ChatModelId = 'f13-espresso' | 'gemini-2.5-flash';
 
 export interface DesignCanvasNode {
   id: string;
@@ -54,6 +62,10 @@ export interface DesignCanvasNode {
   content?: string;
   swatches?: { name: string; hex: string }[];
   bullets?: string[];
+  svg?: string;
+  photoDataUrl?: string;
+  model?: string;
+  prompt?: string;
 }
 
 export interface DesignBoard {
@@ -70,4 +82,8 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   text: string;
   timestamp: string;
+  model?: ChatModelId;
+  svg?: string;
+  photoDataUrl?: string;
+  durationMs?: number;
 }

@@ -80,3 +80,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** Keeps `main` clean and merges fast PRs 24/7 without relying on a developer's laptop or paying for extra hosting; survives hackathon GCP teardown.
 - **Consequence / Exit:** Requires repo secret `GEMINI_API_KEY`; strictly skips external forks and PRs labeled `do-not-merge`/`wip`. If stricter human review is needed post-hackathon, raise `required_approving_review_count` in the `main` ruleset.
 - **Source:** `feat/gemini-pr-maintainer` PR
+
+## ADR-009 · F13 Espresso Vector Model Integration via Server Proxy (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Integrate F13's `espresso` OpenAI-compatible SVG model (`https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1`) server-side in `qontext-core` (`infra/ai/f13.ts`, `POST /api/f13/draw`, `GET /api/f13/status`), default Design Chat to `F13 Espresso` (with a switcher back to `Gemini 2.5`), render returned SVGs via `data:image/svg+xml` on the Design Canvas, and raise `qontext-core` Cloud Run `--timeout=300`.
+- **Why:** F13 Espresso disallows direct browser calls, keeps `ESPRESSO_API_KEY` off the client, and vector drawings can take up to 300s (exceeding the previous 30s Cloud Run timeout and Bun's default 10s `idleTimeout`).
+- **Consequence / Exit:** Bind `ESPRESSO_API_KEY` via GCP Secret Manager (`espresso-api-key`) or supply a 48h hackathon key per session in the Design Chat key drawer; migrate the route into `services/api/` once Track C replaces `infra/server.core.ts`.
+- **Source:** `t3/integrate-f13-model` PR, F13 Big Berlin Hack Espresso API guide

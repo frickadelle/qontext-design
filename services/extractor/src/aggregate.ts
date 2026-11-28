@@ -10,6 +10,7 @@ import type {
   OnboardingQuestion,
 } from "@qontext/schema";
 import type { RawPageExtraction } from "./domExtract";
+import { ensureStandaloneSvg, inferSurfaceFromSvg, svgToDataUri } from "./logoSvg";
 
 export function parseCssColorToRgb(css: string): [number, number, number] | null {
   const m = css.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)/i);
@@ -151,10 +152,17 @@ export function aggregateExtractions(
   for (const page of rawPages) {
     const sorted = [...page.logos].sort((a, b) => b.score - a.score);
     for (const raw of sorted) {
-      const { surface, backgroundHex } = classifySurfaceFromBg(raw.bgCss);
+      const cleanedSvg = raw.svgMarkup ? ensureStandaloneSvg(raw.svgMarkup) : undefined;
+      const bgClassified = classifySurfaceFromBg(raw.bgCss);
+      const surface: LogoSurface =
+        bgClassified.surface !== "unknown"
+          ? bgClassified.surface
+          : cleanedSvg
+            ? inferSurfaceFromSvg(cleanedSvg)
+            : "unknown";
       const dedupeKey =
         raw.kind === "svg"
-          ? `svg:${surface}:${(raw.svgMarkup ?? "").slice(0, 140)}`
+          ? `svg:${surface}:${(cleanedSvg ?? "").slice(0, 140)}`
           : `${raw.kind}:${surface}:${raw.imageUrl ?? ""}`;
       if (seenLogoKey.has(dedupeKey)) continue;
       seenLogoKey.add(dedupeKey);
@@ -165,12 +173,13 @@ export function aggregateExtractions(
         placement: raw.placement,
         sourceUrl: raw.imageUrl || page.url,
         pageUrl: page.url,
-        svgMarkup: raw.svgMarkup,
+        svgMarkup: cleanedSvg,
+        dataUri: cleanedSvg ? svgToDataUri(cleanedSvg) : undefined,
         imageUrl: raw.imageUrl,
         width: raw.width,
         height: raw.height,
         alt: raw.alt,
-        backgroundHex,
+        backgroundHex: bgClassified.backgroundHex,
       });
     }
   }
@@ -179,8 +188,13 @@ export function aggregateExtractions(
     logoList.find((l) => l.surface === surface && l.kind === "svg") ??
     logoList.find((l) => l.surface === surface && l.kind === "image");
 
-  const onDark = pickBestLogo("dark");
-  const onLight = pickBestLogo("light");
+  let onDark = pickBestLogo("dark");
+  let onLight = pickBestLogo("light");
+  if (!onDark && !onLight) {
+    const fallbackUnknown =
+      logoList.find((l) => l.kind === "svg") ?? logoList.find((l) => l.kind === "image");
+    if (fallbackUnknown) onLight = fallbackUnknown;
+  }
   const mark = logoList.find((l) => l.kind === "favicon");
 
   // 3. Aggregate Typography

@@ -2,15 +2,18 @@ import type { Browser } from "playwright-core";
 import { extractBranding } from "dembrandt/extractors";
 import { toDtcgTokens } from "dembrandt/dtcg-export";
 import { generateDesignMd } from "dembrandt/markdown";
-import type { BrandingResult, Spinner } from "dembrandt/types";
+import type { BrandingResult, Favicon, Logo, Spinner } from "dembrandt/types";
 import type {
   ExtractedBrandData,
   ExtractedButton,
   ExtractedColor,
   ExtractedConstraints,
+  ExtractedLogo,
   ExtractedTypography,
+  LogoSurface,
   WcagSummary,
 } from "@qontext/schema";
+import { ensureStandaloneSvg, inferSurfaceFromSvg, svgToDataUri } from "./logoSvg";
 
 const NOOP_SPINNER: Spinner = {
   start() { return this; },
@@ -232,6 +235,135 @@ function summarizeWcag(result: BrandingResult): WcagSummary | undefined {
   return { totalPairs: pairs.length, passingAA, failingAA: pairs.length - passingAA };
 }
 
+function classifyDembrandtLogoSurface(logo: Logo, cleanedSvg?: string): { surface: LogoSurface; backgroundHex?: string } {
+  const bgHex = normalizeHex(logo.background ?? undefined);
+  if (bgHex) {
+    return { surface: hexLuminance(bgHex) < 0.32 ? "dark" : "light", backgroundHex: bgHex };
+  }
+  if (cleanedSvg) {
+    return { surface: inferSurfaceFromSvg(cleanedSvg) };
+  }
+  const colorHex = normalizeHex(logo.color ?? undefined);
+  if (colorHex) {
+    return { surface: hexLuminance(colorHex) > 0.62 ? "dark" : "light" };
+  }
+  return { surface: "unknown" };
+}
+
+function mapDembrandtLogo(logo: Logo, pageUrl: string, id: string): ExtractedLogo | null {
+  const w = Math.round(logo.width ?? 0);
+  const h = Math.round(logo.height ?? 0);
+  // Skip tiny square UI glyphs (e.g. 24x24 Material icons) that dembrandt occasionally collects in logoInstances
+  if (w > 0 && h > 0 && Math.max(w, h) < 24) return null;
+  if (w <= 28 && h <= 28 && !logo.alt && !logo.ariaLabel && /viewBox=["']0\s+0\s+(?:16|18|20|24)\s+(?:16|18|20|24)["']/i.test(logo.markup ?? "")) {
+    return null;
+  }
+
+  const cleanedSvg =
+    logo.markup && /<svg\b/i.test(logo.markup) ? ensureStandaloneSvg(logo.markup) : undefined;
+  const kind: ExtractedLogo["kind"] = cleanedSvg ? "svg" : "image";
+  const dataUri = cleanedSvg
+    ? svgToDataUri(cleanedSvg)
+    : logo.dataUri?.startsWith("data:image/")
+      ? logo.dataUri
+      : undefined;
+  const imageUrl = !cleanedSvg && logo.url && /^https?:\/\//i.test(logo.url) ? logo.url : undefined;
+  if (!cleanedSvg && !dataUri && !imageUrl) return null;
+
+  const { surface, backgroundHex } = classifyDembrandtLogoSurface(logo, cleanedSvg);
+  return {
+    id,
+    kind,
+    surface,
+    placement: "header",
+    sourceUrl: imageUrl || logo.url || pageUrl,
+    pageUrl,
+    svgMarkup: cleanedSvg,
+    imageUrl,
+    dataUri,
+    width: w || 120,
+    height: h || 32,
+    alt: logo.alt || logo.ariaLabel || undefined,
+    backgroundHex,
+  };
+}
+
+function mapDembrandtFavicon(favicons: Favicon[] | undefined, pageUrl: string): ExtractedLogo | undefined {
+  if (!favicons || favicons.length === 0) return undefined;
+  const best =
+    favicons.find((f) => /svg/i.test(f.url) || f.dataUri?.startsWith("data:image/svg+xml")) ??
+    favicons.find((f) => /apple-touch-icon/i.test(f.type)) ??
+    favicons.find((f) => /icon/i.test(f.type)) ??
+    favicons[0];
+  if (!best?.url) return undefined;
+  return {
+    id: "logo-dembrandt-favicon",
+    kind: "favicon",
+    surface: "unknown",
+    placement: "meta",
+    sourceUrl: best.url,
+    pageUrl,
+    imageUrl: best.url,
+    dataUri: best.dataUri?.startsWith("data:image/") ? best.dataUri : undefined,
+    width: 32,
+    height: 32,
+    alt: "Site icon",
+  };
+}
+
+function mergeDembrandtLogos(base: ExtractedBrandData, dembrandt: BrandingResult): ExtractedBrandData["logos"] {
+  const candidates: ExtractedLogo[] = [];
+  const rawDemLogos: Logo[] = [
+    ...(dembrandt.logo ? [dembrandt.logo] : []),
+    ...(dembrandt.logoInstances ?? []),
+  ];
+  let idx = 1;
+  for (const item of rawDemLogos) {
+    const mapped = mapDembrandtLogo(item, base.url, `logo-dem-${idx++}`);
+    if (mapped) candidates.push(mapped);
+  }
+
+  const all: ExtractedLogo[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (logo: ExtractedLogo | undefined) => {
+    if (!logo) return;
+    const key = logo.svgMarkup
+      ? `svg:${logo.surface}:${logo.svgMarkup.slice(0, 120)}`
+      : `${logo.kind}:${logo.surface}:${logo.imageUrl || logo.sourceUrl}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    all.push(logo);
+  };
+
+  // Prefer base Playwright home-link logos first, then dembrandt's extracted logos (so Sixt & Stripe always succeed)
+  pushUnique(base.logos.onLight);
+  pushUnique(base.logos.onDark);
+  for (const l of candidates) pushUnique(l);
+  for (const l of base.logos.all) pushUnique(l);
+
+  const pick = (surface: LogoSurface) =>
+    all.find((l) => l.surface === surface && l.kind === "svg") ??
+    all.find((l) => l.surface === surface && l.kind === "image");
+
+  let onDark = base.logos.onDark ?? pick("dark");
+  let onLight = base.logos.onLight ?? pick("light");
+  if (!onDark && !onLight) {
+    const fallback = all.find((l) => l.kind === "svg") ?? all.find((l) => l.kind === "image");
+    if (fallback) onLight = fallback;
+  }
+
+  const demFavicon = mapDembrandtFavicon(dembrandt.favicons, base.url);
+  const mark = base.logos.mark?.dataUri ? base.logos.mark : (demFavicon ?? base.logos.mark);
+  if (mark) pushUnique(mark);
+
+  return {
+    onDark,
+    onLight,
+    mark,
+    all: all.slice(0, 12),
+  };
+}
+
 export function enrichBrandDataWithDembrandt(
   base: ExtractedBrandData,
   dembrandt: BrandingResult,
@@ -299,6 +431,7 @@ export function enrichBrandDataWithDembrandt(
     demRadii.length > 0 ? demRadii : cleanBaseRadii.length > 0 ? cleanBaseRadii : base.spacing.borderRadii;
 
   const mergedTypography = base.typography.length > 0 ? base.typography : mapDembrandtTypography(dembrandt);
+  const mergedLogos = mergeDembrandtLogos(base, dembrandt);
   const constraints = deriveControlConstraints(dembrandt, base.buttons, mergedRadii);
   const frameworks = (dembrandt.frameworks ?? []).map((f) => (f.version ? `${f.name} ${f.version}` : f.name));
   const wcag = summarizeWcag(dembrandt);
@@ -316,6 +449,7 @@ export function enrichBrandDataWithDembrandt(
   return {
     ...base,
     brandName: dembrandt.siteName?.trim() || base.brandName,
+    logos: mergedLogos,
     colors: mergedColors.length > 0 ? mergedColors : base.colors,
     typography: mergedTypography,
     spacing: { baseUnitPx, borderRadii: mergedRadii },

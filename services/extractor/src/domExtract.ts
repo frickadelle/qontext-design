@@ -103,46 +103,149 @@ export function evaluatePageDom(): RawPageExtraction {
     if (links.length >= 200) break;
   }
 
-  // 2. Logos (Header, Nav, Footer, Home-Links, Meta Favicon)
+  // 2. Logos (Header, Nav, Footer, Top-of-page Home-Links, Meta Favicon)
   const logos: RawLogoSample[] = [];
   const seenLogoKeys = new Set<string>();
+  const siteStem = location.hostname
+    .replace(/^www\./i, "")
+    .split(".")[0]
+    ?.replace(/[^a-z0-9]+/gi, "")
+    .toLowerCase() || "";
 
-  function scoreLogoElement(el: Element, placement: "header" | "footer", isFirstInRegion: boolean): number {
-    let s = placement === "header" ? 30 : 20;
-    if (isFirstInRegion && placement === "header") s += 30;
-    const anchor = el.closest("a");
-    if (anchor) {
-      try {
-        const u = new URL(anchor.href, location.href);
-        if (
-          u.pathname === "/" ||
-          u.pathname === "" ||
-          u.pathname === "/home" ||
-          /^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(u.pathname)
-        ) {
-          s += 35;
-        }
-      } catch {
-        // ignore invalid href
+  function isHomeAnchor(anchor: HTMLAnchorElement | null): boolean {
+    if (!anchor) return false;
+    try {
+      const u = new URL(anchor.href, location.href);
+      if (u.origin !== location.origin) return false;
+      return (
+        u.pathname === "/" ||
+        u.pathname === "" ||
+        u.pathname === "/home" ||
+        /^\/[a-z]{2}([-_][a-z]{2})?\/?$/i.test(u.pathname)
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  function isLikelyThirdPartyBrandAlt(altRaw: string): boolean {
+    if (!altRaw || !siteStem) return false;
+    const cleaned = altRaw
+      .replace(/\b(logos?|logotypes?|wordmarks?|icons?|brands?|marks?|auto\s*abo|home|homepage|startseite)\b/gi, " ")
+      .replace(/[^a-z0-9]+/gi, "")
+      .toLowerCase();
+    if (cleaned.length < 2) return false;
+    if (cleaned.includes(siteStem) || siteStem.includes(cleaned)) return false;
+    // Alt explicitly mentions "logo" / "brand" / car maker for another brand (e.g. "BMW Auto Abo Logo")
+    return /\b(logo|brand|mark)\b/i.test(altRaw);
+  }
+
+  function isGenericUiIcon(el: Element, rect: DOMRect, inHomeLink: boolean, attrBlob: string): boolean {
+    const hasOwnBrandSignal =
+      (siteStem.length >= 3 && attrBlob.includes(siteStem)) ||
+      /\b(logo|wordmark|brandmark|logotype)\b/i.test(attrBlob);
+    if (hasOwnBrandSignal) return false;
+    if (el.tagName.toLowerCase() === "svg") {
+      const vb = (el.getAttribute("viewBox") || "").trim();
+      if (/^0\s+0\s+(16|18|20|24)\s+(16|18|20|24)$/.test(vb) && rect.width <= 28 && rect.height <= 28) {
+        return true;
       }
     }
+    if (inHomeLink) return false;
+    const longEdge = Math.max(rect.width, rect.height);
+    if (longEdge < 28) return true;
+    return false;
+  }
+
+  function cloneStandaloneSvg(el: Element, rect: DOMRect): string | null {
+    const clone = el.cloneNode(true) as SVGSVGElement;
+    clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    if (!clone.getAttribute("viewBox")) {
+      clone.setAttribute("viewBox", `0 0 ${Math.round(rect.width)} ${Math.round(rect.height)}`);
+    }
+    clone.setAttribute("width", String(Math.round(rect.width)));
+    clone.setAttribute("height", String(Math.round(rect.height)));
+
+    // Resolve computed paint on shapes BEFORE removing classes so CSS classes and var(--...) survive standalone rendering
+    const origColor = getComputedStyle(el).color;
+    if (origColor) {
+      clone.setAttribute("style", `color:${origColor}`);
+    }
+    const origNodes = el.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, g");
+    const cloneNodes = clone.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, g");
+    for (let i = 0; i < origNodes.length && i < cloneNodes.length; i++) {
+      const origNode = origNodes[i];
+      const cloneNode = cloneNodes[i];
+      if (!origNode || !cloneNode) continue;
+      const inDefs = Boolean(origNode.closest("defs, clipPath, mask"));
+      if (inDefs) continue;
+      const cs = getComputedStyle(origNode);
+      const rawFill = cloneNode.getAttribute("fill") || "";
+      if (rawFill.includes("var(") || (!rawFill && cs.fill && cs.fill !== "none" && !cs.fill.startsWith("url("))) {
+        if (cs.fill && cs.fill !== "none" && !cs.fill.startsWith("url(")) {
+          cloneNode.setAttribute("fill", cs.fill);
+        }
+      }
+      const rawStroke = cloneNode.getAttribute("stroke") || "";
+      if (rawStroke.includes("var(") && cs.stroke && cs.stroke !== "none") {
+        cloneNode.setAttribute("stroke", cs.stroke);
+      }
+      cloneNode.removeAttribute("class");
+    }
+
+    // Inline external <use href="#..."> symbols into local <defs>
+    const uses = clone.querySelectorAll("use");
+    if (uses.length > 0) {
+      let defs = clone.querySelector("defs");
+      for (const useEl of uses) {
+        const ref = useEl.getAttribute("href") || useEl.getAttribute("xlink:href") || "";
+        if (!ref.startsWith("#")) continue;
+        const refId = ref.slice(1);
+        if (!refId || clone.querySelector(`#${CSS.escape(refId)}`)) continue;
+        const target = document.getElementById(refId);
+        if (!target) continue;
+        if (!defs) {
+          defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+          clone.insertBefore(defs, clone.firstChild);
+        }
+        defs.appendChild(target.cloneNode(true));
+      }
+    }
+
+    clone.removeAttribute("class");
+    const markup = clone.outerHTML;
+    return markup.length <= 45_000 ? markup : null;
+  }
+
+  function scoreLogoElement(el: Element, placement: "header" | "footer", isFirstInRegion: boolean, rect: DOMRect): number {
+    const anchor = el.closest("a");
+    const inHomeLink = isHomeAnchor(anchor);
+    const altText = el.getAttribute("alt") || el.getAttribute("aria-label") || anchor?.getAttribute("aria-label") || "";
     const attrBlob = [
-      el.getAttribute("alt"),
-      el.getAttribute("aria-label"),
+      altText,
       el.getAttribute("title"),
       el.getAttribute("class"),
       el.getAttribute("id"),
       el.getAttribute("data-testid"),
-      anchor?.getAttribute("aria-label"),
+      el.getAttribute("data-slot"),
       anchor?.getAttribute("class"),
       anchor?.getAttribute("data-testid"),
+      el.tagName.toLowerCase() === "img" ? (el as HTMLImageElement).src : "",
     ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
-    if (/logo|brand|wordmark|home|vercel|finn|sixt/i.test(attrBlob)) s += 25;
-    if (/cookie|social|facebook|twitter|linkedin|instagram|youtube|visa|mastercard|paypal|apple|google-play/i.test(attrBlob)) {
-      s -= 60;
+
+    if (!inHomeLink && isLikelyThirdPartyBrandAlt(altText)) return -100;
+    if (isGenericUiIcon(el, rect, inHomeLink, attrBlob)) return -100;
+
+    let s = placement === "header" ? 30 : 20;
+    if (inHomeLink) s += 45;
+    if (isFirstInRegion && placement === "header" && (inHomeLink || rect.width >= 40)) s += 20;
+    if (siteStem.length >= 3 && attrBlob.includes(siteStem)) s += 30;
+    if (/\b(logo|brand|wordmark|logotype|home)\b/i.test(attrBlob)) s += 20;
+    if (/cookie|social|facebook|twitter|linkedin|instagram|youtube|visa|mastercard|paypal|apple-pay|google-play|trustpilot/i.test(attrBlob)) {
+      s -= 80;
     }
     return s;
   }
@@ -154,6 +257,14 @@ export function evaluatePageDom(): RawPageExtraction {
   for (const f of document.querySelectorAll("footer, [role='contentinfo']")) {
     regions.push({ root: f, placement: "footer" });
   }
+  // Fallback for sites without semantic <header>/<nav>: top-of-page home links
+  for (const a of document.querySelectorAll("a[href]")) {
+    if (!isHomeAnchor(a as HTMLAnchorElement)) continue;
+    const r = a.getBoundingClientRect();
+    if (r.top < 220 && r.width > 12 && r.height > 12 && !a.closest("header, nav, [role='banner']")) {
+      regions.push({ root: a, placement: "header" });
+    }
+  }
 
   for (const { root, placement } of regions) {
     let regionIdx = 0;
@@ -163,24 +274,13 @@ export function evaluatePageDom(): RawPageExtraction {
       if (rect.width < 16 || rect.height < 12 || rect.width > 420 || rect.height > 160) continue;
       const isFirst = regionIdx === 0;
       regionIdx++;
-      const score = scoreLogoElement(el, placement, isFirst);
-      if (score < 35) continue;
+      const score = scoreLogoElement(el, placement, isFirst, rect);
+      if (score < 45) continue;
 
       const bgCss = findOpaqueBg(el.parentElement);
       if (el.tagName.toLowerCase() === "svg") {
-        const clone = el.cloneNode(true) as SVGSVGElement;
-        const computedColor = getComputedStyle(el).color;
-        if (!clone.getAttribute("viewBox")) {
-          clone.setAttribute("viewBox", `0 0 ${Math.round(rect.width)} ${Math.round(rect.height)}`);
-        }
-        clone.removeAttribute("class");
-        clone.setAttribute("width", String(Math.round(rect.width)));
-        clone.setAttribute("height", String(Math.round(rect.height)));
-        if (computedColor && !clone.getAttribute("style")) {
-          clone.setAttribute("style", `color:${computedColor}`);
-        }
-        const markup = clone.outerHTML;
-        if (markup.length > 45_000) continue;
+        const markup = cloneStandaloneSvg(el, rect);
+        if (!markup) continue;
         const key = `svg:${placement}:${markup.slice(0, 120)}:${bgCss}`;
         if (seenLogoKeys.has(key)) continue;
         seenLogoKeys.add(key);

@@ -4,6 +4,7 @@ import { aggregateExtractions, classifySurfaceFromBg, parseCssColorToRgb, rgbToH
 import { selectRepresentativeSubpages } from "./archetypes";
 import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
+import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
 import { isBlockedIp, normalizeAndValidateUrl } from "./urlSafety";
 
 describe("urlSafety (SSRF protection)", () => {
@@ -301,5 +302,45 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
     expect(enriched.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
     expect(enriched.colors.find((c) => c.role === "primary")?.hex).toBe("#E3ED55");
     expect(enriched.spacing.borderRadii).toEqual(["25px"]);
+  });
+
+  it("ensures standalone SVG xmlns, infers surface on transparent backgrounds, and merges dembrandt logos", () => {
+    const rawSvg = '<svg viewBox="0 0 115 100"><path fill="#111111" d="M57.5 0 115 100H0z"/></svg>';
+    const standalone = ensureStandaloneSvg(rawSvg);
+    expect(standalone).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(inferSurfaceFromSvg(standalone)).toBe("light");
+
+    const whiteVariant = deriveRecoloredMonochromeSvg(standalone, "dark");
+    expect(whiteVariant).toContain("#FFFFFF");
+
+    const base = aggregateExtractions(new URL("https://sixt.de/"), [], [], 400);
+    const enriched = enrichBrandDataWithDembrandt(base, {
+      url: "https://sixt.de/",
+      extractedAt: "2026-11-28T16:00:00.000Z",
+      siteName: "SIXT",
+      logo: {
+        source: "svg",
+        url: "https://sixt.de/",
+        width: 65,
+        height: 26,
+        background: "#ffffff",
+        markup: '<svg viewBox="0 0 100 40"><path fill="#FF5F00" d="M0 0h100v40H0z"/></svg>',
+      },
+      favicons: [{ type: "icon", url: "https://sixt.de/favicon.svg", sizes: null, dataUri: "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=" }],
+      colors: { semantic: {}, palette: [], cssVariables: {} },
+      typography: { styles: [], sources: {} },
+      spacing: {},
+      borderRadius: {},
+      borders: {},
+      shadows: [],
+      components: { buttons: [], inputs: [], links: [], badges: [] },
+      breakpoints: [],
+      iconSystem: [],
+      frameworks: [],
+    } as unknown as BrandingResult);
+
+    expect(enriched.logos.onLight?.kind).toBe("svg");
+    expect(enriched.logos.onLight?.svgMarkup).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(enriched.logos.mark?.dataUri).toContain("data:image/svg+xml");
   });
 });

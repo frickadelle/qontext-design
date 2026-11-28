@@ -8,6 +8,7 @@ import {
   runDembrandtOnBrowser,
 } from "./dembrandtBridge";
 import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
+import { ensureStandaloneSvg, svgToDataUri } from "./logoSvg";
 import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
 
 const MAX_ASSET_BYTES = 450_000;
@@ -15,7 +16,7 @@ const PAGE_TIMEOUT_MS = 18_000;
 const TRACKER_BLOCK_PATTERN =
   /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust)/i;
 
-async function fetchSafeDataUri(rawUrl: string): Promise<string | undefined> {
+async function fetchSafeAsset(rawUrl: string): Promise<{ dataUri?: string; svgMarkup?: string }> {
   try {
     const parsed = normalizeAndValidateUrl(rawUrl);
     await assertPublicHost(parsed);
@@ -23,16 +24,28 @@ async function fetchSafeDataUri(rawUrl: string): Promise<string | undefined> {
       signal: AbortSignal.timeout(6000),
       headers: { "User-Agent": "QontextBrandExtractor/1.0" },
     });
-    if (!res.ok) return undefined;
+    if (!res.ok) return {};
     const contentType = (res.headers.get("content-type") || "").split(";")[0]?.trim().toLowerCase();
-    if (!contentType.startsWith("image/")) return undefined;
+    if (!contentType.startsWith("image/")) return {};
     const buf = await res.arrayBuffer();
-    if (buf.byteLength === 0 || buf.byteLength > MAX_ASSET_BYTES) return undefined;
+    if (buf.byteLength === 0 || buf.byteLength > MAX_ASSET_BYTES) return {};
+    if (contentType === "image/svg+xml" || /\.svg(\?|$)/i.test(parsed.pathname)) {
+      const text = Buffer.from(buf).toString("utf8");
+      if (/<svg\b/i.test(text)) {
+        const safeSvg = ensureStandaloneSvg(text);
+        return { svgMarkup: safeSvg, dataUri: svgToDataUri(safeSvg) };
+      }
+    }
     const base64 = Buffer.from(buf).toString("base64");
-    return `data:${contentType};base64,${base64}`;
+    return { dataUri: `data:${contentType};base64,${base64}` };
   } catch {
-    return undefined;
+    return {};
   }
+}
+
+async function fetchSafeDataUri(rawUrl: string): Promise<string | undefined> {
+  const asset = await fetchSafeAsset(rawUrl);
+  return asset.dataUri;
 }
 
 async function crawlSinglePage(
@@ -167,14 +180,27 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
           constraints: deriveControlConstraints(null, baseAggregated.buttons, baseAggregated.spacing.borderRadii),
         };
 
-    // Inline safe data URIs for raster logos & top 4 brand images (CSP-compatible)
+    // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos & top 4 brand images
     if (includeImageDataUris) {
-      const logoTargets = [aggregated.logos.onDark, aggregated.logos.onLight, aggregated.logos.mark].filter(
-        (l): l is NonNullable<typeof l> => Boolean(l && !l.svgMarkup && l.imageUrl)
+      const logoTargets = Array.from(
+        new Set(
+          [
+            aggregated.logos.onDark,
+            aggregated.logos.onLight,
+            aggregated.logos.mark,
+            ...aggregated.logos.all.slice(0, 6),
+          ].filter((l): l is NonNullable<typeof l> => Boolean(l && l.imageUrl && (!l.dataUri || (!l.svgMarkup && /\.svg(\?|$)/i.test(l.imageUrl)))))
+        )
       );
       await Promise.all([
         ...logoTargets.map(async (logo) => {
-          if (logo.imageUrl) logo.dataUri = await fetchSafeDataUri(logo.imageUrl);
+          if (!logo.imageUrl) return;
+          const fetched = await fetchSafeAsset(logo.imageUrl);
+          if (fetched.svgMarkup) {
+            logo.svgMarkup = fetched.svgMarkup;
+            logo.kind = "svg";
+          }
+          if (fetched.dataUri) logo.dataUri = fetched.dataUri;
         }),
         ...aggregated.images.slice(0, 4).map(async (img) => {
           img.dataUri = await fetchSafeDataUri(img.url);

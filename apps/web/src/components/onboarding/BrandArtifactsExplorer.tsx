@@ -7,6 +7,7 @@ import {
 } from '../../lib/brandArtifacts';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { ArtifactPreviewBody } from './ArtifactPreviewBody';
 
 interface BrandArtifactsExplorerProps {
   profile: BrandSystemProfile;
@@ -41,6 +42,7 @@ export function BrandArtifactsExplorer({
 
   const [activeGroupId, setActiveGroupId] = useState<ArtifactGroupId>('spec');
   const [selectedFileByGroup, setSelectedFileByGroup] = useState<Record<string, string>>({});
+  const [viewMode, setViewMode] = useState<'readable' | 'raw'>('readable');
 
   const activeGroup = groups.find((g) => g.id === activeGroupId) ?? groups[0];
   const activeFileId = selectedFileByGroup[activeGroup.id] ?? activeGroup.files[0]?.id;
@@ -48,6 +50,10 @@ export function BrandArtifactsExplorer({
     activeGroup.files.find((f) => f.id === activeFileId) ?? activeGroup.files[0];
 
   const charCount = activeFile.content.length.toLocaleString('en-US');
+  const supportsReadable =
+    activeFile.mimeType === 'text/markdown' ||
+    activeFile.mimeType === 'application/json' ||
+    activeFile.filename.endsWith('.json');
 
   return (
     <section
@@ -122,7 +128,29 @@ export function BrandArtifactsExplorer({
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {supportsReadable && (
+            <div
+              className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]"
+              role="group"
+              aria-label="Preview format"
+            >
+              {(['readable', 'raw'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setViewMode(m)}
+                  className={`px-2 py-0.5 rounded-[4px] text-[11.5px] capitalize transition-colors cursor-pointer ${
+                    viewMode === m
+                      ? 'bg-[#232325] text-[#ededed]'
+                      : 'text-[#85858b] hover:text-[#ededed]'
+                  }`}
+                >
+                  {m === 'readable' ? 'Formatted' : 'Raw'}
+                </button>
+              ))}
+            </div>
+          )}
           <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
             {charCount} chars
           </span>
@@ -155,10 +183,8 @@ export function BrandArtifactsExplorer({
         </div>
       </div>
 
-      {/* Monospace Markdown / Code viewer */}
-      <pre className="max-h-[360px] overflow-auto bg-[#111114] px-5 py-4 font-mono-code text-[12px] leading-[19px] text-[#d4d4d8] whitespace-pre-wrap">
-        {activeFile.content}
-      </pre>
+      {/* Formatted readable view or syntax-tinted Raw view with inline hex color swatches */}
+      <ArtifactPreviewBody file={activeFile} viewMode={viewMode} onCopy={onCopy} />
     </section>
   );
 }

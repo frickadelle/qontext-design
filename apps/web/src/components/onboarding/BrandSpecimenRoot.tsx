@@ -1,6 +1,7 @@
-import { useState } from 'react';
-import { Check, Pencil, Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Check, Copy, Download, Pencil, Plus, Upload } from 'lucide-react';
 import { resolveVoiceSignals } from '../../lib/brandExports';
+import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { BrandArtifactsExplorer } from './BrandArtifactsExplorer';
@@ -14,15 +15,26 @@ interface BrandSpecimenRootProps {
   onAddVoiceRule: (rule: string) => void;
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onPublishFile?: (filename: string, content: string) => void;
+  onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
 }
 
-function logoSrc(logo?: BrandLogoAsset): string | null {
-  if (!logo) return null;
-  if (logo.dataUri) return logo.dataUri;
-  if (logo.svgMarkup) {
-    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(logo.svgMarkup)}`;
+function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: string) {
+  let url: string;
+  let shouldRevoke = false;
+  if (svgMarkup) {
+    const blob = new Blob([svgMarkup], { type: 'image/svg+xml;charset=utf-8' });
+    url = URL.createObjectURL(blob);
+    shouldRevoke = true;
+  } else if (dataUri) {
+    url = dataUri;
+  } else {
+    return;
   }
-  return logo.imageUrl ?? null;
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  if (shouldRevoke) setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 export function BrandSpecimenRoot({
@@ -34,8 +46,10 @@ export function BrandSpecimenRoot({
   onAddVoiceRule,
   onResolveQuestion,
   onPublishFile,
+  onUploadLogo,
 }: BrandSpecimenRootProps) {
   const { master } = profile;
+  const logoUploadRef = useRef<HTMLInputElement | null>(null);
   const [editingColorIdx, setEditingColorIdx] = useState<number | null>(null);
   const [hexDraft, setHexDraft] = useState('');
   const [ruleDraft, setRuleDraft] = useState('');
@@ -50,10 +64,29 @@ export function BrandSpecimenRoot({
     .reverse()
     .join(' / ');
 
-  const activeLogo = logoMode === 'dark' ? profile.logos?.onDark : profile.logos?.onLight;
-  const activeLogoSrc = logoSrc(activeLogo);
+  const resolvedLogo = resolveLogoForSurface(profile.logos, logoMode);
   const openQuestions = (profile.questions ?? []).filter((q) => !q.resolvedValue);
   const voiceSignals = resolveVoiceSignals(profile);
+  const spacingScaleTokens = master.spacing.filter((s) => !/radius/i.test(s.token));
+
+  const handleLogoFilePick = async (file: File | undefined) => {
+    if (!file || !onUploadLogo) return;
+    const isSvg = file.type === 'image/svg+xml' || /\.svg$/i.test(file.name);
+    if (isSvg) {
+      const text = (await file.text()).trim();
+      if (!/<svg\b/i.test(text)) return;
+      onUploadLogo(logoMode, { surface: logoMode, svgMarkup: text });
+      return;
+    }
+    if (!file.type.startsWith('image/')) return;
+    const dataUri = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ''));
+      reader.onerror = () => reject(new Error('Failed to read logo file'));
+      reader.readAsDataURL(file);
+    });
+    if (dataUri) onUploadLogo(logoMode, { surface: logoMode, dataUri });
+  };
 
   return (
     <div className="space-y-8">
@@ -134,31 +167,96 @@ export function BrandSpecimenRoot({
             </div>
 
             <div
-              className={`h-[120px] rounded-[8px] border border-[rgba(237,237,237,0.08)] flex items-center justify-center p-4 transition-colors select-none ${
+              className={`h-[120px] rounded-[8px] border border-[rgba(237,237,237,0.08)] flex items-center justify-center p-5 transition-colors select-none ${
                 logoMode === 'dark'
                   ? 'bg-[#0f0f10] text-[#ededed]'
                   : 'bg-[#fafafa] text-[#1a1a1a]'
               }`}
             >
-              {activeLogoSrc ? (
+              {resolvedLogo ? (
                 <img
-                  src={activeLogoSrc}
+                  src={resolvedLogo.src}
                   alt={`${master.brandName} ${logoMode} logo`}
-                  className="max-h-[72px] max-w-full object-contain"
+                  className="max-h-[56px] max-w-[180px] object-contain"
                 />
               ) : (
-                <span className="text-[28px] font-medium tracking-[-0.02em]">
-                  {master.brandName}
-                </span>
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <span className="text-[12px] text-[#85858b]">No logo extracted yet</span>
+                  {onUploadLogo && (
+                    <button
+                      type="button"
+                      onClick={() => logoUploadRef.current?.click()}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[rgba(237,237,237,0.14)] bg-[#19191b] text-[12px] text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>Upload SVG / PNG</span>
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
-            <div className="flex items-center justify-between font-mono-code text-[12px] leading-[16px] text-[#85858b]">
+            <input
+              ref={logoUploadRef}
+              type="file"
+              accept="image/svg+xml,image/png,image/webp,image/jpeg"
+              className="hidden"
+              onChange={(e) => {
+                void handleLogoFilePick(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+
+            <div className="flex items-center justify-between gap-2 font-mono-code text-[12px] leading-[16px] text-[#85858b]">
               <span className="truncate">
-                {logoMode === 'dark' ? `${brandSlug}-dark.svg` : `${brandSlug}-light.svg`}
+                {resolvedLogo
+                  ? `${brandSlug}-${logoMode}.${resolvedLogo.extension}`
+                  : 'Not extracted'}
               </span>
-              <span>{activeLogoSrc ? 'Extracted' : 'Wordmark'}</span>
+              <div className="flex items-center gap-1 shrink-0">
+                {resolvedLogo?.svgMarkup && (
+                  <button
+                    type="button"
+                    title="Copy SVG markup"
+                    onClick={() => onCopy(resolvedLogo.svgMarkup!, `${brandSlug}-${logoMode}.svg`)}
+                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                  >
+                    <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </button>
+                )}
+                {resolvedLogo && (
+                  <button
+                    type="button"
+                    title={`Download ${brandSlug}-${logoMode}.${resolvedLogo.extension}`}
+                    onClick={() =>
+                      downloadLogoAsset(
+                        `${brandSlug}-${logoMode}.${resolvedLogo.extension}`,
+                        resolvedLogo.svgMarkup,
+                        resolvedLogo.src
+                      )
+                    }
+                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </button>
+                )}
+                {onUploadLogo && (
+                  <button
+                    type="button"
+                    title={`Replace ${logoMode} logo`}
+                    onClick={() => logoUploadRef.current?.click()}
+                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                  >
+                    <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  </button>
+                )}
+              </div>
             </div>
+            {resolvedLogo && (
+              <div className="text-[11px] text-[#85858b] -mt-2">
+                {resolvedLogo.statusLabel}
+              </div>
+            )}
           </div>
 
           {/* Colors (click to copy, pencil to edit hex inline) */}
@@ -291,13 +389,13 @@ export function BrandSpecimenRoot({
               Space and corners
             </h2>
             <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-              {master.spacing.length} tokens
+              {(spacingScaleTokens.length > 0 ? spacingScaleTokens : master.spacing).length} tokens
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              {master.spacing.slice(0, 6).map((s) => {
+              {(spacingScaleTokens.length > 0 ? spacingScaleTokens : master.spacing).slice(0, 6).map((s) => {
                 const px = parseInt(s.value, 10);
                 const widthPx = Number.isFinite(px) ? Math.min(220, Math.max(8, px * 2.5)) : 32;
                 return (

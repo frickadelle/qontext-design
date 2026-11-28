@@ -14,6 +14,16 @@ if [[ -f "${SCRIPT_DIR}/config.env" ]]; then
   source "${SCRIPT_DIR}/config.env"
 fi
 
+# Work around Homebrew gcloud + Python 3.14+ ssl.PROTOCOL_TLSv1 crash in `gcloud storage`
+if [[ -z "${CLOUDSDK_PYTHON:-}" ]]; then
+  for py in /opt/homebrew/opt/python@3.12/bin/python3.12 /opt/homebrew/opt/python@3.11/bin/python3.11; do
+    if [[ -x "${py}" ]]; then
+      export CLOUDSDK_PYTHON="${py}"
+      break
+    fi
+  done
+fi
+
 GCP_PROJECT_ID="${GCP_PROJECT_ID:-berlinhack26ber-4372}"
 GCLOUD_CONFIG="${GCLOUD_CONFIG:-berlinhack}"
 GCS_ASSETS_BUCKET="${GCS_ASSETS_BUCKET:-${GCP_PROJECT_ID}-design-assets}"

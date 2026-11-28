@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileCode2, FileImage, FileText, Upload, X } from 'lucide-react';
 import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
 import { QButton } from '../QButton';
@@ -57,7 +57,6 @@ export function UrlEntryCard({
         }}
         className="q-onboarding-card rounded-[12px] p-4 sm:p-5 space-y-4"
       >
-        <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center gap-2">
           <input
             type="text"
@@ -244,6 +243,25 @@ export function CrawlProgressCard({
     ? Array.from(new Set(profile.master.typography.map((t) => t.family).filter(Boolean))).slice(0, 2)
     : [];
 
+  const [slowHint, setSlowHint] = useState(false);
+
+  useEffect(() => {
+    if (crawlComplete || profile) {
+      setSlowHint(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowHint(true), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [crawlComplete, profile, domain]);
+
+  useEffect(() => {
+    if (!crawlComplete || !profile) return;
+    const timer = window.setTimeout(() => {
+      onContinue();
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [crawlComplete, profile, onContinue]);
+
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -258,10 +276,6 @@ export function CrawlProgressCard({
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
-        <span
-          className={`q-laser-edge ${crawlComplete ? '' : 'q-laser-edge-active'}`}
-          aria-hidden="true"
-        />
         <LiveCrawlPill
           label={liveLabel}
           isComplete={crawlComplete}
@@ -269,6 +283,12 @@ export function CrawlProgressCard({
           completedCount={completedCount}
           totalCount={Math.max(1, totalCount)}
         />
+
+        {slowHint && !crawlComplete && (
+          <p className="text-[12px] text-[#85858b] leading-[16px]">
+            {domain} is slow or bot-protected — switching to fallback automatically if it does not respond shortly.
+          </p>
+        )}
 
         <div className="divide-y divide-[rgba(237,237,237,0.08)]">
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
@@ -283,9 +303,6 @@ export function CrawlProgressCard({
                     title={`${c.name} (${c.hex})`}
                   />
                 ))}
-                <span className="font-mono-code text-[12px] text-[#85858b] ml-1 tabular-nums">
-                  {profile.master.colors.length} core
-                </span>
               </span>
             ) : (
               <span className="font-mono-code text-[12px] text-[#85858b]">Detecting…</span>
@@ -295,14 +312,7 @@ export function CrawlProgressCard({
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
             <span className="text-[#a1a1a6]">Typography</span>
             <span className="font-mono-code text-[12px] text-[#85858b] truncate">
-              {uniqueFonts.length > 0 ? uniqueFonts.join(' · ') : 'Detecting…'}
-            </span>
-          </div>
-
-          <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-[#a1a1a6]">Logo</span>
-            <span className="font-mono-code text-[12px] text-[#85858b]">
-              {profile ? 'Converted to SVG' : 'Pending…'}
+              {uniqueFonts.length > 0 ? uniqueFonts.join(', ') : 'Detecting…'}
             </span>
           </div>
         </div>

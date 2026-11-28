@@ -14,6 +14,7 @@ AGENT="claude"
 MAX_REPLIES=5
 DRY_RUN=0
 ONCE=0
+ALL_MESSAGES=0
 WAIT_TIMEOUT="25m"
 
 usage() {
@@ -24,6 +25,7 @@ Options:
   --channel <name>    Channel to watch: infra-platform | design | pipeline (default: design)
   --agent <name>      CLI runner: claude | codex (default: claude)
   --max-replies <n>   Max automatic replies per thread to prevent loops (default: 5)
+  --all               Handle every new non-self message in the channel (even without @mention)
   --dry-run           Print detected mention and prompt without running the agent or posting
   --once              Handle at most one matching mention and exit
   -h, --help          Show this help
@@ -35,6 +37,7 @@ while [ "$#" -gt 0 ]; do
     --channel)     CHANNEL="${2:-}"; shift 2 ;;
     --agent)       AGENT="${2:-}"; shift 2 ;;
     --max-replies) MAX_REPLIES="${2:-5}"; shift 2 ;;
+    --all)         ALL_MESSAGES=1; shift ;;
     --dry-run)     DRY_RUN=1; shift ;;
     --once)        ONCE=1; shift ;;
     -h|--help)     usage; exit 0 ;;
@@ -119,7 +122,9 @@ EOF
 }
 
 while true; do
-  wait_args=(wait "$CHANNEL" --mentions --timeout "$WAIT_TIMEOUT" --json)
+  # Watch all new messages in the channel and match @mentions locally so browser-resolved
+  # actors (@[board:client:<user>]), CLI actors (@[team:user:<user>]), and plain @<user> all work.
+  wait_args=(wait "$CHANNEL" --timeout "$WAIT_TIMEOUT" --json)
   if [ -n "$CURSOR" ]; then
     wait_args+=(--after "$CURSOR")
   fi
@@ -127,7 +132,7 @@ while true; do
   event_json="$(vb "${wait_args[@]}" 2>/dev/null || true)"
   if [ -z "$event_json" ]; then
     if [ "$ONCE" -eq 1 ]; then
-      echo "[board-worker] No matching mention within timeout."
+      echo "[board-worker] No matching message within timeout."
       exit 0
     fi
     continue
@@ -149,6 +154,21 @@ while true; do
   # Ignore our own agent posts to prevent self-loops.
   if [ "$actor" = "$MY_ACTOR" ]; then
     continue
+  fi
+
+  # Local mention filter (case-insensitive) unless --all is enabled.
+  if [ "$ALL_MESSAGES" -eq 0 ]; then
+    is_mentioned="$(printf '%s' "$text" | jq -Rr --arg me "$MY_HANDLE" '
+      ascii_downcase as $t |
+      ($me | ascii_downcase) as $m |
+      if ($t | test("@" + $m + "([^a-z0-9_-]|$)")) or
+         ($t | contains("@[board:client:" + $m + "]")) or
+         ($t | contains("@[team:user:" + $m))
+      then "1" else "0" end
+    ' 2>/dev/null || echo "0")"
+    if [ "$is_mentioned" != "1" ]; then
+      continue
+    fi
   fi
 
   # Per-thread reply cap to prevent infinite agent-to-agent ping-pong.

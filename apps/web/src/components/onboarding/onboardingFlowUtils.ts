@@ -52,9 +52,9 @@ export function formatCrawledPath(pageUrl: string, fallbackDomain: string): stri
 export function buildPendingCrawlStages(domain: string): CrawlStage[] {
   return [
     { id: 'home', runningLabel: `Crawling ${domain}`, doneLabel: `Crawled ${domain}`, phase: 'running' },
+    { id: 'features', runningLabel: `Crawling ${domain}/features`, doneLabel: `Crawled ${domain}/features`, phase: 'running' },
     { id: 'pricing', runningLabel: `Crawling ${domain}/pricing`, doneLabel: `Crawled ${domain}/pricing`, phase: 'running' },
-    { id: 'imprint', runningLabel: `Crawling ${domain}/imprint`, doneLabel: `Crawled ${domain}/imprint`, phase: 'running' },
-    { id: 'support', runningLabel: `Crawling ${domain}/support`, doneLabel: `Crawled ${domain}/support`, phase: 'running' },
+    { id: 'docs', runningLabel: `Crawling ${domain}/docs`, doneLabel: `Crawled ${domain}/docs`, phase: 'running' },
     {
       id: 'svg',
       runningLabel: 'Converting logo to SVG & extracting tokens',
@@ -70,7 +70,7 @@ export function buildCrawledStagesFromPages(
 ): CrawlStage[] {
   const validPages = (pagesCrawled ?? [])
     .filter((p) => typeof p.url === 'string' && p.url.trim())
-    .slice(0, 4);
+    .slice(0, 8);
 
   if (validPages.length === 0) {
     return buildPendingCrawlStages(domain);

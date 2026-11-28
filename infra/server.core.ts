@@ -689,7 +689,7 @@ const server = Bun.serve({
           }
           if (parsed.forceRefresh || parsed.auth) forceRefresh = true;
           if (!parsed.auth && typeof parsed.url === "string" && parsed.url.trim()) {
-            cacheKey = `${parsed.url.trim().toLowerCase().replace(/\/+$/, "")}|${parsed.maxPages ?? 4}`;
+            cacheKey = `${parsed.url.trim().toLowerCase().replace(/\/+$/, "")}|${parsed.maxPages ?? 8}`;
           }
         } catch {
           // Let upstream validate malformed JSON.

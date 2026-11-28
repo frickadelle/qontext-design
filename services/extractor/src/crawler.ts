@@ -1,7 +1,7 @@
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
 import type { ExtractAuthSession, ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
 import { aggregateExtractions } from "./aggregate";
-import { selectRepresentativeSubpages, type PageArchetype } from "./archetypes";
+import { parseSitemapUrls, selectRepresentativeSubpages, type CandidateLink, type PageArchetype } from "./archetypes";
 import {
   deriveControlConstraints,
   enrichBrandDataWithDembrandt,
@@ -13,7 +13,7 @@ import { analyzeRgbaPixels, applyVisualCoverage, type VisualCoverageReport } fro
 import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
 
 const MAX_ASSET_BYTES = 450_000;
-const PAGE_TIMEOUT_MS = 18_000;
+const PAGE_TIMEOUT_MS = 14_000;
 const TRACKER_BLOCK_PATTERN =
   /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint)/i;
 
@@ -148,7 +148,7 @@ async function crawlSinglePage(
 
     await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MS });
     // Brief settle for hydrated SPAs & web fonts, then clear any EU cookie modal before measuring
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(700);
     await dismissCookieBanner(page);
 
     const raw = await page.evaluate(evaluatePageDom);
@@ -188,6 +188,24 @@ async function crawlSinglePage(
   }
 }
 
+async function fetchSitemapCandidates(rootUrl: URL): Promise<CandidateLink[]> {
+  try {
+    const sitemapUrl = normalizeAndValidateUrl(`${rootUrl.origin}/sitemap.xml`);
+    await assertPublicHost(sitemapUrl);
+    const res = await fetch(sitemapUrl.toString(), {
+      signal: AbortSignal.timeout(3500),
+      headers: { "User-Agent": "QontextBrandExtractor/1.0" },
+    });
+    if (!res.ok) return [];
+    const contentType = (res.headers.get("content-type") || "").toLowerCase();
+    if (!contentType.includes("xml") && !contentType.includes("text/plain")) return [];
+    const xml = await res.text();
+    return parseSitemapUrls(xml, rootUrl);
+  } catch {
+    return [];
+  }
+}
+
 async function crawlSitePages(
   browser: Browser,
   rootUrl: URL,
@@ -202,15 +220,19 @@ async function crawlSitePages(
   const originAuthHeaders = buildOriginAuthHeaders(auth);
 
   try {
-    // Layer 1: Landing page (+ rendered viewport pixel coverage)
-    const landingRes = await crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders);
+    // Layer 1: Landing page (+ rendered viewport pixel coverage) + optional sitemap.xml discovery in parallel
+    const [landingRes, sitemapLinks] = await Promise.all([
+      crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders),
+      maxPages > 1 ? fetchSitemapCandidates(rootUrl) : Promise.resolve([]),
+    ]);
     const rawPages: RawPageExtraction[] = [];
     const summaries: ExtractedPageSummary[] = [landingRes.summary];
     if (landingRes.raw) rawPages.push(landingRes.raw);
 
     // Layer 2: Smart Archetype Subpages (batched 2 at a time to stay well inside 2 GiB RAM)
     if (landingRes.raw && maxPages > 1) {
-      const subpages = selectRepresentativeSubpages(rootUrl, landingRes.raw.links, maxPages - 1);
+      const mergedLinks = [...landingRes.raw.links, ...sitemapLinks];
+      const subpages = selectRepresentativeSubpages(rootUrl, mergedLinks, maxPages - 1);
       for (let i = 0; i < subpages.length; i += 2) {
         const batch = subpages.slice(i, i + 2);
         const results = await Promise.all(

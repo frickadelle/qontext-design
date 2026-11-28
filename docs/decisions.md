@@ -109,3 +109,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** MCP/API access is optional for the model; hooks run deterministically in the harness. A delivery eval (7 variants x 4 formats) showed the biggest gain comes from the design system being in context at all (brand score 2.5 -> 6-7, colour compliance 35% -> 100%), so loading must be automatic.
 - **Consequence / Exit:** The kit depends only on the profile shape, not on storage; point `--source` at the API once Track C serves profiles. Colour/font checks are deterministic; visual verification (screenshot judge, `Stop` hook) and a CI gate follow in separate PRs.
 - **Source:** [`packages/agent-kit/README.md`](../packages/agent-kit/README.md)
+
+## ADR-013 · Firestore Native Vector Search + 4-Dimension Brand RAG on `qontext-core` (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Implement Brand RAG directly in `qontext-core` (`infra/rag/`, `GET /api/rag/status`, `POST /api/rag/index`, `POST /api/rag/retrieve`) using Firestore Native Vector Search (`findNearest` COSINE on `brand_assets`, 768-dim composite index provisioned in `infra/bootstrap.sh`) and Gemini embeddings (`gemini-embedding-001` with `text-embedding-004` fallback), extending `treePath` scoping with `audience` (`global | external | internal | content`), `channel`, and a first-class `logo` category.
+- **Why:** Zero extra infrastructure beyond existing Firestore + Cloud Run IAM, sub-200ms pre-filtered ancestor retrieval (`companyId` + `treePath IN ancestors`), and strict audience isolation so internal-tooling tokens never leak into external customer or social content outputs.
+- **Consequence / Exit:** Falls back cleanly to an in-memory deterministic cosine store in local dev and offline tests; migrate handlers into `services/api/` once Track C lands.
+- **Source:** [`infra/rag/service.ts`](../infra/rag/service.ts), [`infra/bootstrap.sh`](../infra/bootstrap.sh)

@@ -7,6 +7,12 @@ import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
+import {
+  getBrandRagService,
+  RagValidationError,
+  type RagIndexRequest,
+  type RagRetrieveRequest,
+} from "./rag/service";
 import { getTelemetry, type TelemetryEventInput } from "./telemetry/clickhouse";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -16,6 +22,7 @@ const INDEX_FILE = join(DIST_DIR, "index.html");
 const telemetry = getTelemetry();
 const f13 = getF13Client();
 const gemini = getGeminiClient();
+const rag = getBrandRagService();
 
 const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
@@ -92,9 +99,134 @@ const server = Bun.serve({
             configured: gemini.isConfigured(),
             model: gemini.model,
           },
+          rag: rag.getStatus(),
         },
         { headers: jsonHeaders() }
       );
+    }
+
+    if (url.pathname === "/api/rag/status" && req.method === "GET") {
+      return Response.json(rag.getStatus(), { headers: jsonHeaders() });
+    }
+
+    if (url.pathname === "/api/rag/index" && req.method === "POST") {
+      const startedAt = Date.now();
+      let companyId = "finn";
+      try {
+        const body = (await req.json()) as Record<string, unknown>;
+        const profile =
+          body.profile && typeof body.profile === "object"
+            ? (body.profile as Record<string, unknown>)
+            : null;
+        const resolvedCompanyId =
+          typeof body.companyId === "string" && body.companyId.trim()
+            ? body.companyId.trim()
+            : typeof body.workspaceId === "string" && body.workspaceId.trim()
+              ? body.workspaceId.trim()
+              : typeof profile?.id === "string" && profile.id.trim()
+                ? profile.id.trim()
+                : typeof body.id === "string" && body.id.trim()
+                  ? body.id.trim()
+                  : "";
+        if (resolvedCompanyId) companyId = resolvedCompanyId;
+        const assets = Array.isArray(body.assets)
+          ? body.assets
+          : Array.isArray(profile?.assets)
+            ? profile.assets
+            : [];
+        const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+        const result = await rag.index(
+          { companyId: resolvedCompanyId, assets } as RagIndexRequest,
+          overrideKey
+        );
+        telemetry.track({
+          company_id: result.companyId,
+          event_type: "mcp_tool_call",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "rag_index",
+          latency_ms: result.durationMs,
+        });
+        return Response.json(result, { headers: jsonHeaders() });
+      } catch (err) {
+        const latencyMs = Math.max(1, Date.now() - startedAt);
+        if (err instanceof RagValidationError) {
+          telemetry.track({
+            company_id: companyId,
+            event_type: "mcp_tool_call",
+            agent_client: "qontext-web",
+            decision: "error",
+            tool_name: "rag_index",
+            rule_key: err.code,
+            latency_ms: latencyMs,
+          });
+          return Response.json(
+            { error: { code: err.code, message: err.message } },
+            { status: err.status, headers: jsonHeaders() }
+          );
+        }
+        return Response.json(
+          { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+    }
+
+    if (url.pathname === "/api/rag/retrieve" && req.method === "POST") {
+      const startedAt = Date.now();
+      let companyId = "finn";
+      try {
+        const body = (await req.json()) as Record<string, unknown>;
+        const resolvedCompanyId =
+          typeof body.companyId === "string" && body.companyId.trim()
+            ? body.companyId.trim()
+            : typeof body.workspaceId === "string" && body.workspaceId.trim()
+              ? body.workspaceId.trim()
+              : "";
+        if (resolvedCompanyId) companyId = resolvedCompanyId;
+        const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+        const retrieveReq: RagRetrieveRequest = {
+          companyId: resolvedCompanyId,
+          query: typeof body.query === "string" ? body.query : "",
+          treePath: typeof body.treePath === "string" ? body.treePath : undefined,
+          audience: typeof body.audience === "string" ? (body.audience as RagRetrieveRequest["audience"]) : undefined,
+          category: typeof body.category === "string" ? (body.category as RagRetrieveRequest["category"]) : undefined,
+          channel: typeof body.channel === "string" ? (body.channel as RagRetrieveRequest["channel"]) : undefined,
+          format: typeof body.format === "string" ? body.format : undefined,
+          limit: typeof body.limit === "number" ? body.limit : undefined,
+        };
+        const result = await rag.retrieve(retrieveReq, overrideKey);
+        telemetry.track({
+          company_id: result.companyId,
+          event_type: "mcp_tool_call",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "rag_retrieve",
+          latency_ms: result.durationMs,
+        });
+        return Response.json(result, { headers: jsonHeaders() });
+      } catch (err) {
+        const latencyMs = Math.max(1, Date.now() - startedAt);
+        if (err instanceof RagValidationError) {
+          telemetry.track({
+            company_id: companyId,
+            event_type: "mcp_tool_call",
+            agent_client: "qontext-web",
+            decision: "error",
+            tool_name: "rag_retrieve",
+            rule_key: err.code,
+            latency_ms: latencyMs,
+          });
+          return Response.json(
+            { error: { code: err.code, message: err.message } },
+            { status: err.status, headers: jsonHeaders() }
+          );
+        }
+        return Response.json(
+          { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
     }
 
     if (url.pathname === "/api/gemini/status" && req.method === "GET") {

@@ -18,7 +18,8 @@ Multiple teammates and agents ship small PRs rapidly. Stay aligned with `origin/
   - Track B · Extractor worker: `services/extractor/`
   - Track C · Core API, MCP & Hook: `services/api/` + `packages/schema/`
   - Track D · Infra & CI: `infra/` + `.github/` + `scripts/`
-- **Ship small and fast:** Target `< 300` changed lines per PR and `< 1h` branch lifetime. The hosted Gemini PR Maintainer (`.github/workflows/pr-maintainer.yml`) reviews collaborator PRs and enables squash auto-merge when zero blockers exist; add label `do-not-merge` to hold a PR.
+- **Ship small and fast:** Target `< 300` changed lines per PR and `< 1h` branch lifetime. The hosted Gemini PR Maintainer (`.github/workflows/pr-maintainer.yml`) reviews collaborator PRs and enables squash auto-merge when zero blockers exist.
+- **Auto-merge guardrails (always enforced):** External forks and non-collaborators are strictly skipped; draft PRs and PRs labeled `do-not-merge`, `wip`, or `hold` never auto-merge; `main` requires all 3 CI checks (`Secret Scan (Gitleaks)`, `Infra & Workflow Check`, `Sub-1-Min Bun Gate`) to pass before any merge.
 - **Shared files first:** Land changes to `package.json`, `bun.lock`, or `packages/schema/` in small dedicated PRs immediately rather than carrying them inside feature branches.
 - **Keep files modular:** Target `≤ 300` lines per source file so parallel edits avoid merge conflicts.
 
@@ -26,7 +27,7 @@ Multiple teammates and agents ship small PRs rapidly. Stay aligned with `origin/
 
 - **Zero secrets in Git:** Never commit `.env`, service-account JSONs, or API keys (including `VITE_GEMINI_API_KEY`). Gitleaks runs first in CI; any leaked key disables the hackathon GCP project.
 - **Run checks before opening a PR:**
-  - `bun run typecheck && bun run build && bun scripts/check-bundle-budget.mjs apps/web/dist`
+  - `bun run test && bun run typecheck && bun run build && bun scripts/check-bundle-budget.mjs apps/web/dist`
   - `shellcheck -S warning infra/*.sh scripts/*.sh` (when editing shell scripts)
 - **Respect Brotli budgets:** Entry JS `≤ 150 KiB`, lazy route JS `≤ 50 KiB`, total CSS `≤ 20 KiB`.
 - **Script every GCP change:** Never configure GCP only in the Console. Parameterize scripts in `infra/` by `GCP_PROJECT_ID` and pin `CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack`.

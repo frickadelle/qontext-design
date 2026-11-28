@@ -4,6 +4,7 @@ export type NavSection =
   | 'sources'
   | 'clients'
   | 'design'
+  | 'analytics'
   | 'billing';
 
 export interface ContextNode {

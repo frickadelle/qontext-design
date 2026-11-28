@@ -18,8 +18,8 @@ How the design system is enforced (same checks whether a hook or you run them):
 - **Source check** (every edit, milliseconds): colours and font families in the code must come from the design system.
 - **Rendered measurement** (before you finish, ~1s per file): the page is opened in a local headless browser and
   measured; rendered colours, fonts, control heights and corner radii must match the rules of the surface.
-- **Qualitative look** (optional): if you can view images, run \`${cli} screenshot <file>\`, open the PNG and compare
-  it with the brief (density, hierarchy, tone, imagery). Fix what a brand designer would reject.
+- **Qualitative look** (before you finish): run \`${cli} screenshot <file>\`, open the PNG with your image reader and
+  compare it with the brief as a strict brand designer would (density, hierarchy, tone, imagery). Fix what does not fit.
 In harnesses with hooks these run automatically and block finishing (max 3 rounds). Do not work around them;
 if a user request conflicts with the design system, say so instead of silently picking one.
 `;

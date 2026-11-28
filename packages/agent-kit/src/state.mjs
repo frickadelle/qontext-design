@@ -1,10 +1,10 @@
-// Per-session state for the hooks: which UI files the agent touched and how often Stop was blocked.
+// Per-session state for the hooks: which UI files the agent touched and how often Stop was blocked or asked for a self-review.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONFIG_DIR } from './source.mjs';
 
 export const STATE_DIR = 'state';
-const EMPTY = { files: [], stopRounds: 0 };
+const EMPTY = { files: [], stopRounds: 0, edits: 0, reviews: 0, reviewedEdits: -1 };
 
 const stateFile = (cwd, sessionId) =>
   join(cwd, CONFIG_DIR, STATE_DIR, `${String(sessionId || 'default').replace(/[^\w-]/g, '_')}.json`);
@@ -21,5 +21,6 @@ export function writeState(cwd, sessionId, state) {
   return state;
 }
 
-export const withFile = (state, file) => (state.files.includes(file) ? state : { ...state, files: [...state.files, file] });
+export const withFile = (state, file) => ({ ...state, edits: state.edits + 1, files: state.files.includes(file) ? state.files : [...state.files, file] });
+export const withReview = (state) => ({ ...state, reviews: state.reviews + 1, reviewedEdits: state.edits });
 export const withStopRound = (state) => ({ ...state, stopRounds: state.stopRounds + 1 });

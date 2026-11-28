@@ -171,6 +171,8 @@ export interface BrandReviewItem {
   file?: string;
   violations?: string[];
   proposedRule?: string;
+  previewHtml?: string;
+  score?: number;
   createdAt: string;
 }
 

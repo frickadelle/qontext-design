@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { buildAgentPrompt } from "../../apps/web/src/lib/brandExports";
 import type { ExtractedBrandData } from "../../packages/schema/src/index";
+import { GeminiClient } from "../ai/gemini";
 import { BrandRagService } from "../rag/service";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
+import { runBrandPlayground } from "./playground";
 import { handleBrandRoute } from "./routes";
 import { BrandStore } from "./store";
 
@@ -207,5 +209,60 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     });
     expect(profile.master.spacing.find((s) => s.token === "card-radius")?.value).toBe("12px");
     expect(profile.master.colors[0].usage).toBe("Dominant brand color (~14% viewport)");
+  });
+
+  test("regenerates DESIGN.md on brand edits, serves SVG logo endpoints, and runs Brand Playground with MCP trace + Judge", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const gemini = new GeminiClient({ apiKey: "" });
+    const deps = {
+      store,
+      rag,
+      gemini,
+      jsonHeaders: () => ({ "Content-Type": "application/json" }),
+      securityHeaders: {},
+    };
+
+    // 1. Editing primary color + voice spectrum axes immediately updates GET /design.md
+    const finn = await store.getBrand("finn");
+    expect(finn).not.toBeNull();
+    const edited = structuredClone(finn!);
+    edited.master.colors[3].hex = "#0055CC";
+    edited.master.intent.signals = {
+      ...edited.master.intent.signals,
+      axes: [{ id: "formality", left: "Formal", right: "Casual", value: 2 }],
+    };
+    await store.saveBrand("finn", edited);
+
+    const mdRes = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/finn/design.md"),
+      new URL("https://qontext.example/api/brands/finn/design.md"),
+      deps
+    );
+    const md = await mdRes!.text();
+    expect(md).toContain("#0055CC");
+    expect(md).toContain("Formal↔Casual 2/5");
+    expect(md).toContain("https://qontext.example/api/brands/finn/logos/dark.svg");
+
+    // 2. Logo SVG endpoint serves real image/svg+xml
+    const logoRes = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/finn/logos/dark.svg"),
+      new URL("https://qontext.example/api/brands/finn/logos/dark.svg"),
+      deps
+    );
+    expect(logoRes?.status).toBe(200);
+    expect(logoRes?.headers.get("Content-Type")).toContain("image/svg+xml");
+    expect(await logoRes!.text()).toContain("<svg");
+
+    // 3. Brand Playground runs MCP brief + RAG + compliance + judge (offline fallback mode)
+    const pg = await runBrandPlayground(
+      { brandId: "finn", prompt: "Fleet handover ops queue", treePath: "/internal-tooling", origin: "https://qontext.example" },
+      { store, rag, gemini }
+    );
+    expect(pg.trace.some((t) => t.tool === "mcp.get_brand_brief")).toBe(true);
+    expect(pg.trace.some((t) => t.tool === "mcp.retrieve_brand_assets")).toBe(true);
+    expect(pg.baseline.totalViolations).toBeGreaterThan(0);
+    expect(pg.qontext.totalViolations).toBe(0);
+    expect(pg.qontext.judge.overallScore).toBeGreaterThanOrEqual(80);
   });
 });

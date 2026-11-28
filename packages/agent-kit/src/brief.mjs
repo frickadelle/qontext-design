@@ -37,11 +37,19 @@ export function renderBrief(profile, treePath = '/') {
   const { master } = profile;
   const sub = findSubLayer(profile, path);
   const assets = profile.assets.filter((a) => isInScope(a.treePath, path));
+  const signals = master.intent.signals;
+  const axesLine = signals?.axes?.length
+    ? signals.axes.map((a) => `${a.left}↔${a.right} ${a.value}/5`).join(' · ')
+    : '';
   const lines = [
     `# ${master.brandName} design system — scope \`${path}\`${sub ? ` (${sub.name})` : ''}`,
     '',
     `Audience: ${master.intent.targetAudience}`,
     `Values: ${master.intent.brandValues.join(', ')} · Tone: ${master.intent.toneKeywords.join(', ')}`,
+    ...(axesLine ? [`Voice spectrum: ${axesLine}`] : []),
+    ...(signals?.pronoun ? [`Pronoun: ${signals.pronoun}${signals.headingCase ? ` · Headings: ${signals.headingCase}` : ''}`] : []),
+    ...(signals?.ctaVerbs?.length ? [`CTA verbs: ${signals.ctaVerbs.join(' · ')}`] : []),
+    ...(signals?.avoid?.length ? [`Avoid: ${signals.avoid.join(' · ')}`] : []),
     '',
     '## Brand Palette (anchor primary actions & identity here; whites, blacks, neutral grays, opacity variants, and soft surface tints are always allowed for hierarchy and contrast)',
     ...master.colors.map((c) => `- ${c.hex} ${c.name}: ${c.usage}`),

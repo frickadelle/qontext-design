@@ -67,5 +67,12 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     )) as { result: { content: { text: string }[] } };
     expect(propRes.result.content[0].text).toContain("Low contrast hero");
     expect(store.listReviews("finn").length).toBe(1);
+
+    // Honors defaultBrandId (from X-Qontext-Brand header) when brandId argument is omitted
+    const headerDefaultRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "get_brand_brief", arguments: { treePath: "/" } } },
+      { ...deps, defaultBrandId: "finn", origin: "https://qontext.example" }
+    )) as { result: { content: { text: string }[] } };
+    expect(headerDefaultRes.result.content[0].text).toContain("https://qontext.example/api/brands/finn/logos/dark.svg");
   });
 });

@@ -4,7 +4,7 @@
  * agent telemetry / analytics endpoints.
  */
 import { existsSync, statSync } from "node:fs";
-import { join, normalize, resolve } from "node:path";
+import { join, normalize, resolve, sep } from "node:path";
 import { getTelemetry, type TelemetryEventInput } from "./telemetry/clickhouse";
 
 const PORT = Number(process.env.PORT || 8080);
@@ -13,8 +13,22 @@ const INDEX_FILE = join(DIST_DIR, "index.html");
 
 const telemetry = getTelemetry();
 
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+};
+
+function clampInt(value: unknown, fallback: number, min: number, max: number): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(num)));
+}
+
 function jsonHeaders(extra?: Record<string, string>): Record<string, string> {
   return {
+    ...SECURITY_HEADERS,
     "Content-Type": "application/json; charset=utf-8",
     "Cache-Control": "no-store",
     ...extra,
@@ -83,15 +97,15 @@ const server = Bun.serve({
 
     if (url.pathname === "/api/telemetry/simulate" && req.method === "POST") {
       let companyId = url.searchParams.get("companyId") || "finn";
-      let count = Number(url.searchParams.get("count") || 12);
-      let hours = Number(url.searchParams.get("hours") || 24);
+      let count = clampInt(url.searchParams.get("count"), 12, 1, 200);
+      let hours = clampInt(url.searchParams.get("hours"), 24, 1, 720);
       try {
         const body = (await req.json()) as Record<string, unknown>;
         if (typeof body.companyId === "string" && body.companyId.trim()) {
           companyId = body.companyId.trim();
         }
-        if (typeof body.count === "number") count = body.count;
-        if (typeof body.hours === "number") hours = body.hours;
+        if (typeof body.count === "number") count = clampInt(body.count, count, 1, 200);
+        if (typeof body.hours === "number") hours = clampInt(body.hours, hours, 1, 720);
       } catch {
         // Optional body — query params/defaults are fine.
       }
@@ -118,22 +132,35 @@ const server = Bun.serve({
       (url.pathname === "/api/analytics" || url.pathname.startsWith("/api/analytics/")) &&
       req.method === "GET"
     ) {
-      const pathCompany = url.pathname.startsWith("/api/analytics/")
-        ? decodeURIComponent(url.pathname.slice("/api/analytics/".length))
-        : "";
+      let pathCompany = "";
+      if (url.pathname.startsWith("/api/analytics/")) {
+        try {
+          pathCompany = decodeURIComponent(url.pathname.slice("/api/analytics/".length));
+        } catch {
+          return Response.json({ error: "Invalid company identifier." }, { status: 400, headers: jsonHeaders() });
+        }
+      }
       const companyId = pathCompany || url.searchParams.get("companyId") || "finn";
-      const hours = Number(url.searchParams.get("hours") || 24);
+      const hours = clampInt(url.searchParams.get("hours"), 24, 1, 720);
       const analytics = await telemetry.getAnalytics(companyId, hours);
       return Response.json(analytics, { headers: jsonHeaders() });
     }
 
-    const rel = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.(\/|\\|$))+/, "");
-    const candidate = join(DIST_DIR, rel === "/" ? "index.html" : rel);
+    let decodedPathname: string;
+    try {
+      decodedPathname = decodeURIComponent(url.pathname);
+    } catch {
+      return new Response("Bad Request", { status: 400, headers: SECURITY_HEADERS });
+    }
+    const rel = normalize(decodedPathname).replace(/^(\.\.(\/|\\|$))+/, "");
+    const candidate = resolve(DIST_DIR, rel === "/" ? "index.html" : rel.replace(/^\/+/, ""));
+    const withinDist = candidate === DIST_DIR || candidate.startsWith(`${DIST_DIR}${sep}`);
 
-    if (candidate.startsWith(DIST_DIR) && existsSync(candidate) && statSync(candidate).isFile()) {
+    if (withinDist && existsSync(candidate) && statSync(candidate).isFile()) {
       const isHashedAsset = url.pathname.startsWith("/assets/");
       return new Response(Bun.file(candidate), {
         headers: {
+          ...SECURITY_HEADERS,
           "Cache-Control": isHashedAsset
             ? "public, max-age=31536000, immutable"
             : "public, max-age=0, must-revalidate",
@@ -144,13 +171,14 @@ const server = Bun.serve({
     if (existsSync(INDEX_FILE)) {
       return new Response(Bun.file(INDEX_FILE), {
         headers: {
+          ...SECURITY_HEADERS,
           "Content-Type": "text/html; charset=utf-8",
           "Cache-Control": "public, max-age=0, must-revalidate",
         },
       });
     }
 
-    return new Response("Not Found", { status: 404 });
+    return new Response("Not Found", { status: 404, headers: SECURITY_HEADERS });
   },
 });
 

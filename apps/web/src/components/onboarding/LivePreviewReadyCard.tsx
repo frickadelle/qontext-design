@@ -60,7 +60,8 @@ export function LivePreviewReadyCard({
         </p>
       </div>
 
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-5 space-y-4">
+      <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
+        <span className="q-laser-edge" aria-hidden="true" />
         {/* Live Agent Output Preview */}
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">

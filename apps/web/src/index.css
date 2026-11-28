@@ -215,7 +215,70 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .q-pill-in,
   .q-pill-out,
-  .q-check-draw {
+  .q-check-draw,
+  .q-laser-edge-active {
     animation: none;
   }
+}
+
+/* Reduced Matte Dither & Hairline Laser styling for Onboarding */
+.q-onboarding-dither {
+  position: relative;
+  isolation: isolate;
+  background-color: #101012;
+  background-image: radial-gradient(rgba(237, 237, 237, 0.05) 1px, transparent 0);
+  background-size: 4px 4px;
+}
+
+.q-onboarding-halo {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 92%);
+  height: 150px;
+  background: radial-gradient(ellipse at 50% 0%, rgba(99, 102, 241, 0.14), transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.q-onboarding-card {
+  position: relative;
+  background: rgba(22, 22, 25, 0.92);
+  border: 1px solid rgba(237, 237, 237, 0.09);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.q-laser-edge {
+  position: absolute;
+  top: -1px;
+  left: 16%;
+  right: 16%;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(139, 150, 253, 0.65),
+    rgba(255, 255, 255, 0.92),
+    rgba(139, 150, 253, 0.65),
+    transparent
+  );
+  box-shadow: 0 0 14px rgba(65, 43, 207, 0.5);
+  opacity: 0.7;
+}
+
+@keyframes q-laser-breathe {
+  0%, 100% {
+    opacity: 0.52;
+    transform: scaleX(0.86);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1.04);
+  }
+}
+
+.q-laser-edge-active {
+  animation: q-laser-breathe 3s ease-in-out infinite;
 }

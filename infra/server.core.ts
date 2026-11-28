@@ -16,6 +16,20 @@ const INDEX_FILE = join(DIST_DIR, "index.html");
 const telemetry = getTelemetry();
 const f13 = getF13Client();
 const gemini = getGeminiClient();
+const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/+$/, "");
+
+async function getCloudRunIdToken(audience: string): Promise<string | null> {
+  try {
+    const res = await fetch(
+      `http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/identity?audience=${encodeURIComponent(audience)}`,
+      { headers: { "Metadata-Flavor": "Google" }, signal: AbortSignal.timeout(2500) }
+    );
+    if (!res.ok) return null;
+    return (await res.text()).trim() || null;
+  } catch {
+    return null;
+  }
+}
 
 const SECURITY_HEADERS: Record<string, string> = {
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains; preload",
@@ -270,6 +284,44 @@ const server = Bun.serve({
         return Response.json(
           { error: { code: "invalid_json", message: "Invalid JSON payload." } },
           { status: 400, headers: jsonHeaders() }
+        );
+      }
+    }
+
+    if (url.pathname === "/api/extract" && req.method === "POST") {
+      if (!EXTRACTOR_URL) {
+        return Response.json(
+          { error: { code: "extractor_unconfigured", message: "EXTRACTOR_URL is not configured." } },
+          { status: 503, headers: jsonHeaders() }
+        );
+      }
+      try {
+        const rawBody = await req.text();
+        const idToken = await getCloudRunIdToken(EXTRACTOR_URL);
+        const upstreamHeaders: Record<string, string> = {
+          "Content-Type": "application/json",
+        };
+        if (idToken) upstreamHeaders.Authorization = `Bearer ${idToken}`;
+        const upstream = await fetch(`${EXTRACTOR_URL}/extract`, {
+          method: "POST",
+          headers: upstreamHeaders,
+          body: rawBody,
+          signal: AbortSignal.timeout(115_000),
+        });
+        const text = await upstream.text();
+        return new Response(text, {
+          status: upstream.status,
+          headers: jsonHeaders(),
+        });
+      } catch (err) {
+        return Response.json(
+          {
+            error: {
+              code: "extractor_upstream_error",
+              message: err instanceof Error ? err.message : "Extractor request failed.",
+            },
+          },
+          { status: 502, headers: jsonHeaders() }
         );
       }
     }

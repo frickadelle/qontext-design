@@ -167,8 +167,51 @@ export interface BrandImageAsset {
   subject?: string;
   description?: string;
   tags?: string[];
+  /** Suitability score (1–10) as a visual reference for image/video generation. */
+  referenceScore?: number;
+  /** Whether this photo is selected as a Golden Reference for its visual style cluster. */
+  goldenCandidate?: boolean;
+  /** Assigned visual style cluster id (e.g. "editorial-lifestyle", "b2b-fleet"). */
+  clusterId?: string;
+  /** Existing photo id if this asset is a near-duplicate or same-shoot variant. */
+  duplicateOrSimilarTo?: string;
+  /** Recurring brand objects/products visible in the image (e.g. "BMW iX", "FINN license plate"). */
+  anchorObjects?: string[];
+  lighting?: string;
+  colorMood?: string;
+  composition?: string;
+  peopleAndPose?: string;
+  setting?: string;
+  useFor?: string[];
+  caution?: string;
   /** Human or automated exclusion from style/generation references. */
   excluded?: boolean;
+}
+
+export interface BrandVideoDirectives {
+  cameraMotion: string;
+  pacing: string;
+  transitions: string;
+  avoid: string;
+}
+
+/** A cohesive visual sub-world (e.g. Editorial Lifestyle vs. Studio Cutout) with curated Golden References. */
+export interface BrandPhotoCluster {
+  id: string;
+  name: string;
+  summary: string;
+  audience?: 'global' | 'external' | 'internal' | 'content';
+  channels?: string[];
+  goldenReferenceIds: string[];
+  lighting: string;
+  color: string;
+  composition: string;
+  people: string;
+  settings: string;
+  mood: string;
+  avoid: string[];
+  nanoBananaPrompt: string;
+  videoDirectives?: BrandVideoDirectives;
 }
 
 export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note';
@@ -205,6 +248,9 @@ export interface BrandPhotoStyle {
   avoid: string[];
   /** Ready-to-prepend prompt prefix for image generation. */
   generationPrompt: string;
+  recurringSimilarities?: { pattern: string; evidence: string }[];
+  anchorSubjects?: string[];
+  videoDirectives?: BrandVideoDirectives;
 }
 
 export interface BrandReviewItem {
@@ -274,6 +320,7 @@ export interface BrandSystemProfile {
   };
   images?: BrandImageAsset[];
   photoStyle?: BrandPhotoStyle;
+  photoClusters?: BrandPhotoCluster[];
   questions?: BrandQuestion[];
   constraints?: BrandConstraints;
   designMd?: string;

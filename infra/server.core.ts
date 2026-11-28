@@ -8,6 +8,7 @@ import { join, normalize, resolve, sep } from "node:path";
 import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
 import { handleBrandRoute } from "./brands/routes";
+import { indexBrandProfileInRag } from "./brands/ragIndexer";
 import { getBrandStore } from "./brands/store";
 import { runFigmaExtraction } from "../services/extractor/src/figmaConnector";
 import { extractBrandFromPdf, pdfExtractionToBrandData } from "../services/extractor/src/pdfExtract";
@@ -125,9 +126,7 @@ void (async () => {
       brandStore.hydrateSources(),
     ]);
     for (const profile of brandStore.getAllProfiles()) {
-      if (profile.assets.length > 0) {
-        await rag.index({ companyId: profile.id, assets: profile.assets });
-      }
+      await indexBrandProfileInRag(rag, profile);
     }
   } catch {
     // Non-fatal: startup continues cleanly in memory mode when offline.

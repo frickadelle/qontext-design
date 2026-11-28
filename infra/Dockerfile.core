@@ -1,31 +1,30 @@
 # syntax=docker/dockerfile:1.7
 # qontext-core: Serves static Vite/React web UI + REST API + MCP HTTP + sub-200ms Hook Classifier.
+# Works today with apps/web only (via infra/server.core.ts) and switches automatically to
+# services/api/src/index.ts once the backend service is added.
 
-FROM oven/bun:1.2-slim AS deps
+FROM oven/bun:1.2-slim AS build
 WORKDIR /app
-COPY package.json bun.lock* ./
-COPY apps/web/package.json ./apps/web/
-COPY services/api/package.json ./services/api/
-COPY packages/schema/package.json ./packages/schema/
-RUN bun install --frozen-lockfile
 
-FROM deps AS build
-COPY packages/schema ./packages/schema
-COPY apps/web ./apps/web
-COPY services/api ./services/api
+COPY package.json bun.lock* ./
+COPY apps/web/package.json ./apps/web/package.json
+COPY . .
+RUN bun install --frozen-lockfile
 RUN bun run --filter @qontext/web build
+RUN mkdir -p /app/services /app/packages
 
 FROM oven/bun:1.2-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV PORT=8080
 
-COPY --from=deps /app/node_modules ./node_modules
-COPY --from=build /app/packages/schema ./packages/schema
-COPY --from=build /app/services/api ./services/api
+COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/apps/web/dist ./apps/web/dist
-COPY package.json ./
+COPY --from=build /app/infra/server.core.ts ./infra/server.core.ts
+COPY --from=build /app/services ./services
+COPY --from=build /app/packages ./packages
 
 USER bun
 EXPOSE 8080
-CMD ["bun", "run", "services/api/src/index.ts"]
+CMD ["sh", "-c", "if [ -f services/api/src/index.ts ]; then exec bun run services/api/src/index.ts; else exec bun run infra/server.core.ts; fi"]

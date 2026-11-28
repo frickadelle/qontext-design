@@ -15,6 +15,16 @@ if [[ -f "${SCRIPT_DIR}/config.env" ]]; then
   source "${SCRIPT_DIR}/config.env"
 fi
 
+# Work around Homebrew gcloud + Python 3.14+ ssl.PROTOCOL_TLSv1 crash in GCS uploads
+if [[ -z "${CLOUDSDK_PYTHON:-}" ]]; then
+  for py in /opt/homebrew/opt/python@3.12/bin/python3.12 /opt/homebrew/opt/python@3.11/bin/python3.11; do
+    if [[ -x "${py}" ]]; then
+      export CLOUDSDK_PYTHON="${py}"
+      break
+    fi
+  done
+fi
+
 TARGET="${1:-all}"
 shift || true
 
@@ -69,7 +79,11 @@ build_and_push() {
     gcloud builds submit "${ROOT_DIR}" \
       --project="${GCP_PROJECT_ID}" \
       --region="${GCP_REGION}" \
+      --service-account="projects/${GCP_PROJECT_ID}/serviceAccounts/${COMPUTE_SA}" \
+      --gcs-source-staging-dir="gs://${GCS_ASSETS_BUCKET}/_cloudbuild_source" \
       --config=/dev/stdin <<EOF
+options:
+  logging: CLOUD_LOGGING_ONLY
 steps:
   - name: 'gcr.io/cloud-builders/docker'
     args: ['build', '-f', '${dockerfile}', '-t', '${image}', '-t', '${latest}', '.']

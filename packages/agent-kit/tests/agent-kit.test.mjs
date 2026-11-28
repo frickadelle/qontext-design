@@ -60,8 +60,8 @@ describe('check', () => {
   test('allows colours used by in-scope component code only', () => {
     expect(allowedColors(profile, '/internal-tooling')).toContain('#26BC58');
   });
-  test('allows universal neutrals and soft surface tints while still catching foreign saturated hues', () => {
-    const clean = '.card{background:#f8f9fa;border:1px solid #e5e7eb;color:#111827}.tint{background:#fff5f0}';
+  test('allows universal neutrals, soft tints, and subtle darker hover shades while still catching foreign saturated hues', () => {
+    const clean = '.card{background:#f8f9fa;border:1px solid #e5e7eb;color:#111827}.tint{background:#fff5f0}.btn:hover{background:#0062cc}';
     expect(checkText(clean, profile).ok).toBe(true);
     const bad = '.cta{background:#9333ea}';
     expect(checkText(bad, profile).ok).toBe(false);

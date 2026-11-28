@@ -1,0 +1,70 @@
+import { describe, expect, it } from "bun:test";
+import { aggregateExtractions } from "./aggregate";
+import { analyzeRgbaPixels, applyVisualCoverage } from "./pixelCoverage";
+
+describe("pixelCoverage (rendered viewport % election)", () => {
+  it("promotes dominant rendered brand orange (~38%) over 1% lime CTA and drops tiny black surface artifacts", () => {
+    const rgba: number[] = [];
+    const push = (r: number, g: number, b: number, n: number) => {
+      for (let i = 0; i < n; i++) rgba.push(r, g, b, 255);
+    };
+    push(255, 255, 255, 52);
+    push(255, 102, 30, 38);
+    push(56, 66, 74, 9);
+    push(227, 237, 85, 1);
+
+    const report = analyzeRgbaPixels(rgba);
+    expect(report.lightPct).toBe(53);
+    expect(report.dominantBrandHex).toBe("#FF661E");
+    expect(report.dominantBrandPct).toBe(38);
+
+    const base = aggregateExtractions(new URL("https://www.tegut.com/"), [], [], 500);
+    base.colors = [
+      { hex: "#FFFFFF", role: "background", occurrences: 100, areaWeight: 1_000_000, sampleUsage: "body" },
+      { hex: "#38424A", role: "foreground", occurrences: 80, areaWeight: 300_000, sampleUsage: "text" },
+      { hex: "#000000", role: "surface", occurrences: 5, areaWeight: 20_000, sampleUsage: "Dembrandt palette" },
+      { hex: "#E3ED55", role: "primary", occurrences: 10, areaWeight: 15_000, sampleUsage: "button-bg" },
+      { hex: "#FF661E", role: "accent", occurrences: 4, areaWeight: 10_000, sampleUsage: "brand orange" },
+    ];
+
+    const applied = applyVisualCoverage(base, report);
+    expect(applied.colors.find((c) => c.role === "primary")?.hex).toBe("#FF661E");
+    expect(applied.colors.find((c) => c.hex === "#E3ED55")?.role).toBe("accent");
+    expect(applied.colors.some((c) => c.hex === "#000000")).toBe(false);
+    expect(applied.visualCoverage?.lightPct).toBe(53);
+    expect(applied.visualCoverage?.dominantBrandHex).toBe("#FF661E");
+  });
+
+  it("aggregates extracted UI icons and detects dominant filled style and color", () => {
+    const result = aggregateExtractions(
+      new URL("https://www.tegut.com/"),
+      [
+        {
+          url: "https://www.tegut.com/",
+          title: "tegut...",
+          description: "Gute Lebensmittel",
+          links: [],
+          colors: [],
+          logos: [],
+          typography: [],
+          buttons: [],
+          radii: [],
+          images: [],
+          icons: [
+            { name: "Marktsuche", svgMarkup: "<svg viewBox='0 0 24 24'><path fill='#FF661E' d='M1 1'/></svg>", style: "filled", colorCss: "rgb(255, 102, 30)", width: 24, height: 24 },
+            { name: "tebonus", svgMarkup: "<svg viewBox='0 0 24 24'><circle fill='#FF661E' cx='12' cy='12' r='8'/></svg>", style: "filled", colorCss: "rgb(255, 102, 30)", width: 24, height: 24 },
+          ],
+        },
+      ],
+      [],
+      400
+    );
+
+    expect(result.icons?.length).toBe(2);
+    expect(result.iconStyle).toEqual({
+      style: "filled",
+      dominantColorHex: "#FF661E",
+      count: 2,
+    });
+  });
+});

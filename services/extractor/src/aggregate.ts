@@ -2,10 +2,12 @@ import type {
   ExtractedBrandData,
   ExtractedButton,
   ExtractedColor,
+  ExtractedIconSample,
   ExtractedImage,
   ExtractedLogo,
   ExtractedPageSummary,
   ExtractedTypography,
+  IconStyleSummary,
   LogoSurface,
   OnboardingQuestion,
 } from "@qontext/schema";
@@ -364,6 +366,49 @@ function normalizeRadiusValue(raw: string): string {
     });
   }
 
+  // 6b. Deduplicate UI Icons & summarize dominant icon style
+  const icons: ExtractedIconSample[] = [];
+  const seenIconMarkup = new Set<string>();
+  const styleCounts: Record<"filled" | "outlined" | "mixed", number> = { filled: 0, outlined: 0, mixed: 0 };
+  const iconColorCounts = new Map<string, number>();
+  let iconIdx = 1;
+  for (const page of rawPages) {
+    for (const ic of page.icons ?? []) {
+      const key = ic.svgMarkup.slice(0, 120);
+      if (seenIconMarkup.has(key)) continue;
+      seenIconMarkup.add(key);
+      const rgb = parseCssColorToRgb(ic.colorCss);
+      const colorHex = rgb ? rgbToHex(rgb) : undefined;
+      styleCounts[ic.style] += 1;
+      if (colorHex) iconColorCounts.set(colorHex, (iconColorCounts.get(colorHex) ?? 0) + 1);
+      if (icons.length < 6) {
+        icons.push({
+          id: `icon-${iconIdx++}`,
+          name: ic.name,
+          svgMarkup: ic.svgMarkup,
+          style: ic.style,
+          colorHex,
+          width: ic.width,
+          height: ic.height,
+        });
+      }
+    }
+  }
+  const totalIcons = styleCounts.filled + styleCounts.outlined + styleCounts.mixed;
+  const iconStyle: IconStyleSummary | undefined =
+    totalIcons > 0
+      ? {
+          style:
+            styleCounts.filled >= styleCounts.outlined && styleCounts.filled >= styleCounts.mixed
+              ? "filled"
+              : styleCounts.outlined >= styleCounts.mixed
+                ? "outlined"
+                : "mixed",
+          dominantColorHex: [...iconColorCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0],
+          count: totalIcons,
+        }
+      : undefined;
+
   return {
     url: rootUrl.toString(),
     domain,
@@ -386,6 +431,8 @@ function normalizeRadiusValue(raw: string): string {
       borderRadii: borderRadii.length ? borderRadii : ["8px"],
     },
     images,
+    icons: icons.length > 0 ? icons : undefined,
+    iconStyle,
     confidence: Math.min(100, confidence),
     questions,
   };

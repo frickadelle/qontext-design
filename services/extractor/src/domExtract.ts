@@ -49,6 +49,15 @@ export interface RawImageSample {
   aboveFold: boolean;
 }
 
+export interface RawIconSample {
+  name: string;
+  svgMarkup: string;
+  style: "filled" | "outlined" | "mixed";
+  colorCss: string;
+  width: number;
+  height: number;
+}
+
 export interface RawPageExtraction {
   url: string;
   title: string;
@@ -60,6 +69,7 @@ export interface RawPageExtraction {
   buttons: RawButtonSample[];
   radii: string[];
   images: RawImageSample[];
+  icons?: RawIconSample[];
 }
 
 /**
@@ -465,6 +475,69 @@ export function evaluatePageDom(): RawPageExtraction {
     });
   }
 
+  // 7. UI Icons (header, nav, buttons, main) — detect filled vs outlined style & sample SVGs
+  const icons: RawIconSample[] = [];
+  const seenIconKey = new Set<string>();
+  for (const svg of document.querySelectorAll("header svg, nav svg, button svg, a svg, main svg")) {
+    if (icons.length >= 12) break;
+    if (!isVisible(svg)) continue;
+    const rect = svg.getBoundingClientRect();
+    if (rect.width < 14 || rect.height < 14 || rect.width > 56 || rect.height > 56) continue;
+    // Skip very wide aspect ratios (likely wordmark logos, not square-ish UI icons)
+    if (rect.width / rect.height > 1.8 || rect.height / rect.width > 1.8) continue;
+
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    const computedColor = getComputedStyle(svg).color || "";
+    if (!clone.getAttribute("viewBox")) {
+      clone.setAttribute("viewBox", `0 0 ${Math.round(rect.width)} ${Math.round(rect.height)}`);
+    }
+    clone.removeAttribute("class");
+    const markup = clone.outerHTML;
+    if (markup.length < 40 || markup.length > 6000) continue;
+    const key = markup.slice(0, 120);
+    if (seenIconKey.has(key)) continue;
+    seenIconKey.add(key);
+
+    const shapes = [...svg.querySelectorAll("path, circle, rect, polygon, line, polyline")];
+    let filledCount = 0;
+    let strokedCount = 0;
+    let detectedColor = computedColor;
+    for (const sh of shapes) {
+      const st = getComputedStyle(sh);
+      const fill = st.fill;
+      const stroke = st.stroke;
+      if (fill && fill !== "none" && !fill.endsWith(", 0)")) {
+        filledCount++;
+        if (fill.startsWith("rgb")) detectedColor = fill;
+      }
+      if (stroke && stroke !== "none" && !stroke.endsWith(", 0)") && parseFloat(st.strokeWidth || "0") > 0) {
+        strokedCount++;
+        if (stroke.startsWith("rgb") && !filledCount) detectedColor = stroke;
+      }
+    }
+    const style: RawIconSample["style"] =
+      filledCount > 0 && strokedCount === 0
+        ? "filled"
+        : strokedCount > 0 && filledCount === 0
+          ? "outlined"
+          : filledCount >= strokedCount
+            ? "filled"
+            : "mixed";
+    const name =
+      svg.getAttribute("aria-label") ||
+      svg.closest("a, button")?.getAttribute("aria-label") ||
+      (svg.closest("a, button")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 28) ||
+      `icon-${icons.length + 1}`;
+    icons.push({
+      name,
+      svgMarkup: markup,
+      style,
+      colorCss: detectedColor,
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+    });
+  }
+
   const metaDesc =
     document.querySelector("meta[name='description']")?.getAttribute("content") ||
     document.querySelector("meta[property='og:description']")?.getAttribute("content") ||
@@ -481,5 +554,6 @@ export function evaluatePageDom(): RawPageExtraction {
     buttons,
     radii,
     images,
+    icons,
   };
 }

@@ -4,15 +4,20 @@
 //   qontext pull [--intent "..."] [--path /branch]         print the design brief for a branch
 //   qontext retrieve "<intent>" [--path /branch]           components (with code) matching an intent
 //   qontext check <file...> [--path /branch]               check files; exit 2 on violations
-//   qontext hook <prompt|post-edit>                        harness hook entrypoints (JSON on stdin)
+//   qontext verify <file...> [--path /branch]              source check + rendered measurement (+ vision judge with GEMINI_API_KEY)
+//   qontext screenshot <file> [--out shot.png]             render a PNG for a qualitative look
+//   qontext hook <prompt|post-edit|stop>                   harness hook entrypoints (JSON on stdin)
 import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderAsset, renderBrief } from './brief.mjs';
 import { checkText, formatReport } from './check.mjs';
 import { HOOK_HANDLERS } from './hooks.mjs';
 import { init } from './init.mjs';
 import { resolveTreePath, retrieve } from './scope.mjs';
+import { findBrowser, screenshot } from './render.mjs';
 import { loadProfile, readConfig } from './source.mjs';
+import { verifyFile } from './verify.mjs';
 
 function parseArgs(argv) {
   const flags = {}; const rest = [];
@@ -42,6 +47,13 @@ async function main() {
     return { exitCode: 0, stdout: `qontext init: wrote\n${written.map((w) => `- ${w}`).join('\n')}`, stderr: '' };
   }
   if (command === 'hook') return runHook(rest[0]);
+  if (command === 'screenshot') {
+    const browser = findBrowser();
+    if (!rest[0] || !existsSync(rest[0])) throw new Error('Usage: qontext screenshot <file> [--out shot.png]');
+    if (!browser) throw new Error('No Chrome/Chromium found. Set QONTEXT_CHROME to its path.');
+    const out = screenshot(browser, resolve(rest[0]), resolve(flags.out ?? `${rest[0]}.png`));
+    return { exitCode: 0, stdout: `qontext screenshot: ${out}`, stderr: '' };
+  }
 
   const config = readConfig(cwd);
   const profile = await loadProfile(config.source, cwd);
@@ -64,7 +76,13 @@ async function main() {
     const failed = reports.some(({ r }) => !r.ok);
     return failed ? { exitCode: 2, stdout: '', stderr: text } : { exitCode: 0, stdout: text, stderr: '' };
   }
-  throw new Error('Usage: qontext <init|pull|retrieve|check|hook> (see header of cli.mjs)');
+  if (command === 'verify') {
+    if (rest.length === 0) throw new Error('Usage: qontext verify <file...>');
+    const results = await Promise.all(rest.map((f) => verifyFile(resolve(f), profile, flags.path ?? config.treePath)));
+    const text = results.map((r, i) => `${r.report || `qontext verify: ${rest[i]} passed the check.`} [visual: ${r.visual}]`).join('\n\n');
+    return results.some((r) => !r.ok) ? { exitCode: 2, stdout: '', stderr: text } : { exitCode: 0, stdout: text, stderr: '' };
+  }
+  throw new Error('Usage: qontext <init|pull|retrieve|check|verify|screenshot|hook> (see header of cli.mjs)');
 }
 
 // A broken hook must never block the developer: unexpected errors exit 1 (non-blocking), only violations exit 2.

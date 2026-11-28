@@ -116,3 +116,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** Zero extra infrastructure beyond existing Firestore + Cloud Run IAM, sub-200ms pre-filtered ancestor retrieval (`companyId` + `treePath IN ancestors`), and strict audience isolation so internal-tooling tokens never leak into external customer or social content outputs.
 - **Consequence / Exit:** Falls back cleanly to an in-memory deterministic cosine store in local dev and offline tests; migrate handlers into `services/api/` once Track C lands.
 - **Source:** [`infra/rag/service.ts`](../infra/rag/service.ts), [`infra/bootstrap.sh`](../infra/bootstrap.sh)
+
+## ADR-014 · Stop-Hook Gate with Rendered Measurement, Vision Optional (2026-11-28)
+- **Status:** Accepted (extends ADR-012)
+- **Decision:** `qontext verify` checks agent output cheapest-first: source check, then a rendered measurement in the developer's local headless Chrome (rendered colours, fonts, control height and radius against the surface rules), then an optional Gemini vision judge when `GEMINI_API_KEY` is set. `qontext init` registers it as a `Stop` hook that blocks finishing for at most 3 rounds.
+- **Why:** Enforcement must work from installing the kit alone, independent of repo/org CI setup, and must not depend on the working LLM's vision quality. Measuring numbers is deterministic, costs about 1s per file and needs no API key.
+- **Consequence / Exit:** Numeric rules are read from px ranges in sub-layer override text until the extraction emits `subLayer.constraints.{controlHeight,controlRadius}`. Hooks are wired for Claude Code; other agents get the same steps via `AGENTS.md`.
+- **Source:** [`packages/agent-kit/README.md`](../packages/agent-kit/README.md)

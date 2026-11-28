@@ -482,6 +482,27 @@ function formatLogoLine(
   return `- **${label}** (${polarity}): ${ref}`;
 }
 
+function photoStyleLines(style: BrandSystemProfile["photoStyle"]): string[] {
+  if (!style) return [];
+  return [
+    ...(style.summary ? [style.summary, ``] : []),
+    ...([
+      ["Lighting", style.lighting],
+      ["Color", style.color],
+      ["Composition", style.composition],
+      ["People", style.people],
+      ["Settings", style.settings],
+      ["Mood", style.mood],
+    ] as const)
+      .filter(([, v]) => v)
+      .map(([k, v]) => `- **${k}:** ${v}`),
+    ...(style.avoid.length ? [`- **Avoid:** ${style.avoid.join(" · ")}`] : []),
+    ...(style.generationPrompt ? [`- **Image generation prompt:** ${style.generationPrompt}`] : []),
+    ``,
+    `References:`,
+  ];
+}
+
 export function serializeProfileToDesignMd(
   profile: BrandSystemProfile,
   opts: { origin?: string } = {}
@@ -550,8 +571,10 @@ export function serializeProfileToDesignMd(
       ? [
           ``,
           `## Brand Imagery`,
-          ...profile.images.slice(0, 4).map(
-            (img) => `- **${img.kind}**${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
+          ...photoStyleLines(profile.photoStyle),
+          ...profile.images.slice(0, 8).map(
+            (img) =>
+              `- **${img.role ?? img.kind}**${img.subject ? ` — ${img.subject}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
           ),
         ]
       : []),

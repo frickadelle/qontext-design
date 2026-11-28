@@ -20,6 +20,7 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     expect(listRes.result.tools.map((t) => t.name)).toEqual([
       "get_brand_brief",
       "retrieve_brand_assets",
+      "get_brand_photos",
       "check_brand_compliance",
       "propose_brand_update",
     ]);

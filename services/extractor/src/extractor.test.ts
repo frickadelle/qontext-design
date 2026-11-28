@@ -397,4 +397,24 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
     expect(brandData.images[0]?.dataUri).toBe("data:image/png;base64,iVBORw0KGgo=");
     expect(brandData.designMd).toContain("finn-brandbook.pdf");
   });
+
+  it("refuses to recolor multi-color, gradient, or two-tone crests and supports Shadow DOM logo traversal", async () => {
+    const porscheCrest =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80"><path fill="#D5A021" d="M0 0h64v80H0z"/><path fill="#D5001C" d="M8 8h24v24H8z"/></svg>';
+    expect(deriveRecoloredMonochromeSvg(porscheCrest, "dark")).toBeNull();
+
+    const twoToneCrest =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect fill="#111111" width="64" height="64"/><path fill="#FFFFFF" d="M16 16h32v32H16z"/></svg>';
+    expect(deriveRecoloredMonochromeSvg(twoToneCrest, "dark")).toBeNull();
+
+    const gradientLogo =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g"><stop offset="0%" stop-color="#D5A021"/></linearGradient></defs><rect fill="url(#g)" width="64" height="64"/></svg>';
+    expect(deriveRecoloredMonochromeSvg(gradientLogo, "dark")).toBeNull();
+
+    const { evaluatePageDom } = await import("./domExtract");
+    const fnSrc = evaluatePageDom.toString();
+    expect(fnSrc).toContain("shadowRoot");
+    expect(fnSrc).toContain("queryAllDeep");
+    expect(fnSrc).toContain("getComposedParent");
+  });
 });

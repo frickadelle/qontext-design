@@ -126,8 +126,14 @@ export function inferSurfaceFromSvg(rawMarkup: string): LogoSurface {
  * it for an inverted surface preserves brand fidelity without washing out colorful marks).
  */
 export function isMonochromeSvg(rawMarkup: string): boolean {
+  if (/<(?:linearGradient|radialGradient)\b/i.test(rawMarkup) || /\bfill\s*[:=]\s*["']?url\(/i.test(rawMarkup)) {
+    return false;
+  }
   const colors = extractPaintedSvgColors(rawMarkup);
   if (colors.length === 0) return true;
+  const hasDark = colors.some((rgb) => relativeLum(rgb) < 0.25);
+  const hasLight = colors.some((rgb) => relativeLum(rgb) > 0.75);
+  if (hasDark && hasLight) return false;
   return colors.every((rgb) => saturation(rgb) < 0.18 || relativeLum(rgb) > 0.85 || relativeLum(rgb) < 0.14);
 }
 

@@ -35,6 +35,7 @@ COPY --from=build /app/services ./services
 COPY --from=build /app/packages ./packages
 COPY --from=build /app/apps/web/src/types/brandSystem.ts ./apps/web/src/types/brandSystem.ts
 COPY --from=build /app/apps/web/src/data/onboardingPresets.ts ./apps/web/src/data/onboardingPresets.ts
+COPY --from=build /app/apps/web/src/lib/brandExports.ts ./apps/web/src/lib/brandExports.ts
 # Keep dist as the final layer so frontend-only edits push only ~300 KB
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 

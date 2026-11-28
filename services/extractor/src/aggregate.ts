@@ -1,0 +1,377 @@
+import type {
+  ExtractedBrandData,
+  ExtractedButton,
+  ExtractedColor,
+  ExtractedImage,
+  ExtractedLogo,
+  ExtractedPageSummary,
+  ExtractedTypography,
+  LogoSurface,
+  OnboardingQuestion,
+} from "@qontext/schema";
+import type { RawPageExtraction } from "./domExtract";
+
+export function parseCssColorToRgb(css: string): [number, number, number] | null {
+  const m = css.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)(?:[,/\s]+([\d.]+))?\s*\)/i);
+  if (!m) return null;
+  if (m[4] !== undefined && Number(m[4]) < 0.15) return null;
+  return [Math.round(Number(m[1])), Math.round(Number(m[2])), Math.round(Number(m[3]))];
+}
+
+export function rgbToHex([r, g, b]: [number, number, number]): string {
+  const toHex = (n: number) => Math.max(0, Math.min(255, n)).toString(16).padStart(2, "0").toUpperCase();
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+export function relativeLuminance([r, g, b]: [number, number, number]): number {
+  const toLin = (c: number) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+}
+
+export function colorSaturation([r, g, b]: [number, number, number]): number {
+  const max = Math.max(r, g, b) / 255;
+  const min = Math.min(r, g, b) / 255;
+  if (max === min) return 0;
+  return (max - min) / (max === 0 ? 1 : max);
+}
+
+export function classifySurfaceFromBg(bgCss: string): { surface: LogoSurface; backgroundHex?: string } {
+  const rgb = parseCssColorToRgb(bgCss);
+  if (!rgb) return { surface: "unknown" };
+  const lum = relativeLuminance(rgb);
+  return {
+    surface: lum < 0.32 ? "dark" : "light",
+    backgroundHex: rgbToHex(rgb),
+  };
+}
+
+function cleanFontFamily(raw: string): string {
+  const first = raw.split(",")[0] ?? raw;
+  return first.replace(/["']/g, "").trim() || "sans-serif";
+}
+
+function deriveBrandName(domain: string, title: string): string {
+  const cleanTitle = title.split(/[|\-–—·:]/)[0]?.trim();
+  if (cleanTitle && cleanTitle.length >= 2 && cleanTitle.length <= 28) {
+    return cleanTitle;
+  }
+  const stem = domain.replace(/^www\./, "").split(".")[0] ?? domain;
+  return stem.charAt(0).toUpperCase() + stem.slice(1);
+}
+
+export function aggregateExtractions(
+  rootUrl: URL,
+  rawPages: RawPageExtraction[],
+  summaries: ExtractedPageSummary[],
+  durationMs: number
+): ExtractedBrandData {
+  const domain = rootUrl.hostname.replace(/^www\./, "");
+  const landing = rawPages[0];
+  const brandName = deriveBrandName(domain, landing?.title ?? "");
+  const tagline = landing?.description ?? "";
+
+  // 1. Aggregate Colors across all pages
+  const colorMap = new Map<
+    string,
+    { rgb: [number, number, number]; occurrences: number; areaWeight: number; usages: Set<string>; btnScore: number }
+  >();
+
+  for (const page of rawPages) {
+    for (const sample of page.colors) {
+      const rgb = parseCssColorToRgb(sample.cssColor);
+      if (!rgb) continue;
+      const hex = rgbToHex(rgb);
+      const entry = colorMap.get(hex) ?? {
+        rgb,
+        occurrences: 0,
+        areaWeight: 0,
+        usages: new Set<string>(),
+        btnScore: 0,
+      };
+      entry.occurrences += 1;
+      entry.areaWeight += Math.max(1, sample.area);
+      entry.usages.add(sample.usage);
+      if (sample.usage === "button-bg") entry.btnScore += 5;
+      colorMap.set(hex, entry);
+    }
+  }
+
+  const allEntries = [...colorMap.entries()];
+  const bgSorted = [...allEntries]
+    .filter(([, v]) => v.usages.has("background"))
+    .sort((a, b) => b[1].areaWeight - a[1].areaWeight);
+  const textSorted = [...allEntries]
+    .filter(([, v]) => v.usages.has("text"))
+    .sort((a, b) => b[1].occurrences - a[1].occurrences);
+  const BROWSER_DEFAULT_LINKS = new Set(["#0000EE", "#551A8B"]);
+  const accentSorted = [...allEntries]
+    .filter(([hex, v]) => !BROWSER_DEFAULT_LINKS.has(hex) && (colorSaturation(v.rgb) >= 0.28 || v.btnScore > 0))
+    .sort((a, b) => {
+      const aScore = (a[1].btnScore > 0 && colorSaturation(a[1].rgb) >= 0.25 ? 10_000_000 : 0) + a[1].btnScore * 100_000 + a[1].areaWeight;
+      const bScore = (b[1].btnScore > 0 && colorSaturation(b[1].rgb) >= 0.25 ? 10_000_000 : 0) + b[1].btnScore * 100_000 + b[1].areaWeight;
+      return bScore - aScore;
+    });
+
+  const colors: ExtractedColor[] = [];
+  const usedHex = new Set<string>();
+  const pushColor = (
+    item: (typeof allEntries)[number] | undefined,
+    role: ExtractedColor["role"],
+    sampleUsage: string
+  ) => {
+    if (!item || usedHex.has(item[0])) return;
+    usedHex.add(item[0]);
+    colors.push({
+      hex: item[0],
+      role,
+      occurrences: item[1].occurrences,
+      areaWeight: Math.round(item[1].areaWeight),
+      sampleUsage,
+    });
+  };
+
+  pushColor(bgSorted[0], "background", "Primary page background");
+  pushColor(textSorted.find(([h]) => !usedHex.has(h)), "foreground", "Primary body text");
+  pushColor(accentSorted.find(([h]) => !usedHex.has(h)), "primary", "Primary brand & CTA accent");
+  pushColor(accentSorted.find(([h]) => !usedHex.has(h)), "accent", "Secondary brand highlight");
+  pushColor(bgSorted.find(([h]) => !usedHex.has(h)), "surface", "Card / section surface");
+  const borderCandidate = allEntries
+    .filter(([h, v]) => !usedHex.has(h) && v.usages.has("border"))
+    .sort((a, b) => b[1].occurrences - a[1].occurrences)[0];
+  pushColor(borderCandidate, "border", "Hairline dividers & inputs");
+
+  // 2. Deduplicate & Pair Logos (Dark vs Light Surface)
+  const logoList: ExtractedLogo[] = [];
+  const seenLogoKey = new Set<string>();
+  let logoIdx = 1;
+
+  for (const page of rawPages) {
+    const sorted = [...page.logos].sort((a, b) => b.score - a.score);
+    for (const raw of sorted) {
+      const { surface, backgroundHex } = classifySurfaceFromBg(raw.bgCss);
+      const dedupeKey =
+        raw.kind === "svg"
+          ? `svg:${surface}:${(raw.svgMarkup ?? "").slice(0, 140)}`
+          : `${raw.kind}:${surface}:${raw.imageUrl ?? ""}`;
+      if (seenLogoKey.has(dedupeKey)) continue;
+      seenLogoKey.add(dedupeKey);
+      logoList.push({
+        id: `logo-${logoIdx++}`,
+        kind: raw.kind,
+        surface,
+        placement: raw.placement,
+        sourceUrl: raw.imageUrl || page.url,
+        pageUrl: page.url,
+        svgMarkup: raw.svgMarkup,
+        imageUrl: raw.imageUrl,
+        width: raw.width,
+        height: raw.height,
+        alt: raw.alt,
+        backgroundHex,
+      });
+    }
+  }
+
+  const pickBestLogo = (surface: LogoSurface) =>
+    logoList.find((l) => l.surface === surface && l.kind === "svg") ??
+    logoList.find((l) => l.surface === surface && l.kind === "image");
+
+  const onDark = pickBestLogo("dark");
+  const onLight = pickBestLogo("light");
+  const mark = logoList.find((l) => l.kind === "favicon");
+
+  // 3. Aggregate Typography
+  const typography: ExtractedTypography[] = [];
+  const seenRoles = new Set<string>();
+  for (const page of rawPages) {
+    for (const t of page.typography) {
+      if (seenRoles.has(t.role)) continue;
+      seenRoles.add(t.role);
+      typography.push({
+        role: t.role,
+        family: cleanFontFamily(t.family),
+        weight: t.weight,
+        size: t.size,
+        lineHeight: t.lineHeight,
+        letterSpacing: t.letterSpacing,
+        sample: t.sample,
+      });
+    }
+  }
+
+  // 4. Aggregate Buttons
+  const buttonBuckets = new Map<string, ExtractedButton>();
+  for (const page of rawPages) {
+    for (const b of page.buttons) {
+      const bgRgb = parseCssColorToRgb(b.bgCss);
+      const fgRgb = parseCssColorToRgb(b.textCss);
+      if (!fgRgb) continue;
+      const bgHex = bgRgb ? rgbToHex(bgRgb) : "transparent";
+      const fgHex = rgbToHex(fgRgb);
+      const borderRgb = b.borderCss ? parseCssColorToRgb(b.borderCss) : null;
+      const borderHex = borderRgb ? rgbToHex(borderRgb) : undefined;
+      const variant: ExtractedButton["variant"] =
+        bgHex === "transparent"
+          ? borderHex
+            ? "secondary"
+            : "ghost"
+          : bgRgb && colorSaturation(bgRgb) > 0.2
+            ? "primary"
+            : "secondary";
+
+      const key = `${variant}:${bgHex}:${fgHex}:${b.borderRadius}`;
+      const existing = buttonBuckets.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        buttonBuckets.set(key, {
+          variant,
+          label: b.label,
+          backgroundHex: bgHex,
+          textHex: fgHex,
+          borderHex,
+          borderRadius: b.borderRadius,
+          padding: b.padding,
+          fontSize: b.fontSize,
+          fontWeight: b.fontWeight,
+          count: 1,
+        });
+      }
+    }
+  }
+  const buttons = [...buttonBuckets.values()].sort((a, b) => b.count - a.count).slice(0, 6);
+
+  // 5. Radii
+  const radiusCount = new Map<string, number>();
+  for (const page of rawPages) {
+    for (const r of page.radii) {
+      radiusCount.set(r, (radiusCount.get(r) ?? 0) + 1);
+    }
+  }
+  const borderRadii = [...radiusCount.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 4)
+    .map(([r]) => r);
+
+  // 6. Deduplicate & Rank Brand Images
+  const images: ExtractedImage[] = [];
+  const seenImgUrl = new Set<string>();
+  const rawImgAll = rawPages
+    .flatMap((p) => p.images.map((img) => ({ ...img, pageUrl: p.url })))
+    .sort((a, b) => (Number(b.aboveFold) - Number(a.aboveFold)) * 1_000_000 + (b.area - a.area));
+
+  let imgIdx = 1;
+  for (const img of rawImgAll) {
+    if (seenImgUrl.has(img.url)) continue;
+    seenImgUrl.add(img.url);
+    images.push({
+      id: `img-${imgIdx++}`,
+      url: img.url,
+      pageUrl: img.pageUrl,
+      kind: img.kind,
+      alt: img.alt,
+      width: img.width,
+      height: img.height,
+      aboveFold: img.aboveFold,
+    });
+    if (images.length >= 8) break;
+  }
+
+  // 7. Confidence & Adaptive Onboarding Questions (only ask when needed!)
+  let confidence = 40;
+  if (colors.length >= 4) confidence += 20;
+  if (typography.length >= 2) confidence += 15;
+  if (onDark || onLight) confidence += 15;
+  if (onDark && onLight) confidence += 5;
+  if (images.length >= 2) confidence += 5;
+
+  const questions: OnboardingQuestion[] = [];
+  if (!onDark && onLight) {
+    questions.push({
+      id: "q-dark-logo",
+      field: "dark_logo",
+      question: "We only found a logo for light backgrounds. How should we handle dark surfaces?",
+      reason: "Dark-mode apps and internal tools need a high-contrast logo variant.",
+      options: [
+        { label: "Auto-invert extracted logo for dark mode", value: "auto-invert" },
+        { label: "Upload a custom dark-surface SVG", value: "upload" },
+      ],
+    });
+  } else if (!onLight && onDark) {
+    questions.push({
+      id: "q-light-logo",
+      field: "light_logo",
+      question: "We only found a logo for dark backgrounds. How should we handle light surfaces?",
+      reason: "Light-mode customer pages and documents need a dark wordmark variant.",
+      options: [
+        { label: "Auto-invert extracted logo for light mode", value: "auto-invert" },
+        { label: "Upload a custom light-surface SVG", value: "upload" },
+      ],
+    });
+  } else if (!onDark && !onLight) {
+    questions.push({
+      id: "q-missing-logos",
+      field: "dark_logo",
+      question: "No header or footer logo could be extracted automatically. Upload your brand SVG?",
+      reason: "Agents need verified SVG logos so they do not hallucinate placeholders.",
+      options: [
+        { label: "Upload SVG logo(s)", value: "upload" },
+        { label: "Use wordmark text fallback for now", value: "text-fallback" },
+      ],
+    });
+  }
+
+  // Only ask about internal tooling if we crawled a light public site (most common gap)
+  const primaryBg = colors.find((c) => c.role === "background");
+  const isLightSite = primaryBg ? relativeLuminance(hexToRgb(primaryBg.hex)) > 0.5 : true;
+  if (isLightSite) {
+    questions.push({
+      id: "q-internal-theme",
+      field: "internal_tooling_theme",
+      question: "Your public site is light-mode. Should internal tooling default to dark operator UI?",
+      reason: "Public brand sites rarely define internal tool surfaces.",
+      options: [
+        { label: "Dark compact operator UI (Recommended)", value: "dark-compact" },
+        { label: "Match public light theme", value: "match-public" },
+      ],
+    });
+  }
+
+  return {
+    url: rootUrl.toString(),
+    domain,
+    brandName,
+    tagline,
+    extractedAt: new Date().toISOString(),
+    durationMs,
+    pagesCrawled: summaries,
+    logos: {
+      onDark,
+      onLight,
+      mark,
+      all: logoList.slice(0, 12),
+    },
+    colors,
+    typography,
+    buttons,
+    spacing: {
+      baseUnitPx: 8,
+      borderRadii: borderRadii.length ? borderRadii : ["8px"],
+    },
+    images,
+    confidence: Math.min(100, confidence),
+    questions,
+  };
+}
+
+function hexToRgb(hex: string): [number, number, number] {
+  const clean = hex.replace("#", "");
+  return [
+    parseInt(clean.slice(0, 2), 16) || 0,
+    parseInt(clean.slice(2, 4), 16) || 0,
+    parseInt(clean.slice(4, 6), 16) || 0,
+  ];
+}

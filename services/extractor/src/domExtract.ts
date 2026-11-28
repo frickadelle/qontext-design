@@ -1,0 +1,385 @@
+import type { CandidateLink } from "./archetypes";
+
+export interface RawColorSample {
+  cssColor: string;
+  usage: "background" | "text" | "border" | "button-bg";
+  area: number;
+}
+
+export interface RawLogoSample {
+  kind: "svg" | "image" | "favicon";
+  placement: "header" | "footer" | "meta";
+  svgMarkup?: string;
+  imageUrl?: string;
+  alt?: string;
+  width: number;
+  height: number;
+  bgCss: string;
+  score: number;
+}
+
+export interface RawTypographySample {
+  role: "display" | "heading" | "body" | "button" | "mono";
+  family: string;
+  weight: string;
+  size: string;
+  lineHeight: string;
+  letterSpacing: string;
+  sample: string;
+}
+
+export interface RawButtonSample {
+  label: string;
+  bgCss: string;
+  textCss: string;
+  borderCss: string;
+  borderRadius: string;
+  padding: string;
+  fontSize: string;
+  fontWeight: string;
+}
+
+export interface RawImageSample {
+  url: string;
+  kind: "hero" | "product" | "background" | "editorial";
+  alt: string;
+  width: number;
+  height: number;
+  area: number;
+  aboveFold: boolean;
+}
+
+export interface RawPageExtraction {
+  url: string;
+  title: string;
+  description: string;
+  links: CandidateLink[];
+  colors: RawColorSample[];
+  logos: RawLogoSample[];
+  typography: RawTypographySample[];
+  buttons: RawButtonSample[];
+  radii: string[];
+  images: RawImageSample[];
+}
+
+/**
+ * Self-contained browser evaluation function passed to Playwright's `page.evaluate`.
+ * Uses zero external imports so it serializes cleanly into Chromium.
+ */
+export function evaluatePageDom(): RawPageExtraction {
+  const vw = window.innerWidth || 1440;
+  const vh = window.innerHeight || 900;
+
+  function isVisible(el: Element): boolean {
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) {
+      return false;
+    }
+    const r = el.getBoundingClientRect();
+    return r.width > 1 && r.height > 1;
+  }
+
+  function findOpaqueBg(el: Element | null): string {
+    let cur: Element | null = el;
+    while (cur && cur !== document.documentElement) {
+      const bg = getComputedStyle(cur).backgroundColor;
+      if (bg && bg !== "transparent" && !bg.endsWith(", 0)") && !bg.endsWith("/ 0)")) {
+        return bg;
+      }
+      cur = cur.parentElement;
+    }
+    return getComputedStyle(document.body).backgroundColor || "rgb(255, 255, 255)";
+  }
+
+  // 1. Links for Layer-2 archetype triage
+  const links: CandidateLink[] = [];
+  const seenHref = new Set<string>();
+  for (const a of document.querySelectorAll("a[href]")) {
+    const href = (a as HTMLAnchorElement).href;
+    if (!href || seenHref.has(href)) continue;
+    seenHref.add(href);
+    const text = (a.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    links.push({ href, text });
+    if (links.length >= 200) break;
+  }
+
+  // 2. Logos (Header, Nav, Footer, Home-Links, Meta Favicon)
+  const logos: RawLogoSample[] = [];
+  const seenLogoKeys = new Set<string>();
+
+  function scoreLogoElement(el: Element, placement: "header" | "footer", isFirstInRegion: boolean): number {
+    let s = placement === "header" ? 30 : 20;
+    if (isFirstInRegion && placement === "header") s += 30;
+    const anchor = el.closest("a");
+    if (anchor) {
+      try {
+        const u = new URL(anchor.href, location.href);
+        if (
+          u.pathname === "/" ||
+          u.pathname === "" ||
+          u.pathname === "/home" ||
+          /^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(u.pathname)
+        ) {
+          s += 35;
+        }
+      } catch {
+        // ignore invalid href
+      }
+    }
+    const attrBlob = [
+      el.getAttribute("alt"),
+      el.getAttribute("aria-label"),
+      el.getAttribute("title"),
+      el.getAttribute("class"),
+      el.getAttribute("id"),
+      el.getAttribute("data-testid"),
+      anchor?.getAttribute("aria-label"),
+      anchor?.getAttribute("class"),
+      anchor?.getAttribute("data-testid"),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    if (/logo|brand|wordmark|home|vercel|finn|sixt/i.test(attrBlob)) s += 25;
+    if (/cookie|social|facebook|twitter|linkedin|instagram|youtube|visa|mastercard|paypal|apple|google-play/i.test(attrBlob)) {
+      s -= 60;
+    }
+    return s;
+  }
+
+  const regions: { root: Element; placement: "header" | "footer" }[] = [];
+  for (const h of document.querySelectorAll("header, nav, [role='banner']")) {
+    regions.push({ root: h, placement: "header" });
+  }
+  for (const f of document.querySelectorAll("footer, [role='contentinfo']")) {
+    regions.push({ root: f, placement: "footer" });
+  }
+
+  for (const { root, placement } of regions) {
+    let regionIdx = 0;
+    for (const el of root.querySelectorAll("svg, img")) {
+      if (!isVisible(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.width < 16 || rect.height < 12 || rect.width > 420 || rect.height > 160) continue;
+      const isFirst = regionIdx === 0;
+      regionIdx++;
+      const score = scoreLogoElement(el, placement, isFirst);
+      if (score < 35) continue;
+
+      const bgCss = findOpaqueBg(el.parentElement);
+      if (el.tagName.toLowerCase() === "svg") {
+        const clone = el.cloneNode(true) as SVGSVGElement;
+        const computedColor = getComputedStyle(el).color;
+        if (!clone.getAttribute("viewBox")) {
+          clone.setAttribute("viewBox", `0 0 ${Math.round(rect.width)} ${Math.round(rect.height)}`);
+        }
+        clone.removeAttribute("class");
+        clone.setAttribute("width", String(Math.round(rect.width)));
+        clone.setAttribute("height", String(Math.round(rect.height)));
+        if (computedColor && !clone.getAttribute("style")) {
+          clone.setAttribute("style", `color:${computedColor}`);
+        }
+        const markup = clone.outerHTML;
+        if (markup.length > 45_000) continue;
+        const key = `svg:${placement}:${markup.slice(0, 120)}:${bgCss}`;
+        if (seenLogoKeys.has(key)) continue;
+        seenLogoKeys.add(key);
+        logos.push({
+          kind: "svg",
+          placement,
+          svgMarkup: markup,
+          alt: el.getAttribute("aria-label") || el.closest("a")?.getAttribute("aria-label") || "",
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          bgCss,
+          score,
+        });
+      } else {
+        const img = el as HTMLImageElement;
+        const src = img.currentSrc || img.src;
+        if (!src || src.startsWith("data:image/gif")) continue;
+        const key = `img:${placement}:${src}:${bgCss}`;
+        if (seenLogoKeys.has(key)) continue;
+        seenLogoKeys.add(key);
+        logos.push({
+          kind: "image",
+          placement,
+          imageUrl: src,
+          alt: img.alt || "",
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          bgCss,
+          score,
+        });
+      }
+    }
+  }
+
+  // Favicon fallback
+  const iconEl =
+    document.querySelector("link[rel='icon'][type='image/svg+xml']") ||
+    document.querySelector("link[rel='apple-touch-icon']") ||
+    document.querySelector("link[rel~='icon']");
+  if (iconEl) {
+    const href = (iconEl as HTMLLinkElement).href;
+    if (href) {
+      logos.push({
+        kind: "favicon",
+        placement: "meta",
+        imageUrl: href,
+        alt: "Site icon",
+        width: 32,
+        height: 32,
+        bgCss: "rgb(255, 255, 255)",
+        score: 15,
+      });
+    }
+  }
+
+  // 3. Computed Colors (weighted by visible area)
+  const colors: RawColorSample[] = [];
+  const bodyBg = getComputedStyle(document.body).backgroundColor;
+  const bodyFg = getComputedStyle(document.body).color;
+  if (bodyBg) colors.push({ cssColor: bodyBg, usage: "background", area: vw * vh });
+  if (bodyFg) colors.push({ cssColor: bodyFg, usage: "text", area: vw * vh * 0.4 });
+
+  const colorNodes = document.querySelectorAll("header, nav, main, section, footer, article, button, a, h1, h2, h3, p, input");
+  let sampled = 0;
+  for (const el of colorNodes) {
+    if (sampled >= 260) break;
+    if (!isVisible(el)) continue;
+    sampled++;
+    const rect = el.getBoundingClientRect();
+    const area = Math.min(rect.width * rect.height, vw * vh);
+    const st = getComputedStyle(el);
+    const isBtn = el.tagName === "BUTTON" || el.getAttribute("role") === "button";
+    if (st.backgroundColor && st.backgroundColor !== "transparent" && !st.backgroundColor.endsWith(", 0)")) {
+      colors.push({ cssColor: st.backgroundColor, usage: isBtn ? "button-bg" : "background", area });
+    }
+    if (st.color) {
+      colors.push({ cssColor: st.color, usage: "text", area: Math.min(area, 20000) });
+    }
+    if (st.borderTopWidth !== "0px" && st.borderTopColor && !st.borderTopColor.endsWith(", 0)")) {
+      colors.push({ cssColor: st.borderTopColor, usage: "border", area: rect.width * 2 });
+    }
+  }
+
+  // 4. Typography
+  const typography: RawTypographySample[] = [];
+  const typoSelectors: { role: RawTypographySample["role"]; sel: string }[] = [
+    { role: "display", sel: "h1" },
+    { role: "heading", sel: "h2, h3" },
+    { role: "body", sel: "main p, article p, p" },
+    { role: "button", sel: "button, a[role='button']" },
+    { role: "mono", sel: "code, pre" },
+  ];
+  for (const { role, sel } of typoSelectors) {
+    const el = [...document.querySelectorAll(sel)].find(
+      (n) => isVisible(n) && (n.textContent || "").trim().length > 1 && parseFloat(getComputedStyle(n).fontSize) >= 10
+    );
+    if (!el) continue;
+    const st = getComputedStyle(el);
+    typography.push({
+      role,
+      family: st.fontFamily,
+      weight: st.fontWeight,
+      size: st.fontSize,
+      lineHeight: st.lineHeight,
+      letterSpacing: st.letterSpacing,
+      sample: (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 60),
+    });
+  }
+
+  // 5. Buttons & Radii
+  const buttons: RawButtonSample[] = [];
+  const radii: string[] = [];
+  for (const el of document.querySelectorAll("button, a[role='button'], a[class*='btn' i], a[class*='button' i]")) {
+    if (buttons.length >= 24) break;
+    if (!isVisible(el)) continue;
+    const label = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!label) continue;
+    const st = getComputedStyle(el);
+    if (st.borderRadius && st.borderRadius !== "0px") radii.push(st.borderRadius);
+    buttons.push({
+      label,
+      bgCss: st.backgroundColor,
+      textCss: st.color,
+      borderCss: st.borderTopWidth !== "0px" ? st.borderTopColor : "",
+      borderRadius: st.borderRadius,
+      padding: `${st.paddingTop} ${st.paddingRight}`,
+      fontSize: st.fontSize,
+      fontWeight: st.fontWeight,
+    });
+  }
+
+  // 6. Brand Images & Backgrounds
+  const images: RawImageSample[] = [];
+  const seenImg = new Set<string>();
+  const skipImgPattern = /logo|icon|avatar|flag|badge|sprite|pixel|tracking|cookie|trustpilot|visa|mastercard|paypal/i;
+
+  for (const img of document.querySelectorAll("img")) {
+    if (!isVisible(img)) continue;
+    const src = img.currentSrc || img.src;
+    if (!src || src.startsWith("data:") || seenImg.has(src)) continue;
+    const rect = img.getBoundingClientRect();
+    const natW = img.naturalWidth || rect.width;
+    const natH = img.naturalHeight || rect.height;
+    if (natW < 360 || rect.width < 220 || rect.height < 120) continue;
+    const metaBlob = `${img.alt || ""} ${img.className || ""} ${src}`;
+    if (skipImgPattern.test(metaBlob)) continue;
+    seenImg.add(src);
+    const aboveFold = rect.top < vh * 1.1;
+    const kind: RawImageSample["kind"] =
+      aboveFold && rect.width >= vw * 0.45 ? "hero" : rect.width >= 300 ? "product" : "editorial";
+    images.push({
+      url: src,
+      kind,
+      alt: (img.alt || "").trim().slice(0, 100),
+      width: Math.round(natW),
+      height: Math.round(natH),
+      area: Math.round(rect.width * rect.height),
+      aboveFold,
+    });
+  }
+
+  // CSS background images in hero/sections
+  for (const el of document.querySelectorAll("section, header, main > div, [class*='hero' i]")) {
+    if (!isVisible(el)) continue;
+    const bgImg = getComputedStyle(el).backgroundImage;
+    if (!bgImg || !bgImg.includes("url(")) continue;
+    const match = bgImg.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
+    if (!match) continue;
+    const src = match[1];
+    if (seenImg.has(src) || skipImgPattern.test(src)) continue;
+    const rect = el.getBoundingClientRect();
+    if (rect.width < 400 || rect.height < 180) continue;
+    seenImg.add(src);
+    images.push({
+      url: src,
+      kind: "background",
+      alt: "Section background image",
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      area: Math.round(rect.width * rect.height),
+      aboveFold: rect.top < vh,
+    });
+  }
+
+  const metaDesc =
+    document.querySelector("meta[name='description']")?.getAttribute("content") ||
+    document.querySelector("meta[property='og:description']")?.getAttribute("content") ||
+    "";
+
+  return {
+    url: location.href,
+    title: document.title || "",
+    description: metaDesc.trim().slice(0, 220),
+    links,
+    colors,
+    logos,
+    typography,
+    buttons,
+    radii,
+    images,
+  };
+}

@@ -1,0 +1,112 @@
+export interface ExtractRequest {
+  url: string;
+  maxPages?: number;
+  includeImageDataUris?: boolean;
+}
+
+export type LogoSurface = "dark" | "light" | "unknown";
+
+export interface ExtractedLogo {
+  id: string;
+  kind: "svg" | "image" | "favicon";
+  surface: LogoSurface;
+  placement: "header" | "footer" | "meta";
+  sourceUrl: string;
+  pageUrl: string;
+  svgMarkup?: string;
+  imageUrl?: string;
+  dataUri?: string;
+  width: number;
+  height: number;
+  alt?: string;
+  backgroundHex?: string;
+}
+
+export interface ExtractedColor {
+  hex: string;
+  role: "background" | "foreground" | "primary" | "secondary" | "accent" | "surface" | "border";
+  occurrences: number;
+  areaWeight: number;
+  sampleUsage: string;
+}
+
+export interface ExtractedTypography {
+  role: "display" | "heading" | "body" | "button" | "mono";
+  family: string;
+  weight: string;
+  size: string;
+  lineHeight: string;
+  letterSpacing: string;
+  sample: string;
+}
+
+export interface ExtractedButton {
+  variant: "primary" | "secondary" | "ghost";
+  label: string;
+  backgroundHex: string;
+  textHex: string;
+  borderHex?: string;
+  borderRadius: string;
+  padding: string;
+  fontSize: string;
+  fontWeight: string;
+  count: number;
+}
+
+export interface ExtractedImage {
+  id: string;
+  url: string;
+  dataUri?: string;
+  pageUrl: string;
+  kind: "hero" | "product" | "background" | "editorial";
+  alt: string;
+  width: number;
+  height: number;
+  aboveFold: boolean;
+}
+
+export interface ExtractedPageSummary {
+  url: string;
+  archetype: "landing" | "pricing" | "catalog" | "auth" | "docs" | "company" | "other";
+  title: string;
+  status: "ok" | "error";
+  durationMs: number;
+  colorCount: number;
+  logoCount: number;
+  imageCount: number;
+  error?: string;
+}
+
+export interface OnboardingQuestion {
+  id: string;
+  field: "dark_logo" | "light_logo" | "internal_tooling_theme" | "primary_accent" | "brand_images";
+  question: string;
+  reason: string;
+  options: { label: string; value: string }[];
+}
+
+export interface ExtractedBrandData {
+  url: string;
+  domain: string;
+  brandName: string;
+  tagline: string;
+  extractedAt: string;
+  durationMs: number;
+  pagesCrawled: ExtractedPageSummary[];
+  logos: {
+    onDark?: ExtractedLogo;
+    onLight?: ExtractedLogo;
+    mark?: ExtractedLogo;
+    all: ExtractedLogo[];
+  };
+  colors: ExtractedColor[];
+  typography: ExtractedTypography[];
+  buttons: ExtractedButton[];
+  spacing: {
+    baseUnitPx: number;
+    borderRadii: string[];
+  };
+  images: ExtractedImage[];
+  confidence: number;
+  questions: OnboardingQuestion[];
+}

@@ -1,0 +1,153 @@
+import { chromium, type Browser, type BrowserContext } from "playwright-core";
+import type { ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
+import { aggregateExtractions } from "./aggregate";
+import { selectRepresentativeSubpages, type PageArchetype } from "./archetypes";
+import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
+import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
+
+const MAX_ASSET_BYTES = 450_000;
+const PAGE_TIMEOUT_MS = 18_000;
+const TRACKER_BLOCK_PATTERN =
+  /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust)/i;
+
+async function fetchSafeDataUri(rawUrl: string): Promise<string | undefined> {
+  try {
+    const parsed = normalizeAndValidateUrl(rawUrl);
+    await assertPublicHost(parsed);
+    const res = await fetch(parsed.toString(), {
+      signal: AbortSignal.timeout(6000),
+      headers: { "User-Agent": "QontextBrandExtractor/1.0" },
+    });
+    if (!res.ok) return undefined;
+    const contentType = (res.headers.get("content-type") || "").split(";")[0]?.trim().toLowerCase();
+    if (!contentType.startsWith("image/")) return undefined;
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength === 0 || buf.byteLength > MAX_ASSET_BYTES) return undefined;
+    const base64 = Buffer.from(buf).toString("base64");
+    return `data:${contentType};base64,${base64}`;
+  } catch {
+    return undefined;
+  }
+}
+
+async function crawlSinglePage(
+  context: BrowserContext,
+  targetUrl: string,
+  archetype: PageArchetype
+): Promise<{ raw: RawPageExtraction | null; summary: ExtractedPageSummary }> {
+  const startedAt = Date.now();
+  const page = await context.newPage();
+  try {
+    await page.route("**/*", (route) => {
+      const reqUrl = route.request().url();
+      const rType = route.request().resourceType();
+      if (rType === "media" || TRACKER_BLOCK_PATTERN.test(reqUrl)) {
+        return route.abort();
+      }
+      return route.continue();
+    });
+
+    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MS });
+    // Brief settle for hydrated SPAs & web fonts
+    await page.waitForTimeout(900);
+
+    const raw = await page.evaluate(evaluatePageDom);
+    return {
+      raw,
+      summary: {
+        url: raw.url || targetUrl,
+        archetype,
+        title: raw.title,
+        status: "ok",
+        durationMs: Date.now() - startedAt,
+        colorCount: raw.colors.length,
+        logoCount: raw.logos.length,
+        imageCount: raw.images.length,
+      },
+    };
+  } catch (err) {
+    return {
+      raw: null,
+      summary: {
+        url: targetUrl,
+        archetype,
+        title: "",
+        status: "error",
+        durationMs: Date.now() - startedAt,
+        colorCount: 0,
+        logoCount: 0,
+        imageCount: 0,
+        error: err instanceof Error ? err.message.slice(0, 160) : "Navigation failed",
+      },
+    };
+  } finally {
+    await page.close().catch(() => undefined);
+  }
+}
+
+export async function runBrandExtraction(req: ExtractRequest): Promise<ExtractedBrandData> {
+  const startedAt = Date.now();
+  const rootUrl = normalizeAndValidateUrl(req.url);
+  await assertPublicHost(rootUrl);
+
+  const maxPages = Math.max(1, Math.min(8, Math.trunc(req.maxPages ?? 5)));
+  const includeImageDataUris = req.includeImageDataUris !== false;
+
+  const browser: Browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+  });
+
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      userAgent:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    });
+
+    // Layer 1: Landing page
+    const landingRes = await crawlSinglePage(context, rootUrl.toString(), "landing");
+    const rawPages: RawPageExtraction[] = [];
+    const summaries: ExtractedPageSummary[] = [landingRes.summary];
+    if (landingRes.raw) rawPages.push(landingRes.raw);
+
+    // Layer 2: Smart Archetype Subpages (batched 2 at a time to stay well inside 2 GiB RAM)
+    if (landingRes.raw && maxPages > 1) {
+      const subpages = selectRepresentativeSubpages(rootUrl, landingRes.raw.links, maxPages - 1);
+      for (let i = 0; i < subpages.length; i += 2) {
+        const batch = subpages.slice(i, i + 2);
+        const results = await Promise.all(
+          batch.map((sp) => crawlSinglePage(context, sp.url, sp.archetype))
+        );
+        for (const r of results) {
+          summaries.push(r.summary);
+          if (r.raw) rawPages.push(r.raw);
+        }
+      }
+    }
+
+    await context.close();
+
+    const aggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+
+    // Inline safe data URIs for raster logos & top 4 brand images (CSP-compatible)
+    if (includeImageDataUris) {
+      const logoTargets = [aggregated.logos.onDark, aggregated.logos.onLight, aggregated.logos.mark].filter(
+        (l): l is NonNullable<typeof l> => Boolean(l && !l.svgMarkup && l.imageUrl)
+      );
+      await Promise.all([
+        ...logoTargets.map(async (logo) => {
+          if (logo.imageUrl) logo.dataUri = await fetchSafeDataUri(logo.imageUrl);
+        }),
+        ...aggregated.images.slice(0, 4).map(async (img) => {
+          img.dataUri = await fetchSafeDataUri(img.url);
+        }),
+      ]);
+    }
+
+    return aggregated;
+  } finally {
+    await browser.close().catch(() => undefined);
+  }
+}

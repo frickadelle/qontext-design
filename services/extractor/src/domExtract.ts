@@ -1,3 +1,4 @@
+import type { ButtonPlacement } from "@qontext/schema";
 import type { CandidateLink } from "./archetypes";
 
 export interface RawColorSample {
@@ -37,6 +38,25 @@ export interface RawButtonSample {
   padding: string;
   fontSize: string;
   fontWeight: string;
+  placement?: ButtonPlacement;
+  heightPx?: number;
+  widthPx?: number;
+  hasIcon?: boolean;
+  iconOnly?: boolean;
+  underlined?: boolean;
+  boxShadow?: string;
+}
+
+export interface RawComponentSample {
+  kind: "input" | "tab" | "badge";
+  heightPx?: number;
+  borderRadius?: string;
+  bgCss?: string;
+  textCss?: string;
+  borderCss?: string;
+  padding?: string;
+  fontSize?: string;
+  fontWeight?: string;
 }
 
 export interface RawImageSample {
@@ -70,6 +90,9 @@ export interface RawPageExtraction {
   radii: string[];
   images: RawImageSample[];
   icons?: RawIconSample[];
+  components?: RawComponentSample[];
+  cardRadii?: string[];
+  cssVariables?: Record<string, string>;
 }
 
 /**
@@ -455,13 +478,31 @@ export function evaluatePageDom(): RawPageExtraction {
     });
   }
 
-  // 5. Buttons & Radii
+  // 5. Buttons & Radii (with DOM placement, geometry, icon-only & underline signals)
   const buttons: RawButtonSample[] = [];
   const radii: string[] = [];
+  function detectButtonPlacement(el: Element, rect: DOMRect): ButtonPlacement {
+    if (closestComposed(el, "[role='menu'], [role='menubar'], [class*='submenu' i], [class*='dropdown' i]")) {
+      return "submenu";
+    }
+    if (closestComposed(el, "header, [role='banner']")) return "header";
+    if (closestComposed(el, "nav, [role='navigation']")) return "nav";
+    if (closestComposed(el, "footer, [role='contentinfo']")) return "footer";
+    if (closestComposed(el, "form")) return "form";
+    if (rect.top < vh * 0.85 && closestComposed(el, "[class*='hero' i], section, main")) {
+      return "hero";
+    }
+    return "main";
+  }
+
   for (const el of document.querySelectorAll("button, a[role='button'], a[class*='btn' i], a[class*='button' i]")) {
-    if (buttons.length >= 24) break;
+    if (buttons.length >= 36) break;
     if (!isVisible(el)) continue;
-    const label = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    const rect = el.getBoundingClientRect();
+    const textLabel = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    const hasIcon = Boolean(el.querySelector("svg"));
+    const iconOnly = !textLabel && hasIcon;
+    const label = textLabel || (iconOnly ? (el.getAttribute("aria-label") || "icon-button").slice(0, 40) : "");
     if (!label) continue;
     const st = getComputedStyle(el);
     if (st.borderRadius && st.borderRadius !== "0px") radii.push(st.borderRadius);
@@ -474,6 +515,13 @@ export function evaluatePageDom(): RawPageExtraction {
       padding: `${st.paddingTop} ${st.paddingRight}`,
       fontSize: st.fontSize,
       fontWeight: st.fontWeight,
+      placement: detectButtonPlacement(el, rect),
+      heightPx: Math.round(rect.height),
+      widthPx: Math.round(rect.width),
+      hasIcon,
+      iconOnly,
+      underlined: (st.textDecorationLine || st.textDecoration || "").includes("underline"),
+      boxShadow: st.boxShadow && st.boxShadow !== "none" ? st.boxShadow.slice(0, 120) : undefined,
     });
   }
 
@@ -593,6 +641,69 @@ export function evaluatePageDom(): RawPageExtraction {
     });
   }
 
+  // 8. Additional UI Components (inputs, tabs, badges), card radii & :root CSS tokens
+  const components: RawComponentSample[] = [];
+  const compSpecs: Array<{ kind: RawComponentSample["kind"]; selector: string }> = [
+    { kind: "input", selector: "input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='submit']), select, textarea" },
+    { kind: "tab", selector: "[role='tab']" },
+    { kind: "badge", selector: "[class*='badge' i], [class*='tag' i], [class*='chip' i], [class*='pill' i]" },
+  ];
+  for (const { kind, selector } of compSpecs) {
+    let count = 0;
+    for (const el of document.querySelectorAll(selector)) {
+      if (count >= 12) break;
+      if (!isVisible(el)) continue;
+      const rect = el.getBoundingClientRect();
+      if (kind === "badge" && (rect.height > 44 || rect.width > 260)) continue;
+      const st = getComputedStyle(el);
+      count++;
+      components.push({
+        kind,
+        heightPx: Math.round(rect.height),
+        borderRadius: st.borderRadius,
+        bgCss: st.backgroundColor,
+        textCss: st.color,
+        borderCss: st.borderTopWidth !== "0px" ? st.borderTopColor : "",
+        padding: `${st.paddingTop} ${st.paddingRight}`,
+        fontSize: st.fontSize,
+        fontWeight: st.fontWeight,
+      });
+    }
+  }
+
+  const cardRadii: string[] = [];
+  for (const el of document.querySelectorAll("article, [class*='card' i]")) {
+    if (cardRadii.length >= 12) break;
+    if (!isVisible(el)) continue;
+    const r = getComputedStyle(el).borderRadius;
+    if (r && r !== "0px") cardRadii.push(r);
+  }
+
+  const cssVariables: Record<string, string> = {};
+  const varPattern = /(color|bg|surface|text|brand|primary|accent|radius|font|space|shadow|border)/i;
+  for (const sheet of Array.from(document.styleSheets)) {
+    if (Object.keys(cssVariables).length >= 40) break;
+    let rules: CSSRuleList;
+    try {
+      rules = sheet.cssRules;
+    } catch {
+      continue;
+    }
+    for (const rule of Array.from(rules)) {
+      if (Object.keys(cssVariables).length >= 40) break;
+      const styleRule = rule as CSSStyleRule;
+      if (!styleRule.selectorText || !/(:root|html|body)\b/.test(styleRule.selectorText)) continue;
+      for (const prop of Array.from(styleRule.style || [])) {
+        if (Object.keys(cssVariables).length >= 40) break;
+        if (!prop.startsWith("--") || !varPattern.test(prop)) continue;
+        const val = styleRule.style.getPropertyValue(prop).trim();
+        if (val && val.length <= 80 && !(prop in cssVariables)) {
+          cssVariables[prop] = val;
+        }
+      }
+    }
+  }
+
   const metaDesc =
     document.querySelector("meta[name='description']")?.getAttribute("content") ||
     document.querySelector("meta[property='og:description']")?.getAttribute("content") ||
@@ -610,5 +721,8 @@ export function evaluatePageDom(): RawPageExtraction {
     radii,
     images,
     icons,
+    components,
+    cardRadii,
+    cssVariables,
   };
 }

@@ -104,8 +104,24 @@ export interface ExtractedTypography {
   sample: string;
 }
 
+export type ButtonRole =
+  | "primary-cta"
+  | "secondary"
+  | "outlined"
+  | "ghost"
+  | "nav-action"
+  | "text-action"
+  | "icon-circle";
+
+export type ButtonPlacement = "hero" | "header" | "nav" | "submenu" | "form" | "main" | "footer";
+
+export type ButtonSize = "sm" | "md" | "lg";
+
 export interface ExtractedButton {
   variant: "primary" | "secondary" | "ghost";
+  role?: ButtonRole;
+  placement?: ButtonPlacement;
+  size?: ButtonSize;
   label: string;
   backgroundHex: string;
   textHex: string;
@@ -114,6 +130,33 @@ export interface ExtractedButton {
   padding: string;
   fontSize: string;
   fontWeight: string;
+  heightPx?: number;
+  widthPx?: number;
+  hasIcon?: boolean;
+  iconOnly?: boolean;
+  underlined?: boolean;
+  boxShadow?: string;
+  count: number;
+}
+
+export interface ComponentRadii {
+  button?: string;
+  input?: string;
+  card?: string;
+  badge?: string;
+  circle?: string;
+}
+
+export interface ExtractedComponentSpec {
+  kind: "input" | "tab" | "badge";
+  heightPx?: number;
+  borderRadius?: string;
+  backgroundHex?: string;
+  textHex?: string;
+  borderHex?: string;
+  padding?: string;
+  fontSize?: string;
+  fontWeight?: string;
   count: number;
 }
 
@@ -183,4 +226,7 @@ export interface ExtractedBrandData {
   icons?: ExtractedIconSample[];
   iconStyle?: IconStyleSummary;
   visualCoverage?: VisualCoverageSummary;
+  componentRadii?: ComponentRadii;
+  components?: ExtractedComponentSpec[];
+  cssVariables?: Record<string, string>;
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, Mail } from 'lucide-react';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import {
@@ -14,6 +14,7 @@ interface LivePreviewReadyCardProps {
   convertedByF13: boolean;
   initCommand: string;
   onBack: () => void;
+  onOpenEmailFlow?: () => void;
   onOpenHub: () => void;
 }
 
@@ -23,9 +24,10 @@ export function LivePreviewReadyCard({
   convertedByF13,
   initCommand,
   onBack,
+  onOpenEmailFlow,
   onOpenHub,
 }: LivePreviewReadyCardProps) {
-  const [previewSurface, setPreviewSurface] = useState<'customer' | 'compact'>('customer');
+  const [previewSurface, setPreviewSurface] = useState<'customer' | 'email' | 'compact'>('customer');
   const [copiedCmd, setCopiedCmd] = useState(false);
 
   const { master } = profile;
@@ -70,6 +72,7 @@ export function LivePreviewReadyCard({
               {(
                 [
                   ['customer', 'Customer'],
+                  ['email', 'Email'],
                   ['compact', 'Compact'],
                 ] as const
               ).map(([id, label]) => (
@@ -92,20 +95,22 @@ export function LivePreviewReadyCard({
           <div
             className="rounded-[8px] border border-[rgba(237,237,237,0.10)] transition-colors"
             style={{
-              backgroundColor: canvasHex,
-              color: textOnCanvas,
-              padding: previewSurface === 'customer' ? '16px' : '12px',
+              backgroundColor: previewSurface === 'email' ? '#FFFFFF' : canvasHex,
+              color: previewSurface === 'email' ? '#111114' : textOnCanvas,
+              padding: previewSurface === 'compact' ? '12px' : '16px',
               fontFamily: `${headingFont}, -apple-system, BlinkMacSystemFont, Inter, sans-serif`,
             }}
           >
             <div className="flex items-center justify-between gap-3 mb-2.5">
               <img
-                src={activeLogoSrc}
+                src={previewSurface === 'email' ? logoSummary.lightSrc : activeLogoSrc}
                 alt={master.brandName}
                 className="h-5 max-w-[110px] object-contain"
               />
               <span className="font-mono-code text-[10.5px] opacity-60">
-                {headingFont} · {primaryHex} · {radius}
+                {previewSurface === 'email'
+                  ? `hello@${domain} · 600px`
+                  : `${headingFont} · ${primaryHex} · ${radius}`}
               </span>
             </div>
 
@@ -122,6 +127,28 @@ export function LivePreviewReadyCard({
                 </div>
                 <span
                   className="inline-flex items-center h-9 px-4 text-[12.5px] font-medium"
+                  style={{
+                    backgroundColor: primaryHex,
+                    color: textOnPrimary,
+                    borderRadius: radius,
+                  }}
+                >
+                  {ctaVerb}
+                </span>
+              </div>
+            ) : previewSurface === 'email' ? (
+              <div className="space-y-2 pt-2 border-t border-black/10">
+                <div className="text-[10.5px] font-semibold uppercase tracking-[0.06em]" style={{ color: primaryHex }}>
+                  Customer onboarding email
+                </div>
+                <div className="text-[14px] font-semibold tracking-[-0.01em] leading-snug">
+                  Welcome to {master.brandName}
+                </div>
+                <div className="text-[12px] opacity-70 leading-relaxed">
+                  {master.tagline}
+                </div>
+                <span
+                  className="inline-flex items-center h-8 px-3.5 text-[12px] font-medium"
                   style={{
                     backgroundColor: primaryHex,
                     color: textOnPrimary,
@@ -186,9 +213,17 @@ export function LivePreviewReadyCard({
             </QButton>
           </div>
 
-          <QButton variant="primary" size="sm" onClick={onOpenHub}>
-            <span>Open brand hub</span>
-          </QButton>
+          <div className="flex items-center gap-2">
+            {onOpenEmailFlow && (
+              <QButton variant="outline" size="sm" onClick={onOpenEmailFlow}>
+                <Mail className="w-3.5 h-3.5 text-[#8b96fd]" strokeWidth={1.6} />
+                <span>Email flow</span>
+              </QButton>
+            )}
+            <QButton variant="primary" size="sm" onClick={onOpenHub}>
+              <span>Open brand hub</span>
+            </QButton>
+          </div>
         </div>
       </div>
     </div>

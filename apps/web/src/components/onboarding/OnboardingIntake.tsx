@@ -46,12 +46,14 @@ const STEP_LABELS: { id: FlowStep; label: string }[] = [
 interface OnboardingIntakeProps {
   initialUrl?: string;
   onCompleteProfile: (profile: BrandSystemProfile) => Promise<void> | void;
+  onCompleteToEmail?: (profile: BrandSystemProfile) => Promise<void> | void;
   onBack: () => void;
 }
 
 export function OnboardingIntake({
   initialUrl = '',
   onCompleteProfile,
+  onCompleteToEmail,
   onBack,
 }: OnboardingIntakeProps) {
   const runIdRef = useRef(0);
@@ -321,10 +323,15 @@ export function OnboardingIntake({
     });
   };
 
-  const handleComplete = async () => {
+  const handleComplete = async (openEmail = false) => {
     if (!profile) return;
     const filteredImages = (profile.images ?? []).filter((img) => !excludedImgIds.includes(img.id));
-    await onCompleteProfile({ ...profile, images: filteredImages });
+    const finalized = { ...profile, images: filteredImages };
+    if (openEmail && onCompleteToEmail) {
+      await onCompleteToEmail(finalized);
+      return;
+    }
+    await onCompleteProfile(finalized);
   };
 
   const activeStage = stages[Math.min(stageIdx, Math.max(0, stages.length - 1))];
@@ -525,7 +532,8 @@ export function OnboardingIntake({
               convertedByF13={convertedByF13}
               initCommand={initCommand}
               onBack={() => setStep(6)}
-              onOpenHub={() => void handleComplete()}
+              onOpenEmailFlow={onCompleteToEmail ? () => void handleComplete(true) : undefined}
+              onOpenHub={() => void handleComplete(false)}
             />
           )}
         </div>

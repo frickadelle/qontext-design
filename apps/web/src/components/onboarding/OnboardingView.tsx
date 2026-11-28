@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -7,6 +7,7 @@ import {
   Folder,
   FolderOpen,
   Loader2,
+  Mail,
   Plus,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
@@ -33,13 +34,15 @@ import { BrandFolderPanel } from './BrandFolderPanel';
 import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 import { OnboardingIntake } from './OnboardingIntake';
 
+const EmailOnboardingStudio = lazy(() => import('./EmailOnboardingStudio'));
+
 interface OnboardingViewProps {
   workspaceId: string;
   onPublishToContext: (fileName: string, markdown: string) => void;
 }
 
 export default function OnboardingView({ workspaceId, onPublishToContext }: OnboardingViewProps) {
-  const [mode, setMode] = useState<'hub' | 'import'>('hub');
+  const [mode, setMode] = useState<'hub' | 'import' | 'email'>('hub');
   const [profile, setProfile] = useState<BrandSystemProfile>(
     SAMPLE_BRAND_PROFILES['existing-brand']
   );
@@ -109,7 +112,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     flashStatus(`Copied ${label}`);
   };
 
-  const handleCompleteImport = async (extracted: BrandSystemProfile) => {
+  const handleCompleteImport = async (extracted: BrandSystemProfile, nextMode: 'hub' | 'email' = 'hub') => {
     setError(null);
     await persistProfile(extracted, `Imported ${extracted.master.brandName}`);
     if (extracted.logos?.onLight && !extracted.logos?.onDark) {
@@ -118,6 +121,14 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       setLogoMode('dark');
     }
     setSelectedPath('/');
+    setMode(nextMode);
+  };
+
+  const handleSaveEmailSystem = async (updated: BrandSystemProfile) => {
+    const slug = updated.id || updated.master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
+    onPublishToContext(`${slug}-brand-dna.md`, serializeBrandToMarkdown(updated));
+    await persistProfile(updated, 'Saved Customer Emails (/email)');
+    setSelectedPath('/email');
     setMode('hub');
   };
 
@@ -219,9 +230,28 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
   if (mode === 'import') {
     return (
       <OnboardingIntake
-        onCompleteProfile={handleCompleteImport}
+        onCompleteProfile={(extracted) => handleCompleteImport(extracted, 'hub')}
+        onCompleteToEmail={(extracted) => handleCompleteImport(extracted, 'email')}
         onBack={() => setMode('hub')}
       />
+    );
+  }
+
+  if (mode === 'email') {
+    return (
+      <Suspense
+        fallback={
+          <div className="flex-1 h-full flex items-center justify-center bg-[#141415] text-[13px] text-[#85858b]">
+            Loading email studio…
+          </div>
+        }
+      >
+        <EmailOnboardingStudio
+          profile={profile}
+          onSaveProfile={(updated) => handleSaveEmailSystem(updated)}
+          onBack={() => setMode('hub')}
+        />
+      </Suspense>
     );
   }
 
@@ -281,6 +311,14 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
           </QButton>
           <button
             type="button"
+            onClick={() => setMode('email')}
+            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#ededed] hover:bg-[#232325] flex items-center justify-center gap-2 transition-colors cursor-pointer"
+          >
+            <Mail className="w-4 h-4 text-[#8b96fd]" strokeWidth={1.5} />
+            <span>Email onboarding</span>
+          </button>
+          <button
+            type="button"
             onClick={handleOpenBrandBook}
             className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
@@ -313,6 +351,10 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               </div>
 
               <div className="flex items-center gap-2">
+                <QButton variant="outline" size="sm" onClick={() => setMode('email')}>
+                  <Mail className="w-4 h-4 text-[#8b96fd]" strokeWidth={1.5} />
+                  <span>Email studio</span>
+                </QButton>
                 <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
                   <BookOpen className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
                   <span>Brand book</span>

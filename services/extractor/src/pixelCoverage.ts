@@ -44,6 +44,35 @@ function isSaturatedRgb([r, g, b]: [number, number, number]): boolean {
   return chroma >= 0.16 && sat >= 0.30;
 }
 
+function rgbHsv([r, g, b]: [number, number, number]): { h: number; s: number; v: number; chroma: number } {
+  const rn = r / 255;
+  const gn = g / 255;
+  const bn = b / 255;
+  const max = Math.max(rn, gn, bn);
+  const min = Math.min(rn, gn, bn);
+  const chroma = max - min;
+  const s = max === 0 ? 0 : chroma / max;
+  let h = 0;
+  if (chroma > 0) {
+    if (max === rn) h = ((gn - bn) / chroma) % 6;
+    else if (max === gn) h = (bn - rn) / chroma + 2;
+    else h = (rn - gn) / chroma + 4;
+    h = (h * 60 + 360) % 360;
+  }
+  return { h, s, v: max, chroma };
+}
+
+function hueDistanceDeg(h1: number, h2: number): number {
+  const diff = Math.abs(h1 - h2) % 360;
+  return diff > 180 ? 360 - diff : diff;
+}
+
+/** True when a screenshot cluster is bright & vivid enough to represent an intentional brand fill rather than a dark/muddy photo shadow. */
+function isVividBrandCluster(rgb: [number, number, number]): boolean {
+  const { s, v, chroma } = rgbHsv(rgb);
+  return chroma >= 0.32 && s >= 0.45 && v >= 0.50;
+}
+
 /**
  * Quantizes raw RGBA pixel bytes (from a downscaled viewport screenshot) into
  * clustered color coverage percentages. Pure function — zero external deps.
@@ -150,10 +179,27 @@ export function applyVisualCoverage(
 
   // If a dominant saturated brand color (>= 4% of the rendered viewport) exists,
   // ensure it is elected `primary` rather than a 0–1% link color, button, or dot.
+  // Guard against photo-shadow artifacts (e.g. darkened hero overlays like #8C8138 over #FEE54B):
+  // 1) Never snap a saturated cluster onto a neutral/achromatic CSS color (e.g. charcoal #23282A).
+  // 2) Prefer hue-snapping onto a brighter, more saturated CSS/DOM color in the same hue family.
+  // 3) Only invent a brand-new screenshot-only color when the cluster is genuinely vivid (not muddy photo olive/brown).
   const domCluster = report.clusters.find((cl) => isSaturatedRgb(cl.rgb) && cl.coveragePct >= 4);
   if (domCluster) {
-    let domColor = colors.find((c) => rgbDistance(hexToRgb(c.hex), domCluster.rgb) <= 48);
+    const domHsv = rgbHsv(domCluster.rgb);
+    const saturatedCandidates = colors.filter((c) => isSaturatedRgb(hexToRgb(c.hex)));
+
+    let domColor = saturatedCandidates.find((c) => rgbDistance(hexToRgb(c.hex), domCluster.rgb) <= 48);
+
+    // Hue-snap: if a hero photo overlay darkened a real brand hue (same hue <= 28deg, higher chroma),
+    // credit the coverage to the pure CSS/DOM brand color instead of inventing a muddy shadow hex.
     if (!domColor) {
+      domColor = saturatedCandidates
+        .map((c) => ({ c, hsv: rgbHsv(hexToRgb(c.hex)) }))
+        .filter(({ hsv }) => hueDistanceDeg(hsv.h, domHsv.h) <= 28 && hsv.chroma >= domHsv.chroma)
+        .sort((a, b) => b.hsv.chroma - a.hsv.chroma)[0]?.c;
+    }
+
+    if (!domColor && isVividBrandCluster(domCluster.rgb)) {
       domColor = {
         hex: domCluster.hex,
         role: "primary",
@@ -165,14 +211,43 @@ export function applyVisualCoverage(
       colors.unshift(domColor);
     }
 
-    const prevPrimary = colors.find((c) => c.role === "primary" && c !== domColor);
-    if (prevPrimary && (prevPrimary.coveragePct ?? 0) < domCluster.coveragePct * 0.5) {
-      prevPrimary.role = "accent";
-      prevPrimary.sampleUsage = `CTA highlight (~${Math.max(1, Math.round(prevPrimary.coveragePct ?? 1))}% viewport — use sparingly)`;
+    if (domColor) {
+      for (const prevPrimary of colors) {
+        if (prevPrimary.role === "primary" && prevPrimary !== domColor) {
+          prevPrimary.role = isSaturatedRgb(hexToRgb(prevPrimary.hex)) ? "accent" : "secondary";
+          prevPrimary.sampleUsage = `CTA highlight (~${Math.max(1, Math.round(prevPrimary.coveragePct ?? 1))}% viewport — use sparingly)`;
+        }
+      }
+      domColor.role = "primary";
+      domColor.coveragePct = Math.max(domColor.coveragePct ?? 0, domCluster.coveragePct);
+      domColor.sampleUsage = `Dominant brand color (~${Math.round(domColor.coveragePct)}% viewport)`;
     }
-    domColor.role = "primary";
-    domColor.coveragePct = domCluster.coveragePct;
-    domColor.sampleUsage = `Dominant brand color (~${Math.round(domCluster.coveragePct)}% viewport)`;
+  }
+
+  // Correct inverted background polarity when DOM areaWeight picked a 0%-viewport container
+  // that contradicts the actual rendered viewport (e.g. light site with 0% dark bg, or dark site with 0% white bg).
+  const currentBg = colors.find((c) => c.role === "background");
+  if (currentBg && (currentBg.coveragePct ?? 0) < 1) {
+    const bgLum = rgbLuminance(hexToRgb(currentBg.hex));
+    if (bgLum < 0.25 && report.darkPct <= 10 && report.lightPct >= 25) {
+      const realLightBg = colors
+        .filter((c) => c !== currentBg && rgbLuminance(hexToRgb(c.hex)) >= 0.80 && (c.coveragePct ?? 0) >= 15)
+        .sort((a, b) => (b.coveragePct ?? 0) - (a.coveragePct ?? 0))[0];
+      if (realLightBg) {
+        currentBg.role = "surface";
+        realLightBg.role = "background";
+        realLightBg.sampleUsage = `Primary page background (~${Math.round(realLightBg.coveragePct ?? 0)}% viewport)`;
+      }
+    } else if (bgLum > 0.80 && report.darkPct >= 60 && report.lightPct <= 10) {
+      const realDarkBg = colors
+        .filter((c) => c !== currentBg && rgbLuminance(hexToRgb(c.hex)) <= 0.25 && (c.coveragePct ?? 0) >= 40)
+        .sort((a, b) => (b.coveragePct ?? 0) - (a.coveragePct ?? 0))[0];
+      if (realDarkBg) {
+        currentBg.role = "surface";
+        realDarkBg.role = "background";
+        realDarkBg.sampleUsage = `Primary dark canvas (~${Math.round(realDarkBg.coveragePct ?? 0)}% viewport)`;
+      }
+    }
   }
 
   // On predominantly light sites, prevent tiny (< 2%) black/charcoal artifacts from posing as dark surfaces.

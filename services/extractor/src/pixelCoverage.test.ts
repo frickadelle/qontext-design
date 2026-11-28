@@ -108,4 +108,81 @@ describe("pixelCoverage (rendered viewport % election)", () => {
       count: 2,
     });
   });
+
+  it("hue-snaps darkened hero photo olive (#8C8138) onto pure CSS yellow (#FEE54B) and flips 0%-coverage white bg on dark sites (MEILLER)", () => {
+    const report = {
+      clusters: [
+        { hex: "#343338", rgb: [52, 51, 56] as [number, number, number], coveragePct: 79 },
+        { hex: "#8C8138", rgb: [140, 129, 56] as [number, number, number], coveragePct: 4.3 },
+      ],
+      lightPct: 1,
+      darkPct: 65,
+      dominantBrandHex: "#8C8138",
+      dominantBrandPct: 4.3,
+    };
+    const base = aggregateExtractions(new URL("https://www.meiller.com/"), [], [], 400);
+    base.colors = [
+      { hex: "#FFFFFF", role: "background", occurrences: 49, areaWeight: 500_000, sampleUsage: "Primary page background" },
+      { hex: "#000000", role: "foreground", occurrences: 23, areaWeight: 100_000, sampleUsage: "Primary body text" },
+      { hex: "#FEE54B", role: "primary", occurrences: 3, areaWeight: 12_000, sampleUsage: "Primary brand & CTA accent" },
+      { hex: "#343338", role: "surface", occurrences: 20, areaWeight: 400_000, sampleUsage: "Card / section surface" },
+    ];
+
+    const applied = applyVisualCoverage(base, report);
+    expect(applied.colors.find((c) => c.role === "primary")?.hex).toBe("#FEE54B");
+    expect(applied.colors.some((c) => c.hex === "#8C8138")).toBe(false);
+    expect(applied.colors.find((c) => c.role === "background")?.hex).toBe("#343338");
+  });
+
+  it("never snaps a saturated green cluster (#0D4C22) onto neutral charcoal (#23282A) — elects Vorwerk green #00AC46", () => {
+    const report = {
+      clusters: [{ hex: "#0D4C22", rgb: [13, 76, 34] as [number, number, number], coveragePct: 6.3 }],
+      lightPct: 1,
+      darkPct: 84,
+      dominantBrandHex: "#0D4C22",
+      dominantBrandPct: 6.3,
+    };
+    const base = aggregateExtractions(new URL("https://www.vorwerk.com/"), [], [], 400);
+    base.colors = [
+      { hex: "#F3F5F3", role: "background", occurrences: 10, areaWeight: 500_000, sampleUsage: "bg" },
+      { hex: "#23282A", role: "primary", occurrences: 37, areaWeight: 200_000, sampleUsage: "dark button" },
+      { hex: "#00AC46", role: "accent", occurrences: 11, areaWeight: 30_000, sampleUsage: "Vorwerk green" },
+    ];
+
+    const applied = applyVisualCoverage(base, report);
+    expect(applied.colors.find((c) => c.role === "primary")?.hex).toBe("#00AC46");
+  });
+
+  it("rejects muddy low-chroma photo clusters (#676A3D Ritter Sport) and flips 0%-coverage dark bg on light sites (Viessmann)", () => {
+    const ritterReport = {
+      clusters: [{ hex: "#676A3D", rgb: [103, 106, 61] as [number, number, number], coveragePct: 18.1 }],
+      lightPct: 19,
+      darkPct: 16,
+      dominantBrandHex: "#676A3D",
+      dominantBrandPct: 18.1,
+    };
+    const ritter = aggregateExtractions(new URL("https://www.ritter-sport.com/"), [], [], 400);
+    ritter.colors = [
+      { hex: "#EEEEEE", role: "background", occurrences: 5, areaWeight: 200_000, sampleUsage: "bg" },
+      { hex: "#150D98", role: "primary", occurrences: 117, areaWeight: 90_000, sampleUsage: "brand blue" },
+    ];
+    const ritterApplied = applyVisualCoverage(ritter, ritterReport);
+    expect(ritterApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#150D98");
+    expect(ritterApplied.colors.some((c) => c.hex === "#676A3D")).toBe(false);
+
+    const viessmannReport = {
+      clusters: [{ hex: "#FFFFFF", rgb: [255, 255, 255] as [number, number, number], coveragePct: 27.5 }],
+      lightPct: 35,
+      darkPct: 0,
+    };
+    const viessmann = aggregateExtractions(new URL("https://www.viessmann.de/"), [], [], 400);
+    viessmann.colors = [
+      { hex: "#191E21", role: "background", occurrences: 522, areaWeight: 800_000, sampleUsage: "hidden dark div" },
+      { hex: "#CC2C08", role: "primary", occurrences: 106, areaWeight: 40_000, sampleUsage: "Viessmann red" },
+      { hex: "#FFFFFF", role: "accent", occurrences: 53, areaWeight: 200_000, sampleUsage: "white surface" },
+    ];
+    const viessmannApplied = applyVisualCoverage(viessmann, viessmannReport);
+    expect(viessmannApplied.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(viessmannApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#CC2C08");
+  });
 });

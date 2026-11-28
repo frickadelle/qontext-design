@@ -141,8 +141,13 @@ export function aggregateExtractions(
   const accentSorted = [...allEntries]
     .filter(([hex, v]) => !BROWSER_DEFAULT_LINKS.has(hex) && (colorSaturation(v.rgb) >= 0.28 || v.btnScore > 0))
     .sort((a, b) => {
-      const aScore = (a[1].btnScore > 0 && colorSaturation(a[1].rgb) >= 0.25 ? 10_000_000 : 0) + a[1].btnScore * 100_000 + a[1].areaWeight;
-      const bScore = (b[1].btnScore > 0 && colorSaturation(b[1].rgb) >= 0.25 ? 10_000_000 : 0) + b[1].btnScore * 100_000 + b[1].areaWeight;
+      const aSat = colorSaturation(a[1].rgb);
+      const bSat = colorSaturation(b[1].rgb);
+      // Saturated brand colors (especially saturated CTA buttons) always outrank achromatic grey/charcoal buttons.
+      const aTier = a[1].btnScore > 0 && aSat >= 0.25 ? 20_000_000 : aSat >= 0.28 ? 10_000_000 : 0;
+      const bTier = b[1].btnScore > 0 && bSat >= 0.25 ? 20_000_000 : bSat >= 0.28 ? 10_000_000 : 0;
+      const aScore = aTier + a[1].btnScore * 100_000 + a[1].areaWeight;
+      const bScore = bTier + b[1].btnScore * 100_000 + b[1].areaWeight;
       return bScore - aScore;
     });
 

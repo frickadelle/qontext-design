@@ -19,6 +19,13 @@ import {
   normalizeRadiusToken,
 } from "./components";
 import type { RawPageExtraction } from "./domExtract";
+import {
+  extractSiteStems,
+  isLogoAssetBlocked,
+  isSvgAssetUrl,
+  isVerifiedSecondaryBrandLogo,
+  rankLogoCandidate,
+} from "./logoFilter";
 import { ensureStandaloneSvg, inferSurfaceFromSvg, svgToDataUri } from "./logoSvg";
 
 const toRgb = converter("rgb");
@@ -169,14 +176,18 @@ export function aggregateExtractions(
     .sort((a, b) => b[1].occurrences - a[1].occurrences)[0];
   pushColor(borderCandidate, "border", "Hairline dividers & inputs");
 
-  // 2. Deduplicate & Pair Logos (Dark vs Light Surface)
-  const logoList: ExtractedLogo[] = [];
+  // 2. Deduplicate, Rank & Safely Pair Canonical Brand Logos (Dark vs Light Surface)
+  const siteStems = extractSiteStems(rootUrl.toString());
+  const rankedLogos: Array<{ logo: ExtractedLogo; rawScore: number; canonicalRank: number }> = [];
   const seenLogoKey = new Set<string>();
   let logoIdx = 1;
 
-  for (const page of rawPages) {
-    const sorted = [...page.logos].sort((a, b) => b.score - a.score);
-    for (const raw of sorted) {
+  const flatRawLogos = rawPages.flatMap((page) =>
+    page.logos.map((raw) => ({ pageUrl: page.url, raw }))
+  );
+
+  const preparedLogos = flatRawLogos
+    .map(({ pageUrl, raw }) => {
       const cleanedSvg = raw.svgMarkup ? ensureStandaloneSvg(raw.svgMarkup) : undefined;
       const bgClassified = classifySurfaceFromBg(raw.bgCss);
       const surface: LogoSurface =
@@ -185,19 +196,13 @@ export function aggregateExtractions(
           : cleanedSvg
             ? inferSurfaceFromSvg(cleanedSvg)
             : "unknown";
-      const dedupeKey =
-        raw.kind === "svg"
-          ? `svg:${surface}:${(cleanedSvg ?? "").slice(0, 140)}`
-          : `${raw.kind}:${surface}:${raw.imageUrl ?? ""}`;
-      if (seenLogoKey.has(dedupeKey)) continue;
-      seenLogoKey.add(dedupeKey);
-      logoList.push({
-        id: `logo-${logoIdx++}`,
+      const candidate: ExtractedLogo = {
+        id: "",
         kind: raw.kind,
         surface,
         placement: raw.placement,
-        sourceUrl: raw.imageUrl || page.url,
-        pageUrl: page.url,
+        sourceUrl: raw.imageUrl || pageUrl,
+        pageUrl,
         svgMarkup: cleanedSvg,
         dataUri: cleanedSvg ? svgToDataUri(cleanedSvg) : undefined,
         imageUrl: raw.imageUrl,
@@ -205,20 +210,60 @@ export function aggregateExtractions(
         height: raw.height,
         alt: raw.alt,
         backgroundHex: bgClassified.backgroundHex,
-      });
-    }
+      };
+      return {
+        candidate,
+        rawScore: raw.score,
+        canonicalRank: rankLogoCandidate(candidate, siteStems, raw.score),
+      };
+    })
+    .filter(({ candidate, rawScore }) => {
+      if (candidate.kind === "favicon") return true;
+      if (isLogoAssetBlocked(candidate, siteStems)) return false;
+      // Reject unverified low-score footer images that do not match the brand
+      if (candidate.placement === "footer" && !isVerifiedSecondaryBrandLogo(candidate, siteStems, rawScore)) {
+        return false;
+      }
+      return true;
+    })
+    .sort((a, b) => b.canonicalRank - a.canonicalRank);
+
+  for (const item of preparedLogos) {
+    const { candidate, rawScore, canonicalRank } = item;
+    const dedupeKey =
+      candidate.kind === "svg"
+        ? `svg:${candidate.surface}:${(candidate.svgMarkup ?? "").slice(0, 140)}`
+        : `${candidate.kind}:${candidate.surface}:${candidate.imageUrl ?? ""}`;
+    if (seenLogoKey.has(dedupeKey)) continue;
+    seenLogoKey.add(dedupeKey);
+    candidate.id = `logo-${logoIdx++}`;
+    rankedLogos.push({ logo: candidate, rawScore, canonicalRank });
   }
 
-  const pickBestLogo = (surface: LogoSurface) =>
-    logoList.find((l) => l.surface === surface && l.kind === "svg") ??
-    logoList.find((l) => l.surface === surface && l.kind === "image");
+  const logoList = rankedLogos.map((r) => r.logo);
+  const nonFavicons = rankedLogos.filter((r) => r.logo.kind !== "favicon" && r.logo.placement !== "meta");
+  const primaryEntry = nonFavicons[0];
 
-  let onDark = pickBestLogo("dark");
-  let onLight = pickBestLogo("light");
-  if (!onDark && !onLight) {
-    const fallbackUnknown =
-      logoList.find((l) => l.kind === "svg") ?? logoList.find((l) => l.kind === "image");
-    if (fallbackUnknown) onLight = fallbackUnknown;
+  const pickVerifiedOpposite = (surface: Exclude<LogoSurface, "unknown">): ExtractedLogo | undefined => {
+    const eligible = nonFavicons.filter(
+      (r) => r.logo.surface === surface && isVerifiedSecondaryBrandLogo(r.logo, siteStems, r.rawScore)
+    );
+    return (
+      eligible.find((r) => r.logo.kind === "svg" || isSvgAssetUrl(r.logo.imageUrl))?.logo ??
+      eligible[0]?.logo
+    );
+  };
+
+  let onDark: ExtractedLogo | undefined;
+  let onLight: ExtractedLogo | undefined;
+  if (primaryEntry) {
+    if (primaryEntry.logo.surface === "dark") {
+      onDark = primaryEntry.logo;
+      onLight = pickVerifiedOpposite("light");
+    } else {
+      onLight = primaryEntry.logo;
+      onDark = pickVerifiedOpposite("dark");
+    }
   }
   const mark = logoList.find((l) => l.kind === "favicon");
 

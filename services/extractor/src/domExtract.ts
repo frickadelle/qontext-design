@@ -292,9 +292,26 @@ export function evaluatePageDom(): RawPageExtraction {
     return markup.length <= 45_000 ? markup : null;
   }
 
+  const NON_BRAND_LOGO_RE =
+    /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|flag[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
+
+  function isNonBrandLogoBlob(blob: string): boolean {
+    if (!blob) return false;
+    const re = new RegExp(NON_BRAND_LOGO_RE.source, "gi");
+    for (const m of blob.matchAll(re)) {
+      const token = m[0].replace(/[^a-z0-9ü]+/gi, "").toLowerCase();
+      if (!token) continue;
+      const isOwnBrand = siteStems.some((stem) => stem === token || (stem.length >= 4 && token.includes(stem)));
+      if (!isOwnBrand) return true;
+    }
+    return false;
+  }
+
   function scoreLogoElement(el: Element, placement: "header" | "footer", isFirstInRegion: boolean, rect: DOMRect): number {
     const anchor = closestComposed(el, "a") as HTMLAnchorElement | null;
     const inHomeLink = isHomeAnchor(anchor);
+    const parentEl = getComposedParent(el);
+    const listContainer = closestComposed(el, "ul, ol");
     const rootNode = typeof el.getRootNode === "function" ? el.getRootNode() : null;
     const shadowHost =
       rootNode && typeof ShadowRoot !== "undefined" && rootNode instanceof ShadowRoot
@@ -306,6 +323,16 @@ export function evaluatePageDom(): RawPageExtraction {
       shadowHost?.getAttribute("aria-label") ||
       anchor?.getAttribute("aria-label") ||
       "";
+    const imgSrc = el.tagName.toLowerCase() === "img" ? ((el as HTMLImageElement).currentSrc || (el as HTMLImageElement).src || "") : "";
+    let imgPath = imgSrc;
+    if (imgSrc) {
+      try {
+        const parsedImg = new URL(imgSrc, location.href);
+        imgPath = `${parsedImg.pathname}${parsedImg.search}`;
+      } catch {
+        imgPath = imgSrc;
+      }
+    }
     const attrBlob = [
       altText,
       el.getAttribute("title"),
@@ -313,29 +340,162 @@ export function evaluatePageDom(): RawPageExtraction {
       el.getAttribute("id"),
       el.getAttribute("data-testid"),
       el.getAttribute("data-slot"),
+      parentEl?.getAttribute("class"),
+      parentEl?.getAttribute("id"),
+      listContainer?.getAttribute("class"),
       shadowHost?.tagName,
       shadowHost?.getAttribute("class"),
       shadowHost?.getAttribute("id"),
       anchor?.getAttribute("class"),
       anchor?.getAttribute("data-testid"),
-      el.tagName.toLowerCase() === "img" ? (el as HTMLImageElement).src : "",
+      imgPath,
     ]
       .filter(Boolean)
       .join(" ")
       .toLowerCase();
 
+    // Hard-reject social, certification, award, partner, payment, and flag assets
+    if (isNonBrandLogoBlob(attrBlob)) return -100;
     if (!inHomeLink && isLikelyThirdPartyBrandAlt(altText)) return -100;
     if (isGenericUiIcon(el, rect, inHomeLink, attrBlob)) return -100;
 
-    let s = placement === "header" ? 30 : 20;
+    const matchesSiteStem = siteStems.some((stem) => attrBlob.includes(stem));
+
+    // Strict footer rule: accept ONLY if inside a home link OR matching siteStems;
+    // reject multi-item footer logo/badge lists unless explicitly matching the brand stem.
+    if (placement === "footer") {
+      if (listContainer) {
+        const listClass = (listContainer.getAttribute("class") || "").toLowerCase();
+        const listMediaCount = listContainer.querySelectorAll("img, svg").length;
+        const isMultiLogoList =
+          listMediaCount >= 3 || /(?:logo[-_]?list|partner|cert|social|award|badge|trust)/i.test(listClass);
+        if (isMultiLogoList && !matchesSiteStem) return -100;
+      }
+      if (!inHomeLink && !matchesSiteStem) return -100;
+    }
+
+    const isSvgSource = el.tagName.toLowerCase() === "svg" || /\.svg(?:[?#]|$)/i.test(imgSrc);
+    let s = placement === "header" ? 35 : 15;
     if (inHomeLink) s += 45;
     if (isFirstInRegion && placement === "header" && (inHomeLink || rect.width >= 40)) s += 20;
-    if (siteStems.some((stem) => attrBlob.includes(stem))) s += 30;
+    if (matchesSiteStem) s += 30;
     if (/\b(logo|brand|wordmark|logotype|crest|home)\b/i.test(attrBlob)) s += 20;
-    if (/cookie|social|facebook|twitter|linkedin|instagram|youtube|visa|mastercard|paypal|apple-pay|google-play|trustpilot/i.test(attrBlob)) {
-      s -= 80;
-    }
+    if (isSvgSource) s += 15;
     return s;
+  }
+
+  // Structured JSON-LD Organization.logo / Publisher.logo (high-trust canonical candidate)
+  const orgTypeRe =
+    /^(organization|corporation|localbusiness|brand|onlinebusiness|store|airline|automotivebusiness|newsmediaorganization|ngo|educationalorganization|governmentorganization|performinggroup|sportsorganization)$/i;
+  const hasOrgType = (t: unknown): boolean =>
+    typeof t === "string"
+      ? orgTypeRe.test(t.trim())
+      : Array.isArray(t) && t.some((x) => typeof x === "string" && orgTypeRe.test(x.trim()));
+  const collectJsonLdLogoUrls = (field: unknown): Array<{ url: string; width: number; height: number; caption?: string }> => {
+    if (!field) return [];
+    if (typeof field === "string") {
+      try {
+        const u = new URL(field.trim(), location.href);
+        if (u.protocol === "http:" || u.protocol === "https:") return [{ url: u.toString(), width: 160, height: 48 }];
+      } catch {
+        return [];
+      }
+      return [];
+    }
+    if (Array.isArray(field)) return field.flatMap(collectJsonLdLogoUrls);
+    if (typeof field === "object") {
+      const o = field as Record<string, unknown>;
+      const rawUrl =
+        typeof o.url === "string"
+          ? o.url
+          : typeof o.contentUrl === "string"
+            ? o.contentUrl
+            : typeof o["@id"] === "string" && /\.(?:svg|png|jpe?g|webp)(?:[?#]|$)/i.test(o["@id"])
+              ? o["@id"]
+              : "";
+      if (!rawUrl) return [];
+      try {
+        const u = new URL(rawUrl.trim(), location.href);
+        if (u.protocol !== "http:" && u.protocol !== "https:") return [];
+        const w = Number(o.width);
+        const h = Number(o.height);
+        return [
+          {
+            url: u.toString(),
+            width: Number.isFinite(w) && w >= 16 && w <= 600 ? Math.round(w) : 160,
+            height: Number.isFinite(h) && h >= 12 && h <= 300 ? Math.round(h) : 48,
+            caption: typeof o.caption === "string" ? o.caption : undefined,
+          },
+        ];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+  const visitJsonLd = (node: unknown, depth: number) => {
+    if (!node || typeof node !== "object" || depth > 6) return;
+    if (Array.isArray(node)) {
+      for (const item of node) visitJsonLd(item, depth + 1);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    if (Array.isArray(obj["@graph"])) visitJsonLd(obj["@graph"], depth + 1);
+    const pushLdLogo = (logoField: unknown, orgName: string) => {
+      const entries = collectJsonLdLogoUrls(logoField).sort(
+        (a, b) => Number(/\.svg(?:[?#]|$)/i.test(b.url)) - Number(/\.svg(?:[?#]|$)/i.test(a.url))
+      );
+      for (const entry of entries) {
+        const alt = (entry.caption || orgName || siteStem || "").trim();
+        let entryPath = entry.url;
+        try {
+          const parsedEntry = new URL(entry.url);
+          entryPath = `${parsedEntry.pathname}${parsedEntry.search}`;
+        } catch {
+          entryPath = entry.url;
+        }
+        const blob = `${entryPath} ${alt}`.toLowerCase();
+        if (isNonBrandLogoBlob(blob) || isLikelyThirdPartyBrandAlt(alt)) continue;
+        const key = `img:header:${entry.url}:jsonld`;
+        if (seenLogoKeys.has(key)) continue;
+        seenLogoKeys.add(key);
+        let ldScore = 95;
+        if (/\.svg(?:[?#]|$)/i.test(entry.url)) ldScore += 15;
+        try {
+          if (new URL(entry.url).origin === location.origin || siteStems.some((s) => blob.includes(s))) {
+            ldScore += 15;
+          }
+        } catch {
+          // ignore
+        }
+        logos.push({
+          kind: "image",
+          placement: "header",
+          imageUrl: entry.url,
+          alt,
+          width: entry.width,
+          height: entry.height,
+          bgCss: "transparent",
+          score: ldScore,
+        });
+      }
+    };
+    const orgName = typeof obj.name === "string" ? obj.name : "";
+    if (obj.logo && hasOrgType(obj["@type"])) pushLdLogo(obj.logo, orgName);
+    if (obj.publisher && typeof obj.publisher === "object") {
+      const pub = obj.publisher as Record<string, unknown>;
+      if (pub.logo) pushLdLogo(pub.logo, typeof pub.name === "string" ? pub.name : orgName);
+      visitJsonLd(pub, depth + 1);
+    }
+  };
+  for (const script of document.querySelectorAll("script[type='application/ld+json']")) {
+    const rawJson = script.textContent || "";
+    if (!rawJson.trim()) continue;
+    try {
+      visitJsonLd(JSON.parse(rawJson), 0);
+    } catch {
+      // Ignore malformed JSON-LD script blocks
+    }
   }
 
   const regions: { root: Element; placement: "header" | "footer" }[] = [];

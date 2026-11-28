@@ -1,0 +1,419 @@
+import type { ExtractedBrandData, ExtractedLogo, LogoSurface } from "@qontext/schema";
+import {
+  deriveRecoloredMonochromeSvg,
+  ensureStandaloneSvg,
+  inferSurfaceFromSvg,
+  isMonochromeSvg,
+  svgToDataUri,
+} from "./logoSvg";
+
+const COMMON_TLDS = /^(com|net|org|edu|gov|io|de|uk|co|app|dev|ai|ch|at|eu|fr|es|it|nl|biz|info)$/;
+
+/**
+ * Matches social icons, certification/trust seals, awards, partner badges,
+ * payment icons, cookie icons, and country flags that must never pollute brand logo slots.
+ */
+export const NON_BRAND_LOGO_RE =
+  /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|flag[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
+
+export function extractSiteStems(urlOrDomain: string): string[] {
+  let hostname = urlOrDomain.trim();
+  try {
+    hostname = new URL(hostname.includes("://") ? hostname : `https://${hostname}`).hostname;
+  } catch {
+    // Fallback to raw string when not a full URL
+  }
+  const labels = hostname
+    .replace(/^www\./i, "")
+    .split(".")
+    .map((p) => p.replace(/[^a-z0-9]+/gi, "").toLowerCase())
+    .filter((p) => p.length >= 3 && !COMMON_TLDS.test(p));
+  return Array.from(new Set(labels));
+}
+
+export function isSvgAssetUrl(url?: string): boolean {
+  return Boolean(url && /\.svg(?:[?#]|$)/i.test(url));
+}
+
+export function matchesSiteStems(text: string, siteStems: string[]): boolean {
+  if (!text || siteStems.length === 0) return false;
+  const lower = text.toLowerCase();
+  return siteStems.some((stem) => stem.length >= 3 && lower.includes(stem));
+}
+
+export function isNonBrandLogoAsset(attrBlob: string, siteStems: string[] = []): boolean {
+  if (!attrBlob) return false;
+  const re = new RegExp(NON_BRAND_LOGO_RE.source, "gi");
+  for (const match of attrBlob.matchAll(re)) {
+    const token = match[0].replace(/[^a-z0-9ü]+/gi, "").toLowerCase();
+    if (!token) continue;
+    // Allow if the site's own domain stem is literally this token (e.g. paypal.com, xing.com)
+    const isOwnBrandToken = siteStems.some(
+      (stem) => stem === token || (stem.length >= 4 && token.includes(stem))
+    );
+    if (!isOwnBrandToken) return true;
+  }
+  return false;
+}
+
+export function isLikelyThirdPartyBrandAlt(altRaw: string, siteStems: string[]): boolean {
+  const siteStem = siteStems[siteStems.length - 1] || siteStems[0] || "";
+  if (!altRaw || !siteStem) return false;
+  const cleaned = altRaw
+    .replace(/\b(logos?|logotypes?|wordmarks?|icons?|brands?|marks?|auto\s*abo|home|homepage|startseite)\b/gi, " ")
+    .replace(/[^a-z0-9]+/gi, "")
+    .toLowerCase();
+  if (cleaned.length < 2) return false;
+  if (siteStems.some((s) => cleaned.includes(s) || s.includes(cleaned))) return false;
+  return /\b(logo|brand|mark)\b/i.test(altRaw);
+}
+
+export function extractSvgMetaText(svgMarkup?: string | null): string {
+  if (!svgMarkup) return "";
+  const parts: string[] = [];
+  const titleMatch = svgMarkup.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  if (titleMatch?.[1]) parts.push(titleMatch[1]);
+  const ariaMatch = svgMarkup.match(/\baria-label=["']([^"']+)["']/i);
+  if (ariaMatch?.[1]) parts.push(ariaMatch[1]);
+  const idMatch = svgMarkup.match(/^<svg\b[^>]*\bid=["']([^"']+)["']/i);
+  if (idMatch?.[1]) parts.push(idMatch[1]);
+  return parts.join(" ");
+}
+
+export function extractUrlPathForMatching(rawUrl?: string): string {
+  if (!rawUrl) return "";
+  try {
+    const parsed = new URL(rawUrl);
+    return `${parsed.pathname}${parsed.search}`;
+  } catch {
+    return rawUrl;
+  }
+}
+
+export function buildLogoAssetBlob(logo: {
+  imageUrl?: string;
+  sourceUrl?: string;
+  pageUrl?: string;
+  alt?: string;
+  svgMarkup?: string;
+}): string {
+  // Never include pageUrl (e.g. /partners subpage) or hostname (e.g. www.meiller.com)
+  // so every same-origin asset doesn't falsely match siteStems.
+  const rawAssetUrl =
+    logo.imageUrl || (logo.sourceUrl && logo.sourceUrl !== logo.pageUrl ? logo.sourceUrl : "");
+  const assetPath = extractUrlPathForMatching(rawAssetUrl);
+  return [assetPath, logo.alt, extractSvgMetaText(logo.svgMarkup)].filter(Boolean).join(" ").toLowerCase();
+}
+
+export function isLogoAssetBlocked(
+  logo: { imageUrl?: string; sourceUrl?: string; pageUrl?: string; alt?: string; svgMarkup?: string },
+  siteStems: string[]
+): boolean {
+  const blob = buildLogoAssetBlob(logo);
+  if (isNonBrandLogoAsset(blob, siteStems)) return true;
+  if (logo.alt && isLikelyThirdPartyBrandAlt(logo.alt, siteStems)) return true;
+  return false;
+}
+
+export interface JsonLdLogoCandidate {
+  imageUrl: string;
+  alt: string;
+  width: number;
+  height: number;
+  score: number;
+}
+
+const ORG_TYPE_RE =
+  /^(organization|corporation|localbusiness|brand|onlinebusiness|store|airline|automotivebusiness|newsmediaorganization|ngo|educationalorganization|governmentorganization|performinggroup|sportsorganization)$/i;
+
+function hasOrgType(typeField: unknown): boolean {
+  if (typeof typeField === "string") return ORG_TYPE_RE.test(typeField.trim());
+  if (Array.isArray(typeField)) return typeField.some((t) => typeof t === "string" && ORG_TYPE_RE.test(t.trim()));
+  return false;
+}
+
+function resolveLogoUrl(raw: string, pageUrl: string): string | null {
+  try {
+    const resolved = new URL(raw.trim(), pageUrl);
+    if (resolved.protocol !== "http:" && resolved.protocol !== "https:") return null;
+    return resolved.toString();
+  } catch {
+    return null;
+  }
+}
+
+function parseLogoNode(
+  logoField: unknown,
+  pageUrl: string
+): Array<{ url: string; width: number; height: number; caption?: string }> {
+  if (!logoField) return [];
+  if (typeof logoField === "string") {
+    const url = resolveLogoUrl(logoField, pageUrl);
+    return url ? [{ url, width: 160, height: 48 }] : [];
+  }
+  if (Array.isArray(logoField)) {
+    return logoField.flatMap((item) => parseLogoNode(item, pageUrl));
+  }
+  if (typeof logoField === "object") {
+    const obj = logoField as Record<string, unknown>;
+    const rawUrl =
+      typeof obj.url === "string"
+        ? obj.url
+        : typeof obj.contentUrl === "string"
+          ? obj.contentUrl
+          : typeof obj["@id"] === "string" && /\.(?:svg|png|jpe?g|webp)(?:[?#]|$)/i.test(obj["@id"])
+            ? obj["@id"]
+            : "";
+    if (!rawUrl) return [];
+    const url = resolveLogoUrl(rawUrl, pageUrl);
+    if (!url) return [];
+    const w = Number(obj.width);
+    const h = Number(obj.height);
+    return [
+      {
+        url,
+        width: Number.isFinite(w) && w >= 16 && w <= 600 ? Math.round(w) : 160,
+        height: Number.isFinite(h) && h >= 12 && h <= 300 ? Math.round(h) : 48,
+        caption: typeof obj.caption === "string" ? obj.caption : undefined,
+      },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Extracts high-trust brand logo candidates from JSON-LD `Organization.logo`
+ * and `Publisher.logo` blocks (supporting string URLs, `ImageObject`, and `@graph`).
+ */
+export function extractJsonLdLogoCandidates(
+  jsonLdBlocks: string[],
+  pageUrl: string,
+  siteStems: string[]
+): JsonLdLogoCandidate[] {
+  const out: JsonLdLogoCandidate[] = [];
+  const seen = new Set<string>();
+  let pageOrigin = "";
+  try {
+    pageOrigin = new URL(pageUrl).origin;
+  } catch {
+    pageOrigin = "";
+  }
+
+  const visit = (node: unknown, depth: number) => {
+    if (!node || typeof node !== "object" || depth > 6) return;
+    if (Array.isArray(node)) {
+      for (const item of node) visit(item, depth + 1);
+      return;
+    }
+    const obj = node as Record<string, unknown>;
+    if (Array.isArray(obj["@graph"])) {
+      visit(obj["@graph"], depth + 1);
+    }
+
+    const pushFromLogoField = (logoField: unknown, orgName: string) => {
+      const entries = parseLogoNode(logoField, pageUrl).sort(
+        (a, b) => Number(isSvgAssetUrl(b.url)) - Number(isSvgAssetUrl(a.url))
+      );
+      for (const entry of entries) {
+        if (seen.has(entry.url)) continue;
+        const alt = (entry.caption || orgName || siteStems[0] || "").trim();
+        const blob = `${extractUrlPathForMatching(entry.url)} ${alt}`.toLowerCase();
+        if (isNonBrandLogoAsset(blob, siteStems)) continue;
+        if (isLikelyThirdPartyBrandAlt(alt, siteStems)) continue;
+        seen.add(entry.url);
+        let score = 95;
+        if (isSvgAssetUrl(entry.url)) score += 15;
+        let sameOrigin = false;
+        try {
+          sameOrigin = Boolean(pageOrigin && new URL(entry.url).origin === pageOrigin);
+        } catch {
+          sameOrigin = false;
+        }
+        if (sameOrigin || matchesSiteStems(blob, siteStems)) score += 15;
+        out.push({
+          imageUrl: entry.url,
+          alt,
+          width: entry.width,
+          height: entry.height,
+          score,
+        });
+      }
+    };
+
+    const name = typeof obj.name === "string" ? obj.name : "";
+    if (obj.logo && (hasOrgType(obj["@type"]) || obj.publisher === undefined)) {
+      if (hasOrgType(obj["@type"])) {
+        pushFromLogoField(obj.logo, name);
+      }
+    }
+    if (obj.publisher && typeof obj.publisher === "object") {
+      const pub = obj.publisher as Record<string, unknown>;
+      if (pub.logo) {
+        pushFromLogoField(pub.logo, typeof pub.name === "string" ? pub.name : name);
+      }
+      visit(pub, depth + 1);
+    }
+  };
+
+  for (const rawBlock of jsonLdBlocks) {
+    if (!rawBlock?.trim()) continue;
+    try {
+      const parsed = JSON.parse(rawBlock);
+      visit(parsed, 0);
+    } catch {
+      // Ignore malformed JSON-LD scripts
+    }
+  }
+
+  return out;
+}
+
+export function isVerifiedSecondaryBrandLogo(
+  candidate: ExtractedLogo,
+  siteStems: string[],
+  candidateScore?: number
+): boolean {
+  if (candidate.kind === "favicon" || candidate.placement === "meta") return false;
+  if (isLogoAssetBlocked(candidate, siteStems)) return false;
+
+  const blob = buildLogoAssetBlob(candidate);
+  const hasStem = matchesSiteStems(blob, siteStems);
+  const isVector = candidate.kind === "svg" || isSvgAssetUrl(candidate.imageUrl);
+
+  if (candidate.placement === "footer") {
+    if (hasStem) return true;
+    return isVector && (candidateScore ?? 0) >= 80;
+  }
+
+  // Header placement: accept brand-stem match, vector SVG, or high-confidence header image
+  if (hasStem || isVector) return true;
+  return (candidateScore ?? 0) >= 75;
+}
+
+export function rankLogoCandidate(
+  logo: Pick<ExtractedLogo, "kind" | "placement" | "imageUrl" | "sourceUrl" | "pageUrl" | "alt" | "svgMarkup">,
+  siteStems: string[],
+  rawScore = 60
+): number {
+  let rank = rawScore;
+  if (logo.placement === "header") rank += 40;
+  else if (logo.placement === "footer") rank += 5;
+  else rank -= 50;
+
+  if (logo.kind === "svg" || isSvgAssetUrl(logo.imageUrl)) rank += 25;
+  const blob = buildLogoAssetBlob(logo);
+  if (matchesSiteStems(blob, siteStems)) rank += 25;
+  return rank;
+}
+
+/**
+ * Post-fetch logo canonicalization pass run after `fetchSafeAsset` inlines `<img src="*.svg">`:
+ * - Strips any non-brand / blocked assets from `onDark`, `onLight`, and `all`
+ * - Re-infers surfaces for fetched SVGs whose surface was `"unknown"`
+ * - Derives a recolored opposite-surface variant for monochrome SVGs when only one slot exists
+ */
+export function canonicalizeExtractedLogos(brand: ExtractedBrandData): ExtractedBrandData {
+  const siteStems = extractSiteStems(brand.url || brand.domain);
+
+  const normalizeLogo = (logo: ExtractedLogo): ExtractedLogo => {
+    const next = { ...logo };
+    if (next.svgMarkup) {
+      next.svgMarkup = ensureStandaloneSvg(next.svgMarkup);
+      next.kind = "svg";
+      if (!next.dataUri) next.dataUri = svgToDataUri(next.svgMarkup);
+      if (next.surface === "unknown") {
+        next.surface = inferSurfaceFromSvg(next.svgMarkup);
+      }
+    }
+    return next;
+  };
+
+  const keepClean = (logo: ExtractedLogo | undefined): ExtractedLogo | undefined => {
+    if (!logo) return undefined;
+    if (logo.kind !== "favicon" && isLogoAssetBlocked(logo, siteStems)) return undefined;
+    return normalizeLogo(logo);
+  };
+
+  const cleanedAll = brand.logos.all
+    .map((l) => keepClean(l))
+    .filter((l): l is ExtractedLogo => Boolean(l));
+
+  let onDark = keepClean(brand.logos.onDark);
+  let onLight = keepClean(brand.logos.onLight);
+  const mark = brand.logos.mark;
+
+  // If a logo placed into onLight turned out to be a dark-surface SVG (e.g. white JSON-LD SVG), move it
+  if (onLight && !onDark && onLight.surface === "dark") {
+    onDark = onLight;
+    onLight = undefined;
+  } else if (onDark && !onLight && onDark.surface === "light") {
+    onLight = onDark;
+    onDark = undefined;
+  }
+
+  // If both slots are empty, promote the highest-ranked clean non-favicon logo
+  if (!onDark && !onLight) {
+    const ranked = cleanedAll
+      .filter((l) => l.kind !== "favicon" && l.placement !== "meta")
+      .sort((a, b) => rankLogoCandidate(b, siteStems) - rankLogoCandidate(a, siteStems));
+    const best = ranked[0];
+    if (best) {
+      if (best.surface === "dark") onDark = best;
+      else onLight = best;
+    }
+  }
+
+  // If only one slot exists and it is a monochrome SVG, synthesize its clean inverted counterpart
+  const primary = onDark && !onLight ? onDark : onLight && !onDark ? onLight : undefined;
+  if (primary?.svgMarkup && isMonochromeSvg(primary.svgMarkup)) {
+    const targetSurface: Exclude<LogoSurface, "unknown"> = onDark ? "light" : "dark";
+    const derivedSvg = deriveRecoloredMonochromeSvg(primary.svgMarkup, targetSurface);
+    if (derivedSvg) {
+      const derivedLogo: ExtractedLogo = {
+        ...primary,
+        id: `${primary.id}-derived-${targetSurface}`,
+        kind: "svg",
+        surface: targetSurface,
+        svgMarkup: derivedSvg,
+        dataUri: svgToDataUri(derivedSvg),
+        backgroundHex: targetSurface === "dark" ? "#111114" : "#FFFFFF",
+      };
+      if (targetSurface === "light") onLight = derivedLogo;
+      else onDark = derivedLogo;
+      cleanedAll.push(derivedLogo);
+    }
+  }
+
+  const dedupedAll: ExtractedLogo[] = [];
+  const seen = new Set<string>();
+  const pushUnique = (l: ExtractedLogo | undefined) => {
+    if (!l) return;
+    const key = l.svgMarkup
+      ? `svg:${l.surface}:${l.svgMarkup.slice(0, 140)}`
+      : `${l.kind}:${l.surface}:${l.imageUrl || l.sourceUrl}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    dedupedAll.push(l);
+  };
+  pushUnique(onDark);
+  pushUnique(onLight);
+  for (const l of cleanedAll) pushUnique(l);
+  pushUnique(mark);
+
+  const questions = brand.questions.filter((q) => {
+    if (q.field === "dark_logo" && onDark) return false;
+    if (q.field === "light_logo" && onLight) return false;
+    return true;
+  });
+
+  return {
+    ...brand,
+    logos: {
+      onDark,
+      onLight,
+      mark,
+      all: dedupedAll.slice(0, 12),
+    },
+    questions,
+  };
+}

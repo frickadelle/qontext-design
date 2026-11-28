@@ -8,6 +8,7 @@ import {
   runDembrandtOnBrowser,
 } from "./dembrandtBridge";
 import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
+import { canonicalizeExtractedLogos } from "./logoFilter";
 import { ensureStandaloneSvg, svgToDataUri } from "./logoSvg";
 import { analyzeRgbaPixels, applyVisualCoverage, type VisualCoverageReport } from "./pixelCoverage";
 import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
@@ -298,7 +299,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
       ]);
     }
 
-    return aggregated;
+    return canonicalizeExtractedLogos(aggregated);
   } finally {
     await browser.close().catch(() => undefined);
   }

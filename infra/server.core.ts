@@ -6,6 +6,7 @@
 import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
+import { getPromptClassifier } from "./ai/classifier";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
 import { handleBrandRoute } from "./brands/routes";
 import { getBrandStore } from "./brands/store";
@@ -29,6 +30,7 @@ const INDEX_FILE = join(DIST_DIR, "index.html");
 const telemetry = getTelemetry();
 const f13 = getF13Client();
 const gemini = getGeminiClient();
+const promptClassifier = getPromptClassifier();
 const rag = getBrandRagService();
 const brandStore = getBrandStore();
 const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/+$/, "");
@@ -84,6 +86,7 @@ const AGENT_KIT_FILES = [
   "init.mjs",
   "measure.mjs",
   "render.mjs",
+  "router.mjs",
   "scope.mjs",
   "source.mjs",
   "state.mjs",
@@ -327,6 +330,68 @@ const server = Bun.serve({
         securityHeaders: SECURITY_HEADERS,
       });
       if (brandRes) return brandRes;
+    }
+
+    if (url.pathname === "/api/hook/classify" && req.method === "POST") {
+      const startedAt = Date.now();
+      let brandId = "finn";
+      try {
+        const body = (await req.json()) as {
+          prompt?: string;
+          brandId?: string;
+          availablePaths?: string[];
+          defaultTreePath?: string;
+        };
+        if (typeof body.brandId === "string" && body.brandId.trim()) {
+          brandId = body.brandId.trim();
+        }
+        const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+        let availablePaths = Array.isArray(body.availablePaths) ? body.availablePaths : undefined;
+        if (!availablePaths || availablePaths.length === 0) {
+          const profile = await brandStore.getBrand(brandId);
+          if (profile) {
+            availablePaths = ["/", ...profile.subLayers.map((s) => s.treePath)];
+          }
+        }
+        const result = await promptClassifier.classify(
+          {
+            prompt: typeof body.prompt === "string" ? body.prompt : "",
+            brandId,
+            availablePaths,
+            defaultTreePath: typeof body.defaultTreePath === "string" ? body.defaultTreePath : "/",
+          },
+          overrideKey
+        );
+        telemetry.track({
+          company_id: brandId,
+          event_type: "hook_classify",
+          agent_client: req.headers.get("x-qontext-client") || "claude-code",
+          decision: result.visual ? "inject_context" : "allow",
+          tool_name: "gemini_decision_model",
+          rule_key: result.cached ? "gemini_cache" : result.model,
+          latency_ms: result.durationMs,
+        });
+        return Response.json(result, { headers: jsonHeaders() });
+      } catch (err) {
+        const latencyMs = Math.max(1, Date.now() - startedAt);
+        telemetry.track({
+          company_id: brandId,
+          event_type: "hook_classify",
+          agent_client: req.headers.get("x-qontext-client") || "claude-code",
+          decision: "error",
+          tool_name: "gemini_decision_model",
+          latency_ms: latencyMs,
+        });
+        return Response.json(
+          {
+            error: {
+              code: "classify_failed",
+              message: err instanceof Error ? err.message : "Prompt classification failed.",
+            },
+          },
+          { status: 502, headers: jsonHeaders() }
+        );
+      }
     }
 
     if (url.pathname === "/api/gemini/structured" && req.method === "POST") {

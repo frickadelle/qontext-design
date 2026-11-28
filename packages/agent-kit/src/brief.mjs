@@ -105,3 +105,49 @@ export function renderAsset(asset) {
   return [`### ${asset.title} (${asset.id}, ${asset.category}, ${asset.treePath})`, asset.description,
     asset.specCode ? `\`\`\`html\n${asset.specCode}\n\`\`\`` : ''].filter(Boolean).join('\n');
 }
+
+/**
+ * Token-efficient compact brief (~350-450 tokens vs ~1,400+ for full brief) for hook injection.
+ * Keeps 100% of core brand tokens (palette, fonts, voice, surface overrides, logos) and points
+ * the agent to MCP / CLI `retrieve` for full component code on demand.
+ */
+export function renderCompactBrief(profile, treePath = '/', { hasMcp = false } = {}) {
+  const path = normalizeTreePath(treePath);
+  const { master } = profile;
+  const sub = findSubLayer(profile, path);
+  const signals = master.intent.signals;
+  const colors = master.colors.map((c) => `${c.hex} (${c.name})`).join(', ');
+  const fonts = [...new Set(master.typography.map((t) => `${t.family} ${t.weight}`))].join(', ');
+  const spacing = master.spacing.slice(0, 6).map((s) => `${s.token}:${s.value}`).join(', ');
+  const fetchHint = hasMcp
+    ? 'Call MCP `retrieve_brand_assets` (or `qontext retrieve "<intent>"`) for component code & logos.'
+    : 'Run `qontext retrieve "<intent>"` for component code & logos.';
+
+  const lines = [
+    `# ${master.brandName} design system — scope \`${path}\`${sub ? ` (${sub.name})` : ''}`,
+    `Palette: ${colors} (neutrals/tints allowed for contrast)`,
+    `Typography: ${fonts}`,
+    ...(spacing ? [`Spacing: ${spacing}`] : []),
+    `Voice: ${master.intent.toneKeywords.join(', ')}${signals?.pronoun ? ` · ${signals.pronoun}` : ''}${signals?.avoid?.length ? ` · Avoid: ${signals.avoid.join(', ')}` : ''}`,
+  ];
+  if (profile.logos?.onDark?.imageUrl || profile.logos?.onLight?.imageUrl) {
+    const darkUrl = profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.sourceUrl;
+    const lightUrl = profile.logos?.onLight?.imageUrl || profile.logos?.onLight?.sourceUrl;
+    lines.push(`Logos: ${[darkUrl ? `on-dark=${darkUrl}` : '', lightUrl ? `on-light=${lightUrl}` : ''].filter(Boolean).join(' · ')}`);
+  }
+  if (sub) {
+    lines.push(`Surface (${sub.name}): ${sub.goal}`);
+    for (const o of sub.overrides) lines.push(`- OVERRIDE ${o.property}: ${o.layerValue} (${o.reason})`);
+    for (const r of sub.rules.slice(0, 4)) lines.push(`- ${r}`);
+  }
+  lines.push(`On-demand: ${fetchHint}`);
+  return `${lines.join('\n')}\n`;
+}
+
+/** Tiny ~35-token reminder used on follow-up UI turns when the brief was already injected in this session. */
+export function renderBriefReminder(profile, treePath = '/') {
+  const path = normalizeTreePath(treePath);
+  const topColors = profile.master.colors.slice(0, 4).map((c) => c.hex).join(', ');
+  const primaryFont = profile.master.typography[0]?.family ?? 'brand font';
+  return `[qontext] Active scope \`${path}\` (${profile.master.brandName}) already loaded in session — stay on palette (${topColors}) & ${primaryFont}.`;
+}

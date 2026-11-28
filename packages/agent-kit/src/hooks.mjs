@@ -2,19 +2,18 @@
 // deterministically; the model is never asked whether it wants to. Each returns { exitCode, stdout, stderr }.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { renderBrief } from './brief.mjs';
+import { renderBrief, renderBriefReminder, renderCompactBrief } from './brief.mjs';
 import { CHECKED_EXTENSIONS, checkText, formatReport } from './check.mjs';
-import { resolveTreePath } from './scope.mjs';
+import { classifyPrompt } from './router.mjs';
 import { findBrowser, RENDERABLE_EXTENSIONS, screenshot } from './render.mjs';
 import { CONFIG_DIR } from './source.mjs';
-import { readState, STATE_DIR, withFile, withReview, withStopRound, writeState } from './state.mjs';
+import { readState, STATE_DIR, withBriefSent, withFile, withReview, withStopRound, writeState } from './state.mjs';
 import { verifyFile } from './verify.mjs';
 
 export const MAX_STOP_ROUNDS = 3;
 const MAX_VERIFIED_FILES = 3;
 export const MAX_SELF_REVIEWS = 2;
 
-const UI_INTENT = /\b(ui|ux|design|page|landing|screen|component|button|form|table|dashboard|layout|style|css|html|frontend|website|post|slide|banner|instagram|linkedin|email|mockup|seite|oberfläche|tool)\b/i;
 const PASS = { exitCode: 0, stdout: '', stderr: '' };
 
 function emitTelemetry(config, event) {
@@ -38,27 +37,61 @@ function emitTelemetry(config, event) {
   }
 }
 
-/** UserPromptSubmit: put the scoped design brief into context before the model starts. */
-export function onPrompt(input, profile, config) {
+/**
+ * UserPromptSubmit: 3-tier token-efficient router + session deduplication.
+ * - Tier 0/1: Local bilingual keyword & file-extension DB (<1ms, 0 tokens).
+ * - Tier 2: Gemini Decision Model via POST /api/hook/classify ONLY on ambiguous prompts (in hybrid mode).
+ * - Session dedup: Full/compact brief is injected once per (session, treePath); follow-up turns get a ~35-token reminder.
+ */
+export async function onPrompt(input, profile, config = {}, deps = {}) {
   const startedAt = Date.now();
   const prompt = String(input.prompt ?? '');
-  if (!UI_INTENT.test(prompt)) {
+  const decision = await classifyPrompt(prompt, profile, config, deps);
+
+  if (!decision.visual) {
     emitTelemetry(config, {
       event_type: 'hook_classify',
       decision: 'allow',
       tool_name: 'prompt_hook',
+      rule_key: decision.tier,
       latency_ms: Math.max(1, Date.now() - startedAt),
       token_matches: 0,
     });
     return PASS;
   }
-  const treePath = resolveTreePath(profile, prompt, config.treePath);
-  const stdout = ['[qontext] Brand foundation loaded. Preserve the brand’s signature colors, typography, and voice as creative guardrails—neutrals and soft surface tints are always fine so you can design with high visual craft and strong hierarchy.',
-    '', renderBrief(profile, treePath)].join('\n');
+
+  const treePath = decision.treePath;
+  const cwd = input.cwd || '';
+  const hasSession = Boolean(cwd && input.session_id);
+  const state = hasSession ? readState(cwd, input.session_id) : null;
+  const alreadyInjected = Boolean(state?.briefSentPaths?.includes(treePath));
+
+  let stdout;
+  let telemetryDecision = 'inject_context';
+  if (alreadyInjected) {
+    stdout = renderBriefReminder(profile, treePath);
+    telemetryDecision = 'inject_reminder';
+  } else {
+    const briefMode = String(config.briefMode || process.env.QONTEXT_BRIEF_MODE || 'compact').toLowerCase();
+    const hasMcp = config.connectionMode === 'all' || config.connectionMode === 'mcp';
+    const briefText = briefMode === 'full'
+      ? renderBrief(profile, treePath)
+      : renderCompactBrief(profile, treePath, { hasMcp });
+    stdout = [
+      `[qontext] Brand foundation loaded (${decision.tier}, scope \`${treePath}\`). Preserve the brand’s signature colors, typography, and voice as creative guardrails—neutrals and soft surface tints are always fine for visual craft and hierarchy.`,
+      '',
+      briefText,
+    ].join('\n');
+    if (hasSession && state) {
+      writeState(cwd, input.session_id, withBriefSent(state, treePath));
+    }
+  }
+
   emitTelemetry(config, {
     event_type: 'hook_classify',
-    decision: 'inject_context',
+    decision: telemetryDecision,
     tool_name: 'prompt_hook',
+    rule_key: decision.tier,
     latency_ms: Math.max(1, Date.now() - startedAt),
     token_matches: (profile.master?.colors?.length ?? 0) + (profile.master?.typography?.length ?? 0),
   });

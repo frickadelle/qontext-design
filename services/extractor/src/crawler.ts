@@ -9,6 +9,7 @@ import {
 } from "./dembrandtBridge";
 import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
 import { ensureStandaloneSvg, svgToDataUri } from "./logoSvg";
+import { analyzeRgbaPixels, applyVisualCoverage, type VisualCoverageReport } from "./pixelCoverage";
 import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
 
 const MAX_ASSET_BYTES = 450_000;
@@ -48,11 +49,40 @@ async function fetchSafeDataUri(rawUrl: string): Promise<string | undefined> {
   return asset.dataUri;
 }
 
+async function captureViewportCoverage(page: import("playwright-core").Page): Promise<VisualCoverageReport | null> {
+  try {
+    const buf = await page.screenshot({ type: "jpeg", quality: 70, fullPage: false });
+    const dataUrl = `data:image/jpeg;base64,${buf.toString("base64")}`;
+    const rgba = await page.evaluate(async (src: string) => {
+      const img = new Image();
+      img.src = src;
+      await new Promise<void>((resolve, reject) => {
+        img.onload = () => resolve();
+        img.onerror = () => reject(new Error("img decode failed"));
+      });
+      const w = 160;
+      const h = 100;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return [];
+      ctx.drawImage(img, 0, 0, w, h);
+      return Array.from(ctx.getImageData(0, 0, w, h).data);
+    }, dataUrl);
+    if (!Array.isArray(rgba) || rgba.length < 4) return null;
+    return analyzeRgbaPixels(rgba);
+  } catch {
+    return null;
+  }
+}
+
 async function crawlSinglePage(
   context: BrowserContext,
   targetUrl: string,
-  archetype: PageArchetype
-): Promise<{ raw: RawPageExtraction | null; summary: ExtractedPageSummary }> {
+  archetype: PageArchetype,
+  captureCoverage = false
+): Promise<{ raw: RawPageExtraction | null; summary: ExtractedPageSummary; coverage?: VisualCoverageReport | null }> {
   const startedAt = Date.now();
   const page = await context.newPage();
   try {
@@ -70,8 +100,10 @@ async function crawlSinglePage(
     await page.waitForTimeout(900);
 
     const raw = await page.evaluate(evaluatePageDom);
+    const coverage = captureCoverage ? await captureViewportCoverage(page) : null;
     return {
       raw,
+      coverage,
       summary: {
         url: raw.url || targetUrl,
         archetype,
@@ -86,6 +118,7 @@ async function crawlSinglePage(
   } catch (err) {
     return {
       raw: null,
+      coverage: null,
       summary: {
         url: targetUrl,
         archetype,
@@ -107,7 +140,7 @@ async function crawlSitePages(
   browser: Browser,
   rootUrl: URL,
   maxPages: number
-): Promise<{ rawPages: RawPageExtraction[]; summaries: ExtractedPageSummary[] }> {
+): Promise<{ rawPages: RawPageExtraction[]; summaries: ExtractedPageSummary[]; visualCoverage: VisualCoverageReport | null }> {
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     userAgent:
@@ -115,8 +148,8 @@ async function crawlSitePages(
   });
 
   try {
-    // Layer 1: Landing page
-    const landingRes = await crawlSinglePage(context, rootUrl.toString(), "landing");
+    // Layer 1: Landing page (+ rendered viewport pixel coverage)
+    const landingRes = await crawlSinglePage(context, rootUrl.toString(), "landing", true);
     const rawPages: RawPageExtraction[] = [];
     const summaries: ExtractedPageSummary[] = [landingRes.summary];
     if (landingRes.raw) rawPages.push(landingRes.raw);
@@ -136,7 +169,7 @@ async function crawlSitePages(
       }
     }
 
-    return { rawPages, summaries };
+    return { rawPages, summaries, visualCoverage: landingRes.coverage ?? null };
   } finally {
     await context.close().catch(() => undefined);
   }
@@ -159,7 +192,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
   try {
     // Run Smart 2-Layer Archetype Crawl and dembrandt (MIT) in parallel on separate
     // BrowserContexts of the same Chromium process (~2x faster than sequential).
-    const [{ rawPages, summaries }, dembrandtOut] = await Promise.all([
+    const [{ rawPages, summaries, visualCoverage }, dembrandtOut] = await Promise.all([
       crawlSitePages(browser, rootUrl, maxPages),
       runDembrandtOnBrowser(browser, rootUrl.toString(), {
         includeDarkMode: Boolean(req.includeDarkMode),
@@ -168,7 +201,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
     ]);
 
     const baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
-    const aggregated = dembrandtOut
+    const enriched = dembrandtOut
       ? enrichBrandDataWithDembrandt(baseAggregated, dembrandtOut.primary, {
           includeDesignMd: req.includeDesignMd !== false,
           includeDtcg: req.includeDtcg !== false,
@@ -179,6 +212,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
           extractorEngine: "playwright" as const,
           constraints: deriveControlConstraints(null, baseAggregated.buttons, baseAggregated.spacing.borderRadii),
         };
+    const aggregated = applyVisualCoverage(enriched, visualCoverage);
 
     // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos & top 4 brand images
     if (includeImageDataUris) {

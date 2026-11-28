@@ -203,6 +203,21 @@ export function extractedToBrandProfile(
     });
   }
 
+  if (extracted.icons?.length && extracted.iconStyle) {
+    assets.push({
+      id: `asset-${id}-icons`,
+      title: `${brandName} UI icons (${extracted.iconStyle.style}${extracted.iconStyle.dominantColorHex ? ` · ${extracted.iconStyle.dominantColorHex}` : ""})`,
+      category: "component",
+      treePath: "/",
+      contextLabel: `${brandName} (Master)`,
+      tags: ["icon", "svg", extracted.iconStyle.style, id],
+      description: `Live UI icons use a ${extracted.iconStyle.style} style${extracted.iconStyle.dominantColorHex ? ` in ${extracted.iconStyle.dominantColorHex}` : ""} (${extracted.iconStyle.count} sampled). Match this icon weight and color instead of generic thin outline icons.`,
+      specCode: extracted.icons.slice(0, 3).map((ic) => `<!-- ${ic.name} -->\n${ic.svgMarkup}`).join("\n"),
+      swatches: extracted.iconStyle.dominantColorHex ? [extracted.iconStyle.dominantColorHex] : undefined,
+      sourceFile: extracted.url,
+    });
+  }
+
   assets.push({
     id: `asset-${id}-tokens`,
     title: `${brandName} core color and type tokens`,
@@ -264,7 +279,10 @@ export function extractedToBrandProfile(
         name: c.role.charAt(0).toUpperCase() + c.role.slice(1) + (idx > 0 && normalizedColors.slice(0, idx).some((x) => x.role === c.role) ? ` ${idx + 1}` : ""),
         role: c.role,
         hex: c.hex,
-        usage: c.sampleUsage || `${c.role} (${c.occurrences} occurrences)`,
+        usage:
+          typeof c.coveragePct === "number" && c.coveragePct > 0
+            ? `${c.sampleUsage || c.role} (~${Math.round(c.coveragePct)}% rendered viewport)`
+            : c.sampleUsage || `${c.role} (${c.occurrences} occurrences)`,
       })),
       typography: extracted.typography.slice(0, 5).map((t) => ({
         role: t.role.charAt(0).toUpperCase() + t.role.slice(1),
@@ -312,8 +330,14 @@ export function extractedToBrandProfile(
             : []),
         ],
         rules: [
-          `Use ${primaryColor?.hex ?? "brand primary"} for primary actions and key highlights`,
+          `Use ${primaryColor?.hex ?? "brand primary"} as the signature brand color and primary highlight`,
           ...(bgColor ? [`Anchor page canvas around ${bgColor.hex} with clean neutral contrast`] : []),
+          ...(extracted.visualCoverage && extracted.visualCoverage.lightPct >= 45
+            ? [`Light-mode brand (${extracted.visualCoverage.lightPct}% light viewport) — do NOT build a dark-mode or black SaaS hero`]
+            : []),
+          ...(extracted.iconStyle
+            ? [`Icons: match the site's ${extracted.iconStyle.style} icon style${extracted.iconStyle.dominantColorHex ? ` in ${extracted.iconStyle.dominantColorHex}` : ""} instead of generic thin outline icons`]
+            : []),
         ],
         constraints: extracted.constraints,
       },

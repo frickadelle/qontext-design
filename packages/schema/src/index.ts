@@ -47,6 +47,30 @@ export interface ExtractedColor {
   occurrences: number;
   areaWeight: number;
   sampleUsage: string;
+  coveragePct?: number;
+}
+
+export interface ExtractedIconSample {
+  id: string;
+  name: string;
+  svgMarkup: string;
+  style: "filled" | "outlined" | "mixed";
+  colorHex?: string;
+  width: number;
+  height: number;
+}
+
+export interface IconStyleSummary {
+  style: "filled" | "outlined" | "mixed";
+  dominantColorHex?: string;
+  count: number;
+}
+
+export interface VisualCoverageSummary {
+  lightPct: number;
+  darkPct: number;
+  dominantBrandHex?: string;
+  dominantBrandPct?: number;
 }
 
 export interface ExtractedTypography {
@@ -135,4 +159,7 @@ export interface ExtractedBrandData {
   frameworks?: string[];
   wcag?: WcagSummary;
   darkModeColors?: ExtractedColor[];
+  icons?: ExtractedIconSample[];
+  iconStyle?: IconStyleSummary;
+  visualCoverage?: VisualCoverageSummary;
 }

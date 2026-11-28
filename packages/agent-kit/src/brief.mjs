@@ -24,8 +24,16 @@ export function renderBrief(profile, treePath = '/') {
     '',
     '## Rules & Creative Direction',
     '- Aim for high visual craft: clear focal hierarchy, generous breathing room, and expressive layout—use these tokens as a creative foundation, not a minimalist straitjacket.',
+    '- Anti-slop: do NOT default to generic SaaS templates (no invented 3-column KPI stat strips, no eyebrow status dots, no floating discount badges pasted over photos that already contain text, no dark-mode hero on a light-mode brand).',
     ...master.intent.voiceRules.map((r) => `- ${r}`),
   ];
+  const primaryLogo = profile.logos?.onLight ?? profile.logos?.onDark;
+  if (primaryLogo?.imageUrl || primaryLogo?.svgMarkup) {
+    lines.push('', '## Brand Logo',
+      primaryLogo.imageUrl
+        ? `- Use the real extracted logo image instead of a text placeholder: ${primaryLogo.imageUrl}`
+        : '- Use the real extracted inline SVG logo from `qontext retrieve "logo"` instead of a text placeholder.');
+  }
   if (profile.images?.length) {
     lines.push('', '## Brand Imagery',
       ...profile.images.slice(0, 3).map((img) => `- [${img.kind}] ${img.alt || 'Brand visual'}: ${img.url}`));

@@ -34,6 +34,11 @@ export function isAllowedColor(hex, palette) {
   const lightness = (max + min) / 510;
   const sat = max === 0 ? 0 : chroma / max;
   if (lightness >= 0.92 && sat <= 0.28) return true; // soft pastel surface tints
+  // Allow subtle darker hover/active shades of an existing palette color (never brighter foreign hues).
+  if (palette.some((p) => {
+    const [pr, pg, pb] = toRgb(p);
+    return r <= pr && g <= pg && b <= pb && Math.hypot(r - pr, g - pg, b - pb) <= 32;
+  })) return true;
   return false;
 }
 

@@ -76,9 +76,25 @@ export function renderBrief(profile, treePath = '/') {
   if (logoLines.length) {
     lines.push('', '## Brand Logo (use real logo, never a text placeholder)', ...logoLines);
   }
-  if (profile.images?.length) {
-    lines.push('', '## Brand Imagery',
-      ...profile.images.slice(0, 3).map(describeImage));
+  const activeImages = (profile.images || []).filter((img) => !img.excluded);
+  if (activeImages.length || profile.photoClusters?.length || profile.photoStyle) {
+    const imgLines = ['', '## Brand Imagery & Visual Clusters (query more with `qontext retrieve "<visual intent>"`)'];
+    if (profile.photoClusters?.length) {
+      for (const c of profile.photoClusters.slice(0, 4)) {
+        imgLines.push(`- Cluster **${c.name}** (\`${c.id}\`): ${c.summary}`);
+        if (c.nanoBananaPrompt) imgLines.push(`  Prompt: ${c.nanoBananaPrompt}`);
+        if (c.avoid?.length) imgLines.push(`  Avoid: ${c.avoid.join(' · ')}`);
+      }
+    } else if (profile.photoStyle?.summary) {
+      imgLines.push(`- Photo style: ${profile.photoStyle.summary}`);
+      if (profile.photoStyle.generationPrompt) imgLines.push(`  Prompt: ${profile.photoStyle.generationPrompt}`);
+    }
+    const prioritized = [
+      ...activeImages.filter((i) => i.goldenCandidate),
+      ...activeImages.filter((i) => !i.goldenCandidate),
+    ];
+    imgLines.push(...prioritized.slice(0, 4).map(describeImage));
+    lines.push(...imgLines);
   }
   if (sub) {
     lines.push('', `## This surface: ${sub.name}`, `Goal: ${sub.goal}`);

@@ -5,6 +5,7 @@
  */
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import { serializeProfileToDesignMd } from "../brands/bridge";
+import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandStore } from "../brands/store";
 import type { BrandRagService } from "../rag/service";
 import type { RagAudience, RagChannel } from "../rag/taxonomy";
@@ -49,12 +50,15 @@ const MCP_TOOLS = [
   {
     name: "get_brand_photos",
     description:
-      "Brand photo references for image generation (e.g. Nano Banana): photo style guide, ready-to-prepend generation prompt, and labeled reference photos filtered by role.",
+      "Brand photo references and visual style clusters for image/video generation (e.g. Nano Banana, Veo): supports semantic RAG query, cluster filter, role filter, and golden-only mode, returning style prompts, video directives, logo URLs, and curated reference photo URLs.",
     inputSchema: {
       type: "object",
       properties: {
         brandId: { type: "string" },
+        query: { type: "string", description: "Optional semantic intent, e.g. 'business man with electric car'" },
+        cluster: { type: "string", description: "Optional visual style cluster id or name" },
         role: { type: "string", enum: ["product", "lifestyle", "people", "environment", "texture", "ui", "other"] },
+        goldenOnly: { type: "boolean", description: "When true, return only curated Golden Reference photos" },
         limit: { type: "number" },
       },
       required: ["brandId"],
@@ -158,8 +162,8 @@ export async function handleMcpRequest(
     if (name === "retrieve_brand_assets") {
       const brandId = String(args.brandId || fallbackBrand);
       const profile = await deps.store.getBrand(brandId);
-      if (profile && profile.assets.length > 0 && deps.rag.getStatus().memoryIndexedCount === 0) {
-        await deps.rag.index({ companyId: profile.id, assets: profile.assets });
+      if (profile && deps.rag.getStatus().memoryIndexedCount === 0) {
+        await indexBrandProfileInRag(deps.rag, profile);
       }
       const res = await deps.rag.retrieve({
         companyId: brandId,
@@ -176,16 +180,112 @@ export async function handleMcpRequest(
       const brandId = String(args.brandId || fallbackBrand);
       const profile = await deps.store.getBrand(brandId);
       if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      const query = typeof args.query === "string" ? args.query.trim() : "";
+      const clusterFilter = typeof args.cluster === "string" ? args.cluster.trim().toLowerCase() : "";
       const role = typeof args.role === "string" ? args.role : undefined;
-      const limit = typeof args.limit === "number" ? args.limit : 6;
+      const goldenOnly = args.goldenOnly === true;
+      const limit = typeof args.limit === "number" ? Math.min(20, Math.max(1, args.limit)) : 6;
+
+      const clusters = profile.photoClusters ?? [];
+      let activeCluster = clusterFilter
+        ? clusters.find(
+            (c) => c.id.toLowerCase() === clusterFilter || c.name.toLowerCase().includes(clusterFilter)
+          ) ?? null
+        : null;
+
+      let rankedIds: string[] | null = null;
+      if (query) {
+        if (deps.rag.getStatus().memoryIndexedCount === 0) {
+          await indexBrandProfileInRag(deps.rag, profile);
+        }
+        const ragRes = await deps.rag.retrieve({
+          companyId: profile.id,
+          query,
+          category: "imagery",
+          limit: Math.max(limit * 2, 10),
+        });
+        rankedIds = [];
+        for (const hit of ragRes.results) {
+          if (hit.asset.id.startsWith("photo-cluster-") && !activeCluster) {
+            const cid = hit.asset.id.slice("photo-cluster-".length);
+            activeCluster = clusters.find((c) => c.id === cid) ?? activeCluster;
+          } else if (hit.asset.id.startsWith("photo-")) {
+            rankedIds.push(hit.asset.id.slice("photo-".length));
+          }
+        }
+      }
+
+      if (!activeCluster && clusters.length > 0) activeCluster = clusters[0];
+
       // URLs only: inline data URIs would blow up the agent's context window.
-      const photos = (profile.images ?? [])
-        .filter((img) => !role || img.role === role)
-        .slice(0, limit)
-        .map(({ id: photoId, url, role: r, kind, subject, description, tags, width, height }) => ({
-          id: photoId, url, role: r ?? kind, subject, description, tags, width, height,
-        }));
-      return ok(id, textResult(JSON.stringify({ brandId, style: profile.photoStyle ?? null, photos }, null, 2)));
+      let pool = (profile.images ?? []).filter((img) => !img.excluded);
+      if (role) pool = pool.filter((img) => img.role === role);
+      if (clusterFilter && activeCluster) {
+        pool = pool.filter(
+          (img) =>
+            img.clusterId === activeCluster!.id || activeCluster!.goldenReferenceIds.includes(img.id)
+        );
+      }
+      if (goldenOnly) {
+        const goldenSet = new Set(clusters.flatMap((c) => c.goldenReferenceIds));
+        pool = pool.filter((img) => img.goldenCandidate || goldenSet.has(img.id));
+      }
+      if (rankedIds && rankedIds.length > 0) {
+        const rankMap = new Map(rankedIds.map((pid, idx) => [pid, idx]));
+        pool = [...pool].sort((a, b) => {
+          const ra = rankMap.get(a.id) ?? 999;
+          const rb = rankMap.get(b.id) ?? 999;
+          if (ra !== rb) return ra - rb;
+          return (b.referenceScore ?? 0) - (a.referenceScore ?? 0);
+        });
+      }
+
+      const origin = (deps.origin || "").replace(/\/+$/, "");
+      const slug = encodeURIComponent(profile.id);
+      const logoUrls = {
+        ...(profile.logos?.onDark ? { onDark: profile.logos.onDark.imageUrl || `${origin}/api/brands/${slug}/logos/dark.svg` } : {}),
+        ...(profile.logos?.onLight ? { onLight: profile.logos.onLight.imageUrl || `${origin}/api/brands/${slug}/logos/light.svg` } : {}),
+        ...(profile.logos?.mark ? { mark: profile.logos.mark.imageUrl || `${origin}/api/brands/${slug}/logos/mark.svg` } : {}),
+      };
+
+      const photos = pool.slice(0, limit).map((img) => ({
+        id: img.id,
+        url: img.url,
+        ...(img.gcsUri ? { gcsUri: img.gcsUri } : {}),
+        role: img.role ?? img.kind,
+        ...(img.clusterId ? { clusterId: img.clusterId } : {}),
+        ...(img.referenceScore !== undefined ? { referenceScore: img.referenceScore } : {}),
+        ...(img.goldenCandidate !== undefined ? { goldenCandidate: img.goldenCandidate } : {}),
+        subject: img.subject,
+        description: img.description,
+        ...(img.anchorObjects?.length ? { anchorObjects: img.anchorObjects } : {}),
+        ...(img.lighting ? { lighting: img.lighting } : {}),
+        ...(img.colorMood ? { colorMood: img.colorMood } : {}),
+        ...(img.useFor?.length ? { useFor: img.useFor } : {}),
+        tags: img.tags,
+        width: img.width,
+        height: img.height,
+      }));
+
+      return ok(
+        id,
+        textResult(
+          JSON.stringify(
+            {
+              brandId,
+              clusters,
+              activeCluster,
+              style: profile.photoStyle ?? null,
+              nanoBananaPrompt: activeCluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || null,
+              videoDirectives: activeCluster?.videoDirectives || profile.photoStyle?.videoDirectives || null,
+              logoUrls,
+              photos,
+            },
+            null,
+            2
+          )
+        )
+      );
     }
 
     if (name === "check_brand_compliance") {

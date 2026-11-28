@@ -12,6 +12,7 @@ import type { ClickHouseTelemetry } from "../telemetry/clickhouse";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
 import { analyzeBrandPhotos } from "./photoContext";
 import { runBrandPlayground } from "./playground";
+import { indexBrandProfileInRag } from "./ragIndexer";
 import { handleBrandSourcesRoute } from "./sources";
 import type { BrandStore } from "./store";
 
@@ -26,12 +27,7 @@ export interface BrandRouteDeps {
 }
 
 async function indexProfileInRag(rag: BrandRagService, profile: BrandSystemProfile, overrideKey?: string) {
-  if (!Array.isArray(profile.assets) || profile.assets.length === 0) return;
-  try {
-    await rag.index({ companyId: profile.id, assets: profile.assets }, overrideKey);
-  } catch {
-    // Non-fatal: brand persistence succeeds even if embedding fails transiently.
-  }
+  await indexBrandProfileInRag(rag, profile, overrideKey);
 }
 
 export async function handleBrandRoute(

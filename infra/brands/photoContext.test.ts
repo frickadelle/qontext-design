@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import { renderBrief } from "../../packages/agent-kit/src/brief.mjs";
 import { GeminiClient } from "../ai/gemini";
 import { handleMcpRequest } from "../mcp/handler";
+import { BrandRagService } from "../rag/service";
 import { serializeProfileToDesignMd } from "./bridge";
 import { analyzeBrandPhotos } from "./photoContext";
+import { indexBrandProfileInRag } from "./ragIndexer";
 import { BrandStore } from "./store";
-import { BrandRagService } from "../rag/service";
 
 const JPEG = "data:image/jpeg;base64,/9j/AAAA";
 
@@ -85,5 +87,127 @@ describe("photo context", () => {
     expect(await analyzeBrandPhotos(profile, new GeminiClient({ apiKey: "" }))).toBe(profile);
     const failing = new GeminiClient({ apiKey: "k", fetchImpl: (async () => new Response("{}", { status: 500 })) as typeof fetch });
     expect(await analyzeBrandPhotos(profile, failing)).toBe(profile);
+  });
+
+  test("runs multi-batch Map-Reduce into separated photoClusters, indexes into Brand RAG, and serves semantic MCP + CLI brief", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const profile = (await store.getBrand("finn")) as BrandSystemProfile;
+    profile.images = [
+      { id: "p1", url: "https://x.example/p1.jpg", gcsUri: "gs://b/p1.jpg", dataUri: JPEG, kind: "hero", alt: "Lake SUV" },
+      { id: "p2", url: "https://x.example/p2.jpg", gcsUri: "gs://b/p2.jpg", dataUri: JPEG, kind: "editorial", alt: "B2B fleet" },
+      { id: "p3", url: "https://x.example/p3.jpg", gcsUri: "gs://b/p3.jpg", dataUri: JPEG, kind: "product", alt: "Studio cutout" },
+      { id: "p4", url: "https://x.example/p4.jpg", gcsUri: "gs://b/p4.jpg", dataUri: JPEG, kind: "editorial", alt: "Excluded selfie", excluded: true },
+    ];
+
+    let step = 0;
+    const gemini = new GeminiClient({
+      apiKey: "test-key",
+      fetchImpl: (async () => {
+        step += 1;
+        const payload =
+          step === 1
+            ? {
+                photos: [
+                  { index: 0, role: "lifestyle", referenceScore: 9, goldenCandidate: true, subject: "Couple loading electric SUV by lake", description: "Warm golden hour", anchorObjects: ["BMW iX"], lighting: "Golden hour", tags: ["suv", "lake"] },
+                  { index: 1, role: "lifestyle", referenceScore: 8, goldenCandidate: true, subject: "Fleet manager with suitcase next to sedan", description: "Bright B2B daylight", anchorObjects: ["Electric sedan", "Suitcase"], lighting: "Bright daylight", tags: ["b2b", "fleet"] },
+                ],
+              }
+            : step === 2
+              ? {
+                  photos: [
+                    { index: 0, role: "product", referenceScore: 4, goldenCandidate: false, subject: "Isolated car cutout on white studio", description: "Catalog shot", anchorObjects: ["Sedan cutout"], lighting: "Flat studio", tags: ["cutout"] },
+                  ],
+                }
+              : {
+                  clusters: [
+                    {
+                      id: "editorial-lifestyle",
+                      name: "Editorial Lifestyle",
+                      summary: "Warm outdoor scenes with real people and electric cars.",
+                      audience: "content",
+                      channels: ["instagram", "web"],
+                      goldenReferenceIds: ["p1", "p4"], // p4 is manually excluded -> must be filtered out!
+                      lighting: "Golden hour",
+                      color: "Warm earth tones",
+                      composition: "Open sky",
+                      people: "Smart casual",
+                      settings: "Lakeside",
+                      mood: "Effortless",
+                      avoid: ["studio cutouts", "UGC selfies"],
+                      nanoBananaPrompt: "Editorial golden-hour photo of FINN car by lake.",
+                      videoDirectives: { cameraMotion: "Smooth gimbal track", pacing: "Calm 2.5s cuts", transitions: "Clean cuts", avoid: "FPV flips" },
+                    },
+                    {
+                      id: "b2b-fleet",
+                      name: "B2B Fleet Mobility",
+                      summary: "Smart-casual professionals next to company cars.",
+                      audience: "external",
+                      channels: ["linkedin", "slides"],
+                      goldenReferenceIds: ["p2"],
+                      lighting: "Crisp daylight",
+                      color: "Neutral concrete and beige",
+                      composition: "Medium shot",
+                      people: "Business casual",
+                      settings: "Modern office",
+                      mood: "Confident",
+                      avoid: ["dark garages"],
+                      nanoBananaPrompt: "Bright daylight B2B fleet manager next to electric sedan.",
+                    },
+                  ],
+                  assignments: [
+                    { id: "p1", clusterId: "editorial-lifestyle", goldenCandidate: true, excluded: false },
+                    { id: "p2", clusterId: "b2b-fleet", goldenCandidate: true, excluded: false },
+                    { id: "p3", clusterId: "catalog", goldenCandidate: false, excluded: false },
+                  ],
+                  style: {
+                    summary: "Natural daylight automotive lifestyle & business photography.",
+                    lighting: "Natural daylight",
+                    color: "Warm neutrals",
+                    composition: "Clean editorial",
+                    people: "Approachable professionals",
+                    settings: "Nature & modern offices",
+                    mood: "Effortless",
+                    avoid: ["harsh studio flash"],
+                    generationPrompt: "Natural daylight FINN editorial photo.",
+                  },
+                };
+        return new Response(
+          JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(payload) }] } }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as typeof fetch,
+    });
+
+    const out = await analyzeBrandPhotos(profile, gemini, undefined, { batchSize: 2 });
+    expect(step).toBe(3); // 2 Map batches (p1+p2, p3; p4 excluded) + 1 Reduce call
+    expect(out.photoClusters).toHaveLength(2);
+    expect(out.photoClusters?.[0].goldenReferenceIds).toEqual(["p1"]); // manually excluded p4 stripped
+    expect(out.images?.find((i) => i.id === "p2")?.clusterId).toBe("b2b-fleet");
+
+    await store.saveBrand("finn", out);
+    await indexBrandProfileInRag(rag, out);
+
+    // Semantic MCP get_brand_photos query hits the B2B cluster + p2 first
+    const mcpRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 7,
+        method: "tools/call",
+        params: { name: "get_brand_photos", arguments: { brandId: "finn", query: "B2B fleet manager suitcase", goldenOnly: true } },
+      },
+      { store, rag, origin: "https://qontext.example" }
+    )) as { result: { content: { text: string }[] } };
+    const mcpData = JSON.parse(mcpRes.result.content[0].text);
+    expect(mcpData.clusters).toHaveLength(2);
+    expect(mcpData.photos.map((p: { id: string }) => p.id)).toContain("p2");
+    expect(mcpData.photos.some((p: { id: string }) => p.id === "p4")).toBe(false);
+    expect(mcpData.nanoBananaPrompt).toBeTruthy();
+
+    // DESIGN.md and CLI brief both surface Visual Style Clusters
+    expect(serializeProfileToDesignMd(out)).toContain("### Visual Style Clusters");
+    const brief = renderBrief(out, "/");
+    expect(brief).toContain("Editorial Lifestyle");
+    expect(brief).toContain("qontext retrieve");
   });
 });

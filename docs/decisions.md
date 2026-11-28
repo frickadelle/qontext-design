@@ -72,4 +72,11 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Decision:** Enable squash-only auto-merge, auto-delete head branches, and a lightweight `main` ruleset (PR required, 0 approvals, 3 CI checks required, no force-push). Pair this with a throttled read-only `UserPromptSubmit` hook (`scripts/check-main-drift.sh`) and `bun run sync`.
 - **Why:** Three teammates and multiple coding agents push rapidly; unprotected direct pushes risk leaking keys or breaking live deploys, while large stale branches create merge conflicts.
 - **Consequence / Exit:** Keep PRs small (`< 300` lines, single track), enable auto-merge, and sync `origin/main` before starting each task.
-- **Source:** `docs/agent-hygiene-and-knowledge` PR
+- **Source:** [PR #6](https://github.com/frickadelle/qontext-design/pull/6)
+
+## ADR-008 · Hosted Gemini PR Maintainer & Auto-Merge Gatekeeper (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Run a zero-dependency GitHub Actions maintainer (`.github/workflows/pr-maintainer.yml` + `scripts/gemini-pr-maintainer.mjs`) backed by Gemini (`gemini-3.1-pro-preview` with `gemini-2.5-flash` fallback) that reviews internal collaborator PRs against `AGENTS.md` + `docs/decisions.md`, posts one SHA-pinned comment, enables squash auto-merge when zero blockers exist, and updates behind PR branches every 10 minutes.
+- **Why:** Keeps `main` clean and merges fast PRs 24/7 without relying on a developer's laptop or paying for extra hosting; survives hackathon GCP teardown.
+- **Consequence / Exit:** Requires repo secret `GEMINI_API_KEY`; strictly skips external forks and PRs labeled `do-not-merge`/`wip`. If stricter human review is needed post-hackathon, raise `required_approving_review_count` in the `main` ruleset.
+- **Source:** `feat/gemini-pr-maintainer` PR

@@ -12,7 +12,8 @@ All runtime, storage, AI, and delivery components run on Google Cloud Platform (
 | Firestore Native | `(default)` | `eur3` | Design contexts, templates (web/internal), job status, URL-hash cache |
 | Cloud Storage | `${GCP_PROJECT_ID}-design-assets` | `europe-west3`, uniform access | Extracted light/dark SVG logos, screenshots, export bundles |
 | Vertex AI / Gemini | Tier 3 models | `global` | Flash-Lite (hook classifier), Gemini 3.1 Pro (extraction & redesigns) |
-| Secret Manager | `gemini-api-key` | automatic | Optional AI Studio key fallback if a preview model is not on Vertex ADC |
+| Secret Manager | `gemini-api-key`, `clickhouse-*` | automatic | Optional AI Studio key fallback & ClickHouse Cloud telemetry credentials |
+| ClickHouse Cloud (opt.) | `qontext_events` (`MergeTree`) | Managed SaaS (`europe-west4`) | Sub-30ms agent hook, MCP call & design-drift analytics (falls back to memory buffer when unset) |
 | Artifact Registry + WIF | `qontext` / `github-pool` | `europe-west3` / `global` | Keyless GitHub Actions Docker cache & Cloud Run deployment |
 
 ## 1. Isolated Hackathon Login (Does Not Touch Your Default `gcloud` Profile)
@@ -48,7 +49,24 @@ Because hackathon sandboxes do not allow inviting external Google accounts or cr
 
 Each teammate keeps their own hackathon account (`devstarXXXX@gcplab.me`) and local `.env` API key for local development so Gemini quota stays isolated per person.
 
-## 4. Deploy Manually (Optional Fallback)
+## 4. Connect ClickHouse Cloud (Optional Agent Telemetry)
+
+`qontext-core` ships with ClickHouse HTTP telemetry (`infra/telemetry/clickhouse.ts`) and an `Analytics` tab in `apps/web`. Without ClickHouse secrets, it serves a seeded in-memory ring buffer so local dev and early demos work out of the box.
+
+To switch `qontext-core` to ClickHouse Cloud (table `qontext_events` from `infra/clickhouse/schema.sql` is created automatically on first request):
+
+```bash
+printf '%s' 'https://<service>.europe-west4.gcp.clickhouse.cloud:8443' | \
+  CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack gcloud secrets versions add clickhouse-url --data-file=- --project=berlinhack26ber-4372
+printf '%s' 'default' | \
+  CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack gcloud secrets versions add clickhouse-user --data-file=- --project=berlinhack26ber-4372
+printf '%s' '<CLICKHOUSE_PASSWORD>' | \
+  CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack gcloud secrets versions add clickhouse-password --data-file=- --project=berlinhack26ber-4372
+```
+
+Then redeploy (`./infra/deploy.sh core --via-cloud-build` or merge to `main`); Cloud Build binds every enabled secret automatically.
+
+## 5. Deploy Manually (Optional Fallback)
 
 ```bash
 ./infra/deploy.sh all

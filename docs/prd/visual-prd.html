@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Qontext Design — Visual MVP Prototype</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #fafafa;
+      --content: #ffffff;
+      --sidebar: #f4f4f5;
+      --card: #ffffff;
+      --border: #e4e4e7;
+      --foreground: #18181b;
+      --muted-foreground: #71717a;
+      --primary: #18181b;
+      --primary-foreground: #ffffff;
+      --link: #2563eb;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #09090b;
+        --content: #0f0f12;
+        --sidebar: #121216;
+        --card: #18181c;
+        --border: #27272a;
+        --foreground: #f4f4f5;
+        --muted-foreground: #a1a1aa;
+        --primary: #6366f1;
+        --primary-foreground: #ffffff;
+        --link: #60a5fa;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif; }
+    .nav-btn.active {
+      background: color-mix(in srgb, var(--primary) 14%, transparent);
+      color: var(--foreground);
+      border-color: color-mix(in srgb, var(--primary) 35%, transparent);
+    }
+    .chip-btn.active {
+      border-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+      color: var(--foreground);
+    }
+    .preview-surface { transition: all 0.2s ease; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 text-sm">
+  <div class="flex min-h-screen">
+    <!-- Left Sidebar -->
+    <aside class="w-60 shrink-0 bg-[var(--sidebar)] border-r border-[var(--border)] flex flex-col justify-between p-4">
+      <div class="space-y-5">
+        <div class="flex items-center gap-2.5">
+          <div class="w-7 h-7 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-xs">Q</div>
+          <div>
+            <div class="font-semibold text-sm leading-tight">Qontext</div>
+            <div class="text-xs text-[var(--muted-foreground)]">FINN Workspace</div>
+          </div>
+        </div>
+
+        <div class="space-y-1 opacity-55">
+          <div class="text-xs uppercase tracking-wider text-[var(--muted-foreground)] mb-1.5 px-2">Platform</div>
+          <div class="px-2.5 py-1 rounded-md text-xs text-[var(--muted-foreground)]">● Knowledge Buckets</div>
+          <div class="px-2.5 py-1 rounded-md text-xs text-[var(--muted-foreground)]">● Connectors</div>
+          <div class="px-2.5 py-1 rounded-md text-xs text-[var(--muted-foreground)]">● Chat</div>
+        </div>
+
+        <div id="nav-top-level" class="space-y-1">
+          <div class="flex items-center justify-between mb-1.5 px-2">
+            <span class="text-xs uppercase tracking-wider font-semibold text-[var(--primary)]">Design</span>
+            <span class="text-xs px-1.5 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Beta</span>
+          </div>
+          <button onclick="openView('dashboard')" data-nav="dashboard" class="nav-btn active w-full text-left px-2.5 py-2 rounded-lg border border-transparent text-xs font-medium transition">All Designs</button>
+          <button onclick="openView('brand-foundation')" data-nav="brand-foundation" class="nav-btn w-full text-left px-2.5 py-2 rounded-lg border border-transparent text-xs font-medium transition">Brand Home (Shared)</button>
+        </div>
+
+        <div id="nav-design-level" class="hidden space-y-1.5 pt-3 border-t border-[var(--border)]">
+          <button onclick="openView('dashboard')" class="w-full text-left px-2 py-1 text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition">← All Designs</button>
+          <div class="px-2.5 py-2 rounded-lg bg-[var(--card)] border border-[var(--border)]">
+            <div id="side-design-name" class="font-semibold text-xs truncate">Public Website</div>
+            <div id="side-design-cat" class="text-[11px] text-[var(--muted-foreground)]">Website · Conversion</div>
+          </div>
+          <nav class="space-y-1 pt-1">
+            <button onclick="switchDesignTab('onboarding')" data-dtab="onboarding" class="nav-btn w-full text-left px-2.5 py-1.5 rounded-lg border border-transparent text-xs font-medium transition">Sources & Onboarding</button>
+            <button onclick="switchDesignTab('design-home')" data-dtab="design-home" class="nav-btn active w-full text-left px-2.5 py-1.5 rounded-lg border border-transparent text-xs font-medium transition">Design Home</button>
+            <button onclick="switchDesignTab('playground')" data-dtab="playground" class="nav-btn w-full text-left px-2.5 py-1.5 rounded-lg border border-transparent text-xs font-medium transition">Live Playground</button>
+            <button onclick="switchDesignTab('redesign')" data-dtab="redesign" class="nav-btn w-full text-left px-2.5 py-1.5 rounded-lg border border-transparent text-xs font-medium transition">Redesign & Audit</button>
+            <button onclick="switchDesignTab('action')" data-dtab="action" class="nav-btn w-full text-left px-2.5 py-1.5 rounded-lg border border-transparent text-xs font-medium transition">Brand in Action</button>
+          </nav>
+        </div>
+      </div>
+
+      <div class="pt-4 border-t border-[var(--border)]">
+        <button onclick="startNewDesign()" class="w-full py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">+ New Design</button>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="flex-1 flex flex-col min-w-0">
+      <header class="h-14 border-b border-[var(--border)] px-6 flex items-center justify-between bg-[var(--content)] shrink-0">
+        <div id="breadcrumb" class="flex items-center gap-2 text-xs">
+          <span class="text-[var(--muted-foreground)]">Qontext</span>
+          <span class="text-[var(--muted-foreground)]">/</span>
+          <span class="font-semibold">All Designs</span>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)]">Shared Brand: <strong id="hdr-brand-name" class="text-[var(--foreground)]">FINN</strong></span>
+        </div>
+      </header>
+
+      <div class="flex-1 p-6 overflow-y-auto space-y-6 max-w-6xl w-full mx-auto">
+
+        <!-- VIEW 1: ALL DESIGNS DASHBOARD -->
+        <section id="view-dashboard" class="space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 class="text-xl font-semibold">Designs</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">Manage every design system across your company — each with its own tokens, playground, and agent delivery.</p>
+            </div>
+            <button onclick="startNewDesign()" class="px-3.5 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">+ New Design</button>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div class="w-10 h-10 rounded-lg bg-zinc-900 text-white flex items-center justify-center font-bold text-xs shrink-0" id="dash-logo-badge">FINN</div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="font-semibold text-sm">Shared Brand Home</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">Cross-Design Variables</span>
+                </div>
+                <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Global logos (Light/Dark), core brand palette, and base tone of voice inherited across all designs.</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-3">
+              <div class="flex items-center gap-1.5">
+                <span id="dash-sw-primary" class="w-5 h-5 rounded-md border border-black/15" style="background:#111111"></span>
+                <span id="dash-sw-accent" class="w-5 h-5 rounded-md border border-black/15" style="background:#E11D48"></span>
+              </div>
+              <button onclick="openView('brand-foundation')" class="px-3 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] transition">Edit Brand Home →</button>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap gap-1.5 text-xs" id="cat-filters">
+              <button onclick="filterCategory('All')" data-cat="All" class="chip-btn active px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">All (4)</button>
+              <button onclick="filterCategory('Website')" data-cat="Website" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Website</button>
+              <button onclick="filterCategory('Internal Tool')" data-cat="Internal Tool" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Internal Tool</button>
+              <button onclick="filterCategory('Comms')" data-cat="Comms" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Comms</button>
+              <button onclick="filterCategory('Product')" data-cat="Product" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Product</button>
+            </div>
+          </div>
+
+          <div id="designs-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </section>
+
+        <!-- VIEW 2: SHARED BRAND HOME -->
+        <section id="view-brand-foundation" class="hidden space-y-6">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h1 class="text-xl font-semibold">Brand Home (Shared Across All Designs)</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">Define company-wide brand variables once — every individual design can inherit or override them.</p>
+            </div>
+            <button onclick="openView('dashboard')" class="px-3 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)]">← Back to Designs</button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <div class="font-semibold text-sm">Shared Logos (Light & Dark)</div>
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div class="p-4 rounded-lg bg-white text-black border border-[var(--border)] flex items-center justify-between">
+                  <span class="font-bold text-base tracking-tight">FINN</span>
+                  <span class="text-[11px] opacity-60">Light SVG</span>
+                </div>
+                <div class="p-4 rounded-lg bg-zinc-900 text-white border border-[var(--border)] flex items-center justify-between">
+                  <span class="font-bold text-base tracking-tight">FINN</span>
+                  <span class="text-[11px] opacity-60">Dark SVG</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <div class="flex items-center justify-between">
+                <div class="font-semibold text-sm">Core Brand Colors</div>
+                <span class="text-xs text-[var(--muted-foreground)]">Click primary to update globally</span>
+              </div>
+              <div class="grid grid-cols-2 gap-2.5 text-xs">
+                <div onclick="cycleGlobalPrimary()" class="cursor-pointer p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] flex items-center gap-2.5">
+                  <div id="global-sw-primary" class="w-7 h-7 rounded-md border border-black/15" style="background:#111111"></div>
+                  <div><div class="font-medium">Brand Primary</div><div id="global-hex-primary" class="font-mono text-[var(--muted-foreground)]">#111111</div></div>
+                </div>
+                <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] flex items-center gap-2.5">
+                  <div class="w-7 h-7 rounded-md border border-black/15" style="background:#E11D48"></div>
+                  <div><div class="font-medium">Brand Accent</div><div class="font-mono text-[var(--muted-foreground)]">#E11D48</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2 md:col-span-2">
+              <div class="font-semibold text-sm">Base Tone of Voice</div>
+              <p class="text-xs text-[var(--muted-foreground)]">Direct, confident, frictionless, zero dealership jargon. Clear pricing and scannable CTAs. Individual designs (e.g. Internal Ops vs. Public Website) inherit this base voice and adapt tone intensity for their audience.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW 3: INDIVIDUAL DESIGN WORKSPACE -->
+        <section id="view-design-workspace" class="hidden space-y-6">
+          <div id="dtab-onboarding" class="dtab-panel hidden space-y-5">
+            <div>
+              <h1 class="text-xl font-semibold">Sources & Onboarding</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">Connect any place this design currently lives — or start from scratch and iterate interactively.</p>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4">
+              <div class="flex flex-wrap gap-2 text-xs">
+                <button onclick="setSourceType('website')" data-src="website" class="chip-btn active px-3 py-1.5 rounded-lg border border-[var(--border)] font-medium">Website URL</button>
+                <button onclick="setSourceType('figma')" data-src="figma" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Figma Link</button>
+                <button onclick="setSourceType('github')" data-src="github" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">GitHub Repo</button>
+                <button onclick="setSourceType('claude')" data-src="claude" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Claude Design</button>
+                <button onclick="setSourceType('internal')" data-src="internal" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Internal Tool</button>
+                <button onclick="setSourceType('files')" data-src="files" class="chip-btn px-3 py-1.5 rounded-lg border border-[var(--border)] text-[var(--muted-foreground)] font-medium">Brand Files</button>
+              </div>
+              <div class="flex gap-2">
+                <input id="source-input" type="text" value="https://finn.com" class="flex-1 px-3 py-2 text-xs rounded-lg bg-[var(--background)] border border-[var(--border)]" />
+                <button onclick="runMockExtraction('complete')" class="px-4 py-2 rounded-lg text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Extract</button>
+              </div>
+              <div class="flex flex-wrap gap-2 text-xs">
+                <span class="text-[var(--muted-foreground)]">Simulate:</span>
+                <button onclick="runMockExtraction('complete')" class="text-[var(--link)] hover:underline">Finished Design Source</button>
+                <span class="text-[var(--muted-foreground)]">·</span>
+                <button onclick="runMockExtraction('unfinished')" class="text-[var(--warning)] hover:underline">Unfinished / Partial Design</button>
+              </div>
+              <div id="extract-status" class="hidden pt-3 border-t border-[var(--border)] text-xs space-y-2">
+                <div class="flex justify-between"><span id="extract-label"></span><span id="extract-pct" class="font-mono"></span></div>
+                <div class="w-full h-1.5 rounded-full bg-[var(--background)] overflow-hidden"><div id="extract-bar" class="h-full transition-all duration-300"></div></div>
+                <div id="extract-result" class="flex items-center justify-between pt-1"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="dtab-design-home" class="dtab-panel space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h1 id="dh-title" class="text-xl font-semibold">FINN Public Website</h1>
+                <p id="dh-desc" class="text-xs text-[var(--muted-foreground)] mt-1"></p>
+              </div>
+              <span id="dh-status-pill" class="text-xs px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] font-medium"></span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                  <div class="font-semibold text-sm">Design Tokens</div>
+                  <span class="text-[11px] text-[var(--muted-foreground)]">Inherits Brand Home + local overrides</span>
+                </div>
+                <div id="dh-tokens" class="grid grid-cols-2 gap-2 text-xs"></div>
+              </div>
+
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+                <div class="font-semibold text-sm">Inherited from Brand Home</div>
+                <div class="space-y-2 text-xs">
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                    <span>Company Logo (Light & Dark)</span>
+                    <span class="text-[var(--success)] font-medium">Synced</span>
+                  </div>
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+                    <span>Base Tone of Voice</span>
+                    <span class="text-[var(--success)] font-medium">Synced</span>
+                  </div>
+                </div>
+                <div class="pt-1">
+                  <div class="font-semibold text-xs mb-1">Design-Specific Guidance</div>
+                  <p id="dh-guidance" class="text-xs text-[var(--muted-foreground)]"></p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="dtab-playground" class="dtab-panel hidden space-y-5">
+            <div>
+              <h1 class="text-xl font-semibold">Live Playground & Design Buddy</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">Preview this specific design live, adjust tweaks, or talk through changes.</p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <div class="lg:col-span-4 space-y-4">
+                <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3.5">
+                  <div class="font-semibold text-sm">Tweaks</div>
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Corner Radius</span><span id="val-radius" class="font-mono">8px</span></div>
+                    <input type="range" min="0" max="24" value="8" id="ctrl-radius" oninput="syncTweaksFromUI()" class="w-full accent-[var(--primary)]" />
+                  </div>
+                  <div class="space-y-1">
+                    <div class="flex justify-between text-xs"><span class="text-[var(--muted-foreground)]">Spacing / Density</span><span id="val-spacing" class="font-mono">24px</span></div>
+                    <input type="range" min="10" max="38" value="24" id="ctrl-spacing" oninput="syncTweaksFromUI()" class="w-full accent-[var(--primary)]" />
+                  </div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-[var(--muted-foreground)]">Button Style</span>
+                    <div class="flex gap-1">
+                      <button onclick="setBtnStyle('filled')" id="btn-st-filled" class="px-2 py-1 rounded border border-[var(--primary)] bg-[var(--background)] font-medium">Filled</button>
+                      <button onclick="setBtnStyle('outlined')" id="btn-st-outlined" class="px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)]">Outlined</button>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between text-xs">
+                    <span class="text-[var(--muted-foreground)]">Surface</span>
+                    <div class="flex gap-1">
+                      <button onclick="setPreviewTheme('light')" id="th-light" class="px-2 py-1 rounded border border-[var(--primary)] bg-[var(--background)] font-medium">Light</button>
+                      <button onclick="setPreviewTheme('dark')" id="th-dark" class="px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)]">Dark</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+                  <div class="font-semibold text-sm">Design Buddy (Voice / Chat)</div>
+                  <div id="buddy-log" class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs text-[var(--muted-foreground)] min-h-[52px]">
+                    Tell the buddy what to adjust for this design.
+                  </div>
+                  <div class="flex flex-wrap gap-1.5">
+                    <button onclick="voicePreset('softer')" class="text-xs px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]">"Softer & airier"</button>
+                    <button onclick="voicePreset('compact')" class="text-xs px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]">"Tighter density"</button>
+                    <button onclick="voicePreset('dark')" class="text-xs px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]">"Dark outlined"</button>
+                  </div>
+                  <div class="flex gap-1.5">
+                    <input id="buddy-input" type="text" placeholder="Speak or type feedback..." class="flex-1 px-2.5 py-1.5 text-xs rounded-md bg-[var(--background)] border border-[var(--border)]" />
+                    <button onclick="sendBuddyText()" class="px-3 py-1.5 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Send</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+                <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pb-2 border-b border-[var(--border)]">
+                  <span id="pg-surface-label">Interactive Preview</span>
+                  <span id="comment-toast" class="text-[var(--primary)] font-medium"></span>
+                </div>
+                <div id="live-canvas" class="preview-surface rounded-xl border border-[var(--border)] overflow-hidden"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="dtab-redesign" class="dtab-panel hidden space-y-5">
+            <div>
+              <h1 class="text-xl font-semibold">Redesign & Audit</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">Explore evolution directions and verify outputs against this design's rules and taste.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div onclick="applyRedesign('editorial')" class="cursor-pointer bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-xl p-4 space-y-1.5">
+                <div class="font-semibold text-sm">Editorial Calm</div>
+                <p class="text-xs text-[var(--muted-foreground)]">More whitespace, 16px corners, subtle outlined secondary actions.</p>
+              </div>
+              <div onclick="applyRedesign('swiss')" class="cursor-pointer bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-xl p-4 space-y-1.5">
+                <div class="font-semibold text-sm">High-Contrast Swiss</div>
+                <p class="text-xs text-[var(--muted-foreground)]">Crisp 2px corners, high-density layout, strong hierarchy.</p>
+              </div>
+              <div onclick="applyRedesign('dark')" class="cursor-pointer bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-xl p-4 space-y-1.5">
+                <div class="font-semibold text-sm">Dark Mode Variant</div>
+                <p class="text-xs text-[var(--muted-foreground)]">Dark surfaces with elevated contrast accents.</p>
+              </div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="font-semibold">Automated Rule Checks</div>
+                <div class="flex justify-between"><span>Typography & Spacing</span><span class="text-[var(--success)] font-mono">PASS</span></div>
+                <div class="flex justify-between"><span>Shared Brand Logo</span><span class="text-[var(--success)] font-mono">PASS</span></div>
+                <div class="flex justify-between"><span>Primary Action Color</span><span class="text-[var(--error)] font-mono">DRIFT</span></div>
+              </div>
+              <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+                <div class="font-semibold">Taste & Voice Check</div>
+                <div class="text-[var(--warning)] font-medium">⚠ Human Review Suggested</div>
+                <p class="text-[var(--muted-foreground)]">Headline sounds overly generic compared to brand voice rules.</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="dtab-action" class="dtab-panel hidden space-y-5">
+            <div>
+              <h1 class="text-xl font-semibold">Brand in Action</h1>
+              <p class="text-xs text-[var(--muted-foreground)] mt-1">Deliver and enforce <strong id="act-design-name">this design</strong> across every AI agent.</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+                <div class="font-semibold text-sm">MCP Server</div>
+                <div id="act-mcp" class="p-2 rounded bg-[var(--background)] border border-[var(--border)] font-mono truncate"></div>
+              </div>
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+                <div class="font-semibold text-sm">REST API</div>
+                <div id="act-api" class="p-2 rounded bg-[var(--background)] border border-[var(--border)] font-mono truncate"></div>
+              </div>
+              <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-2">
+                <div class="font-semibold text-sm">Agent Skill</div>
+                <div id="act-skill" class="p-2 rounded bg-[var(--background)] border border-[var(--border)] font-mono truncate"></div>
+              </div>
+            </div>
+            <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-semibold text-sm">Smart Enforcement Hook</div>
+                <div class="flex gap-1.5 text-xs">
+                  <button onclick="simHook('backend')" id="hk-backend" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]">Backend Prompt</button>
+                  <button onclick="simHook('frontend')" id="hk-frontend" class="px-2.5 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium">Frontend Prompt</button>
+                </div>
+              </div>
+              <div id="hook-output" class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs space-y-1.5 font-mono"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const globalBrand = {
+      name: 'FINN',
+      primary: '#111111',
+      accent: '#E11D48'
+    };
+    const primaryCycle = ['#111111', '#2563EB', '#059669', '#7C3AED', '#E11D48'];
+
+    const designs = [
+      {
+        id: 'public-website',
+        name: 'FINN Public Website',
+        category: 'Website',
+        goal: 'Conversion-focused',
+        status: 'Complete',
+        source: 'https://finn.com',
+        previewType: 'landing',
+        radius: 12,
+        spacing: 28,
+        btnStyle: 'filled',
+        theme: 'light',
+        font: 'Inter Tight / Inter',
+        guidance: 'Expressive headlines, generous breathing room, high-contrast primary CTAs optimized for subscription conversion.'
+      },
+      {
+        id: 'internal-ops',
+        name: 'Internal Ops Console',
+        category: 'Internal Tool',
+        goal: 'Efficiency-focused',
+        status: 'Complete',
+        source: 'github.com/finn-auto/ops-ui',
+        previewType: 'internal',
+        radius: 4,
+        spacing: 14,
+        btnStyle: 'filled',
+        theme: 'dark',
+        font: 'Inter / JetBrains Mono',
+        guidance: 'High information density, compact 4px corners, scannable KPI cards and tables for fast operator workflows.'
+      },
+      {
+        id: 'customer-comms',
+        name: 'Customer Emails & Comms',
+        category: 'Comms',
+        goal: 'Tone & Clarity',
+        status: 'Complete',
+        source: 'brand-comms-guide.pdf',
+        previewType: 'email',
+        radius: 8,
+        spacing: 22,
+        btnStyle: 'outlined',
+        theme: 'light',
+        font: 'Inter',
+        guidance: 'Warm, direct customer voice. Clear subject lines, single primary action, consistent light-mode email card.'
+      },
+      {
+        id: 'fleet-mobile',
+        name: 'Fleet Driver App MVP',
+        category: 'Product',
+        goal: 'Mobile-first',
+        status: 'Unfinished',
+        source: 'Figma draft (partial)',
+        previewType: 'landing',
+        radius: 16,
+        spacing: 20,
+        btnStyle: 'outlined',
+        theme: 'light',
+        font: 'Inter (Draft)',
+        guidance: 'Early draft with partial tokens — needs iteration in Live Playground to finalize button hierarchy and spacing.'
+      }
+    ];
+
+    let activeCategory = 'All';
+    let activeDesign = designs[0];
+
+    function openView(view) {
+      document.getElementById('view-dashboard').classList.add('hidden');
+      document.getElementById('view-brand-foundation').classList.add('hidden');
+      document.getElementById('view-design-workspace').classList.add('hidden');
+      document.getElementById('nav-design-level').classList.add('hidden');
+      document.querySelectorAll('[data-nav]').forEach(b => b.classList.remove('active'));
+
+      if (view === 'dashboard') {
+        document.getElementById('view-dashboard').classList.remove('hidden');
+        document.querySelector('[data-nav="dashboard"]').classList.add('active');
+        document.getElementById('breadcrumb').innerHTML = `<span class="text-[var(--muted-foreground)]">Qontext</span><span class="text-[var(--muted-foreground)]">/</span><span class="font-semibold">All Designs</span>`;
+        renderDashboard();
+      } else if (view === 'brand-foundation') {
+        document.getElementById('view-brand-foundation').classList.remove('hidden');
+        document.querySelector('[data-nav="brand-foundation"]').classList.add('active');
+        document.getElementById('breadcrumb').innerHTML = `<span class="text-[var(--muted-foreground)]">Qontext</span><span class="text-[var(--muted-foreground)]">/</span><span class="font-semibold">Brand Home (Shared)</span>`;
+      }
+    }
+
+    function openDesign(id, initialTab = 'design-home') {
+      activeDesign = designs.find(d => d.id === id) || designs[0];
+      document.getElementById('view-dashboard').classList.add('hidden');
+      document.getElementById('view-brand-foundation').classList.add('hidden');
+      document.getElementById('view-design-workspace').classList.remove('hidden');
+      document.getElementById('nav-design-level').classList.remove('hidden');
+      document.querySelectorAll('[data-nav]').forEach(b => b.classList.remove('active'));
+
+      document.getElementById('side-design-name').textContent = activeDesign.name;
+      document.getElementById('side-design-cat').textContent = `${activeDesign.category} · ${activeDesign.goal}`;
+      document.getElementById('source-input').value = activeDesign.source;
+
+      renderDesignHome();
+      switchDesignTab(initialTab);
+    }
+
+    function startNewDesign() {
+      openDesign(designs[3].id, 'onboarding');
+    }
+
+    function switchDesignTab(tab) {
+      document.querySelectorAll('.dtab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('dtab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('[data-dtab]').forEach(b => b.classList.remove('active'));
+      document.querySelector(`[data-dtab="${tab}"]`).classList.add('active');
+
+      const labels = {
+        onboarding: 'Sources & Onboarding',
+        'design-home': 'Design Home',
+        playground: 'Live Playground',
+        redesign: 'Redesign & Audit',
+        action: 'Brand in Action'
+      };
+      document.getElementById('breadcrumb').innerHTML = `
+        <button onclick="openView('dashboard')" class="text-[var(--muted-foreground)] hover:text-[var(--foreground)]">All Designs</button>
+        <span class="text-[var(--muted-foreground)]">/</span>
+        <span class="text-[var(--muted-foreground)]">${activeDesign.name}</span>
+        <span class="text-[var(--muted-foreground)]">/</span>
+        <span class="font-semibold">${labels[tab]}</span>
+      `;
+
+      if (tab === 'playground') {
+        document.getElementById('ctrl-radius').value = activeDesign.radius;
+        document.getElementById('ctrl-spacing').value = activeDesign.spacing;
+        setBtnStyle(activeDesign.btnStyle, false);
+        setPreviewTheme(activeDesign.theme, false);
+        updateCanvas();
+      }
+      if (tab === 'action') {
+        document.getElementById('act-design-name').textContent = activeDesign.name;
+        document.getElementById('act-mcp').textContent = `mcp://qontext.ai/design/${activeDesign.id}`;
+        document.getElementById('act-api').textContent = `GET /v1/designs/${activeDesign.id}`;
+        document.getElementById('act-skill').textContent = `${activeDesign.id}-skill.md`;
+        simHook('frontend');
+      }
+    }
+
+    function filterCategory(cat) {
+      activeCategory = cat;
+      document.querySelectorAll('[data-cat]').forEach(b => {
+        b.classList.remove('active');
+        b.classList.add('text-[var(--muted-foreground)]');
+      });
+      const el = document.querySelector(`[data-cat="${cat}"]`);
+      el.classList.add('active');
+      el.classList.remove('text-[var(--muted-foreground)]');
+      renderDashboard();
+    }
+
+    function miniThumbnail(d) {
+      const isDark = d.theme === 'dark';
+      const bg = isDark ? '#121216' : '#ffffff';
+      const fg = isDark ? '#f4f4f5' : '#18181b';
+      const card = isDark ? '#1e1e24' : '#f4f4f5';
+      const pCol = isDark && globalBrand.primary === '#111111' ? '#ffffff' : globalBrand.primary;
+      const pTxt = isDark && globalBrand.primary === '#111111' ? '#111111' : '#ffffff';
+      const btnCss = d.btnStyle === 'filled'
+        ? `background:${pCol}; color:${pTxt};`
+        : `background:transparent; color:${pCol}; border:1px solid ${pCol};`;
+
+      if (d.previewType === 'internal') {
+        return `<div style="background:${bg}; color:${fg}; padding:10px; border-radius:8px; font-size:10px;">
+          <div style="display:flex; justify-content:space-between; margin-bottom:8px; font-weight:700;"><span>${globalBrand.name} Ops</span><span style="${btnCss} padding:2px 6px; border-radius:${d.radius}px;">+ Action</span></div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:5px;">
+            <div style="background:${card}; padding:6px; border-radius:${d.radius}px;">Queue <b>128</b></div>
+            <div style="background:${card}; padding:6px; border-radius:${d.radius}px;">SLA <b style="color:${globalBrand.accent}">98%</b></div>
+            <div style="background:${card}; padding:6px; border-radius:${d.radius}px;">Avg <b>1m</b></div>
+          </div>
+        </div>`;
+      }
+      if (d.previewType === 'email') {
+        return `<div style="background:${bg}; color:${fg}; padding:10px; border-radius:8px; font-size:10px;">
+          <div style="background:${card}; padding:8px; border-radius:${d.radius}px;">
+            <div style="font-weight:700; margin-bottom:3px;">${globalBrand.name} · Delivery Confirmed</div>
+            <div style="opacity:0.7; margin-bottom:6px;">Hi Alex, your handover is ready for Thursday.</div>
+            <span style="${btnCss} display:inline-block; padding:2px 8px; border-radius:${d.radius}px; font-weight:600;">View Details</span>
+          </div>
+        </div>`;
+      }
+      return `<div style="background:${bg}; color:${fg}; padding:10px; border-radius:8px; font-size:10px;">
+        <div style="font-weight:800; margin-bottom:6px;">${globalBrand.name}</div>
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">${d.status === 'Unfinished' ? 'Draft Surface (Needs Iteration)' : 'Car subscriptions, online.'}</div>
+        <span style="${btnCss} display:inline-block; padding:3px 9px; border-radius:${d.radius}px; font-weight:600;">Get Started</span>
+      </div>`;
+    }
+
+    function renderDashboard() {
+      const list = activeCategory === 'All' ? designs : designs.filter(d => d.category === activeCategory);
+      document.getElementById('designs-grid').innerHTML = list.map(d => `
+        <div onclick="openDesign('${d.id}')" class="cursor-pointer bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] rounded-xl p-4 space-y-3 transition">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-semibold text-sm">${d.name}</div>
+              <div class="text-xs text-[var(--muted-foreground)]">${d.category} · ${d.goal}</div>
+            </div>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-[var(--background)] border border-[var(--border)] ${d.status === 'Unfinished' ? 'text-[var(--warning)]' : 'text-[var(--success)]'} font-medium">${d.status}</span>
+          </div>
+          <div class="border border-[var(--border)] rounded-lg overflow-hidden">${miniThumbnail(d)}</div>
+          <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)] pt-0.5">
+            <span class="truncate font-mono text-[11px]">${d.source}</span>
+            <span class="text-[var(--link)] font-medium shrink-0">Open →</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderDesignHome() {
+      const d = activeDesign;
+      document.getElementById('dh-title').textContent = d.name;
+      document.getElementById('dh-desc').textContent = `${d.category} · ${d.goal} · Source: ${d.source}`;
+      const pill = document.getElementById('dh-status-pill');
+      pill.textContent = d.status;
+      pill.className = `text-xs px-2.5 py-1 rounded-full bg-[var(--card)] border border-[var(--border)] font-medium ${d.status === 'Unfinished' ? 'text-[var(--warning)]' : 'text-[var(--success)]'}`;
+      document.getElementById('dh-guidance').textContent = d.guidance;
+
+      document.getElementById('dh-tokens').innerHTML = `
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">Primary (Shared)</div><div class="font-mono font-semibold mt-0.5">${globalBrand.primary}</div></div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">Typography</div><div class="font-semibold mt-0.5">${d.font}</div></div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">Corner Radius</div><div class="font-mono font-semibold mt-0.5">${d.radius}px</div></div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]"><div class="text-[var(--muted-foreground)]">Surface / Buttons</div><div class="font-semibold mt-0.5 capitalize">${d.theme} · ${d.btnStyle}</div></div>
+      `;
+    }
+
+    function cycleGlobalPrimary() {
+      const idx = primaryCycle.indexOf(globalBrand.primary);
+      globalBrand.primary = primaryCycle[(idx + 1) % primaryCycle.length];
+      document.getElementById('global-sw-primary').style.background = globalBrand.primary;
+      document.getElementById('global-hex-primary').textContent = globalBrand.primary;
+      document.getElementById('dash-sw-primary').style.background = globalBrand.primary;
+      renderDashboard();
+      renderDesignHome();
+      updateCanvas();
+    }
+
+    function setSourceType(type) {
+      const map = {
+        website: 'https://finn.com',
+        figma: 'https://www.figma.com/design/abc123/Design-System',
+        github: 'https://github.com/finn-auto/ops-ui',
+        claude: 'https://claude.ai/design/artifact-xyz',
+        internal: 'https://ops.internal.finn.com',
+        files: 'brand-guidelines.pdf, logo.svg'
+      };
+      document.querySelectorAll('[data-src]').forEach(c => {
+        c.classList.remove('active');
+        c.classList.add('text-[var(--muted-foreground)]');
+      });
+      const el = document.querySelector(`[data-src="${type}"]`);
+      el.classList.add('active');
+      el.classList.remove('text-[var(--muted-foreground)]');
+      document.getElementById('source-input').value = map[type];
+    }
+
+    function runMockExtraction(state) {
+      const box = document.getElementById('extract-status');
+      const bar = document.getElementById('extract-bar');
+      const label = document.getElementById('extract-label');
+      const pct = document.getElementById('extract-pct');
+      const res = document.getElementById('extract-result');
+      box.classList.remove('hidden');
+      bar.style.width = '30%';
+      bar.style.background = 'var(--primary)';
+      label.textContent = 'Reading source...';
+      pct.textContent = '30%';
+      setTimeout(() => {
+        if (state === 'unfinished') {
+          bar.style.width = '35%';
+          bar.style.background = 'var(--warning)';
+          label.textContent = 'Unfinished / partial design detected';
+          pct.textContent = '35%';
+          res.innerHTML = `<span class="text-[var(--warning)] font-medium">Needs iteration to complete</span><button onclick="switchDesignTab('playground')" class="text-[var(--link)] font-medium hover:underline">Open Playground →</button>`;
+        } else {
+          bar.style.width = '100%';
+          bar.style.background = 'var(--success)';
+          label.textContent = 'Design captured';
+          pct.textContent = '100%';
+          res.innerHTML = `<span class="text-[var(--success)] font-medium">Ready to review</span><button onclick="switchDesignTab('design-home')" class="text-[var(--link)] font-medium hover:underline">Open Design Home →</button>`;
+        }
+      }, 350);
+    }
+
+    function syncTweaksFromUI() {
+      activeDesign.radius = Number(document.getElementById('ctrl-radius').value);
+      activeDesign.spacing = Number(document.getElementById('ctrl-spacing').value);
+      renderDesignHome();
+      updateCanvas();
+    }
+
+    function setBtnStyle(st, redraw = true) {
+      activeDesign.btnStyle = st;
+      ['filled', 'outlined'].forEach(s => {
+        document.getElementById('btn-st-' + s).className = s === st
+          ? 'px-2 py-1 rounded border border-[var(--primary)] bg-[var(--background)] font-medium'
+          : 'px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)]';
+      });
+      if (redraw) { renderDesignHome(); updateCanvas(); }
+    }
+
+    function setPreviewTheme(th, redraw = true) {
+      activeDesign.theme = th;
+      ['light', 'dark'].forEach(t => {
+        document.getElementById('th-' + t).className = t === th
+          ? 'px-2 py-1 rounded border border-[var(--primary)] bg-[var(--background)] font-medium'
+          : 'px-2 py-1 rounded border border-[var(--border)] text-[var(--muted-foreground)]';
+      });
+      if (redraw) { renderDesignHome(); updateCanvas(); }
+    }
+
+    function commentEl(name) {
+      document.getElementById('comment-toast').textContent = `Pinned feedback on: ${name}`;
+    }
+
+    function updateCanvas() {
+      const d = activeDesign;
+      document.getElementById('val-radius').textContent = d.radius + 'px';
+      document.getElementById('val-spacing').textContent = d.spacing + 'px';
+      document.getElementById('pg-surface-label').textContent = `${d.name} (${d.category}) · Click elements to comment`;
+
+      const isDark = d.theme === 'dark';
+      const bg = isDark ? '#121216' : '#FFFFFF';
+      const fg = isDark ? '#F8FAFC' : '#111827';
+      const cardBg = isDark ? '#1E1E24' : '#F3F4F6';
+      const borderCol = isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.1)';
+      const pCol = isDark && globalBrand.primary === '#111111' ? '#FFFFFF' : globalBrand.primary;
+      const pTxt = isDark && globalBrand.primary === '#111111' ? '#111111' : '#FFFFFF';
+      const ctaStyle = d.btnStyle === 'filled'
+        ? `background:${pCol}; color:${pTxt}; border:1.5px solid ${pCol};`
+        : `background:transparent; color:${pCol}; border:1.5px solid ${pCol};`;
+
+      const el = document.getElementById('live-canvas');
+      if (d.previewType === 'internal') {
+        el.innerHTML = `<div style="background:${bg}; color:${fg}; padding:${d.spacing}px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+            <div style="font-weight:700; font-size:14px;">${globalBrand.name} · ${d.name}</div>
+            <button onclick="commentEl('Primary Ops Action')" style="${ctaStyle} padding:5px 12px; border-radius:${d.radius}px; font-size:11px; font-weight:600; cursor:pointer;">+ New Ticket</button>
+          </div>
+          <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:12px;">
+            <div style="background:${cardBg}; border:1px solid ${borderCol}; border-radius:${d.radius}px; padding:10px;"><div style="font-size:11px; opacity:0.7;">Active Queue</div><div style="font-size:18px; font-weight:700;">128</div></div>
+            <div style="background:${cardBg}; border:1px solid ${borderCol}; border-radius:${d.radius}px; padding:10px;"><div style="font-size:11px; opacity:0.7;">SLA Health</div><div style="font-size:18px; font-weight:700; color:${globalBrand.accent};">98.4%</div></div>
+            <div style="background:${cardBg}; border:1px solid ${borderCol}; border-radius:${d.radius}px; padding:10px;"><div style="font-size:11px; opacity:0.7;">Avg Handle</div><div style="font-size:18px; font-weight:700;">1m 42s</div></div>
+          </div>
+        </div>`;
+      } else if (d.previewType === 'email') {
+        el.innerHTML = `<div style="background:${bg}; color:${fg}; padding:${d.spacing}px;">
+          <div style="max-width:460px; margin:0 auto; border:1px solid ${borderCol}; border-radius:${d.radius}px; padding:${d.spacing}px; background:${cardBg};">
+            <div style="font-weight:800; font-size:14px; margin-bottom:12px;">${globalBrand.name}</div>
+            <h3 onclick="commentEl('Email Subject')" style="font-size:17px; font-weight:700; margin:0 0 8px 0; cursor:pointer;">Your car delivery is confirmed for Thursday</h3>
+            <p style="font-size:13px; opacity:0.85; line-height:1.5; margin:0 0 14px 0;">Hi Alex, everything is set for your handover. No paperwork, no surprises — just jump in and drive.</p>
+            <button onclick="commentEl('Email CTA')" style="${ctaStyle} padding:8px 16px; border-radius:${d.radius}px; font-size:12px; font-weight:600; cursor:pointer;">View Handover Details</button>
+          </div>
+        </div>`;
+      } else {
+        el.innerHTML = `<div style="background:${bg}; color:${fg}; padding:${d.spacing}px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; padding-bottom:14px; border-bottom:1px solid ${borderCol};">
+            <span onclick="commentEl('Logo')" style="font-weight:800; font-size:15px; cursor:pointer;">${globalBrand.name}</span>
+            <div style="display:flex; gap:14px; font-size:12px; opacity:0.75;"><span>Cars</span><span>How it works</span><span>Business</span></div>
+          </div>
+          <div style="padding:${d.spacing}px 0; max-width:460px;">
+            <h2 onclick="commentEl('Hero Headline')" style="font-size:24px; font-weight:700; line-height:1.2; margin:0 0 10px 0; cursor:pointer;">Car subscriptions, effortlessly online.</h2>
+            <p style="font-size:13px; opacity:0.78; margin:0 0 18px 0; line-height:1.5;">All-inclusive monthly price. Insurance, maintenance, and delivery right to your door.</p>
+            <div style="display:flex; gap:10px;">
+              <button onclick="commentEl('Primary CTA')" style="${ctaStyle} padding:9px 18px; border-radius:${d.radius}px; font-size:12px; font-weight:600; cursor:pointer;">Find your car</button>
+              <button style="background:${cardBg}; color:${fg}; border:1px solid ${borderCol}; padding:9px 16px; border-radius:${d.radius}px; font-size:12px; font-weight:500;">Learn more</button>
+            </div>
+          </div>
+        </div>`;
+      }
+    }
+
+    function voicePreset(type) {
+      const log = document.getElementById('buddy-log');
+      if (type === 'softer') {
+        activeDesign.radius = 18; activeDesign.spacing = 34;
+        log.innerHTML = `<span class="font-medium text-[var(--foreground)]">Buddy:</span> Softened corners to 18px and increased whitespace.`;
+      } else if (type === 'compact') {
+        activeDesign.radius = 4; activeDesign.spacing = 12;
+        log.innerHTML = `<span class="font-medium text-[var(--foreground)]">Buddy:</span> Tightened layout density for fast scanning.`;
+      } else {
+        activeDesign.btnStyle = 'outlined'; activeDesign.theme = 'dark';
+        log.innerHTML = `<span class="font-medium text-[var(--foreground)]">Buddy:</span> Switched to dark surface with outlined actions.`;
+      }
+      document.getElementById('ctrl-radius').value = activeDesign.radius;
+      document.getElementById('ctrl-spacing').value = activeDesign.spacing;
+      setBtnStyle(activeDesign.btnStyle, false);
+      setPreviewTheme(activeDesign.theme, false);
+      renderDesignHome();
+      updateCanvas();
+    }
+
+    function sendBuddyText() {
+      const inp = document.getElementById('buddy-input');
+      if (!inp.value.trim()) return;
+      document.getElementById('buddy-log').innerHTML = `<span class="font-medium text-[var(--foreground)]">You:</span> "${inp.value}"<br><span class="text-[var(--primary)] font-medium">Buddy:</span> Updated ${activeDesign.name} tokens & refreshed preview.`;
+      inp.value = '';
+    }
+
+    function applyRedesign(style) {
+      if (style === 'editorial') { activeDesign.radius = 16; activeDesign.spacing = 32; activeDesign.btnStyle = 'outlined'; activeDesign.theme = 'light'; }
+      else if (style === 'swiss') { activeDesign.radius = 2; activeDesign.spacing = 16; activeDesign.btnStyle = 'filled'; activeDesign.theme = 'light'; }
+      else { activeDesign.radius = 10; activeDesign.spacing = 24; activeDesign.btnStyle = 'filled'; activeDesign.theme = 'dark'; }
+      renderDesignHome();
+      switchDesignTab('playground');
+    }
+
+    function simHook(kind) {
+      const out = document.getElementById('hook-output');
+      const btnB = document.getElementById('hk-backend');
+      const btnF = document.getElementById('hk-frontend');
+      if (kind === 'backend') {
+        btnB.className = 'px-2.5 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium';
+        btnF.className = 'px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]';
+        out.innerHTML = `<div class="text-[var(--muted-foreground)]">&gt; Prompt: "Write SQL migration for invoices"</div><div class="text-[var(--success)]">&gt; Hook: SILENT (non-UI task)</div>`;
+      } else {
+        btnF.className = 'px-2.5 py-1 rounded-md border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium';
+        btnB.className = 'px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--background)]';
+        out.innerHTML = `<div class="text-[var(--muted-foreground)]">&gt; Prompt: "Build a new view for ${activeDesign.name}"</div><div class="text-[var(--primary)]">&gt; Classifier: UI / BRAND DETECTED (${activeDesign.id})</div><div class="text-[var(--success)]">&gt; Injected: Primary ${globalBrand.primary} · Radius ${activeDesign.radius}px · ${activeDesign.theme}/${activeDesign.btnStyle}</div>`;
+      }
+    }
+
+    renderDashboard();
+  </script>
+</body>
+</html>

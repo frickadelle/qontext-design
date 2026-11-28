@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Suspense, lazy, useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ContextView } from './components/ContextView';
 import { ChangesView } from './components/ChangesView';
@@ -8,6 +8,8 @@ import { BillingView } from './components/BillingView';
 import { DesignView } from './components/DesignView';
 import { ChatPanel } from './components/ChatPanel';
 import { InsetPanel } from './components/PageShell';
+
+const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
 import {
   INITIAL_API_KEYS,
   INITIAL_CONTEXT_TREE,
@@ -18,6 +20,7 @@ import type { ContextNode, DesignBoard, DesignCanvasNode, NavSection } from './t
 
 export function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('design');
+  const [workspaceId, setWorkspaceId] = useState<string>('finn');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
 
@@ -127,6 +130,8 @@ export function App() {
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
+        workspaceId={workspaceId}
+        onSelectWorkspace={setWorkspaceId}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
       />
@@ -156,6 +161,18 @@ export function App() {
           {activeSection === 'clients' && <ClientsView apiKeys={INITIAL_API_KEYS} />}
 
           {activeSection === 'billing' && <BillingView />}
+
+          {activeSection === 'analytics' && (
+            <Suspense
+              fallback={
+                <div className="flex-1 h-full flex items-center justify-center bg-[#111114] text-[13px] text-[#9f9fa9]">
+                  Loading analytics…
+                </div>
+              }
+            >
+              <AnalyticsView workspaceId={workspaceId} />
+            </Suspense>
+          )}
 
           {activeSection === 'design' && (
             <DesignView

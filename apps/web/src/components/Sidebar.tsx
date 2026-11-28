@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import type { NavSection } from '../types';
 import {
+  AnalyticsChartIcon,
   ChangesDiffIcon,
   ClientsBotIcon,
   ContextBooksIcon,
@@ -19,6 +20,8 @@ import {
 interface SidebarProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
+  workspaceId: string;
+  onSelectWorkspace: (workspaceId: string) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
 }
@@ -31,10 +34,11 @@ const WORKSPACES = [
 export function Sidebar({
   activeSection,
   onSelectSection,
+  workspaceId,
+  onSelectWorkspace,
   collapsed,
   onToggleCollapse,
 }: SidebarProps) {
-  const [workspaceId, setWorkspaceId] = useState('finn');
   const [wsOpen, setWsOpen] = useState(false);
 
   const currentWs = WORKSPACES.find((w) => w.id === workspaceId) ?? WORKSPACES[0];
@@ -70,6 +74,11 @@ export function Sidebar({
       label: 'Design',
       badge: 'New',
       icon: <DesignPaletteIcon className="w-[16px] h-[16px] shrink-0" />,
+    },
+    {
+      id: 'analytics',
+      label: 'Analytics',
+      icon: <AnalyticsChartIcon className="w-[16px] h-[16px] shrink-0" />,
     },
   ];
 
@@ -128,7 +137,7 @@ export function Sidebar({
                 key={ws.id}
                 type="button"
                 onClick={() => {
-                  setWorkspaceId(ws.id);
+                  onSelectWorkspace(ws.id);
                   setWsOpen(false);
                 }}
                 className="w-full flex items-center justify-between px-2 py-1.5 rounded-[7px] text-[13.5px] hover:bg-[#27272a] text-[#fafafa] cursor-pointer"

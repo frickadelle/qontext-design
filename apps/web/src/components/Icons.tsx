@@ -65,6 +65,18 @@ export function DesignPaletteIcon({ className = 'w-4 h-4', ...props }: IconProps
   );
 }
 
+/** Monochrome bar-chart icon matching Qontext "Analytics" nav item */
+export function AnalyticsChartIcon({ className = 'w-4 h-4', ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+      <path d="M3 14.5h12" />
+      <rect x="4.2" y="9.2" width="2.2" height="5.3" rx="0.5" />
+      <rect x="7.9" y="6.2" width="2.2" height="8.3" rx="0.5" />
+      <rect x="11.6" y="3.5" width="2.2" height="11" rx="0.5" />
+    </svg>
+  );
+}
+
 /** Coins icon matching Qontext "Credits" footer item */
 export function CreditsCoinsIcon({ className = 'w-4 h-4', ...props }: IconProps) {
   return (

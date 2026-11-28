@@ -1,0 +1,26 @@
+Nochmal mehr Gedanken zum Enforcement etc. (raw speech-to-text, unedited)
+
+Webhook sein, über Aktion oder was auch immer, wo das Skript dann läuft auf Basis von Prompt. Zum Beispiel: Andre hat so etwas gemacht.
+Wenn wir einen Prompt im Spaces-Webhook schreiben, ob es jetzt Claude Code oder Codex oder was auch immer ist, sendest du deine Telemetriedaten an irgendeine Database, die Andre auslesen kann. Deswegen weiß er, was wir prompten, weiß er, mit welchem Ziel wir arbeiten, weiß er theoretisch, was wir heute anbei Ihnen an denen und den Themen gearbeitet haben. Ist das auch so eine Plattform? Plattformen, aber du kannst es auch genauso deshalb nehmen, weil du sagen kannst: Du nimmst MCP, aber mit dem MCP kommst du nicht wirklich so, dass du enforceen kannst, dass der genutzt wird.
+Mit einer API oder einem Tool oder was auch immer fahren die da einfach mal dran vorbei. Wenn es ein Hook ist, dann ist es ein deterministischer Trigger, bei dem jetzt irgendwas in der Richtung passiert. Wenn du dann sagst, du hast diesen deterministischen, und was würde dann in unserem Designsystem passieren?
+Die Hook oder Qontext kann mitlesen, was gepromptet wird, und wir würden dann was machen? Würden wir, wenn wir interferieren mit der Arbeit, die der Agent macht, irgendwie zurückprompten oder den Prompt refinern, oder was meinst du?
+Ist es dann nicht auch eher was, was man über einen Code-Rabbit hat, der Zugang zu dem Kontext-Kontext-MCP hat und einfach dann drüberläuft und enforcet? Ist ja genauso das, was in Spaces auch ist, worüber ich dann.
+Würden wir das dann versuchen, live zu machen während des Iterationsprozesses, bevor ein PR oder sowas erstellt wird? Irgendwie über Hooks, oder ne? Davor wäre es nur über Hooks und dann könntest du so einen Infrastruktur-Bot. Das könntest du dem ja auch als Tool geben.
+Du kannst ja sagen, du würdest diese Infrastruktur aufbauen und wie du das jetzt dem Agent gibst, das ist dann mit deinem zusammen. Oder du hast dann einfach ein Interface, wo du sagst: Okay das ist jetzt.
+Ich glaube, die Idee ist gar nicht so schlecht mit dem. Das hat man irgendwo ein bisschen im Feedback gesehen, dass wir sagen: Okay du hast einen Master, eine Master Guideline, Font Inter und drei Farben. Das ist eigentlich so FINN Branding, mehr oder weniger. Dann bist du schon relativ nah dran.
+Dann kannst du sagen: Okay was ist das jetzt?
+- Ist das jetzt ein Social-Media-Post auf Instagram, wie bei Sunny Squared?
+- Ist es eine neue Landing Page?
+- Ist es ein Checkout?
+- Was geht so?
+- Ist es ein internes Tooling?
+Dann runterabstrahieren von diesem Master Layer auf verschiedene Interfaces. Das heißt, das ist auch was, was wir im Onboarding eigentlich noch nicht bedacht haben bisher: dass es auch verschiedene Formate gibt. Wir denken ja gerade eigentlich nur in einem Website-Format:
+- Product walkthroughs
+- Product walkthrough
+- Presentations
+- Slides
+Ich würde gerne einmal einen Walkthrough machen anhand von: Wir laden schon was hoch, wir sehen, was rauskommt.
+Ja gut, wir können damit anfangen. Da sind wir uns ja einig, was wir machen wollen. Wir können das MVPen und sagen: Okay, wir setzen ein paar URLs an den Platz. Wenn du Design Assets hochladen kannst, dann mach mal Gemini API Creator und dann schauen wir, was aus deiner Seite rauskommt. Dann schauen wir, was wir daraus bekommen, im Sinne von: Das ist quasi der Master Layer und das ist der Sub Layer in verschiedenen Umgebungen:
+- Media-Umgebung
+- internes Tuning-Umgebung
+- Customer Facing-Umgebung

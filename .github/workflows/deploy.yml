@@ -147,7 +147,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Verify core entrypoint exists
-        run: test -f services/api/src/index.ts
+        run: test -f apps/web/package.json || test -f services/api/src/index.ts
 
       - uses: google-github-actions/auth@v2
         with:

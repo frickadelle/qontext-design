@@ -120,8 +120,8 @@ steps:
           echo "Skipping qontext-core build (_TARGET=${_TARGET})."
           exit 0
         fi
-        if [ ! -f services/api/src/index.ts ]; then
-          echo "Skipping qontext-core build (services/api/src/index.ts not yet present)."
+        if [ ! -f apps/web/package.json ] && [ ! -f services/api/src/index.ts ]; then
+          echo "Skipping qontext-core build (neither apps/web nor services/api present)."
           exit 0
         fi
 
@@ -152,8 +152,8 @@ steps:
           echo "Skipping qontext-core deploy (_TARGET=${_TARGET})."
           exit 0
         fi
-        if [[ ! -f services/api/src/index.ts ]]; then
-          echo "Skipping qontext-core deploy (services/api/src/index.ts not yet present)."
+        if [[ ! -f apps/web/package.json && ! -f services/api/src/index.ts ]]; then
+          echo "Skipping qontext-core deploy (neither apps/web nor services/api present)."
           exit 0
         fi
 

@@ -7,7 +7,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "bun run --filter @qontext/web dev",
+    "dev": "vite apps/web",
     "build": "bun run --filter @qontext/web build",
     "typecheck": "bun run --filter @qontext/web typecheck"
   }

@@ -123,3 +123,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** Enforcement must work from installing the kit alone, independent of repo/org CI setup, and must not depend on the working LLM's vision quality. Measuring numbers is deterministic, costs about 1s per file and needs no API key.
 - **Consequence / Exit:** Numeric rules are read from px ranges in sub-layer override text until the extraction emits `subLayer.constraints.{controlHeight,controlRadius}`. Hooks are wired for Claude Code; other agents get the same steps via `AGENTS.md`.
 - **Source:** [`packages/agent-kit/README.md`](../packages/agent-kit/README.md)
+
+## ADR-015 · Open-Source-First Policy, `dembrandt`, and `DESIGN.md` Standard (2026-11-28)
+- **Status:** Accepted
+- **Decision:** Adopt an Open-Source-First policy in `AGENTS.md` (symlinked by `CLAUDE.md`) requiring agents to evaluate verifiable, permissively licensed (`MIT`/`Apache-2.0`/`BSD`/`ISC`) OSS tools before building non-trivial subsystems from scratch, and standardize on `dembrandt` (MIT) for brand extraction and the `DESIGN.md` open format (`google-labs-code/design.md` & `VoltAgent/awesome-design-md`) alongside W3C DTCG.
+- **Why:** Rebuilding solved extraction/token/protocol layers from scratch wastes hackathon velocity while verified OSS tools already outperform custom heuristics; enforcing stars, maintenance, permissive licenses (blocking `AGPL` copyleft), and Aikido Safe Chain prevents supply-chain and legal risks.
+- **Consequence / Exit:** All coding agents working in this repo receive the OSS-first nudge automatically via `AGENTS.md`/`CLAUDE.md`; individual tracks adopt pre-vetted OSS packages in dedicated small PRs while keeping `apps/web` within Brotli budgets.
+- **Source:** [`AGENTS.md`](../AGENTS.md)

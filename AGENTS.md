@@ -11,6 +11,20 @@ Multiple teammates and agents ship small PRs rapidly. Stay aligned with `origin/
 3. Before pushing to an existing PR branch, run `gh pr view <num> --json state,mergedAt`. If `MERGED` or `CLOSED`, cut a new branch from `origin/main`.
 4. Always branch off fresh `origin/main` (prefer `git worktree add` for parallel agents).
 
+## Open-Source-First Policy (Research Before Building)
+
+Before implementing any non-trivial subsystem from scratch (crawlers, design-token extractors/transformers, MCP servers, validators, linters, theme editors, or UI primitives), **research battle-tested open-source tools and open standards first** and adapt them to Qontext Design's use case instead of reinventing them:
+
+1. **Verify provenance & traction:** Only adopt packages with a verifiable GitHub repository, strong community signal (stars, real maintainers, recent releases), and clean maintenance — never install obscure, unverified, or typosquatted packages.
+2. **Permissive licenses only:** Use `MIT`, `Apache-2.0`, `BSD-*`, or `ISC`. Never copy or vendor `AGPL`/`GPL` copyleft code (e.g., Firecrawl's `AGPL-3.0` core repo; only MIT SDKs/APIs are allowed).
+3. **Security & bundle hygiene:** Respect Aikido Safe Chain (CI `bun install`) and `@aikidosec/mcp` (`aikido_scan_paths`). Keep heavy OSS tools server- or CLI-side so `apps/web` stays within the Brotli budgets below.
+4. **Pre-vetted OSS stack & standards to prefer:**
+   - **Brand/token extraction:** `dembrandt` (MIT, `npm i -g dembrandt`) for Playwright computed-style/color/typography/dark-mode/WCAG extraction; `@projectwallace/css-design-tokens` (MIT), `svgo` (MIT), `culori` (MIT).
+   - **Agent design-context format:** `DESIGN.md` open standard (`google-labs-code/design.md` spec & `VoltAgent/awesome-design-md` reference catalog) + W3C DTCG (`2025.10`).
+   - **Token transforms & MCP:** `Terrazzo` (MIT) / `Style Dictionary` (Apache-2.0); `Hono` + stateless MCP v2 (`@modelcontextprotocol/server`, `@modelcontextprotocol/hono`).
+   - **Web UI theming:** `tweakcn` (Apache-2.0) patterns and lightweight primitives like `react-colorful` (MIT).
+5. **Document adoptions:** Record any durable OSS adoption (package, license, why) in [`docs/decisions.md`](docs/decisions.md).
+
 ## Small-PR & Track Hygiene
 
 - **One track per PR:** Keep changes inside a single track whenever possible:

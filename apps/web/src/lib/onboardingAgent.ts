@@ -325,6 +325,10 @@ function normalizeProfile(
         brandValues: Array.isArray(intent.brandValues) ? intent.brandValues.map(String) : [],
         toneKeywords: Array.isArray(intent.toneKeywords) ? intent.toneKeywords.map(String) : [],
         voiceRules: Array.isArray(intent.voiceRules) ? intent.voiceRules.map(String) : [],
+        signals:
+          intent.signals && typeof intent.signals === 'object'
+            ? (intent.signals as BrandSystemProfile['master']['intent']['signals'])
+            : undefined,
       },
       colors: Array.isArray(raw.colors) ? (raw.colors as BrandSystemProfile['master']['colors']) : [],
       typography: Array.isArray(raw.typography) ? (raw.typography as BrandSystemProfile['master']['typography']) : [],
@@ -482,7 +486,13 @@ ${SCHEMA_GUIDE}`;
     images: current.images,
     questions: current.questions,
     constraints: current.constraints,
-    designMd: current.designMd,
+    master: {
+      ...updated.master,
+      intent: {
+        ...updated.master.intent,
+        signals: updated.master.intent.signals ?? current.master.intent.signals,
+      },
+    },
     dtcgTokens: current.dtcgTokens,
   };
 }

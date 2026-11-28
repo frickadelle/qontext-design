@@ -115,13 +115,36 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
           <div className="flex-1 overflow-y-auto p-8">
             <div className="max-w-[720px] space-y-6">
               <div className="space-y-2">
-                <div className="font-mono-code text-[12px] text-[#85858b]">
-                  {selected.kind} · {selected.treePath}
+                <div className="flex items-center gap-2 font-mono-code text-[12px] text-[#85858b]">
+                  <span>{selected.kind} · {selected.treePath}</span>
+                  {typeof selected.score === 'number' && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded-[4px] ${
+                        selected.score >= 80
+                          ? 'bg-[#4cc38a]/15 text-[#4cc38a]'
+                          : 'bg-[#e5a93c]/15 text-[#e5a93c]'
+                      }`}
+                    >
+                      Taste {selected.score}/100
+                    </span>
+                  )}
                 </div>
                 <h1 className="text-[20px] leading-[26px] font-medium text-[#ededed]">
                   {selected.title}
                 </h1>
               </div>
+
+              {selected.previewHtml && (
+                <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-4 space-y-2">
+                  <div className="text-[12px] font-medium text-[#85858b]">Rendered agent output</div>
+                  <iframe
+                    title={`Escalated output for ${selected.title}`}
+                    sandbox=""
+                    srcDoc={`<!doctype html><html><head><meta charset="utf-8" /><style>*{box-sizing:border-box}html,body{margin:0;padding:12px;background:#0f0f10;font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif}</style></head><body>${selected.previewHtml}</body></html>`}
+                    className="w-full h-[260px] rounded-[8px] border border-[rgba(237,237,237,0.10)] bg-[#0f0f10]"
+                  />
+                </div>
+              )}
 
               <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
                 <div className="text-[12px] font-medium text-[#85858b]">Details</div>

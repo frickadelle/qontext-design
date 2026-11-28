@@ -244,12 +244,14 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
             </QButton>
 
             <QButton
-              variant="primary"
+              variant="ghost"
+              size="sm"
               onClick={() => void handleSimulateBurst()}
               disabled={simulating}
+              title="Generate synthetic test telemetry events"
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{simulating ? 'Ingesting…' : 'Simulate Agent Burst'}</span>
+              <Sparkles className="w-3.5 h-3.5 text-[#85858b]" />
+              <span>{simulating ? 'Ingesting…' : 'Test burst'}</span>
             </QButton>
           </div>
         </div>

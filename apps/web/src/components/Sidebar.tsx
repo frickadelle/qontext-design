@@ -3,7 +3,6 @@ import {
   ChevronsUpDown,
   PanelLeftClose,
   PanelLeftOpen,
-  HelpCircle,
   Check,
 } from 'lucide-react';
 import type { NavSection } from '../types';
@@ -11,35 +10,43 @@ import {
   AnalyticsChartIcon,
   ChangesDiffIcon,
   ContextBooksIcon,
-  CreditsCoinsIcon,
   DesignPaletteIcon,
 } from './Icons';
+
+interface SidebarBrandItem {
+  id: string;
+  brandName: string;
+}
 
 interface SidebarProps {
   activeSection: NavSection;
   onSelectSection: (section: NavSection) => void;
   workspaceId: string;
+  brands?: SidebarBrandItem[];
   onSelectWorkspace: (workspaceId: string) => void;
   collapsed: boolean;
   onToggleCollapse: () => void;
 }
 
-const WORKSPACES = [
-  { id: 'finn', name: 'FINN', initial: 'F' },
-  { id: 'bbh', name: 'Big Berlin Hack', initial: 'B' },
-];
+const DEFAULT_BRANDS: SidebarBrandItem[] = [{ id: 'finn', brandName: 'FINN' }];
 
 export function Sidebar({
   activeSection,
   onSelectSection,
   workspaceId,
+  brands = DEFAULT_BRANDS,
   onSelectWorkspace,
   collapsed,
   onToggleCollapse,
 }: SidebarProps) {
   const [wsOpen, setWsOpen] = useState(false);
 
-  const currentWs = WORKSPACES.find((w) => w.id === workspaceId) ?? WORKSPACES[0];
+  const workspaces = (brands.length > 0 ? brands : DEFAULT_BRANDS).map((b) => ({
+    id: b.id,
+    name: b.brandName || b.id,
+    initial: (b.brandName || b.id).trim().charAt(0).toUpperCase() || 'B',
+  }));
+  const currentWs = workspaces.find((w) => w.id === workspaceId) ?? workspaces[0];
 
   const navItems: {
     id: NavSection;
@@ -115,9 +122,9 @@ export function Sidebar({
         )}
 
         {wsOpen && !collapsed && (
-          <div className="absolute left-3 top-14 w-[216px] bg-[#19191b] border border-[rgba(237,237,237,0.10)] rounded-[12px] p-1 z-50">
-            <div className="px-2 py-1 text-[12px] text-[#85858b]">Workspaces</div>
-            {WORKSPACES.map((ws) => (
+          <div className="absolute left-3 top-14 w-[216px] max-h-[280px] overflow-y-auto bg-[#19191b] border border-[rgba(237,237,237,0.10)] rounded-[12px] p-1 z-50">
+            <div className="px-2 py-1 text-[12px] text-[#85858b]">Brands ({workspaces.length})</div>
+            {workspaces.map((ws) => (
               <button
                 key={ws.id}
                 type="button"
@@ -127,14 +134,14 @@ export function Sidebar({
                 }}
                 className="w-full h-8 flex items-center justify-between px-2 rounded-[8px] text-[14px] hover:bg-[#232325] text-[#ededed] cursor-pointer"
               >
-                <span className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-[4px] bg-[#232325] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed]">
+                <span className="flex items-center gap-2 min-w-0">
+                  <span className="w-5 h-5 shrink-0 rounded-[4px] bg-[#232325] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed]">
                     {ws.initial}
                   </span>
-                  <span>{ws.name}</span>
+                  <span className="truncate">{ws.name}</span>
                 </span>
                 {ws.id === workspaceId && (
-                  <Check className="w-4 h-4 text-[#ededed]" strokeWidth={1.5} />
+                  <Check className="w-4 h-4 shrink-0 text-[#ededed]" strokeWidth={1.5} />
                 )}
               </button>
             ))}
@@ -182,77 +189,28 @@ export function Sidebar({
         )}
       </nav>
 
-      {/* Bottom credits + profile footer — quiet graphite, no glowing dots */}
-      <div className="mt-auto pb-2">
+      {/* Live platform footer — honest MCP & brand-as-software status */}
+      <div className="mt-auto pb-3">
+        <div className="mx-3 border-t border-[rgba(237,237,237,0.08)]" />
         {!collapsed ? (
-          <>
-            <button
-              type="button"
-              onClick={() => onSelectSection('billing')}
-              className={`w-full h-10 px-4 flex items-center justify-between text-[13px] transition-colors cursor-pointer ${
-                activeSection === 'billing'
-                  ? 'text-[#ededed]'
-                  : 'text-[#a1a1a6] hover:text-[#ededed]'
-              }`}
-            >
-              <span className="flex items-center gap-2">
-                <CreditsCoinsIcon className="w-4 h-4 text-[#85858b]" />
-                <span>Credits</span>
-              </span>
-              <span className="tabular-nums font-mono-code text-[12px]">
-                <span className="text-[#ededed]">99.9K</span>
-                <span className="text-[#85858b]"> / 100K</span>
-              </span>
-            </button>
-
-            <div className="mx-3 border-t border-[rgba(237,237,237,0.08)]" />
-
-            <div className="px-3 py-3 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => onSelectSection('billing')}
-                className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
-              >
-                <span className="w-8 h-8 shrink-0 rounded-full bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed]">
-                  JH
-                </span>
-                <span className="min-w-0 leading-tight">
-                  <span className="block text-[13px] font-medium text-[#ededed] truncate">
-                    Jan Heiselbetz
-                  </span>
-                  <span className="block text-[12px] text-[#85858b] truncate">
-                    jan.heiselbetz@finn.com
-                  </span>
-                </span>
-              </button>
-
-              <button
-                type="button"
-                title="Help"
-                className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] shrink-0 transition-colors cursor-pointer"
-              >
-                <HelpCircle className="w-4 h-4" strokeWidth={1.5} />
-              </button>
+          <div className="px-4 pt-3 flex items-center justify-between gap-2 text-[12px]">
+            <div className="min-w-0">
+              <div className="text-[#ededed] font-medium truncate">Qontext Design</div>
+              <div className="font-mono-code text-[11px] text-[#85858b] truncate">
+                Brand as Software
+              </div>
             </div>
-          </>
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] font-mono-code text-[11px] text-[#4cc38a] shrink-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
+              <span>MCP</span>
+            </span>
+          </div>
         ) : (
-          <div className="border-t border-[rgba(237,237,237,0.08)] py-3 flex flex-col items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onSelectSection('billing')}
-              title="Credits: 99.9K / 100K"
-              className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/60 cursor-pointer"
-            >
-              <CreditsCoinsIcon className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectSection('billing')}
-              title="Jan Heiselbetz"
-              className="w-8 h-8 rounded-full bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[12px] font-medium text-[#ededed] cursor-pointer"
-            >
-              JH
-            </button>
+          <div className="pt-3 flex justify-center">
+            <span
+              title="Qontext Design · MCP Live"
+              className="w-2 h-2 rounded-full bg-[#4cc38a]"
+            />
           </div>
         )}
       </div>

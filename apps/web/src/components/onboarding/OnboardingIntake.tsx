@@ -142,6 +142,63 @@ export function OnboardingIntake({
   };
 
   const handleStartIntentPreset = (vibe: 'minimal' | 'warm' | 'bold') => {
+    const vibeDescriptions = {
+      minimal: 'Minimal technical dark-first product design system with crisp geometry and focused accent.',
+      warm: 'Warm editorial brand design system with tactile paper canvas, serif or humanist typography, and calm warmth.',
+      bold: 'Bold consumer brand design system with high-clarity light surfaces, decisive primary CTA, and approachable voice.',
+    };
+    if (hasAnyKey) {
+      const combinedNotes = [
+        intentBrief.trim(),
+        `Creative direction: ${vibeDescriptions[vibe]}`,
+        'Create Master DNA plus tailored sub-layers for /customer-web, /internal-tooling (compact 28-32px controls), and /social.',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      setIntentBrief(combinedNotes);
+      const currentRun = ++runIdRef.current;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setError(null);
+      setProfile(null);
+      setConvertedByF13(false);
+      setStages([
+        { id: 'intent-1', runningLabel: 'Synthesizing brand DNA from brief', doneLabel: 'Synthesized brand DNA', phase: 'running' },
+        { id: 'intent-2', runningLabel: 'Deriving Master & channel sub-layers', doneLabel: 'Derived channel sub-layers', phase: 'running' },
+      ]);
+      setStageIdx(0);
+      setStagePhase('running');
+      setCrawlComplete(false);
+      setStep(2);
+      void runOnboardingExtraction({
+        track: 'intent-starter',
+        brandName: intentBrief.trim().split(/[\n.,]/)[0]?.slice(0, 28) || '',
+        urls: '',
+        intentNotes: combinedNotes,
+        discovery: { touchpoints: ['Customer Web', 'Internal Tooling', 'Social'], missingSurfaces: '' },
+        uploads: [],
+        skipUrlExtract: true,
+        signal: controller.signal,
+      })
+        .then((synthesized) => {
+          if (runIdRef.current !== currentRun) return;
+          setProfile(synthesized);
+        })
+        .catch(() => {
+          if (runIdRef.current !== currentRun) return;
+          const base = SAMPLE_BRAND_PROFILES['intent-starter'];
+          setProfile({
+            ...base,
+            id: `starter-${vibe}`,
+            master: {
+              ...base.master,
+              brandName: intentBrief.trim() ? intentBrief.trim().slice(0, 28) : base.master.brandName,
+            },
+          });
+        });
+      return;
+    }
     const base = SAMPLE_BRAND_PROFILES['intent-starter'];
     const paletteMap = {
       minimal: [
@@ -319,7 +376,7 @@ export function OnboardingIntake({
     typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
       : 'https://qontext-core-333429242603.europe-west3.run.app';
-  const initCommand = `npx @qontext/agent-kit init --source ${origin}/api/brands/${brandSlug}`;
+  const initCommand = `curl -fsSL ${origin}/api/agent-kit/install.sh | sh -s -- --source ${origin}/api/brands/${brandSlug}`;
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full bg-[#141415] overflow-hidden">

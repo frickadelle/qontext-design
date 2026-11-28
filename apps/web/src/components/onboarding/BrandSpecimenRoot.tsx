@@ -1,8 +1,13 @@
-import { lazy, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Download, Pencil, Upload } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
-import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
+import type {
+  BrandImageAsset,
+  BrandLogoAsset,
+  BrandQuestion,
+  BrandSystemProfile,
+} from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { CornerRadiusShowcase } from './CornerRadiusShowcase';
 import { LazySection } from './LazySection';
@@ -10,12 +15,46 @@ import { LazySection } from './LazySection';
 const BrandArtifactsExplorer = lazy(() =>
   import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
 );
+const BrandImagerySection = lazy(() =>
+  import('./BrandImagerySection').then((m) => ({ default: m.BrandImagerySection }))
+);
 const BrandInActionCard = lazy(() =>
   import('./BrandInActionCard').then((m) => ({ default: m.BrandInActionCard }))
 );
 const BrandVoiceSection = lazy(() =>
   import('./BrandVoiceSection').then((m) => ({ default: m.BrandVoiceSection }))
 );
+
+function useGoogleFontLink(families: string[]) {
+  const key = families
+    .map((f) => f.replace(/["']/g, '').trim())
+    .filter(
+      (f) =>
+        f.length > 1 &&
+        !/^(system-ui|sans-serif|serif|monospace|arial|helvetica|georgia|geist|suisse)/i.test(f)
+    )
+    .filter((v, i, arr) => arr.indexOf(v) === i)
+    .slice(0, 3)
+    .join('|');
+
+  useEffect(() => {
+    if (!key || typeof document === 'undefined') return;
+    const id = 'qontext-brand-webfonts';
+    const query = key
+      .split('|')
+      .map((f) => `family=${encodeURIComponent(f)}:wght@400;500;600;700`)
+      .join('&');
+    const href = `https://fonts.googleapis.com/css2?${query}&display=swap`;
+    let link = document.getElementById(id) as HTMLLinkElement | null;
+    if (!link) {
+      link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      document.head.appendChild(link);
+    }
+    if (link.href !== href) link.href = href;
+  }, [key]);
+}
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
@@ -28,6 +67,9 @@ interface BrandSpecimenRootProps {
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onPublishFile?: (filename: string, content: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
+  onAddImage?: (image: BrandImageAsset) => void;
+  onOpenStudio?: () => void;
+  onOpenChanges?: () => void;
 }
 
 function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: string) {
@@ -60,6 +102,9 @@ export function BrandSpecimenRoot({
   onResolveQuestion,
   onPublishFile,
   onUploadLogo,
+  onAddImage,
+  onOpenStudio,
+  onOpenChanges,
 }: BrandSpecimenRootProps) {
   const { master } = profile;
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
@@ -70,6 +115,7 @@ export function BrandSpecimenRoot({
   const primaryDisplayFont = master.typography[0]?.family ?? 'Geist';
   const primaryBodyFont =
     master.typography.find((t) => t.role.toLowerCase().includes('body'))?.family ?? 'Inter';
+  useGoogleFontLink([primaryDisplayFont, primaryBodyFont]);
   const typeScaleSizes = Array.from(
     new Set(
       master.typography
@@ -386,36 +432,54 @@ export function BrandSpecimenRoot({
             </div>
           </div>
 
-          {/* Typography */}
-          <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
+          {/* Typography — live rendered in the brand's actual typeface */}
+          <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-3.5">
             <div className="flex items-center justify-between h-6">
               <span className="text-[13px] font-medium text-[#a1a1a6]">Typography</span>
+              <span className="font-mono-code text-[11.5px] text-[#85858b] truncate max-w-[140px]">
+                {primaryDisplayFont}
+              </span>
+            </div>
+
+            <div
+              className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] px-3.5 py-2.5"
+              style={{ fontFamily: `"${primaryDisplayFont}", -apple-system, BlinkMacSystemFont, sans-serif` }}
+            >
+              <div className="text-[30px] leading-[34px] font-semibold tracking-[-0.02em] text-[#ededed]">
+                Aa Bb
+              </div>
+              <div
+                className="text-[12px] text-[#a1a1a6] mt-0.5 truncate"
+                style={{ fontFamily: `"${primaryBodyFont}", -apple-system, BlinkMacSystemFont, sans-serif` }}
+              >
+                {master.typography[0]?.sample || master.tagline}
+              </div>
             </div>
 
             <div className="flex flex-col divide-y divide-[rgba(237,237,237,0.08)]">
-              <div className="py-3 first:pt-0 flex items-center justify-between gap-3">
-                <span className="text-[14px] text-[#a1a1a6]">Heading</span>
+              <div className="py-2 first:pt-0 flex items-center justify-between gap-3">
+                <span className="text-[13px] text-[#a1a1a6]">Heading</span>
                 <button
                   type="button"
                   onClick={() => onCopy(primaryDisplayFont, primaryDisplayFont)}
-                  className="px-2.5 py-1 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[#ededed] transition-colors cursor-pointer"
+                  className="px-2 py-0.5 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[#ededed] transition-colors cursor-pointer"
                 >
                   {primaryDisplayFont}
                 </button>
               </div>
-              <div className="py-3 flex items-center justify-between gap-3">
-                <span className="text-[14px] text-[#a1a1a6]">Body</span>
+              <div className="py-2 flex items-center justify-between gap-3">
+                <span className="text-[13px] text-[#a1a1a6]">Body</span>
                 <button
                   type="button"
                   onClick={() => onCopy(primaryBodyFont, primaryBodyFont)}
-                  className="px-2.5 py-1 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[#ededed] transition-colors cursor-pointer"
+                  className="px-2 py-0.5 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[#ededed] transition-colors cursor-pointer"
                 >
                   {primaryBodyFont}
                 </button>
               </div>
               {typeScaleSizes.length > 0 && (
-                <div className="py-3 last:pb-0 flex items-center justify-between gap-3 flex-wrap">
-                  <span className="text-[14px] text-[#a1a1a6]">Scale</span>
+                <div className="py-2 last:pb-0 flex items-center justify-between gap-3 flex-wrap">
+                  <span className="text-[13px] text-[#a1a1a6]">Scale</span>
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {typeScaleSizes.map((size) => (
                       <button
@@ -438,12 +502,17 @@ export function BrandSpecimenRoot({
       {/* Corner geometry graph & live demo button */}
       <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
 
-      {/* Actionable coding-agent connect & editable brand files */}
-      <LazySection minHeight={320}>
-        <BrandArtifactsExplorer
+      {/* Live Brand-in-Action MCP Playground (elevated for instant testing) */}
+      <LazySection minHeight={340}>
+        <BrandInActionCard profile={profile} onOpenChanges={onOpenChanges} />
+      </LazySection>
+
+      {/* Brand Imagery & Exemplary Work */}
+      <LazySection minHeight={200}>
+        <BrandImagerySection
           profile={profile}
-          onCopy={onCopy}
-          onPublishFile={onPublishFile}
+          onAddImage={onAddImage}
+          onOpenStudio={onOpenStudio}
         />
       </LazySection>
 
@@ -456,8 +525,13 @@ export function BrandSpecimenRoot({
         />
       </LazySection>
 
-      <LazySection minHeight={260}>
-        <BrandInActionCard profile={profile} />
+      {/* Actionable coding-agent connect & editable brand files */}
+      <LazySection minHeight={320}>
+        <BrandArtifactsExplorer
+          profile={profile}
+          onCopy={onCopy}
+          onPublishFile={onPublishFile}
+        />
       </LazySection>
     </div>
   );

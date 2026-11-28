@@ -53,7 +53,13 @@ export function BrandArtifactsExplorer({
   const [customContent, setCustomContent] = useState<Record<string, string>>({});
   const [draftText, setDraftText] = useState('');
 
+  const slug =
+    (profile.id || profile.master.brandName)
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'brand';
   const claudeCmd = `claude mcp add --transport http qontext-design ${origin}/mcp`;
+  const hookInstallCmd = `curl -fsSL ${origin}/api/agent-kit/install.sh | sh -s -- --source ${origin}/api/brands/${encodeURIComponent(slug)}`;
   const cursorRules = useMemo(() => buildCursorRulesMdc(profile), [profile]);
   const mcpJson = useMemo(() => buildMcpConfigJson(profile, origin), [profile, origin]);
 
@@ -171,23 +177,49 @@ export function BrandArtifactsExplorer({
         </div>
 
         {agentClient === 'claude' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-2 pl-3">
-            <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[#ededed] overflow-x-auto whitespace-nowrap">
-              {claudeCmd}
-            </code>
-            <QButton
-              variant="primary"
-              size="sm"
-              className="shrink-0"
-              onClick={() => triggerCopy('claude-cmd', claudeCmd, 'Claude Code MCP command')}
-            >
-              {copiedId === 'claude-cmd' ? (
-                <Check className="w-4 h-4" strokeWidth={1.5} />
-              ) : (
-                <Copy className="w-4 h-4" strokeWidth={1.5} />
-              )}
-              <span>{copiedId === 'claude-cmd' ? 'Copied' : 'Copy command'}</span>
-            </QButton>
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-2 pl-3">
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] text-[#85858b] mb-0.5">1. Deterministic enforcement hooks (runs anywhere, zero npm install)</div>
+                <code className="block font-mono-code text-[12px] leading-[20px] text-[#ededed] overflow-x-auto whitespace-nowrap">
+                  {hookInstallCmd}
+                </code>
+              </div>
+              <QButton
+                variant="primary"
+                size="sm"
+                className="shrink-0"
+                onClick={() => triggerCopy('hook-cmd', hookInstallCmd, 'Hook install command')}
+              >
+                {copiedId === 'hook-cmd' ? (
+                  <Check className="w-4 h-4" strokeWidth={1.5} />
+                ) : (
+                  <Copy className="w-4 h-4" strokeWidth={1.5} />
+                )}
+                <span>{copiedId === 'hook-cmd' ? 'Copied' : 'Copy installer'}</span>
+              </QButton>
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-2 pl-3">
+              <div className="flex-1 min-w-0">
+                <div className="text-[11px] text-[#85858b] mb-0.5">2. Live Streamable HTTP MCP server</div>
+                <code className="block font-mono-code text-[12px] leading-[20px] text-[#a1a1a6] overflow-x-auto whitespace-nowrap">
+                  {claudeCmd}
+                </code>
+              </div>
+              <QButton
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => triggerCopy('claude-cmd', claudeCmd, 'Claude Code MCP command')}
+              >
+                {copiedId === 'claude-cmd' ? (
+                  <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
+                ) : (
+                  <Copy className="w-4 h-4" strokeWidth={1.5} />
+                )}
+                <span>{copiedId === 'claude-cmd' ? 'Copied' : 'Copy MCP'}</span>
+              </QButton>
+            </div>
           </div>
         )}
 

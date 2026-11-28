@@ -9,6 +9,7 @@ import { DesignView } from './components/DesignView';
 import { ChatPanel } from './components/ChatPanel';
 import { InsetPanel } from './components/PageShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { fetchBrandList, type BrandSummaryItem } from './lib/brandApi';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 
 const AnalyticsView = lazyWithRetry(() => import('./components/AnalyticsView'), 'analytics');
@@ -22,10 +23,37 @@ import type { ContextNode, NavSection } from './types';
 export function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('design');
   const [workspaceId, setWorkspaceId] = useState<string>('finn');
+  const [brands, setBrands] = useState<BrandSummaryItem[]>([
+    {
+      id: 'finn',
+      brandName: 'FINN',
+      tagline: 'Einfach Auto fahren',
+      updatedAt: '',
+      completenessScore: 86,
+      sourceSummary: '',
+    },
+  ]);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 1024
   );
   const [chatOpen, setChatOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const loadBrands = () => {
+      void fetchBrandList().then((items) => {
+        if (!active || items.length === 0) return;
+        setBrands(items);
+      });
+    };
+    loadBrands();
+    const onUpdated = () => loadBrands();
+    window.addEventListener('qontext:brand-updated', onUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('qontext:brand-updated', onUpdated);
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -117,7 +145,7 @@ export function App() {
 
   const showChat =
     chatOpen &&
-    (activeSection === 'context' || activeSection === 'changes');
+    (activeSection === 'design' || activeSection === 'context' || activeSection === 'changes');
 
   return (
     /* Outer Qontext #0f0f10 shell hosting the borderless sidebar + floating inset #141415 boxes */
@@ -126,6 +154,7 @@ export function App() {
         activeSection={activeSection}
         onSelectSection={setActiveSection}
         workspaceId={workspaceId}
+        brands={brands}
         onSelectWorkspace={setWorkspaceId}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
@@ -176,15 +205,18 @@ export function App() {
             <DesignView
               workspaceId={workspaceId}
               onPublishBrandToContext={handlePublishBrandToContext}
+              onSelectWorkspace={setWorkspaceId}
+              onOpenStudio={() => setChatOpen((o) => !o)}
+              onOpenChanges={() => setActiveSection('changes')}
             />
           )}
         </InsetPanel>
 
-        {/* Secondary floating inset paper surface for Chat */}
+        {/* Secondary floating inset paper surface for Chat & F13 Vector Studio */}
         {showChat && (
           <InsetPanel className="w-[356px] shrink-0">
             <ChatPanel
-              mode="context"
+              mode={activeSection === 'design' ? 'design' : 'context'}
               workspaceId={workspaceId}
               contextTree={contextTree}
               onClose={() => setChatOpen(false)}

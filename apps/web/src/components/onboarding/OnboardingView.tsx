@@ -5,6 +5,7 @@ import {
   Download,
   Folder,
   FolderOpen,
+  PenTool,
   Plus,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
@@ -20,6 +21,7 @@ import {
   serializeBrandToMarkdown,
 } from '../../lib/onboardingRag';
 import type {
+  BrandImageAsset,
   BrandLogoAsset,
   BrandQuestion,
   BrandReadinessGap,
@@ -39,9 +41,18 @@ const OnboardingIntake = lazy(() =>
 interface OnboardingViewProps {
   workspaceId: string;
   onPublishToContext: (fileName: string, markdown: string) => void;
+  onSelectWorkspace?: (brandId: string) => void;
+  onOpenStudio?: () => void;
+  onOpenChanges?: () => void;
 }
 
-export default function OnboardingView({ workspaceId, onPublishToContext }: OnboardingViewProps) {
+export default function OnboardingView({
+  workspaceId,
+  onPublishToContext,
+  onSelectWorkspace,
+  onOpenStudio,
+  onOpenChanges,
+}: OnboardingViewProps) {
   const [mode, setMode] = useState<'hub' | 'import'>('hub');
   const [profile, setProfile] = useState<BrandSystemProfile>(
     SAMPLE_BRAND_PROFILES['existing-brand']
@@ -124,9 +135,16 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     flashStatus(`Imported ${extracted.master.brandName}`);
     void saveBrandProfile(extracted).then((saved) => {
       if (saved) {
+        setProfile(saved.profile);
+        onSelectWorkspace?.(saved.profile.id);
         flashStatus(`Imported ${extracted.master.brandName} · synced`);
       }
     });
+  };
+
+  const handleAddImage = (image: BrandImageAsset) => {
+    const nextImages = [image, ...(profile.images ?? [])].slice(0, 12);
+    void persistProfile({ ...profile, images: nextImages }, 'Added exemplary visual');
   };
 
   const handleRefine = async (instruction: string) => {
@@ -384,6 +402,12 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {onOpenStudio && (
+                  <QButton variant="outline" size="sm" onClick={onOpenStudio}>
+                    <PenTool className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                    <span>F13 Studio</span>
+                  </QButton>
+                )}
                 <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
                   <BookOpen className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
                   <span>Brand book</span>
@@ -412,6 +436,9 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
+                onAddImage={handleAddImage}
+                onOpenStudio={onOpenStudio}
+                onOpenChanges={onOpenChanges}
                 onPublishFile={(filename, content) => {
                   onPublishToContext(filename, content);
                   flashStatus(`Saved /design-system/${filename} to Context`);

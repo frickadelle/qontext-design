@@ -6,6 +6,56 @@ function authHeaders(): Record<string, string> {
   return key ? { 'x-gemini-api-key': key } : {};
 }
 
+export interface BrandSummaryItem {
+  id: string;
+  brandName: string;
+  tagline: string;
+  updatedAt: string;
+  completenessScore: number;
+  sourceSummary: string;
+}
+
+export interface BrandPlaygroundResult {
+  brandId: string;
+  brandName: string;
+  treePath: string;
+  prompt: string;
+  model: string;
+  mode: 'live' | 'fallback';
+  durationMs: number;
+  trace: { tool: string; status: 'ok' | 'fixed' | 'flagged'; durationMs: number; detail: string }[];
+  baseline: {
+    html: string;
+    violations: { line: number; kind: string; value: string; fix: string }[];
+    totalViolations: number;
+  };
+  qontext: {
+    html: string;
+    initialViolations: number;
+    autoFixed: boolean;
+    violations: { line: number; kind: string; value: string; fix: string }[];
+    totalViolations: number;
+    judge: {
+      overallScore: number;
+      dimensions: { tokens: number; density: number; voice: number; identity: number };
+      verdict: 'pass' | 'needs_human_review';
+      critique: string;
+      suggestedRule?: string;
+    };
+  };
+}
+
+export async function fetchBrandList(): Promise<BrandSummaryItem[]> {
+  try {
+    const res = await fetch('/api/brands', { headers: { Accept: 'application/json' } });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { brands?: BrandSummaryItem[] };
+    return Array.isArray(data.brands) ? data.brands : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchBrandProfile(brandId: string): Promise<BrandSystemProfile | null> {
   try {
     const res = await fetch(`/api/brands/${encodeURIComponent(brandId)}`, {
@@ -114,7 +164,7 @@ export async function extractBrandFromPdf(input: {
   return body;
 }
 
-const EXTRACT_TIMEOUT_MS = 28_000;
+const EXTRACT_TIMEOUT_MS = 55_000;
 const CONVERT_TIMEOUT_MS = 18_000;
 
 function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
@@ -144,7 +194,7 @@ export async function extractBrandFromUrl(
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         url,
-        maxPages: 2,
+        maxPages: 4,
         includeDesignMd: true,
         includeDtcg: true,
         includeImageDataUris: true,
@@ -187,6 +237,50 @@ export async function fetchBrandReviews(brandId: string): Promise<BrandReviewIte
     return Array.isArray(data.reviews) ? data.reviews : [];
   } catch {
     return [];
+  }
+}
+
+export async function runBrandPlaygroundApi(
+  brandId: string,
+  payload: { prompt: string; treePath: string }
+): Promise<BrandPlaygroundResult> {
+  const res = await fetch(`/api/brands/${encodeURIComponent(brandId)}/playground`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(60_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & BrandPlaygroundResult;
+  if (!res.ok) {
+    throw new Error(body.error?.message || `Playground request failed (${res.status}).`);
+  }
+  return body;
+}
+
+export async function submitBrandReview(
+  brandId: string,
+  review: {
+    kind: 'escalation' | 'proposal';
+    treePath: string;
+    title: string;
+    summary: string;
+    sourceAgent?: string;
+    proposedRule?: string;
+    previewHtml?: string;
+    score?: number;
+    violations?: string[];
+  }
+): Promise<BrandReviewItem | null> {
+  try {
+    const res = await fetch(`/api/brands/${encodeURIComponent(brandId)}/reviews`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(review),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as BrandReviewItem;
+  } catch {
+    return null;
   }
 }
 

@@ -30,7 +30,7 @@ export function VectorPreview({
   return (
     <div className="flex flex-col gap-2 flex-1 min-h-0">
       <div
-        className={`relative w-full rounded-[8px] bg-white border border-white/10 overflow-hidden flex items-center justify-center ${
+        className={`relative w-full rounded-[8px] bg-white border border-[rgba(237,237,237,0.08)] overflow-hidden flex items-center justify-center ${
           compact ? 'h-[176px] p-2' : 'flex-1 min-h-[180px] p-3'
         }`}
       >
@@ -45,14 +45,14 @@ export function VectorPreview({
       <div className="flex items-center justify-between gap-2 text-[11.5px]">
         <div className="flex items-center gap-1">
           {photoDataUrl ? (
-            <div className="inline-flex items-center rounded-[6px] bg-[#18181b] border border-white/10 p-0.5">
+            <div className="inline-flex items-center rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-0.5">
               <button
                 type="button"
                 onClick={() => setView('svg')}
                 className={`px-2 py-0.5 rounded-[4px] flex items-center gap-1 transition-colors cursor-pointer ${
                   !showingPhoto
-                    ? 'bg-[#27272a] text-[#fafafa] font-medium'
-                    : 'text-[#9f9fa9] hover:text-[#fafafa]'
+                    ? 'bg-[#232325] text-[#ededed] font-medium'
+                    : 'text-[#85858b] hover:text-[#ededed]'
                 }`}
               >
                 <PenTool className="w-3 h-3" />
@@ -63,8 +63,8 @@ export function VectorPreview({
                 onClick={() => setView('photo')}
                 className={`px-2 py-0.5 rounded-[4px] flex items-center gap-1 transition-colors cursor-pointer ${
                   showingPhoto
-                    ? 'bg-[#27272a] text-[#fafafa] font-medium'
-                    : 'text-[#9f9fa9] hover:text-[#fafafa]'
+                    ? 'bg-[#232325] text-[#ededed] font-medium'
+                    : 'text-[#85858b] hover:text-[#ededed]'
                 }`}
               >
                 <ImageIcon className="w-3 h-3" />
@@ -72,7 +72,7 @@ export function VectorPreview({
               </button>
             </div>
           ) : (
-            <span className="font-mono-code text-[11px] text-[#71717b]">
+            <span className="font-mono-code text-[11px] text-[#85858b]">
               SVG · {(new TextEncoder().encode(svg).byteLength / 1024).toFixed(1)} KB
             </span>
           )}
@@ -83,12 +83,12 @@ export function VectorPreview({
             type="button"
             onClick={handleCopy}
             title="Copy raw SVG"
-            className="h-6 px-2 rounded-[6px] bg-[#18181b] hover:bg-[#27272a] border border-white/10 text-[#d4d4d8] hover:text-[#fafafa] flex items-center gap-1 transition-colors cursor-pointer"
+            className="h-6 px-2 rounded-[6px] bg-[#19191b] hover:bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-1 transition-colors cursor-pointer"
           >
             {copied ? (
               <Check className="w-3 h-3 text-[#00d294]" />
             ) : (
-              <Copy className="w-3 h-3 text-[#9f9fa9]" />
+              <Copy className="w-3 h-3 text-[#85858b]" />
             )}
             <span>{copied ? 'Copied' : 'SVG'}</span>
           </button>
@@ -96,9 +96,9 @@ export function VectorPreview({
             type="button"
             onClick={() => downloadSvgFile(svg, title)}
             title="Download .svg"
-            className="h-6 px-2 rounded-[6px] bg-[#18181b] hover:bg-[#27272a] border border-white/10 text-[#d4d4d8] hover:text-[#fafafa] flex items-center gap-1 transition-colors cursor-pointer"
+            className="h-6 px-2 rounded-[6px] bg-[#19191b] hover:bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[#a1a1a6] hover:text-[#ededed] flex items-center gap-1 transition-colors cursor-pointer"
           >
-            <Download className="w-3 h-3 text-[#9f9fa9]" />
+            <Download className="w-3 h-3 text-[#85858b]" />
             <span>.svg</span>
           </button>
         </div>

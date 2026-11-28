@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { ContextNode } from '../types';
 import { EmptyFilesIllustration, StructureTreeIcon } from './Icons';
+import { EmptyState, SplitHeader, SplitMain, SplitPane, SplitSidebar } from './PageShell';
 import { QButton } from './QButton';
 
 interface ContextViewProps {
@@ -71,10 +72,16 @@ export function ContextView({
   };
 
   return (
-    <div className="flex-1 flex min-w-0 h-full bg-[#111114]">
-      {/* Secondary File Tree Pane (exact 224px width matching screenshot) */}
-      <div className="w-[224px] shrink-0 bg-[#111114] border-r border-white/10 flex flex-col select-none">
-        <div className="p-2 pt-2.5 flex-1 overflow-y-auto">
+    <SplitPane>
+      <SplitSidebar>
+        <SplitHeader>
+          <span className="text-[13px] font-medium text-[#ededed]">Context</span>
+          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+            {tree.length} folders
+          </span>
+        </SplitHeader>
+
+        <div className="p-2 flex-1 overflow-y-auto">
           {/* Structure row */}
           <button
             type="button"
@@ -83,17 +90,17 @@ export function ContextView({
               setSelectedFileId(null);
               setDirty(false);
             }}
-            className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[13.5px] transition-colors mb-1 cursor-pointer ${
+            className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[13px] transition-colors mb-1 cursor-pointer ${
               selectedMode === 'structure'
-                ? 'bg-[#27272a] text-[#fafafa] font-medium'
-                : 'text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50'
+                ? 'bg-[#232325] text-[#ededed] font-medium'
+                : 'text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/50'
             }`}
           >
             <span className="flex items-center gap-2">
-              <StructureTreeIcon className="w-4 h-4 text-[#9f9fa9]" />
+              <StructureTreeIcon className="w-4 h-4 text-[#85858b]" />
               <span>Structure</span>
             </span>
-            <span className="text-[12px] text-[#71717b]">Set up</span>
+            <span className="text-[12px] text-[#85858b]">Set up</span>
           </button>
 
           {/* Folders */}
@@ -105,12 +112,12 @@ export function ContextView({
                   <button
                     type="button"
                     onClick={() => toggleFolder(folder.id)}
-                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2 text-[13.5px] text-[#d4d4d8] hover:text-[#fafafa] hover:bg-[#27272a]/50 transition-colors text-left cursor-pointer"
+                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2 text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/50 transition-colors text-left cursor-pointer"
                   >
                     {isOpen ? (
-                      <FolderOpen className="w-4 h-4 text-[#9f9fa9] shrink-0" />
+                      <FolderOpen className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
                     ) : (
-                      <Folder className="w-4 h-4 text-[#9f9fa9] shrink-0" />
+                      <Folder className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
                     )}
                     <span className="truncate">{folder.name}</span>
                   </button>
@@ -129,13 +136,13 @@ export function ContextView({
                               setSelectedFileId(file.id);
                               setDirty(false);
                             }}
-                            className={`w-full h-7 px-2 rounded-[7px] flex items-center gap-2 text-[13.5px] transition-colors text-left cursor-pointer ${
+                            className={`w-full h-8 px-2 rounded-[8px] flex items-center gap-2 text-[13px] transition-colors text-left cursor-pointer ${
                               isSelected
-                                ? 'bg-[#27272a] text-[#fafafa] font-medium'
-                                : 'text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a]/50'
+                                ? 'bg-[#232325] text-[#ededed] font-medium'
+                                : 'text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/50'
                             }`}
                           >
-                            <FileText className="w-3.5 h-3.5 text-[#71717b] shrink-0" />
+                            <FileText className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
                             <span className="truncate">{file.name}</span>
                           </button>
                         );
@@ -148,44 +155,47 @@ export function ContextView({
           </div>
         </div>
 
-        {/* Bottom action bar with exact Qontext outline buttons */}
-        <div className="p-2.5 flex items-center gap-2">
+        {/* Bottom action bar */}
+        <div className="p-3 border-t border-[rgba(237,237,237,0.08)] flex items-center gap-2">
           <QButton
             variant="outline"
             onClick={handleQuickNewFile}
             className="flex-1 justify-center"
           >
-            <Plus className="w-4 h-4 text-[#d4d4d8]" />
+            <Plus className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
             <span className="truncate">New file or folder</span>
           </QButton>
           <QButton variant="outline" size="icon" title="Storage settings">
-            <Settings className="w-4 h-4 text-[#d4d4d8]" />
+            <Settings className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
           </QButton>
         </div>
-      </div>
+      </SplitSidebar>
 
-      {/* Main Context Workspace */}
-      <div className="flex-1 flex flex-col min-w-0 bg-[#111114]">
-        {/* Top bar */}
-        <div className="h-12 px-5 flex items-center justify-between shrink-0">
+      <SplitMain>
+        <SplitHeader className="px-6">
           <div className="flex items-center gap-2 min-w-0">
+            {selectedMode === 'none' && (
+              <span className="font-mono-code text-[12px] text-[#85858b]">
+                Workspace files and rules
+              </span>
+            )}
             {selectedMode === 'structure' && (
               <>
-                <span className="text-[14px] font-medium text-[#fafafa]">
+                <span className="text-[13px] font-medium text-[#ededed]">
                   Structure
                 </span>
-                <Info className="w-4 h-4 text-[#9f9fa9]" />
+                <Info className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
               </>
             )}
             {selectedMode === 'file' && selectedEntry && (
-              <div className="flex items-center gap-1.5 text-[14px] truncate">
-                <span className="text-[#9f9fa9]">{selectedEntry.parentName}</span>
-                <span className="text-[#71717b]">/</span>
-                <span className="text-[#fafafa] font-medium truncate">
+              <div className="flex items-center gap-1.5 text-[13px] truncate">
+                <span className="text-[#85858b]">{selectedEntry.parentName}</span>
+                <span className="text-[#85858b]">/</span>
+                <span className="text-[#ededed] font-medium truncate">
                   {selectedEntry.file.name}
                 </span>
                 {selectedEntry.file.updatedAt && (
-                  <span className="ml-2 text-[12px] text-[#71717b]">
+                  <span className="ml-2 font-mono-code text-[12px] text-[#85858b]">
                     {selectedEntry.file.updatedAt}
                   </span>
                 )}
@@ -197,10 +207,10 @@ export function ContextView({
             {(selectedMode === 'structure' || selectedMode === 'file') && (
               <>
                 {savedBanner && (
-                  <span className="text-[12.5px] text-[#00d294] mr-1">Saved</span>
+                  <span className="text-[12px] text-[#4cc38a] mr-1">Saved</span>
                 )}
                 <QButton variant="ghost" size="icon" title="More actions">
-                  <MoreHorizontal className="w-4 h-4" />
+                  <MoreHorizontal className="w-4 h-4" strokeWidth={1.5} />
                 </QButton>
                 <QButton
                   variant="primary"
@@ -218,27 +228,21 @@ export function ContextView({
               size="icon"
               onClick={onToggleChat}
               title="Toggle chat"
-              className={chatOpen ? 'bg-[#27272a] text-[#fafafa]' : ''}
+              className={chatOpen ? 'bg-[#232325] text-[#ededed]' : ''}
             >
-              <MessageCircle className="w-4 h-4" />
+              <MessageCircle className="w-4 h-4" strokeWidth={1.5} />
             </QButton>
           </div>
-        </div>
+        </SplitHeader>
 
         {/* Body */}
         <div className="flex-1 flex flex-col min-h-0 overflow-y-auto">
           {selectedMode === 'none' && (
-            <div className="m-auto text-center pb-14 select-none">
-              <div className="flex justify-center mb-4">
-                <EmptyFilesIllustration className="w-24 h-16" />
-              </div>
-              <h2 className="text-[15px] font-semibold text-[#fafafa] mb-1">
-                No file selected
-              </h2>
-              <p className="text-[14px] text-[#9f9fa9]">
-                Select a file to view its contents.
-              </p>
-            </div>
+            <EmptyState
+              illustration={<EmptyFilesIllustration className="w-24 h-16" />}
+              title="No file selected"
+              description="Select a file to view its contents"
+            />
           )}
 
           {selectedMode === 'structure' && (
@@ -249,8 +253,8 @@ export function ContextView({
                   setStructureText(e.target.value);
                   setDirty(true);
                 }}
-                placeholder="Describe how files in this folder should be organized — placement rules, naming, what goes where."
-                className="w-full h-full min-h-[420px] bg-transparent text-[14px] leading-relaxed text-[#d4d4d8] placeholder:text-[#52525b] outline-none resize-none"
+                placeholder="Describe how files in this folder should be organized — placement rules, naming, what goes where"
+                className="w-full h-full min-h-[420px] bg-transparent text-[14px] leading-relaxed text-[#a1a1a6] placeholder:text-[#85858b] outline-none resize-none"
               />
             </div>
           )}
@@ -263,12 +267,12 @@ export function ContextView({
                   onUpdateFile(selectedEntry.file.id, e.target.value);
                   setDirty(true);
                 }}
-                className="w-full h-full min-h-[460px] bg-transparent text-[14px] leading-relaxed text-[#d4d4d8] font-mono-code outline-none resize-none"
+                className="w-full h-full min-h-[460px] bg-transparent text-[14px] leading-relaxed text-[#a1a1a6] font-mono-code outline-none resize-none"
               />
             </div>
           )}
         </div>
-      </div>
-    </div>
+      </SplitMain>
+    </SplitPane>
   );
 }

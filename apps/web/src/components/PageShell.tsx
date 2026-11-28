@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /**
- * Unified Qontext Inset Paper Container (the #111114 rounded box floating on #0d0d10 shell)
+ * Unified Qontext Inset Paper Container (#141415 rounded box floating on #0f0f10 shell)
  */
 export function InsetPanel({
   children,
@@ -19,6 +19,89 @@ export function InsetPanel({
   );
 }
 
+/** Standardized two-pane workspace shell (used by Context & Human review) */
+export function SplitPane({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex-1 flex min-w-0 h-full bg-[#141415] ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Standardized secondary left pane inside SplitPane */
+export function SplitSidebar({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <aside
+      className={`w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex flex-col select-none ${className}`}
+    >
+      {children}
+    </aside>
+  );
+}
+
+/** Standardized right workspace pane inside SplitPane */
+export function SplitMain({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className={`flex-1 flex flex-col min-w-0 bg-[#141415] ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+/** Standardized 56px top bar inside SplitSidebar / SplitMain */
+export function SplitHeader({
+  children,
+  className = '',
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`h-14 px-4 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-2 shrink-0 ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
+
+/** Standardized centered empty state across all workspace views */
+export function EmptyState({
+  illustration,
+  title,
+  description,
+}: {
+  illustration: ReactNode;
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="m-auto text-center pb-14 select-none px-6">
+      <div className="flex justify-center mb-4">{illustration}</div>
+      <h2 className="text-[15px] font-medium text-[#ededed] mb-1">{title}</h2>
+      <p className="text-[13px] text-[#85858b] max-w-[42ch]">{description}</p>
+    </div>
+  );
+}
+
 /**
  * Unified vertical scroll page layout used by Sources, Clients, Billing, and Design System.
  * Guarantees identical top offset (pt-14), horizontal padding, and column width across views.
@@ -31,7 +114,7 @@ export function PageScroll({
   withSubnav?: boolean;
 }) {
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#111114]">
+    <div className="flex-1 h-full overflow-y-auto bg-[#141415]">
       <div
         className={`max-w-[1040px] mx-auto px-4 sm:px-8 lg:px-10 pt-6 sm:pt-10 lg:pt-14 pb-12 sm:pb-16 ${
           withSubnav ? 'flex flex-col md:flex-row gap-6 md:gap-10 items-start' : ''
@@ -53,7 +136,7 @@ export function PageHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 mb-6 min-h-[34px]">
-      <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#fafafa] leading-tight">
+      <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#ededed] leading-tight">
         {title}
       </h1>
       {action}
@@ -71,7 +154,7 @@ export function SectionCard({
 }) {
   return (
     <div
-      className={`rounded-[12px] border border-white/10 bg-[#111114] p-6 ${className}`}
+      className={`rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-6 ${className}`}
     >
       {children}
     </div>

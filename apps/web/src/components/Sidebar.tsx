@@ -10,11 +10,9 @@ import type { NavSection } from '../types';
 import {
   AnalyticsChartIcon,
   ChangesDiffIcon,
-  ClientsBotIcon,
   ContextBooksIcon,
   CreditsCoinsIcon,
   DesignPaletteIcon,
-  SourcesDbIcon,
 } from './Icons';
 
 interface SidebarProps {
@@ -50,9 +48,9 @@ export function Sidebar({
     icon: React.ReactNode;
   }[] = [
     {
-      id: 'context',
-      label: 'Context',
-      icon: <ContextBooksIcon className="w-[16px] h-[16px] shrink-0" />,
+      id: 'design',
+      label: 'Design',
+      icon: <DesignPaletteIcon className="w-[16px] h-[16px] shrink-0" />,
     },
     {
       id: 'changes',
@@ -60,19 +58,9 @@ export function Sidebar({
       icon: <ChangesDiffIcon className="w-[16px] h-[16px] shrink-0" />,
     },
     {
-      id: 'sources',
-      label: 'Sources',
-      icon: <SourcesDbIcon className="w-[16px] h-[16px] shrink-0" />,
-    },
-    {
-      id: 'clients',
-      label: 'Clients',
-      icon: <ClientsBotIcon className="w-[16px] h-[16px] shrink-0" />,
-    },
-    {
-      id: 'design',
-      label: 'Design',
-      icon: <DesignPaletteIcon className="w-[16px] h-[16px] shrink-0" />,
+      id: 'context',
+      label: 'Context',
+      icon: <ContextBooksIcon className="w-[16px] h-[16px] shrink-0" />,
     },
     {
       id: 'analytics',

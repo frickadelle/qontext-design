@@ -9,12 +9,47 @@ export interface F13StatusResponse {
   error?: string | null;
 }
 
+export const F13_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const F13_ACCEPTED_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
 export interface F13DrawPayload {
-  prompt: string;
+  prompt?: string;
+  referenceImage?: string;
   labels?: boolean;
   language?: string;
   photo?: boolean;
   workspaceId?: string;
+}
+
+export interface F13ReferenceImage {
+  dataUrl: string;
+  name: string;
+  bytes: number;
+}
+
+export function readReferenceImageFile(file: File): Promise<F13ReferenceImage> {
+  if (!F13_ACCEPTED_IMAGE_TYPES.has(file.type)) {
+    return Promise.reject(new Error('Only PNG, JPEG, and WebP images are supported by F13 Espresso.'));
+  }
+  if (file.size > F13_MAX_IMAGE_BYTES) {
+    return Promise.reject(new Error('Image exceeds the 5 MB F13 Espresso limit.'));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('Could not read image file.'));
+        return;
+      }
+      resolve({
+        dataUrl: reader.result,
+        name: file.name || 'reference-image.png',
+        bytes: file.size,
+      });
+    };
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.readAsDataURL(file);
+  });
 }
 
 export interface F13DrawResponse {

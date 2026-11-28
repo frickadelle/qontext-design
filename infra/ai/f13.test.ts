@@ -125,13 +125,74 @@ describe("F13EspressoClient", () => {
 
     const client = new F13EspressoClient({ apiKey: "", fetchImpl: mockFetch });
 
-    await expect(client.draw({ prompt: "   " })).rejects.toThrow("Prompt must not be empty.");
+    await expect(client.draw({ prompt: "   " })).rejects.toThrow("Provide a text prompt or a reference image");
     await expect(client.draw({ prompt: "a".repeat(8001) })).rejects.toThrow("exceeds 8000");
     await expect(client.draw({ prompt: "a bicycle", language: "xx-invalid" })).rejects.toThrow(
       'Unsupported language code "xx-invalid"'
     );
+    await expect(
+      client.draw({ referenceImage: "https://example.com/car.png" })
+    ).rejects.toThrow("base64 data URL");
+    await expect(
+      client.draw({ referenceImage: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" })
+    ).rejects.toThrow("base64 data URL");
     await expect(client.draw({ prompt: "a bicycle" })).rejects.toThrow("ESPRESSO_API_KEY");
     expect(called).toBe(false);
+  });
+
+  test("sends multimodal content parts for reference image with or without prompt", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const mockFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body || "{}")) as Record<string, unknown>);
+      return Response.json({
+        choices: [
+          {
+            message: {
+              content: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+            },
+          },
+        ],
+      });
+    }) as typeof fetch;
+
+    const client = new F13EspressoClient({ apiKey: "test-key", fetchImpl: mockFetch });
+    const pngDataUrl = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==";
+
+    await client.draw({
+      prompt: "my watering can",
+      referenceImage: pngDataUrl,
+      labels: true,
+      language: "de",
+    });
+
+    await client.draw({
+      referenceImage: pngDataUrl,
+    });
+
+    expect(bodies).toHaveLength(2);
+    expect(bodies[0]).toEqual({
+      model: ESPRESSO_MODEL,
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "my watering can" },
+            { type: "image_url", image_url: { url: pngDataUrl } },
+          ],
+        },
+      ],
+      labels: true,
+      language: "de",
+    });
+    expect(bodies[1]).toEqual({
+      model: ESPRESSO_MODEL,
+      messages: [
+        {
+          role: "user",
+          content: [{ type: "image_url", image_url: { url: pngDataUrl } }],
+        },
+      ],
+    });
   });
 
   test("verifies API key against GET /models and sanitizes SVG scripts", async () => {

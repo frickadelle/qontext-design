@@ -83,6 +83,7 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
   model?: ChatModelId;
+  referenceImage?: string;
   svg?: string;
   photoDataUrl?: string;
   durationMs?: number;

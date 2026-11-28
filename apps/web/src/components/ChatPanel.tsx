@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
   ChevronDown,
   Image as ImageIcon,
+  ImagePlus,
   KeyRound,
   Loader2,
   PenTool,
@@ -25,6 +26,8 @@ import {
   F13_LANGUAGES,
   fetchF13Status,
   getStoredEspressoApiKey,
+  readReferenceImageFile,
+  type F13ReferenceImage,
 } from '../lib/f13';
 import { ChatKeyDrawer } from './ChatKeyDrawer';
 import { VectorPreview } from './VectorPreview';
@@ -62,9 +65,13 @@ export function ChatPanel({
   const [labels, setLabels] = useState(false);
   const [language, setLanguage] = useState('en');
   const [photo, setPhoto] = useState(false);
+  const [referenceImage, setReferenceImage] = useState<F13ReferenceImage | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [keyModalOpen, setKeyModalOpen] = useState(false);
   const [f13ServerConfigured, setF13ServerConfigured] = useState(false);
   const [geminiServerConfigured, setGeminiServerConfigured] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setModel(mode === 'design' ? 'f13-espresso' : 'gemini-3.8-flash');
@@ -101,39 +108,75 @@ export function ChatPanel({
   const activeKeyConfigured =
     model === 'f13-espresso' ? espressoConfigured : geminiConfigured;
 
-  const sendPrompt = async (promptText: string) => {
+  const attachImageFile = async (file: File) => {
+    setUploadError(null);
+    try {
+      const refImg = await readReferenceImageFile(file);
+      setReferenceImage(refImg);
+      if (model !== 'f13-espresso') {
+        setModel('f13-espresso');
+      }
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Unsupported image file.');
+    }
+  };
+
+  const canSend =
+    !loading &&
+    (model === 'f13-espresso'
+      ? Boolean(input.trim() || referenceImage)
+      : Boolean(input.trim()));
+
+  const sendPrompt = async (promptText: string, refOverride?: F13ReferenceImage | null) => {
     const trimmed = promptText.trim();
-    if (!trimmed || loading) return;
+    const activeRef = refOverride !== undefined ? refOverride : referenceImage;
+    if (loading) return;
+    if (model === 'f13-espresso' ? !trimmed && !activeRef : !trimmed) return;
 
     const previousMessages = messages;
+    const displayText =
+      trimmed || (activeRef ? `Vectorize ${activeRef.name}` : '');
     setMessages((prev) => [
       ...prev,
-      { id: `u-${Date.now()}`, role: 'user', text: trimmed, timestamp: 'Just now', model },
+      {
+        id: `u-${Date.now()}`,
+        role: 'user',
+        text: displayText,
+        timestamp: 'Just now',
+        model,
+        referenceImage: model === 'f13-espresso' ? activeRef?.dataUrl : undefined,
+      },
     ]);
     setInput('');
+    setReferenceImage(null);
+    setUploadError(null);
     setLoading(true);
 
     try {
       if (model === 'f13-espresso') {
         const result = await drawWithF13({
-          prompt: trimmed,
+          prompt: trimmed || undefined,
+          referenceImage: activeRef?.dataUrl,
           labels,
           language: labels ? language : undefined,
           photo,
           workspaceId,
         });
 
+        const fallbackTitle = activeRef
+          ? activeRef.name.replace(/\.[^.]+$/, '') || 'Reference SVG'
+          : 'F13 SVG';
         onAddGeneratedNode?.({
           kind: 'vector',
-          title: titleFromPrompt(trimmed),
-          subtitle: `F13 Espresso · ${(result.durationMs / 1000).toFixed(1)}s`,
+          title: titleFromPrompt(trimmed || fallbackTitle),
+          subtitle: `${activeRef ? 'Image → SVG · ' : ''}F13 Espresso · ${(result.durationMs / 1000).toFixed(1)}s`,
           tag: 'F13 SVG',
           width: 380,
           height: 290,
           svg: result.svg,
           photoDataUrl: result.photoDataUrl,
           model: result.model,
-          prompt: trimmed,
+          prompt: trimmed || fallbackTitle,
         });
 
         setMessages((prev) => [
@@ -293,7 +336,7 @@ export function ChatPanel({
             </h3>
             <p className="text-[13px] text-[#9f9fa9] leading-relaxed">
               {model === 'f13-espresso'
-                ? 'Describe a drawing, textbook diagram, chart with figures, or map. F13 Espresso returns clean vector SVG directly onto your canvas.'
+                ? 'Describe a drawing, chart, diagram, or map — or upload/paste a PNG, JPEG, or WebP to turn it into an editable SVG.'
                 : mode === 'design'
                   ? 'Generate artboards, refine components, or ground designs in your context repository.'
                   : 'Search, summarize, or update the files in your context repository.'}
@@ -340,6 +383,15 @@ export function ChatPanel({
                     </span>
                   ) : null}
                 </div>
+                {m.referenceImage && (
+                  <div className="mb-2 rounded-[7px] bg-white/95 border border-white/10 p-1.5 inline-flex">
+                    <img
+                      src={m.referenceImage}
+                      alt="Reference"
+                      className="max-h-24 max-w-[180px] object-contain rounded-[4px]"
+                    />
+                  </div>
+                )}
                 <div>{m.text}</div>
                 {m.svg && (
                   <div className="mt-2.5">
@@ -373,10 +425,51 @@ export function ChatPanel({
           e.preventDefault();
           void sendPrompt(input);
         }}
-        className="p-3 pt-2 shrink-0 space-y-2"
+        onDragOver={(e) => {
+          if (model !== 'f13-espresso') return;
+          e.preventDefault();
+          if (!isDraggingImage) setIsDraggingImage(true);
+        }}
+        onDragLeave={() => setIsDraggingImage(false)}
+        onDrop={(e) => {
+          if (model !== 'f13-espresso') return;
+          e.preventDefault();
+          setIsDraggingImage(false);
+          const file = e.dataTransfer.files?.[0];
+          if (file) void attachImageFile(file);
+        }}
+        className={`p-3 pt-2 shrink-0 space-y-2 transition-colors ${
+          isDraggingImage ? 'bg-[#18181b]/80 ring-1 ring-inset ring-[#8b96fd]/50' : ''
+        }`}
       >
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) void attachImageFile(file);
+          }}
+        />
+
         {model === 'f13-espresso' && (
           <div className="flex items-center gap-1.5 flex-wrap text-[11.5px]">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className={`h-6 px-2 rounded-[6px] border flex items-center gap-1 transition-colors cursor-pointer ${
+                referenceImage
+                  ? 'bg-[#27272a] border-white/25 text-[#fafafa]'
+                  : 'bg-[#18181b] border-white/10 text-[#9f9fa9] hover:text-[#fafafa]'
+              }`}
+              title="Upload a PNG, JPEG, or WebP (max 5 MB) to draw as SVG"
+            >
+              <ImagePlus className="w-3 h-3" />
+              <span>PNG → SVG</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setLabels((v) => !v)}
@@ -422,21 +515,61 @@ export function ChatPanel({
           </div>
         )}
 
+        {model === 'f13-espresso' && referenceImage && (
+          <div className="flex items-center gap-2 p-1.5 rounded-[9px] bg-[#18181b] border border-white/15">
+            <img
+              src={referenceImage.dataUrl}
+              alt={referenceImage.name}
+              className="w-9 h-9 rounded-[5px] object-contain bg-white p-0.5 shrink-0"
+            />
+            <div className="min-w-0 flex-1">
+              <div className="text-[12px] text-[#fafafa] truncate">{referenceImage.name}</div>
+              <div className="text-[11px] text-[#9f9fa9]">
+                {(referenceImage.bytes / 1024).toFixed(0)} KB · Reference image → SVG
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReferenceImage(null)}
+              title="Remove image"
+              className="p-1 rounded-[6px] text-[#9f9fa9] hover:text-[#fafafa] hover:bg-[#27272a] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {uploadError && (
+          <div className="text-[11.5px] text-[#ff6568] px-1">{uploadError}</div>
+        )}
+
         <div className="bg-[#18181b] border border-white/15 focus-within:border-white/30 rounded-[12px] px-3.5 py-2 flex items-center gap-2 transition-colors">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
+            onPaste={(e) => {
+              if (model !== 'f13-espresso') return;
+              const file = Array.from(e.clipboardData.items)
+                .find((item) => item.type.startsWith('image/'))
+                ?.getAsFile();
+              if (file) {
+                e.preventDefault();
+                void attachImageFile(file);
+              }
+            }}
             placeholder={
               model === 'f13-espresso'
-                ? 'Describe a drawing, chart, diagram, or map…'
+                ? referenceImage
+                  ? 'Optional name (e.g. my watering can) or press Enter…'
+                  : 'Describe an SVG or drop/paste a PNG…'
                 : 'Ask anything...'
             }
             className="flex-1 bg-transparent text-[13.5px] text-[#fafafa] placeholder:text-[#9f9fa9] outline-none"
           />
           <button
             type="submit"
-            disabled={loading || !input.trim()}
+            disabled={!canSend}
             title="Send"
             className="w-7 h-7 rounded-full bg-[#412bcf] hover:bg-[#4b35dc] disabled:opacity-45 text-white flex items-center justify-center shrink-0 transition-colors shadow-[inset_0_1px_0_0_rgba(255,255,255,0.15)] cursor-pointer disabled:cursor-default"
           >

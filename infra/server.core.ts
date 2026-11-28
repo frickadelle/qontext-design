@@ -222,6 +222,8 @@ const server = Bun.serve({
         const result = await f13.draw(
           {
             prompt: typeof body.prompt === "string" ? body.prompt : "",
+            referenceImage:
+              typeof body.referenceImage === "string" ? body.referenceImage : undefined,
             labels: body.labels === true,
             language:
               typeof body.language === "string" && body.language.trim()

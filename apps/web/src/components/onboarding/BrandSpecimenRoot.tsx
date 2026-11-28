@@ -19,6 +19,9 @@ const BrandInActionShowcase = lazy(() =>
 const BrandVoiceSection = lazy(() =>
   import('./BrandVoiceSection').then((m) => ({ default: m.BrandVoiceSection }))
 );
+const BrandVisualContextSection = lazy(() =>
+  import('./BrandVisualContextSection').then((m) => ({ default: m.BrandVisualContextSection }))
+);
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
@@ -32,6 +35,8 @@ interface BrandSpecimenRootProps {
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onPublishFile?: (filename: string, content: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
+  onProfileUpdated?: (next: BrandSystemProfile, message: string) => void;
+  onToggleExcludeImage?: (imageId: string) => void;
 }
 
 function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: string) {
@@ -65,6 +70,8 @@ export function BrandSpecimenRoot({
   onResolveQuestion,
   onPublishFile,
   onUploadLogo,
+  onProfileUpdated,
+  onToggleExcludeImage,
 }: BrandSpecimenRootProps) {
   const { master } = profile;
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
@@ -442,6 +449,17 @@ export function BrandSpecimenRoot({
 
       {/* Corner geometry graph & live demo button */}
       <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
+
+      {onProfileUpdated && onToggleExcludeImage && (
+        <LazySection minHeight={260}>
+          <BrandVisualContextSection
+            profile={profile}
+            onCopy={onCopy}
+            onProfileUpdated={onProfileUpdated}
+            onToggleExcludeImage={onToggleExcludeImage}
+          />
+        </LazySection>
+      )}
 
       {variant === 'clean' ? (
         <LazySection minHeight={360}>

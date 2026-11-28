@@ -171,4 +171,47 @@ describe("ClickHouseTelemetry", () => {
     expect(res.lastError).toContain("500");
     expect(res.summary.mcpCalls).toBe(1);
   });
+
+  test("recovers ensureSchema after a thrown network error", async () => {
+    let attempts = 0;
+    const flakyFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      attempts += 1;
+      const body = typeof init?.body === "string" ? init.body : "";
+      if (attempts === 1) {
+        throw new Error("ECONNRESET");
+      }
+      if (body.includes("CREATE TABLE IF NOT EXISTS")) {
+        return new Response("", { status: 200 });
+      }
+      if (body.includes("AS total_events")) {
+        return new Response(
+          JSON.stringify({
+            total_events: 4,
+            hook_calls: 2,
+            mcp_calls: 2,
+            drift_violations: 0,
+            hook_injections: 1,
+            hook_p95_ms: 40,
+          }) + "\n",
+          { status: 200 }
+        );
+      }
+      return new Response("", { status: 200 });
+    }) as typeof fetch;
+
+    const telemetry = new ClickHouseTelemetry({
+      url: "https://flaky.clickhouse.cloud:8443",
+      seedDemoData: false,
+      fetchImpl: flakyFetch,
+    });
+
+    const first = await telemetry.getAnalytics("finn", 24);
+    expect(first.storageMode).toBe("memory-fallback");
+    expect(first.lastError).toContain("ECONNRESET");
+
+    const second = await telemetry.getAnalytics("finn", 168);
+    expect(second.storageMode).toBe("clickhouse");
+    expect(second.lastError).toBeNull();
+    expect(second.summary.totalEvents).toBe(4);
+  });
 });

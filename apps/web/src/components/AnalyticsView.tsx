@@ -103,7 +103,9 @@ function decisionBadgeStyle(decision: string): string {
 
 export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
   const [windowHours, setWindowHours] = useState<number>(24);
-  const [eventFilter, setEventFilter] = useState<'all' | 'hook_classify' | 'mcp_tool_call' | 'drift_detected'>('all');
+  const [eventFilter, setEventFilter] = useState<
+    'all' | 'hook_classify' | 'mcp_tool_call' | 'drift_detected' | 'extract_job'
+  >('all');
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [simulating, setSimulating] = useState<boolean>(false);
@@ -111,28 +113,40 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
   const [showSetup, setShowSetup] = useState<boolean>(false);
   const [copied, setCopied] = useState<boolean>(false);
 
-  const loadAnalytics = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(
-        `/api/analytics/${encodeURIComponent(workspaceId)}?hours=${windowHours}`,
-        { headers: { Accept: 'application/json' } }
-      );
-      if (!res.ok) {
-        throw new Error(`Analytics endpoint returned HTTP ${res.status}`);
+  const loadAnalytics = useCallback(
+    async (signal?: AbortSignal) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(
+          `/api/analytics/${encodeURIComponent(workspaceId)}?hours=${windowHours}`,
+          { headers: { Accept: 'application/json' }, signal }
+        );
+        if (!res.ok) {
+          throw new Error(`Analytics endpoint returned HTTP ${res.status}`);
+        }
+        const payload = (await res.json()) as AnalyticsResponse;
+        if (!signal?.aborted) {
+          setData(payload);
+        }
+      } catch (err) {
+        if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
+          return;
+        }
+        setError(err instanceof Error ? err.message : 'Unable to reach /api/analytics');
+      } finally {
+        if (!signal?.aborted) {
+          setLoading(false);
+        }
       }
-      const payload = (await res.json()) as AnalyticsResponse;
-      setData(payload);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unable to reach /api/analytics');
-    } finally {
-      setLoading(false);
-    }
-  }, [workspaceId, windowHours]);
+    },
+    [workspaceId, windowHours]
+  );
 
   useEffect(() => {
-    void loadAnalytics();
+    const controller = new AbortController();
+    void loadAnalytics(controller.signal);
+    return () => controller.abort();
   }, [loadAnalytics]);
 
   const handleSimulateBurst = async () => {
@@ -242,7 +256,15 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
 
         {error && (
           <div className="mb-5 rounded-[12px] border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-200">
-            {error} — make sure <code className="font-mono">bun run infra/server.core.ts</code> is running on port 8080.
+            {error}
+            {typeof window !== 'undefined' &&
+            (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? (
+              <>
+                {' '}— make sure <code className="font-mono">bun run infra/server.core.ts</code> is running on port 8080.
+              </>
+            ) : (
+              ' — click Refresh to retry.'
+            )}
           </div>
         )}
 
@@ -251,15 +273,28 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
           <div className="mb-6 rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b]/70 p-4">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div className="text-[13px] text-[#a1a1a6]">
-                <span className="font-medium text-[#ededed]">ClickHouse Cloud not linked yet.</span>{' '}
-                Showing in-memory telemetry buffer. Add{' '}
-                <code className="font-mono text-[12px] text-[#a5aeff]">clickhouse-url</code> and{' '}
-                <code className="font-mono text-[12px] text-[#a5aeff]">clickhouse-password</code> in
-                GCP Secret Manager to persist events in ClickHouse MergeTree automatically.
+                {data.lastError ? (
+                  <>
+                    <span className="font-medium text-amber-200">
+                      ClickHouse Cloud temporarily unreachable.
+                    </span>{' '}
+                    Serving in-memory buffer ({data.lastError}). Click Refresh to reconnect.
+                  </>
+                ) : (
+                  <>
+                    <span className="font-medium text-[#ededed]">ClickHouse Cloud not linked yet.</span>{' '}
+                    Showing in-memory telemetry buffer. Add{' '}
+                    <code className="font-mono text-[12px] text-[#a5aeff]">clickhouse-url</code> and{' '}
+                    <code className="font-mono text-[12px] text-[#a5aeff]">clickhouse-password</code> in
+                    GCP Secret Manager to persist events in ClickHouse MergeTree automatically.
+                  </>
+                )}
               </div>
-              <QButton variant="outline" onClick={() => setShowSetup((v) => !v)}>
-                {showSetup ? 'Hide setup' : 'Connect ClickHouse'}
-              </QButton>
+              {!data.lastError && (
+                <QButton variant="outline" onClick={() => setShowSetup((v) => !v)}>
+                  {showSetup ? 'Hide setup' : 'Connect ClickHouse'}
+                </QButton>
+              )}
             </div>
 
             {showSetup && (
@@ -363,7 +398,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
             {data && data.hourly.length > 0 ? (
               <>
                 <div className="h-[168px] flex items-end gap-2.5 border-b border-[rgba(237,237,237,0.08)] pb-0.5">
-                  {data.hourly.map((bucket) => {
+                  {data.hourly.map((bucket, idx) => {
                     const totalPct = Math.max(8, Math.round((bucket.events / maxHourly) * 100));
                     const injPct =
                       bucket.events > 0
@@ -371,7 +406,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
                         : 0;
                     return (
                       <div
-                        key={bucket.hour}
+                        key={`${bucket.hour}-${idx}`}
                         className="flex-1 h-full flex flex-col justify-end items-center group"
                         title={`${bucket.hour}: ${bucket.events} events (${bucket.injections} injected, ${bucket.blocks} blocked)`}
                       >
@@ -391,8 +426,8 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
                   })}
                 </div>
                 <div className="flex gap-2.5 mt-2 text-[11px] text-[#85858b] tabular-nums">
-                  {data.hourly.map((bucket) => (
-                    <div key={bucket.hour} className="flex-1 text-center truncate">
+                  {data.hourly.map((bucket, idx) => (
+                    <div key={`${bucket.hour}-${idx}`} className="flex-1 text-center truncate">
                       {bucket.hour}
                     </div>
                   ))}
@@ -512,6 +547,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
                   { id: 'hook_classify', label: 'Hooks' },
                   { id: 'mcp_tool_call', label: 'MCP' },
                   { id: 'drift_detected', label: 'Drift' },
+                  { id: 'extract_job', label: 'Extract' },
                 ] as const
               ).map((tab) => (
                 <button

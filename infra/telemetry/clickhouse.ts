@@ -332,20 +332,25 @@ export class ClickHouseTelemetry {
     `.trim();
 
     this.schemaReadyPromise = (async () => {
-      const res = await this.cfg.fetchImpl(this.buildEndpoint({}), {
-        method: "POST",
-        headers: {
-          ...this.authHeaders(),
-          "Content-Type": "text/plain; charset=utf-8",
-        },
-        body: ddl,
-      });
-      if (!res.ok) {
-        const text = await res.text().catch(() => "");
+      try {
+        const res = await this.cfg.fetchImpl(this.buildEndpoint({}), {
+          method: "POST",
+          headers: {
+            ...this.authHeaders(),
+            "Content-Type": "text/plain; charset=utf-8",
+          },
+          body: ddl,
+          signal: AbortSignal.timeout(8_000),
+        });
+        if (!res.ok) {
+          const text = await res.text().catch(() => "");
+          throw new Error(`ClickHouse DDL failed (${res.status}): ${text.slice(0, 200)}`);
+        }
+        this.lastError = null;
+      } catch (err) {
         this.schemaReadyPromise = null;
-        throw new Error(`ClickHouse DDL failed (${res.status}): ${text.slice(0, 200)}`);
+        throw err;
       }
-      this.lastError = null;
     })();
 
     return this.schemaReadyPromise;
@@ -409,6 +414,7 @@ export class ClickHouseTelemetry {
           "Content-Type": "application/x-ndjson; charset=utf-8",
         },
         body,
+        signal: AbortSignal.timeout(8_000),
       });
 
       if (!res.ok) {
@@ -438,6 +444,7 @@ export class ClickHouseTelemetry {
         "Content-Type": "text/plain; charset=utf-8",
       },
       body: `${sql.trim()}\nFORMAT JSONEachRow`,
+      signal: AbortSignal.timeout(8_000),
     });
 
     if (!res.ok) {
@@ -529,17 +536,22 @@ export class ClickHouseTelemetry {
               injections: string | number;
               blocks: string | number;
             }>(
-              `SELECT
-                formatDateTime(toStartOfHour(ts), '%H:00') AS hour,
-                count() AS events,
-                countIf(decision = 'inject_context') AS injections,
-                countIf(decision = 'block') AS blocks
-              FROM ${t}
-              WHERE company_id = {company_id:String}
-                AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
-              GROUP BY toStartOfHour(ts)
-              ORDER BY toStartOfHour(ts) ASC
-              LIMIT 24`,
+              `SELECT hour, events, injections, blocks
+              FROM (
+                SELECT
+                  toStartOfHour(ts) AS bucket_ts,
+                  formatDateTime(toStartOfHour(ts), ${windowHours > 24 ? "'%m-%d %H:00'" : "'%H:00'"}) AS hour,
+                  count() AS events,
+                  countIf(decision = 'inject_context') AS injections,
+                  countIf(decision = 'block') AS blocks
+                FROM ${t}
+                WHERE company_id = {company_id:String}
+                  AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+                GROUP BY bucket_ts
+                ORDER BY bucket_ts DESC
+                LIMIT 24
+              )
+              ORDER BY bucket_ts ASC`,
               params
             ),
             this.runQuery<TelemetryEventRow>(
@@ -665,7 +677,10 @@ export class ClickHouseTelemetry {
       const bucketDate = new Date(d);
       bucketDate.setUTCMinutes(0, 0, 0);
       const sortKey = bucketDate.getTime();
-      const label = `${String(bucketDate.getUTCHours()).padStart(2, "0")}:00`;
+      const label =
+        windowHours > 24
+          ? `${String(bucketDate.getUTCMonth() + 1).padStart(2, "0")}-${String(bucketDate.getUTCDate()).padStart(2, "0")} ${String(bucketDate.getUTCHours()).padStart(2, "0")}:00`
+          : `${String(bucketDate.getUTCHours()).padStart(2, "0")}:00`;
       const existing = hourMap.get(String(sortKey)) ?? {
         sortKey,
         bucket: { hour: label, events: 0, injections: 0, blocks: 0 },
@@ -677,7 +692,7 @@ export class ClickHouseTelemetry {
     }
     const hourly = [...hourMap.values()]
       .sort((a, b) => a.sortKey - b.sortKey)
-      .slice(-12)
+      .slice(-24)
       .map((x) => x.bucket);
 
     const recentEvents = [...this.memoryBuffer]

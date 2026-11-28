@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ContextView } from './components/ContextView';
 import { ChangesView } from './components/ChangesView';
@@ -8,8 +8,10 @@ import { BillingView } from './components/BillingView';
 import { DesignView } from './components/DesignView';
 import { ChatPanel } from './components/ChatPanel';
 import { InsetPanel } from './components/PageShell';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 
-const AnalyticsView = lazy(() => import('./components/AnalyticsView'));
+const AnalyticsView = lazyWithRetry(() => import('./components/AnalyticsView'), 'analytics');
 import {
   INITIAL_API_KEYS,
   INITIAL_CONTEXT_TREE,
@@ -157,15 +159,17 @@ export function App() {
           {activeSection === 'billing' && <BillingView />}
 
           {activeSection === 'analytics' && (
-            <Suspense
-              fallback={
-                <div className="flex-1 h-full flex items-center justify-center bg-[#141415] text-[13px] text-[#85858b]">
-                  Loading analytics…
-                </div>
-              }
-            >
-              <AnalyticsView workspaceId={workspaceId} />
-            </Suspense>
+            <ErrorBoundary resetKey={`${activeSection}:${workspaceId}`} label="Analytics">
+              <Suspense
+                fallback={
+                  <div className="flex-1 h-full flex items-center justify-center bg-[#141415] text-[13px] text-[#85858b]">
+                    Loading analytics…
+                  </div>
+                }
+              >
+                <AnalyticsView workspaceId={workspaceId} />
+              </Suspense>
+            </ErrorBoundary>
           )}
 
           {activeSection === 'design' && (

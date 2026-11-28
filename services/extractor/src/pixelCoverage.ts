@@ -137,9 +137,9 @@ export function applyVisualCoverage(
     };
   });
 
-  // If a dominant saturated brand color (>= 8% of the rendered viewport) exists,
-  // ensure it is elected `primary` rather than a 1% CTA button or dot.
-  const domCluster = report.clusters.find((cl) => isSaturatedRgb(cl.rgb) && cl.coveragePct >= 8);
+  // If a dominant saturated brand color (>= 4% of the rendered viewport) exists,
+  // ensure it is elected `primary` rather than a 0–1% link color, button, or dot.
+  const domCluster = report.clusters.find((cl) => isSaturatedRgb(cl.rgb) && cl.coveragePct >= 4);
   if (domCluster) {
     let domColor = colors.find((c) => rgbDistance(hexToRgb(c.hex), domCluster.rgb) <= 48);
     if (!domColor) {

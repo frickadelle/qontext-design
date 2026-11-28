@@ -41,6 +41,16 @@ describe('brief', () => {
     expect(brief).toContain('asset-ops-pill');
     expect(brief).not.toContain('asset-social-colormatch');
   });
+  test('includes logo surface polarity and wide hero image geometry hints for smaller models', () => {
+    const enriched = {
+      ...profile,
+      logos: { onDark: { surface: 'dark', imageUrl: 'https://cdn.example/logo-white.png' } },
+      images: [{ id: 'i1', url: 'https://cdn.example/hero.webp', kind: 'hero', alt: 'Banner', width: 1920, height: 600 }],
+    };
+    const brief = renderBrief(enriched, '/');
+    expect(brief).toContain('NEVER inside a white box');
+    expect(brief).toContain('1920×600 wide banner — render full-width');
+  });
 });
 
 describe('check', () => {

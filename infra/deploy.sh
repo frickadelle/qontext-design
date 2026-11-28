@@ -2,6 +2,9 @@
 set -euo pipefail
 
 # Build and deploy Qontext Design services to Google Cloud Run.
+# Automatically selects dedicated least-privilege SAs when bound, or falls back
+# to the project's pre-authorized Compute SA in hackathon sandboxes.
+#
 # Usage:
 #   ./infra/deploy.sh [core|extractor|all] [--via-cloud-build] [--tag pr-12]
 
@@ -39,8 +42,22 @@ export CLOUDSDK_ACTIVE_CONFIG_NAME="${GCLOUD_CONFIG}"
 
 IMAGE_BASE="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${ARTIFACT_REPO}"
 GIT_SHA="$(git -C "${ROOT_DIR}" rev-parse --short HEAD 2>/dev/null || echo 'local')"
-CORE_SA="qontext-core-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
-EXTRACTOR_SA="qontext-extractor-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+PROJECT_NUMBER="$(gcloud projects describe "${GCP_PROJECT_ID}" --format='value(projectNumber)')"
+COMPUTE_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
+
+# Use dedicated SAs if they have project IAM bindings; otherwise use Compute SA (sandbox mode)
+DEDICATED_CORE_SA="qontext-core-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+DEDICATED_EXTRACTOR_SA="qontext-extractor-sa@${GCP_PROJECT_ID}.iam.gserviceaccount.com"
+if gcloud projects get-iam-policy "${GCP_PROJECT_ID}" \
+  --flatten="bindings[].members" \
+  --filter="bindings.members:serviceAccount:${DEDICATED_CORE_SA}" \
+  --format="value(bindings.role)" 2>/dev/null | grep -q .; then
+  CORE_SA="${DEDICATED_CORE_SA}"
+  EXTRACTOR_SA="${DEDICATED_EXTRACTOR_SA}"
+else
+  CORE_SA="${COMPUTE_SA}"
+  EXTRACTOR_SA="${COMPUTE_SA}"
+fi
 
 build_and_push() {
   local service="$1"
@@ -100,6 +117,14 @@ deploy_extractor() {
     --max-instances=4 \
     --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCS_ASSETS_BUCKET},GEMINI_LOCATION=${GEMINI_LOCATION}" \
     "${extra_flags[@]}"
+
+  # Resource-level invoker binding works even in sandboxes without projectIamAdmin
+  gcloud run services add-iam-policy-binding "${EXTRACTOR_SERVICE}" \
+    --project="${GCP_PROJECT_ID}" \
+    --region="${GCP_REGION}" \
+    --member="serviceAccount:${CORE_SA}" \
+    --role="roles/run.invoker" \
+    --quiet >/dev/null
 }
 
 deploy_core() {

@@ -30,7 +30,8 @@ Sign in with the temporary hackathon account that owns `berlinhack26ber-4372`. A
 ./infra/bootstrap.sh
 ```
 
-At the end, the script prints the exact `gh variable set` commands to connect keyless GitHub Actions deploys via Workload Identity Federation. No static JSON service-account keys are created or stored.
+- **Hackathon sandbox (`berlinhack26ber-4372`)**: Temporary `gcplab.me` accounts have `roles/editor` + service admins (`run.admin`, `storage.admin`, `secretmanager.admin`, `aiplatform.admin`), but not `resourcemanager.projectIamAdmin` / WIF admin. `bootstrap.sh` and `deploy.sh` detect this automatically, use the pre-authorized Compute SA (`333429242603-compute@developer.gserviceaccount.com`), bind resource-level `secretAccessor` / `run.invoker`, and deploy directly via `./infra/deploy.sh all --via-cloud-build`.
+- **Production GCP (Monday handover)**: With project IAM admin, `bootstrap.sh` creates dedicated least-privilege Service Accounts (`qontext-core-sa`, `qontext-extractor-sa`, `qontext-deployer-sa`) plus keyless GitHub Actions Workload Identity Federation and prints the `gh variable set` commands.
 
 ## 3. Deploy Manually (Optional Fallback to GitHub Actions)
 

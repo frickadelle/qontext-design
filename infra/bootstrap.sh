@@ -5,6 +5,10 @@ set -euo pipefail
 # Targets an isolated gcloud configuration (default: "berlinhack") so your
 # primary gcloud profile (e.g. work account) is never modified.
 #
+# Automatically adapts to hackathon sandboxes without project-level IAM admin
+# (falls back to the project's pre-authorized Compute SA + resource-level IAM),
+# while creating dedicated least-privilege SAs + GitHub WIF on full GCP projects.
+#
 # Usage:
 #   ./infra/bootstrap.sh
 #   GCP_PROJECT_ID=qontext-prod ./infra/bootstrap.sh
@@ -13,6 +17,16 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 if [[ -f "${SCRIPT_DIR}/config.env" ]]; then
   # shellcheck disable=SC1091
   source "${SCRIPT_DIR}/config.env"
+fi
+
+# Work around Homebrew gcloud + Python 3.14+ ssl.PROTOCOL_TLSv1 crash in `gcloud storage`
+if [[ -z "${CLOUDSDK_PYTHON:-}" ]]; then
+  for py in /opt/homebrew/opt/python@3.12/bin/python3.12 /opt/homebrew/opt/python@3.11/bin/python3.11; do
+    if [[ -x "${py}" ]]; then
+      export CLOUDSDK_PYTHON="${py}"
+      break
+    fi
+  done
 fi
 
 GCP_PROJECT_ID="${GCP_PROJECT_ID:-berlinhack26ber-4372}"
@@ -55,6 +69,7 @@ fi
 
 log "Verifying access to project '${GCP_PROJECT_ID}' as '${ACTIVE_ACCOUNT}'"
 PROJECT_NUMBER="$(gcloud projects describe "${GCP_PROJECT_ID}" --format='value(projectNumber)')"
+COMPUTE_SA="${PROJECT_NUMBER}-compute@developer.gserviceaccount.com"
 echo "Project number: ${PROJECT_NUMBER}"
 
 log "Enabling required GCP APIs"
@@ -123,6 +138,15 @@ else
   echo "Cloud Tasks queue '${CLOUD_TASKS_QUEUE}' already exists."
 fi
 
+log "Ensuring Secret Manager placeholder 'gemini-api-key' (optional fallback to Vertex AI ADC)"
+if ! gcloud secrets describe gemini-api-key --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+  gcloud secrets create gemini-api-key \
+    --replication-policy="automatic" \
+    --project="${GCP_PROJECT_ID}"
+else
+  echo "Secret 'gemini-api-key' already exists."
+fi
+
 ensure_sa() {
   local name="$1"
   local display="$2"
@@ -146,93 +170,102 @@ bind_project_role() {
     --quiet >/dev/null
 }
 
-log "Creating least-privilege Service Accounts"
-ensure_sa "${CORE_SA_NAME}" "Qontext Design Core (UI + API + MCP + Hook)"
-ensure_sa "${EXTRACTOR_SA_NAME}" "Qontext Design Extractor (Playwright Worker)"
-ensure_sa "${DEPLOYER_SA_NAME}" "Qontext Design GitHub Actions Deployer"
-
-log "Binding IAM roles for runtime Service Accounts"
-# Core: Firestore, GCS read/write, Cloud Tasks enqueue, Vertex AI (ADC), Secret Manager read, invoke extractor
-for role in \
-  roles/datastore.user \
-  roles/storage.objectAdmin \
-  roles/cloudtasks.enqueuer \
-  roles/aiplatform.user \
-  roles/secretmanager.secretAccessor \
-  roles/run.invoker; do
-  bind_project_role "serviceAccount:${CORE_SA}" "${role}"
-done
-
-# Allow Core SA to mint OIDC tokens for Extractor SA when enqueueing Cloud Tasks
-gcloud iam service-accounts add-iam-policy-binding "${EXTRACTOR_SA}" \
-  --member="serviceAccount:${CORE_SA}" \
-  --role="roles/iam.serviceAccountUser" \
-  --project="${GCP_PROJECT_ID}" --quiet >/dev/null
-
-# Extractor: Firestore write, GCS asset upload, Vertex AI (Gemini Vision/Pro), Secret Manager fallback
-for role in \
-  roles/datastore.user \
-  roles/storage.objectAdmin \
-  roles/aiplatform.user \
-  roles/secretmanager.secretAccessor; do
-  bind_project_role "serviceAccount:${EXTRACTOR_SA}" "${role}"
-done
-
-# Deployer (GitHub Actions WIF): Artifact Registry push, Cloud Run deploy, act as runtime SAs
-for role in \
-  roles/artifactregistry.writer \
-  roles/run.admin \
-  roles/cloudbuild.builds.editor \
-  roles/iam.serviceAccountUser; do
-  bind_project_role "serviceAccount:${DEPLOYER_SA}" "${role}"
-done
-
-log "Ensuring Secret Manager placeholder 'gemini-api-key' (optional fallback to Vertex AI ADC)"
-if ! gcloud secrets describe gemini-api-key --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
-  gcloud secrets create gemini-api-key \
-    --replication-policy="automatic" \
-    --project="${GCP_PROJECT_ID}"
-else
-  echo "Secret 'gemini-api-key' already exists."
+# Detect whether the active account can manage project-level IAM & WIF
+HAS_PROJECT_IAM="false"
+if gcloud projects get-iam-policy "${GCP_PROJECT_ID}" \
+  --flatten="bindings[].members" \
+  --filter="bindings.members:user:${ACTIVE_ACCOUNT} AND (bindings.role:roles/owner OR bindings.role:roles/resourcemanager.projectIamAdmin)" \
+  --format="value(bindings.role)" 2>/dev/null | grep -q .; then
+  HAS_PROJECT_IAM="true"
 fi
 
-log "Configuring Workload Identity Federation (keyless GitHub Actions -> GCP)"
-if ! gcloud iam workload-identity-pools describe "${WIF_POOL}" \
-  --location="global" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
-  gcloud iam workload-identity-pools create "${WIF_POOL}" \
-    --location="global" \
-    --display-name="GitHub Actions Pool" \
-    --project="${GCP_PROJECT_ID}"
-fi
+if [[ "${HAS_PROJECT_IAM}" == "true" ]]; then
+  log "Full IAM admin detected — creating least-privilege Service Accounts & GitHub WIF"
+  ensure_sa "${CORE_SA_NAME}" "Qontext Design Core (UI + API + MCP + Hook)"
+  ensure_sa "${EXTRACTOR_SA_NAME}" "Qontext Design Extractor (Playwright Worker)"
+  ensure_sa "${DEPLOYER_SA_NAME}" "Qontext Design GitHub Actions Deployer"
 
-if ! gcloud iam workload-identity-pools providers describe "${WIF_PROVIDER}" \
-  --workload-identity-pool="${WIF_POOL}" \
-  --location="global" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
-  gcloud iam workload-identity-pools providers create-oidc "${WIF_PROVIDER}" \
+  for role in \
+    roles/datastore.user \
+    roles/storage.objectAdmin \
+    roles/cloudtasks.enqueuer \
+    roles/aiplatform.user \
+    roles/secretmanager.secretAccessor \
+    roles/run.invoker; do
+    bind_project_role "serviceAccount:${CORE_SA}" "${role}"
+  done
+
+  gcloud iam service-accounts add-iam-policy-binding "${EXTRACTOR_SA}" \
+    --member="serviceAccount:${CORE_SA}" \
+    --role="roles/iam.serviceAccountUser" \
+    --project="${GCP_PROJECT_ID}" --quiet >/dev/null
+
+  for role in \
+    roles/datastore.user \
+    roles/storage.objectAdmin \
+    roles/aiplatform.user \
+    roles/secretmanager.secretAccessor; do
+    bind_project_role "serviceAccount:${EXTRACTOR_SA}" "${role}"
+  done
+
+  for role in \
+    roles/artifactregistry.writer \
+    roles/run.admin \
+    roles/cloudbuild.builds.editor \
+    roles/iam.serviceAccountUser; do
+    bind_project_role "serviceAccount:${DEPLOYER_SA}" "${role}"
+  done
+
+  if ! gcloud iam workload-identity-pools describe "${WIF_POOL}" \
+    --location="global" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud iam workload-identity-pools create "${WIF_POOL}" \
+      --location="global" \
+      --display-name="GitHub Actions Pool" \
+      --project="${GCP_PROJECT_ID}"
+  fi
+
+  if ! gcloud iam workload-identity-pools providers describe "${WIF_PROVIDER}" \
     --workload-identity-pool="${WIF_POOL}" \
-    --location="global" \
-    --issuer-uri="https://token.actions.githubusercontent.com" \
-    --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
-    --attribute-condition="assertion.repository == '${GITHUB_REPO}'" \
-    --project="${GCP_PROJECT_ID}"
-fi
+    --location="global" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
+    gcloud iam workload-identity-pools providers create-oidc "${WIF_PROVIDER}" \
+      --workload-identity-pool="${WIF_POOL}" \
+      --location="global" \
+      --issuer-uri="https://token.actions.githubusercontent.com" \
+      --attribute-mapping="google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
+      --attribute-condition="assertion.repository == '${GITHUB_REPO}'" \
+      --project="${GCP_PROJECT_ID}"
+  fi
 
-WIF_PROVIDER_RESOURCE="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${WIF_POOL}/providers/${WIF_PROVIDER}"
-gcloud iam service-accounts add-iam-policy-binding "${DEPLOYER_SA}" \
-  --project="${GCP_PROJECT_ID}" \
-  --role="roles/iam.workloadIdentityUser" \
-  --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${WIF_POOL}/attribute.repository/${GITHUB_REPO}" \
-  --quiet >/dev/null
+  WIF_PROVIDER_RESOURCE="projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${WIF_POOL}/providers/${WIF_PROVIDER}"
+  gcloud iam service-accounts add-iam-policy-binding "${DEPLOYER_SA}" \
+    --project="${GCP_PROJECT_ID}" \
+    --role="roles/iam.workloadIdentityUser" \
+    --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/${WIF_POOL}/attribute.repository/${GITHUB_REPO}" \
+    --quiet >/dev/null
 
-log "Bootstrap complete! Set these GitHub repository variables (NO secrets needed):"
-cat <<EOF
+  log "Bootstrap complete (full IAM + WIF)! Set GitHub repository variables:"
+  cat <<EOF
 gh variable set GCP_PROJECT_ID     --repo "${GITHUB_REPO}" --body "${GCP_PROJECT_ID}"
 gh variable set GCP_REGION         --repo "${GITHUB_REPO}" --body "${GCP_REGION}"
 gh variable set GCP_WIF_PROVIDER   --repo "${GITHUB_REPO}" --body "${WIF_PROVIDER_RESOURCE}"
 gh variable set GCP_DEPLOYER_SA    --repo "${GITHUB_REPO}" --body "${DEPLOYER_SA}"
 gh variable set GCP_ASSETS_BUCKET  --repo "${GITHUB_REPO}" --body "${GCS_ASSETS_BUCKET}"
 gh variable set GCP_ARTIFACT_REPO  --repo "${GITHUB_REPO}" --body "${ARTIFACT_REPO}"
+EOF
+else
+  log "Hackathon sandbox detected (no projectIamAdmin) — using pre-authorized Compute SA (${COMPUTE_SA})"
+  gcloud secrets add-iam-policy-binding gemini-api-key \
+    --member="serviceAccount:${COMPUTE_SA}" \
+    --role="roles/secretmanager.secretAccessor" \
+    --project="${GCP_PROJECT_ID}" --quiet >/dev/null
+
+  log "Bootstrap complete (hackathon sandbox mode)!"
+  cat <<EOF
+Runtime Service Account: ${COMPUTE_SA} (pre-authorized roles/editor + secretAccessor on gemini-api-key)
+Deploy directly via Cloud Build or local Docker:
+  ./infra/deploy.sh all --via-cloud-build
 
 Optional (only if a preview model requires an AI Studio API key instead of Vertex AI ADC):
-printf '%s' 'YOUR_KEY' | CLOUDSDK_ACTIVE_CONFIG_NAME=${GCLOUD_CONFIG} gcloud secrets versions add gemini-api-key --data-file=- --project="${GCP_PROJECT_ID}"
+  printf '%s' 'YOUR_KEY' | CLOUDSDK_ACTIVE_CONFIG_NAME=${GCLOUD_CONFIG} gcloud secrets versions add gemini-api-key --data-file=- --project="${GCP_PROJECT_ID}"
 EOF
+fi

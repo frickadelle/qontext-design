@@ -28,6 +28,8 @@ const gemini = getGeminiClient();
 const rag = getBrandRagService();
 const brandStore = getBrandStore();
 const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/+$/, "");
+const EXTRACT_CACHE_TTL_MS = 30 * 60 * 1000;
+const extractCache = new Map<string, { body: string; expiresAt: number }>();
 
 async function getCloudRunIdToken(audience: string): Promise<string | null> {
   try {
@@ -492,6 +494,26 @@ const server = Bun.serve({
       }
       try {
         const rawBody = await req.text();
+        let cacheKey = "";
+        let forceRefresh = url.searchParams.get("refresh") === "1";
+        try {
+          const parsed = JSON.parse(rawBody) as { url?: string; maxPages?: number; forceRefresh?: boolean };
+          if (parsed.forceRefresh) forceRefresh = true;
+          if (typeof parsed.url === "string" && parsed.url.trim()) {
+            cacheKey = `${parsed.url.trim().toLowerCase().replace(/\/+$/, "")}|${parsed.maxPages ?? 4}`;
+          }
+        } catch {
+          // Let upstream validate malformed JSON.
+        }
+        if (cacheKey && !forceRefresh) {
+          const cached = extractCache.get(cacheKey);
+          if (cached && cached.expiresAt > Date.now()) {
+            return new Response(cached.body, {
+              status: 200,
+              headers: jsonHeaders({ "X-Qontext-Cache": "HIT" }),
+            });
+          }
+        }
         const idToken = await getCloudRunIdToken(EXTRACTOR_URL);
         const upstreamHeaders: Record<string, string> = {
           "Content-Type": "application/json",
@@ -504,9 +526,13 @@ const server = Bun.serve({
           signal: AbortSignal.timeout(115_000),
         });
         const text = await upstream.text();
+        if (upstream.ok && cacheKey) {
+          if (extractCache.size >= 50) extractCache.delete(extractCache.keys().next().value ?? "");
+          extractCache.set(cacheKey, { body: text, expiresAt: Date.now() + EXTRACT_CACHE_TTL_MS });
+        }
         return new Response(text, {
           status: upstream.status,
-          headers: jsonHeaders(),
+          headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }),
         });
       } catch (err) {
         return Response.json(

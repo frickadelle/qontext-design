@@ -90,27 +90,18 @@ async function crawlSinglePage(
   }
 }
 
-export async function runBrandExtraction(req: ExtractRequest): Promise<ExtractedBrandData> {
-  const startedAt = Date.now();
-  const rootUrl = normalizeAndValidateUrl(req.url);
-  await assertPublicHost(rootUrl);
-
-  const maxPages = Math.max(1, Math.min(8, Math.trunc(req.maxPages ?? 5)));
-  const includeImageDataUris = req.includeImageDataUris !== false;
-
-  const browser: Browser = await chromium.launch({
-    headless: true,
-    executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
-    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+async function crawlSitePages(
+  browser: Browser,
+  rootUrl: URL,
+  maxPages: number
+): Promise<{ rawPages: RawPageExtraction[]; summaries: ExtractedPageSummary[] }> {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    userAgent:
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
   });
 
   try {
-    const context = await browser.newContext({
-      viewport: { width: 1440, height: 900 },
-      userAgent:
-        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
-    });
-
     // Layer 1: Landing page
     const landingRes = await crawlSinglePage(context, rootUrl.toString(), "landing");
     const rawPages: RawPageExtraction[] = [];
@@ -132,14 +123,36 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
       }
     }
 
-    await context.close();
+    return { rawPages, summaries };
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+}
 
-    // Run dembrandt (MIT) against the same Chromium browser for semantic tokens,
-    // DESIGN.md (v0.4), W3C DTCG (2025.10), WCAG contrast, frameworks, and control geometry.
-    const dembrandtOut = await runDembrandtOnBrowser(browser, rootUrl.toString(), {
-      includeDarkMode: Boolean(req.includeDarkMode),
-      timeoutMs: PAGE_TIMEOUT_MS,
-    });
+export async function runBrandExtraction(req: ExtractRequest): Promise<ExtractedBrandData> {
+  const startedAt = Date.now();
+  const rootUrl = normalizeAndValidateUrl(req.url);
+  await assertPublicHost(rootUrl);
+
+  const maxPages = Math.max(1, Math.min(8, Math.trunc(req.maxPages ?? 5)));
+  const includeImageDataUris = req.includeImageDataUris !== false;
+
+  const browser: Browser = await chromium.launch({
+    headless: true,
+    executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined,
+    args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"],
+  });
+
+  try {
+    // Run Smart 2-Layer Archetype Crawl and dembrandt (MIT) in parallel on separate
+    // BrowserContexts of the same Chromium process (~2x faster than sequential).
+    const [{ rawPages, summaries }, dembrandtOut] = await Promise.all([
+      crawlSitePages(browser, rootUrl, maxPages),
+      runDembrandtOnBrowser(browser, rootUrl.toString(), {
+        includeDarkMode: Boolean(req.includeDarkMode),
+        timeoutMs: PAGE_TIMEOUT_MS,
+      }),
+    ]);
 
     const baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
     const aggregated = dembrandtOut

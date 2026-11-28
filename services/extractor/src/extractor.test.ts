@@ -173,7 +173,13 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
           },
         ],
       },
-      typography: { styles: [], sources: { googleFonts: ["Inter"] } },
+      typography: {
+        styles: [
+          { context: "heading-1", family: '"Porsche Next", sans-serif', size: "48px", weight: 600 },
+          { context: "body", family: '"Inter", sans-serif', size: "16px", weight: 400 },
+        ],
+        sources: { googleFonts: ["Inter"] },
+      },
       spacing: { scaleType: "base-4", commonValues: [{ px: 8, display: "8px", count: 12 }] },
       borderRadius: { values: [{ value: "6px", count: 10, confidence: "high" }] },
       borders: {},
@@ -221,6 +227,7 @@ describe("dembrandtBridge (OSS dembrandt + DESIGN.md + DTCG + agent-kit constrai
       controlRadius: { min: 6, max: 8 },
     });
     expect(enriched.frameworks).toEqual(["Next.js 15"]);
+    expect(enriched.typography.map((t) => `${t.role}:${t.family}`)).toEqual(["heading:Porsche Next", "body:Inter"]);
     expect(enriched.wcag).toEqual({ totalPairs: 2, passingAA: 1, failingAA: 1 });
     expect(typeof enriched.designMd).toBe("string");
     expect(enriched.designMd!.length).toBeGreaterThan(80);

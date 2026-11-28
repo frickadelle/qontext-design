@@ -1,0 +1,93 @@
+name: Aikido Security Advisor
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: aikido-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check-config:
+    name: Aikido Scanner Readiness
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
+    steps:
+      - name: Check AIKIDO_API_KEY configuration
+        id: check
+        env:
+          AIKIDO_API_KEY: ${{ secrets.AIKIDO_API_KEY }}
+          REPO_FULL_NAME: ${{ github.repository }}
+        run: |
+          if [ -n "$AIKIDO_API_KEY" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "Aikido Local Scanner enabled."
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Aikido Security Advisor — Ready to Activate"
+              echo ""
+              echo "Supply-chain protection (**Aikido Safe Chain**) is already active in \`CI / Sub-1-Min Bun Gate\`, and **Aikido MCP** is configured in \`.mcp.json\`."
+              echo ""
+              echo "To enable full SAST / SCA / IaC / Secrets PR gating, pick either option:"
+              echo "1. **Aikido GitHub App (recommended, 0 CI minutes):** Connect \`${REPO_FULL_NAME}\` at https://app.aikido.dev"
+              echo "2. **Aikido Local Scanner in CI:** Run \`gh secret set AIKIDO_API_KEY --repo ${REPO_FULL_NAME}\`"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  aikido-local-scan:
+    name: Aikido Security Scan
+    needs: check-config
+    if: needs.check-config.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container:
+      image: aikidosecurity/local-scanner:latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ github.event.repository.name }}
+          fetch-depth: 0
+
+      - name: Run Aikido PR security gate
+        if: github.event_name == 'pull_request'
+        env:
+          AIKIDO_API_KEY: ${{ secrets.AIKIDO_API_KEY }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          aikido-local-scanner scan "$REPO_NAME" \
+            --apikey "$AIKIDO_API_KEY" \
+            --repositoryname "$REPO_NAME" \
+            --branchname "$BRANCH_NAME" \
+            --gating-mode pr \
+            --fail-on high \
+            --base-commit-id "$BASE_SHA" \
+            --head-commit-id "$HEAD_SHA"
+
+      - name: Run Aikido release security gate
+        if: github.event_name != 'pull_request'
+        env:
+          AIKIDO_API_KEY: ${{ secrets.AIKIDO_API_KEY }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          aikido-local-scanner scan "$REPO_NAME" \
+            --apikey "$AIKIDO_API_KEY" \
+            --repositoryname "$REPO_NAME" \
+            --branchname "$BRANCH_NAME" \
+            --gating-mode release \
+            --fail-on critical

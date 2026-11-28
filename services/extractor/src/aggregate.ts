@@ -244,11 +244,21 @@ export function aggregateExtractions(
   }
   const buttons = [...buttonBuckets.values()].sort((a, b) => b.count - a.count).slice(0, 6);
 
+function normalizeRadiusValue(raw: string): string {
+  const m = raw.trim().match(/^(\d+(?:\.\d+)?(?:e\+\d+)?)\s*px$/i);
+  if (m?.[1]) {
+    const px = Number(m[1]);
+    if (Number.isFinite(px) && px >= 999) return "9999px";
+  }
+  return raw.trim();
+}
+
   // 5. Radii
   const radiusCount = new Map<string, number>();
   for (const page of rawPages) {
     for (const r of page.radii) {
-      radiusCount.set(r, (radiusCount.get(r) ?? 0) + 1);
+      const normalized = normalizeRadiusValue(r);
+      radiusCount.set(normalized, (radiusCount.get(normalized) ?? 0) + 1);
     }
   }
   const borderRadii = [...radiusCount.entries()]

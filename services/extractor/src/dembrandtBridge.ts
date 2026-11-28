@@ -8,6 +8,7 @@ import type {
   ExtractedButton,
   ExtractedColor,
   ExtractedConstraints,
+  ExtractedTypography,
   WcagSummary,
 } from "@qontext/schema";
 
@@ -173,25 +174,39 @@ export function deriveControlConstraints(
   return constraints;
 }
 
+function mapDembrandtTypography(result: BrandingResult): ExtractedTypography[] {
+  const out: ExtractedTypography[] = [];
+  const seenRoles = new Set<string>();
+  for (const s of result.typography?.styles ?? []) {
+    const ctx = (s.context ?? "").toLowerCase();
+    const role: ExtractedTypography["role"] =
+      ctx.includes("display") ? "display"
+      : ctx.includes("heading") || ctx.includes("h1") || ctx.includes("h2") ? "heading"
+      : ctx.includes("button") ? "button"
+      : ctx.includes("mono") || ctx.includes("code") ? "mono"
+      : "body";
+    if (seenRoles.has(role) || !s.family) continue;
+    seenRoles.add(role);
+    out.push({
+      role,
+      family: s.family.split(",")[0]?.replace(/["']/g, "").trim() || s.family,
+      weight: String(s.weight ?? "400"),
+      size: s.size || "16px",
+      lineHeight: s.lineHeight || "normal",
+      letterSpacing: s.letterSpacing || "normal",
+      sample: role,
+    });
+  }
+  return out;
+}
+
 function summarizeWcag(result: BrandingResult): WcagSummary | undefined {
   const pairs = result.wcag;
   if (!pairs || pairs.length === 0) return undefined;
-  let passingAA = 0;
-  for (const pair of pairs) {
-    if (pair.passAA ?? pair.aa) passingAA += 1;
-  }
-  return {
-    totalPairs: pairs.length,
-    passingAA,
-    failingAA: pairs.length - passingAA,
-  };
+  const passingAA = pairs.filter((p) => p.passAA ?? p.aa).length;
+  return { totalPairs: pairs.length, passingAA, failingAA: pairs.length - passingAA };
 }
 
-/**
- * Enriches multi-page Playwright extraction (logos, hero images, archetypes)
- * with dembrandt's semantic tokens, DESIGN.md (v0.4), W3C DTCG (2025.10),
- * control constraints for agent-kit, frameworks, and WCAG audit.
- */
 export function enrichBrandDataWithDembrandt(
   base: ExtractedBrandData,
   dembrandt: BrandingResult,
@@ -209,49 +224,36 @@ export function enrichBrandDataWithDembrandt(
   }
 
   const baseUnitPx =
-    dembrandt.spacing?.scaleType === "base-4"
-      ? 4
-      : dembrandt.spacing?.scaleType === "base-8"
-        ? 8
-        : base.spacing.baseUnitPx;
+    dembrandt.spacing?.scaleType === "base-4" ? 4
+    : dembrandt.spacing?.scaleType === "base-8" ? 8
+    : base.spacing.baseUnitPx;
 
   const demRadii = (dembrandt.borderRadius?.values ?? [])
     .slice(0, 4)
     .map((v) => v.value)
     .filter(Boolean);
 
+  const mergedTypography = base.typography.length > 0 ? base.typography : mapDembrandtTypography(dembrandt);
   const constraints = deriveControlConstraints(dembrandt, base.buttons, demRadii.length ? demRadii : base.spacing.borderRadii);
   const frameworks = (dembrandt.frameworks ?? []).map((f) => (f.version ? `${f.name} ${f.version}` : f.name));
   const wcag = summarizeWcag(dembrandt);
 
   let designMd: string | undefined;
   if (opts.includeDesignMd !== false) {
-    try {
-      designMd = generateDesignMd(dembrandt);
-    } catch {
-      designMd = undefined;
-    }
+    try { designMd = generateDesignMd(dembrandt); } catch { designMd = undefined; }
   }
-
   let dtcgTokens: Record<string, unknown> | undefined;
   if (opts.includeDtcg !== false) {
-    try {
-      dtcgTokens = toDtcgTokens(dembrandt);
-    } catch {
-      dtcgTokens = undefined;
-    }
+    try { dtcgTokens = toDtcgTokens(dembrandt); } catch { dtcgTokens = undefined; }
   }
-
   const darkModeColors = opts.darkModeResult ? mapDembrandtColors(opts.darkModeResult) : undefined;
 
   return {
     ...base,
     brandName: dembrandt.siteName?.trim() || base.brandName,
     colors: mergedColors.length > 0 ? mergedColors : base.colors,
-    spacing: {
-      baseUnitPx,
-      borderRadii: demRadii.length > 0 ? demRadii : base.spacing.borderRadii,
-    },
+    typography: mergedTypography,
+    spacing: { baseUnitPx, borderRadii: demRadii.length > 0 ? demRadii : base.spacing.borderRadii },
     confidence: Math.min(100, base.confidence + (demColors.length >= 3 ? 10 : 5)),
     extractorEngine: "dembrandt+playwright",
     designMd,
@@ -263,36 +265,31 @@ export function enrichBrandDataWithDembrandt(
   };
 }
 
-/**
- * Runs dembrandt's extractor directly against our already-launched Playwright
- * Browser instance (zero extra Chromium launch or subprocess overhead).
- */
+function withHardTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`dembrandt timeout (${ms}ms)`)), ms)),
+  ]);
+}
+
 export async function runDembrandtOnBrowser(
   browser: Browser,
   url: string,
   opts: { includeDarkMode?: boolean; timeoutMs?: number } = {}
 ): Promise<DembrandtRunOutput | null> {
   const timeoutMs = opts.timeoutMs ?? 20_000;
+  const hardCapMs = Math.max(55_000, timeoutMs + 35_000);
   try {
-    const primary = await extractBranding(url, NOOP_SPINNER, browser as never, {
-      wcag: true,
-      reveal: false,
-      navigationTimeout: timeoutMs,
-    });
-
-    let darkMode: BrandingResult | null = null;
-    if (opts.includeDarkMode) {
-      try {
-        darkMode = await extractBranding(url, NOOP_SPINNER, browser as never, {
-          darkMode: true,
-          reveal: false,
-          navigationTimeout: timeoutMs,
-        });
-      } catch {
-        darkMode = null;
-      }
-    }
-
+    const primary = await withHardTimeout(
+      extractBranding(url, NOOP_SPINNER, browser as never, { wcag: true, reveal: false, navigationTimeout: timeoutMs }),
+      hardCapMs
+    );
+    const darkMode = opts.includeDarkMode
+      ? await withHardTimeout(
+          extractBranding(url, NOOP_SPINNER, browser as never, { darkMode: true, reveal: false, navigationTimeout: timeoutMs }),
+          hardCapMs
+        ).catch(() => null)
+      : null;
     return { primary, darkMode };
   } catch {
     return null;

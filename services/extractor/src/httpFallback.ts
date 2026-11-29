@@ -23,7 +23,7 @@ const ICON_OR_GENERIC_FONT_RE =
   /^(sans-serif|serif|monospace|cursive|fantasy|system-ui|ui-sans-serif|inherit|initial|unset|arial|helvetica|times|verdana|tahoma|georgia)$|(?:^|[\s._-])(?:icons?|icomoon|fontawesome|font\s*awesome|material\s*(?:icons?|symbols)|glyphicons|dashicons|slick|swiper|bootstrap-icons|geistnumbers)(?:$|[\s._-])|^[0-9a-f]{8,}$/i;
 
 const INTERSTITIAL_TITLE_RE =
-  /^(?:just a moment|access denied|access blocked|attention required|vercel security checkpoint|403 forbidden|404 not found|502 bad gateway|503 service|robot or human|are you a robot|checking your browser|pardon our interruption|hang tight|da ist etwas schief|service unavailable|cloudflare|ddos-guard|bot protection|please wait)/i;
+  /^(?:just a moment|nur einen moment|einen moment bitte|un instant|un moment|un momento|access denied|access blocked|zugriff verweigert|zugriff blockiert|accès refusé|acceso denegado|attention required|vercel security checkpoint|403 forbidden|404 not found|502 bad gateway|503 service|robot or human|are you a robot|checking your browser|sicherheitsüberprüfung|überprüfung ihres browsers|pardon our interruption|hang tight|da ist etwas schief|service unavailable|cloudflare|ddos-guard|bot protection|please wait|bitte warten)/i;
 
 /**
  * Returns true when a title clearly belongs to a WAF/bot-check/error/failover interstitial
@@ -32,7 +32,12 @@ const INTERSTITIAL_TITLE_RE =
 export function isInterstitialTitle(title: string | undefined | null): boolean {
   const cleaned = (title || "").trim();
   if (!cleaned) return false;
-  return INTERSTITIAL_TITLE_RE.test(cleaned) || /security checkpoint|access denied|access blocked|just a moment|hang tight!?\s*routing|da ist etwas schief/i.test(cleaned);
+  return (
+    INTERSTITIAL_TITLE_RE.test(cleaned) ||
+    /security checkpoint|access denied|access blocked|zugriff verweigert|zugriff blockiert|just a moment|nur einen moment|sicherheitsüberprüfung|hang tight!?\s*routing|da ist etwas schief/i.test(
+      cleaned
+    )
+  );
 }
 
 /**
@@ -73,13 +78,13 @@ export function detectBotProtectionInfo(
   const haystack = `${title} ${blocked.description || ""}`.toLowerCase();
   let provider: BotProtectionInfo["provider"] = "bot-protection";
   let providerLabel = "Bot protection";
-  if (/just a moment|cloudflare|attention required|checking your browser/i.test(haystack)) {
+  if (/just a moment|nur einen moment|einen moment|un instant|un moment|un momento|cloudflare|attention required|checking your browser|sicherheitsüberprüfung/i.test(haystack)) {
     provider = "cloudflare";
     providerLabel = "Cloudflare";
   } else if (/vercel security checkpoint/i.test(haystack)) {
     provider = "vercel";
     providerLabel = "Vercel Security";
-  } else if (/access denied|access blocked|pardon our interruption/i.test(haystack)) {
+  } else if (/access denied|access blocked|zugriff verweigert|zugriff blockiert|accès refusé|acceso denegado|pardon our interruption/i.test(haystack)) {
     provider = "akamai";
     providerLabel = "Akamai / WAF";
   }

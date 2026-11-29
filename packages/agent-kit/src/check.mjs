@@ -127,6 +127,28 @@ function voiceViolations(line, lineNo, voiceRules = [], signals = undefined) {
   return out;
 }
 
+const META_LEAK_RE = /\b(?:qontext\s*ci|extracted\s+(?:qontext|ci)|design\s+system\s+extracted)\b/i;
+const RAW_TOKEN_LEAK_RE = /(?:#[0-9a-fA-F]{6}\b|\b\d+px\s+(?:border-?)?radius\b)/i;
+
+function metaLeakViolations(line, lineNo) {
+  const out = [];
+  const matches = [...line.matchAll(/>([^<>{}]+)</g)];
+  for (const m of matches) {
+    const visibleText = m[1].trim();
+    if (!visibleText) continue;
+    const leak = visibleText.match(META_LEAK_RE) ?? visibleText.match(RAW_TOKEN_LEAK_RE);
+    if (leak) {
+      out.push({
+        line: lineNo,
+        kind: 'meta-leak',
+        value: `"${leak[0]}"`,
+        fix: 'remove internal Qontext/CI metadata or raw token specs from end-user copy',
+      });
+    }
+  }
+  return out;
+}
+
 export function checkText(content, profile, treePath = '/') {
   const palette = allowedColors(profile, treePath);
   const families = [...new Set(profile.master.typography.map((t) => fontKey(t.family)))];
@@ -136,6 +158,7 @@ export function checkText(content, profile, treePath = '/') {
     ...colorViolations(line, i + 1, palette),
     ...fontViolations(line, i + 1, families),
     ...voiceViolations(line, i + 1, voiceRules, signals),
+    ...metaLeakViolations(line, i + 1),
   ]);
   const unique = all.filter((v, i) => all.findIndex((o) => o.kind === v.kind && o.value === v.value && o.fix === v.fix) === i);
   return { ok: unique.length === 0, total: unique.length, violations: unique.slice(0, MAX_VIOLATIONS), palette };

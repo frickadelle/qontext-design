@@ -196,7 +196,6 @@ export function resolveLogoSvgSummary(
   const onLight = profile.logos?.onLight;
   const mark = profile.logos?.mark;
   const verification = profile.logos?.verification;
-  const verifiedByGemini = verification?.verifiedBy === 'gemini-vision';
 
   const darkScore = scoreSvgLogoCandidate(onDark?.svgMarkup);
   const lightScore = scoreSvgLogoCandidate(onLight?.svgMarkup);
@@ -265,12 +264,10 @@ export function resolveLogoSvgSummary(
       primarySrc,
       primarySurface,
       headline: 'Brand logo extracted',
-      subline: verifiedByGemini
-        ? `Main logo verified by Gemini from ${domain}.`
-        : `Main logo fetched directly from ${domain}.`,
-      badgeText: verifiedByGemini ? 'Gemini verified · SVG' : 'Extracted SVG',
+      subline: `Main logo extracted from ${domain}.`,
+      badgeText: 'Extracted SVG',
       formatLabel: 'scalable vector',
-      sourceLabel: verifiedByGemini ? `${domain} -> header SVG (Gemini verified)` : `${domain} -> header SVG`,
+      sourceLabel: `${domain} -> header SVG`,
       verificationReason: verification?.reason,
       darkSrc,
       lightSrc,
@@ -286,12 +283,10 @@ export function resolveLogoSvgSummary(
       primarySrc,
       primarySurface,
       headline: 'Brand logo extracted',
-      subline: verifiedByGemini
-        ? `Main logo verified by Gemini from ${domain}.`
-        : `Main logo fetched directly from ${domain}.`,
-      badgeText: verifiedByGemini ? 'Gemini verified · image' : 'Extracted logo',
+      subline: `Main logo extracted from ${domain}.`,
+      badgeText: 'Extracted logo',
       formatLabel: 'original image',
-      sourceLabel: verifiedByGemini ? `${domain} -> header image (Gemini verified)` : `${domain} -> header image`,
+      sourceLabel: `${domain} -> header image`,
       verificationReason: verification?.reason,
       darkSrc,
       lightSrc,

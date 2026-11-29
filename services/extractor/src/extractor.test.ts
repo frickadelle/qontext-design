@@ -1207,6 +1207,15 @@ describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resil
     expect(cfInfo?.provider).toBe("cloudflare");
     expect(cfInfo?.title).toBe("Just a moment...");
 
+    const germanCfPage: RawPageExtraction = {
+      ...cfPage,
+      title: "Nur einen Moment…",
+    };
+    expect(isInterstitialTitle("Nur einen Moment…")).toBe(true);
+    expect(detectBotProtectionInfo([germanCfPage], "https://www.meiller-umwelttechnik.de/")?.provider).toBe(
+      "cloudflare"
+    );
+
     const akamaiPage: RawPageExtraction = {
       ...cfPage,
       url: "https://www.audi.de/",

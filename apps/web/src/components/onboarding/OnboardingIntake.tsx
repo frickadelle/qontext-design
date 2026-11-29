@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import {
+  type BotProtectionInfo,
   extractBrandFromFigma,
   extractBrandFromPdf,
   extractBrandFromTokensJson,
@@ -19,6 +20,7 @@ import {
 import { runOnboardingExtraction } from '../../lib/onboardingAgent';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { BotProtectionRecoveryCard } from './BotProtectionRecoveryCard';
 import { ColorPaletteStepCard } from './ColorPaletteStepCard';
 import { LivePreviewReadyCard } from './LivePreviewReadyCard';
 import { LogoSvgStepCard } from './LogoSvgStepCard';
@@ -41,7 +43,22 @@ const STEP_LABELS: { id: FlowStep; label: string }[] = [
   { id: 5, label: '5. Preview' },
 ];
 
-function deriveBrandNameFromFiles(files: File[], intentBrief: string): string {
+function deriveBrandNameFromDomain(rawUrl: string): string {
+  const host = extractDisplayDomain(rawUrl).replace(/\.[a-z]{2,}(?:\.[a-z]{2,})?$/i, '');
+  const words = host
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(' ')
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+  return words.join(' ').slice(0, 36) || 'Brand';
+}
+
+function deriveBrandNameFromFiles(files: File[], intentBrief: string, domainHint?: string): string {
+  if (domainHint && domainHint.trim()) {
+    return deriveBrandNameFromDomain(domainHint);
+  }
   const first = files[0];
   if (first) {
     const rel = (first as File & { webkitRelativePath?: string }).webkitRelativePath || '';
@@ -104,6 +121,7 @@ export function OnboardingIntake({
   const [figmaToken, setFigmaToken] = useState('');
   const [intentBrief, setIntentBrief] = useState('');
   const [dumpFiles, setDumpFiles] = useState<OnboardingDumpFile[]>([]);
+  const [blockedInfo, setBlockedInfo] = useState<BotProtectionInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [showKeyInput, setShowKeyInput] = useState(false);
@@ -210,11 +228,14 @@ export function OnboardingIntake({
     setStep(3);
   };
 
-  const handleStartExtraction = async (overrideUrl?: string) => {
-    const activeRawUrl = (overrideUrl ?? urlInput).trim();
+  const handleStartExtraction = async (
+    overrideUrl?: string,
+    opts: { filesOverride?: File[]; skipUrlCrawl?: boolean; domainHint?: string } = {}
+  ) => {
+    const activeRawUrl = opts.skipUrlCrawl ? '' : (overrideUrl ?? urlInput).trim();
     if (overrideUrl !== undefined) setUrlInput(overrideUrl);
 
-    const rawFiles = dumpFiles.map((d) => d.file);
+    const rawFiles = opts.filesOverride ?? dumpFiles.map((d) => d.file);
     const normalized = normalizeWebsiteUrl(activeRawUrl);
     if (!normalized && rawFiles.length === 0 && !intentBrief.trim()) {
       setError('Enter a website or Figma URL, drop brand files below, or start from a brief.');
@@ -226,10 +247,11 @@ export function OnboardingIntake({
     const controller = new AbortController();
     abortRef.current = controller;
     const activeDomain = extractDisplayDomain(
-      activeRawUrl || (rawFiles.length > 0 ? deriveBrandNameFromFiles(rawFiles, intentBrief) : 'brand')
+      opts.domainHint || activeRawUrl || (rawFiles.length > 0 ? deriveBrandNameFromFiles(rawFiles, intentBrief) : 'brand')
     );
 
     setError(null);
+    setBlockedInfo(null);
     setProfile(null);
     setStages(
       rawFiles.length > 0 && !normalized
@@ -285,6 +307,11 @@ export function OnboardingIntake({
       } else if (normalized) {
         const extracted = await extractBrandFromUrl(normalized, { signal: controller.signal });
         if (runIdRef.current !== currentRun) return;
+        if (extracted?.blockedByBotProtection?.detected && rawFiles.length === 0) {
+          setBlockedInfo(extracted.blockedByBotProtection);
+          setStep(1);
+          return;
+        }
         if (extracted) {
           if (Array.isArray(extracted.pagesCrawled)) {
             crawledPages = extracted.pagesCrawled;
@@ -298,7 +325,7 @@ export function OnboardingIntake({
       if (rawFiles.length > 0 && !filesAlreadyIngested) {
         let baseProfile = resultProfile;
         if (!baseProfile) {
-          const brandName = deriveBrandNameFromFiles(rawFiles, intentBrief);
+          const brandName = deriveBrandNameFromFiles(rawFiles, intentBrief, opts.domainHint);
           const blank = buildBlankDumpProfile(brandName, rawFiles);
           const savedBlank = await saveBrandProfile(blank);
           baseProfile = savedBlank?.profile ?? blank;
@@ -481,7 +508,31 @@ export function OnboardingIntake({
             </div>
           )}
 
-          {step === 1 && (
+          {step === 1 && blockedInfo && (
+            <BotProtectionRecoveryCard
+              domain={extractDisplayDomain(blockedInfo.url || urlInput)}
+              info={blockedInfo}
+              onUploadFiles={(incoming) => {
+                const items: OnboardingDumpFile[] = incoming.map((file) => ({
+                  id: `dump-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                  file,
+                }));
+                setDumpFiles(items);
+                void handleStartExtraction(undefined, {
+                  filesOverride: incoming,
+                  skipUrlCrawl: true,
+                  domainHint: blockedInfo.url || urlInput,
+                });
+              }}
+              onRetry={() => {
+                const retryUrl = blockedInfo.url || urlInput;
+                void handleStartExtraction(retryUrl);
+              }}
+              onBack={() => setBlockedInfo(null)}
+            />
+          )}
+
+          {step === 1 && !blockedInfo && (
             <UrlEntryCard
               urlInput={urlInput}
               onChangeUrl={setUrlInput}

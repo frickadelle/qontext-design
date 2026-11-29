@@ -60,9 +60,10 @@ export function renderBrief(profile, treePath = '/') {
     '## Spacing',
     ...master.spacing.map((s) => `- ${s.token} ${s.value}: ${s.usage}`),
     '',
-    '## Rules & Creative Direction',
-    '- Aim for high visual craft: clear focal hierarchy, generous breathing room, and expressive layout—use these tokens as a creative foundation, not a minimalist straitjacket.',
-    '- Anti-slop: do NOT default to generic SaaS templates (no invented 3-column KPI stat strips, no eyebrow status dots, no floating discount badges pasted over photos that already contain text, no dark-mode hero on a light-mode brand).',
+    '## Rules & Creative Direction (Unslop, CC BY 4.0 · @heydamir)',
+    '- Zero internal metadata leakage: NEVER print "Qontext", "Qontext CI", "Extracted CI", raw hex codes, border-radius specs, or font names in end-user copy, footers, badges, or disclaimers. Output must read 100% as the real brand.',
+    '- Quiet chrome, one bright moment: keep navigation, surfaces, quiet hairlines, and controls calm on the brand neutral ramp; put visual richness into one focal moment instead of glows, hue gradients, gradient text, or glossy blobs.',
+    '- Anti-slop & craft: use a 4px spacing scale, tabular-nums for figures, no emojis as UI icons, no invented 3-column KPI stat strips, no eyebrow status dots, no dark-mode hero on a light-mode brand, no hype words, and NEVER draw clickable UI buttons onto static print/billboard/cinema posters.',
     '- Layout polish: center primary search/action cards cleanly over full-width hero banners, keep headlines balanced without orphaned currency symbols (e.g. wrap "ab 4,99 €" with `white-space: nowrap`), and never hide a white logo inside a white box.',
     ...master.intent.voiceRules.map((r) => `- ${r}`),
   ];

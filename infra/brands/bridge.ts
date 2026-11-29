@@ -654,10 +654,12 @@ export function serializeProfileToDesignMd(
         ]
       : []),
     ``,
-    `## Visual & Anti-Slop Guidelines`,
-    `- Preserve the brand's actual light/dark canvas balance; never force a dark SaaS hero onto a light-mode brand.`,
-    `- Avoid generic AI template tropes (invented 3-column KPI stat strips, eyebrow status dots, floating badges over text-bearing photos).`,
-    `- Render wide panoramic hero banners full-width; never hide a white logo inside a white container.`,
+    `## Visual Craft & Anti-Slop Guidelines (Unslop, CC BY 4.0 · @heydamir)`,
+    `- **Zero internal metadata leakage (critical):** NEVER print "Qontext", "Qontext CI", "Extracted CI", raw hex codes (e.g. \`#0078D6\`), border-radius specs, or font names in end-user copy, footers, badges, or disclaimers. Output must look 100% indistinguishable from the real brand's production experience.`,
+    `- **Quiet chrome, one bright moment:** Keep navigation, raised surfaces, quiet hairline borders (6–10% opacity), and controls calm on the brand's neutral ramp; put visual richness into one focal moment (hero scene, product preview, or chart). Preserve the brand's actual light/dark canvas polarity.`,
+    `- **4px spacing rhythm & real proportions:** Keep margins, paddings, and gaps on a 4px grid, equal sizing for equal cards, aligned columns, \`tabular-nums\` for prices/metrics, and no dead empty bands or narrow centered SaaS templates.`,
+    `- **Zero AI tells:** No hue gradients on surfaces, no gradient text, no neon glows/colored shadows, no glossy blobs, no emojis as UI icons, no invented 3-column KPI strips or \`New ✨\`/\`PRO\` badges, no \`animate-pulse\` on static elements, no hype words ("supercharge", "seamless", "revolutionize", "AI-powered"), and NEVER draw clickable UI buttons onto static print, billboard, or cinema posters.`,
+    `- **Layout polish:** Render wide panoramic hero banners full-width; never hide a white logo inside a white container.`,
     ``,
     `## Scoped Surfaces`,
     ...subLayers.flatMap((s) => [
@@ -672,6 +674,7 @@ export function serializeProfileToDesignMd(
     `After generating UI or visual media, visually inspect the rendered output against the tokens and reference assets above (using a VLM or screenshot check when available) before delivering:`,
     `- **Logo fidelity:** Verify the rendered logo matches the provided reference asset and surface polarity — never approximate or hallucinate logos from memory.`,
     `- **Spec fidelity:** Verify colors, corner radii, shadows, typography, and casing match the extracted tokens with no unrequested visual effects (such as extra rounding or text drop-shadows) that contradict the spec.`,
+    `- **Audience & zero-leak check:** Confirm zero internal tooling names ("Qontext"), raw hex codes, radius specs, or font names appear in visible end-user text or footers, and that every word belongs exclusively to the target brand.`,
     `- **Targeted revision:** If any mismatch is detected, run one focused revision pass to fix the specific deviations before returning the final output.`,
   ];
   return lines.join("\n").trim() + "\n";

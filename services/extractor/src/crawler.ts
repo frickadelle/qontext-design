@@ -30,9 +30,9 @@ import { assertPublicHost, normalizeAndValidateUrl, resolveReachableRootUrl } fr
 export { extractFastHttpHtmlFallback, parseHtmlFallback };
 
 const MAX_ASSET_BYTES = 450_000;
-const PAGE_TIMEOUT_MS = 14_000;
-const SUBPAGE_TIMEOUT_MS = 8_000;
-const CRAWL_BUDGET_MS = 22_000;
+const PAGE_TIMEOUT_MS = 35_000;
+const SUBPAGE_TIMEOUT_MS = 20_000;
+const CRAWL_BUDGET_MS = 60_000;
 const TRACKER_BLOCK_PATTERN =
   /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint)/i;
 

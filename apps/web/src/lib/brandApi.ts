@@ -114,8 +114,8 @@ export async function extractBrandFromPdf(input: {
   return body;
 }
 
-const EXTRACT_TIMEOUT_MS = 45_000;
-const CONVERT_TIMEOUT_MS = 30_000;
+const EXTRACT_TIMEOUT_MS = 90_000;
+const CONVERT_TIMEOUT_MS = 60_000;
 
 function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);

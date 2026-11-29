@@ -23,6 +23,7 @@ import {
   ClaudeLogo,
   CursorLogo,
   GeminiLogo,
+  HiggsfieldLogo,
   McpProtocolLogo,
   OpenAiLogo,
 } from './McpClientLogos';
@@ -72,7 +73,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [tagInstructions, setTagInstructions] = useState('');
   const [connectModalOpen, setConnectModalOpen] = useState(false);
-  const [modalClient, setModalClient] = useState<'cursor' | 'claude' | 'codex' | 'antigravity' | 'mcp-json'>('claude');
+  const [modalClient, setModalClient] = useState<'cursor' | 'claude' | 'codex' | 'antigravity' | 'higgsfield' | 'mcp-json'>('claude');
 
   const filteredKeys = apiKeys.filter((k) =>
     k.name.toLowerCase().includes(search.toLowerCase())
@@ -287,7 +288,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                   Connect AI tools to your context repository
                 </h2>
                 <p className="text-[14px] text-[var(--ink-secondary)] leading-[1.55] mb-4">
-                  AI tools — like Claude, ChatGPT, or Gemini — retrieve context from
+                  AI tools — like Claude, ChatGPT, Gemini, or Higgsfield — retrieve context from
                   your context repository through the Qontext MCP server. Point your AI
                   tool at the server URL on the right to give it access.
                 </p>
@@ -302,7 +303,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 </a>
               </div>
 
-              <div className="shrink-0 space-y-2.5 w-full lg:w-[272px]">
+              <div className="shrink-0 space-y-2.5 w-full lg:w-[320px]">
                 <div className="flex items-center justify-between gap-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] px-3 py-2">
                   <code className="font-mono-code text-[12px] text-[var(--foreground)] truncate">
                     {MCP_URL}
@@ -321,12 +322,13 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                     )}
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-4 gap-2.5">
                   {(
                     [
                       { id: 'gemini', name: 'Gemini', href: 'https://docs.qontext.ai/clients/gemini', icon: <GeminiLogo className="w-7 h-7" /> },
                       { id: 'claude', name: 'Claude', href: 'https://docs.qontext.ai/clients/claude', icon: <ClaudeLogo className="w-7 h-7" /> },
                       { id: 'chatgpt', name: 'ChatGPT', href: 'https://docs.qontext.ai/clients/chatgpt', icon: <OpenAiLogo className="w-7 h-7 text-[var(--foreground)]" /> },
+                      { id: 'higgsfield', name: 'Higgsfield', href: 'https://higgsfield.ai', icon: <HiggsfieldLogo className="w-7 h-7 text-[var(--foreground)]" /> },
                     ] as const
                   ).map((item) => (
                     <a
@@ -397,13 +399,14 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                     <p className="text-[12.5px] text-[var(--muted-foreground)]">
                       Select your AI tool below for 1-click setup.
                     </p>
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="MCP client">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2" role="radiogroup" aria-label="MCP client">
                       {(
                         [
                           { id: 'cursor', label: 'Cursor', icon: <CursorLogo className="w-6 h-6" />, cmd: JSON.stringify({ mcpServers: { qontext: { url: MCP_URL } } }, null, 2) },
                           { id: 'claude', label: 'Claude Code', icon: <ClaudeLogo className="w-6 h-6" />, cmd: `claude mcp add --transport http qontext ${MCP_URL}` },
                           { id: 'codex', label: 'Codex', icon: <OpenAiLogo className="w-6 h-6" />, cmd: `codex mcp add qontext --url ${MCP_URL}` },
                           { id: 'antigravity', label: 'Antigravity', icon: <AntigravityLogo className="w-6 h-6" />, cmd: JSON.stringify({ mcpServers: { qontext: { url: MCP_URL } } }, null, 2) },
+                          { id: 'higgsfield', label: 'Higgsfield', icon: <HiggsfieldLogo className="w-6 h-6" />, cmd: JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2) },
                           { id: 'mcp-json', label: 'MCP JSON', icon: <McpProtocolLogo className="w-6 h-6" />, cmd: JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2) },
                         ] as const
                       ).map((opt) => {
@@ -446,7 +449,9 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                                 ? 'Codex · CLI & desktop app'
                                 : modalClient === 'antigravity'
                                   ? 'Antigravity · ~/.gemini/config/mcp_config.json'
-                                  : 'Universal mcp.json'}
+                                  : modalClient === 'higgsfield'
+                                    ? 'Higgsfield · Generative media MCP'
+                                    : 'Universal mcp.json'}
                         </span>
                         {modalClient === 'cursor' ? (
                           <a

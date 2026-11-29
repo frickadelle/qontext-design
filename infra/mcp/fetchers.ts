@@ -94,6 +94,7 @@ export function fetchBrandComponents(profile: BrandSystemProfile, args: Record<s
   const patterns = scopedAssets.filter(
     (a) => a.category === "component" && !buttons.some((b) => b.id === a.id)
   );
+  const motion = scopedAssets.filter((a) => a.category === "motion");
   const icons = (profile.icons ?? []).slice(0, 16).map((ic) => ({
     id: ic.id,
     name: ic.name,
@@ -111,6 +112,7 @@ export function fetchBrandComponents(profile: BrandSystemProfile, args: Record<s
     ...(sub ? { surfaceOverrides: sub.overrides, surfaceRules: sub.rules } : {}),
     ...(kind === "all" || kind === "button" ? { buttons } : {}),
     ...(kind === "all" || kind === "pattern" ? { patterns } : {}),
+    ...(kind === "all" || kind === "motion" ? { motion } : {}),
     ...(kind === "all" || kind === "icon" ? { iconStyle: profile.iconStyle ?? null, icons } : {}),
   };
 }

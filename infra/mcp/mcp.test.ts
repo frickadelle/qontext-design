@@ -315,6 +315,12 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
           mood: "Calm, confident",
           avoid: ["CGI plastic skin"],
           nanoBananaPrompt: "Editorial lifestyle photography in Munich with authentic daylight",
+          videoDirectives: {
+            cameraMotion: "Slow handheld push-in",
+            pacing: "Calm 2.5s cuts",
+            transitions: "Clean hard cuts",
+            avoid: "FPV drone flips",
+          },
         },
       ],
     });
@@ -329,6 +335,7 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
           arguments: {
             subject: "Woman picking up an electric SUV in Munich",
             aspectRatio: "4:5",
+            durationSeconds: 8,
             channel: "instagram",
           },
         },
@@ -341,5 +348,33 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     expect(photos.composedNanoBananaPrompt).toContain("4:5");
     expect(photos.composedNanoBananaPrompt).toContain("#FF5A36");
     expect(photos.composedNanoBananaPrompt).toContain("neon glows");
+    expect(photos.composedVeoPrompt).toContain("Woman picking up an electric SUV in Munich");
+    expect(photos.composedVeoPrompt).toContain("Slow handheld push-in");
+    expect(photos.composedVeoPrompt).toContain("Target duration: 8s");
+    expect(photos.composedVeoPrompt).toContain("FPV drone flips");
+
+    // Video-only mode omits image-only prompt fields
+    const veoOnlyRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 55,
+        method: "tools/call",
+        params: {
+          name: "get_brand_photos",
+          arguments: {
+            subject: "Electric SUV cruising along Isar river",
+            mediaType: "video",
+            durationSeconds: 6,
+            aspectRatio: "9:16",
+          },
+        },
+      },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const veoOnly = JSON.parse(veoOnlyRes.result.content[0].text);
+    expect(veoOnly.composedNanoBananaPrompt).toBeUndefined();
+    expect(veoOnly.composedVeoPrompt).toContain("Electric SUV cruising along Isar river");
+    expect(veoOnly.composedVeoPrompt).toContain("Target duration: 6s");
+    expect(veoOnly.composedVeoPrompt).toContain("9:16");
   });
 });

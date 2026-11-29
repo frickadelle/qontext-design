@@ -57,7 +57,7 @@ export const MCP_TOOLS: McpToolSchema[] = [
         brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
         kind: {
           type: "string",
-          enum: ["all", "button", "icon", "pattern"],
+          enum: ["all", "button", "icon", "pattern", "motion"],
           description: "Filter component slice (default 'all').",
         },
         treePath: { type: "string", description: "Optional surface scope, e.g. '/customer-web' or '/internal-tooling'" },
@@ -111,19 +111,28 @@ export const MCP_TOOLS: McpToolSchema[] = [
   {
     name: "get_brand_photos",
     description:
-      "Fetch visual style clusters, reference photography, and a ready-to-use Nano Banana / Veo generation prompt. Call this whenever generating brand images or videos or picking authentic photography. Pass 'subject' to compose a scene-specific composedNanoBananaPrompt paired with curated productRefs (attach max 1), styleRefs (attach 2-3), videoDirectives, and logoUrls.",
+      "Fetch visual style clusters, reference photography, motion guidelines, and ready-to-use Nano Banana (image) + Veo (video) generation prompts. Call this whenever generating brand images or videos or picking authentic photography. Pass 'subject' (and optional 'aspectRatio', 'durationSeconds', 'mediaType') to compose scene-specific composedNanoBananaPrompt and composedVeoPrompt paired with curated productRefs (attach max 1), styleRefs (attach 2-3), videoDirectives, and logoUrls.",
     inputSchema: {
       type: "object",
       properties: {
         brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
         subject: {
           type: "string",
-          description: "Scene or subject to generate (e.g. 'Woman picking up an electric SUV in Munich'); composes a tailored Nano Banana prompt.",
+          description: "Scene or subject to generate (e.g. 'Woman picking up an electric SUV in Munich'); composes tailored Nano Banana and Veo prompts.",
+        },
+        mediaType: {
+          type: "string",
+          enum: ["both", "image", "video"],
+          description: "Target media type (default 'both' returns both Nano Banana image and Veo video prompts).",
+        },
+        durationSeconds: {
+          type: "number",
+          description: "Optional target video clip length in seconds for Veo (2-60, e.g. 5 or 8).",
         },
         query: { type: "string", description: "Optional semantic intent to rank matching reference photos and clusters" },
         cluster: { type: "string", description: "Optional visual style cluster id or name" },
         role: { type: "string", enum: ["product", "lifestyle", "people", "environment", "texture", "ui", "other"] },
-        aspectRatio: { type: "string", description: "Optional target framing/aspect ratio, e.g. '4:5', '16:9', '1:1'" },
+        aspectRatio: { type: "string", description: "Optional target framing/aspect ratio, e.g. '4:5', '16:9', '9:16'" },
         channel: {
           type: "string",
           enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],

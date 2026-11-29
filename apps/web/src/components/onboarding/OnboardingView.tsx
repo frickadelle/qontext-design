@@ -9,7 +9,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
-import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
+import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../lib/brandApi';
 import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
 import { renderBrandBookHtml, resolveVoiceSignals } from '../../lib/brandExports';
 import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
@@ -46,10 +46,17 @@ const CLEAN_SETUP_PATH = '/__v2/setup';
 
 interface OnboardingViewProps {
   workspaceId: string;
+  brands?: BrandSummary[];
+  onSelectWorkspace?: (workspaceId: string) => void;
   onPublishToContext: (fileName: string, markdown: string) => void;
 }
 
-export default function OnboardingView({ workspaceId, onPublishToContext }: OnboardingViewProps) {
+export default function OnboardingView({
+  workspaceId,
+  brands = [],
+  onSelectWorkspace,
+  onPublishToContext,
+}: OnboardingViewProps) {
   const [mode, setMode] = useState<'hub' | 'import'>('hub');
   const [profile, setProfile] = useState<BrandSystemProfile>(
     SAMPLE_BRAND_PROFILES['existing-brand']
@@ -65,10 +72,21 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
   // Load persisted brand profile for the active workspace (falls back cleanly to FINN preset).
   useEffect(() => {
     let active = true;
+    setError(null);
+    setStatusText('Loading brand…');
     void fetchBrandProfile(workspaceId).then((loaded) => {
-      if (!active || !loaded) return;
-      setProfile(loaded);
-      setSelectedPath('/');
+      if (!active) return;
+      if (loaded) {
+        setProfile(loaded);
+        setLogoMode(loaded.logos?.onLight && !loaded.logos?.onDark ? 'light' : 'dark');
+        setSelectedPath('/');
+        setMode('hub');
+      } else if (workspaceId === 'finn') {
+        setProfile(SAMPLE_BRAND_PROFILES['existing-brand']);
+        setLogoMode('dark');
+        setSelectedPath('/');
+      }
+      setStatusText(null);
     });
     return () => {
       active = false;
@@ -129,9 +147,13 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     }
     setSelectedPath('/');
     setMode('hub');
+    if (extracted.id) onSelectWorkspace?.(extracted.id);
     flashStatus(`Imported ${extracted.master.brandName}`);
     void saveBrandProfile(extracted).then((saved) => {
       if (saved) {
+        if (saved.profile.id && saved.profile.id !== extracted.id) {
+          onSelectWorkspace?.(saved.profile.id);
+        }
         flashStatus(`Imported ${extracted.master.brandName} · synced`);
       }
     });
@@ -396,6 +418,20 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <div className="lg:hidden border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 flex items-center gap-2 shrink-0">
+          {brands.length > 1 && onSelectWorkspace && (
+            <select
+              aria-label="Select brand extract"
+              value={workspaceId}
+              onChange={(e) => onSelectWorkspace(e.target.value)}
+              className="h-7 max-w-[150px] px-2 rounded-[6px] bg-[var(--card)] border border-[var(--border)] text-[12px] text-[var(--foreground)] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
+            >
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.brandName}
+                </option>
+              ))}
+            </select>
+          )}
           <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
             {[
               ...flatNodes.map((n) => ({ id: n.id, path: n.path, label: n.label })),

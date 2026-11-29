@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ChevronsUpDown,
   PanelLeftClose,
@@ -8,7 +8,14 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
+import {
+  type BrandSummary,
+  DEFAULT_FINN_SUMMARY,
+  formatBrandInitial,
+  formatBrandSourceLabel,
+} from '../lib/brandCatalog';
 import type { NavSection } from '../types';
+import { BrandExtractsList } from './BrandExtractsList';
 import {
   AnalyticsChartIcon,
   ChangesDiffIcon,
@@ -22,30 +29,51 @@ interface SidebarProps {
   onSelectSection: (section: NavSection) => void;
   workspaceId: string;
   onSelectWorkspace: (workspaceId: string) => void;
+  onSelectBrandExtract: (brandId: string) => void;
+  brands: BrandSummary[];
+  brandsLoading: boolean;
   collapsed: boolean;
   onToggleCollapse: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
 }
 
-const WORKSPACES = [
-  { id: 'finn', name: 'FINN', initial: 'F' },
-  { id: 'bbh', name: 'Big Berlin Hack', initial: 'B' },
-];
-
 export function Sidebar({
   activeSection,
   onSelectSection,
   workspaceId,
   onSelectWorkspace,
+  onSelectBrandExtract,
+  brands,
+  brandsLoading,
   collapsed,
   onToggleCollapse,
   theme,
   onToggleTheme,
 }: SidebarProps) {
   const [wsOpen, setWsOpen] = useState(false);
+  const wsMenuRef = useRef<HTMLDivElement | null>(null);
 
-  const currentWs = WORKSPACES.find((w) => w.id === workspaceId) ?? WORKSPACES[0];
+  useEffect(() => {
+    if (!wsOpen) return;
+    const onPointerDown = (event: MouseEvent) => {
+      if (wsMenuRef.current && !wsMenuRef.current.contains(event.target as Node)) {
+        setWsOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setWsOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [wsOpen]);
+
+  const activeBrand = brands.find((b) => b.id === workspaceId) ?? brands[0] ?? DEFAULT_FINN_SUMMARY;
+  const activeInitial = formatBrandInitial(activeBrand.brandName);
 
   const navItems: {
     id: NavSection;
@@ -83,29 +111,30 @@ export function Sidebar({
       } shrink-0 bg-[var(--sidebar)] flex flex-col select-none transition-[width] duration-150 relative z-20`}
     >
       {/* Top workspace switcher — 56px header on 4px grid */}
-      <div className="h-14 px-3 flex items-center justify-between relative">
+      <div ref={wsMenuRef} className="h-14 px-3 flex items-center justify-between relative shrink-0">
         {!collapsed ? (
           <button
             type="button"
             onClick={() => setWsOpen((v) => !v)}
-            className="h-8 flex items-center gap-2 px-2 rounded-[8px] hover:bg-[var(--secondary)] transition-colors text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            aria-expanded={wsOpen}
+            className="h-8 flex items-center gap-2 px-2 rounded-[8px] hover:bg-[var(--secondary)] transition-colors text-left cursor-pointer min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
-            <span className="w-6 h-6 rounded-[6px] bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[12px] font-medium text-[var(--foreground)]">
-              {currentWs.initial}
+            <span className="w-6 h-6 rounded-[6px] bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[12px] font-medium text-[var(--foreground)] shrink-0">
+              {activeInitial}
             </span>
             <span className="text-[14px] font-medium text-[var(--foreground)] truncate max-w-[120px]">
-              {currentWs.name}
+              {activeBrand.brandName}
             </span>
-            <ChevronsUpDown className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+            <ChevronsUpDown className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
           </button>
         ) : (
           <button
             type="button"
             onClick={onToggleCollapse}
-            title="Expand sidebar"
+            title={`${activeBrand.brandName} (${brands.length} brand extracts)`}
             className="mx-auto w-8 h-8 rounded-[8px] bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[12px] font-medium text-[var(--foreground)] hover:border-[var(--input)] cursor-pointer"
           >
-            {currentWs.initial}
+            {activeInitial}
           </button>
         )}
 
@@ -114,42 +143,52 @@ export function Sidebar({
             type="button"
             onClick={onToggleCollapse}
             title="Collapse sidebar"
-            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer shrink-0"
           >
             <PanelLeftClose className="w-4 h-4" strokeWidth={1.5} />
           </button>
         )}
 
         {wsOpen && !collapsed && (
-          <div className="absolute left-3 top-14 w-[216px] bg-[var(--card)] border border-[var(--border)] rounded-[12px] p-1 z-50">
-            <div className="px-2 py-1 text-[12px] text-[var(--muted-foreground)]">Workspaces</div>
-            {WORKSPACES.map((ws) => (
-              <button
-                key={ws.id}
-                type="button"
-                onClick={() => {
-                  onSelectWorkspace(ws.id);
-                  setWsOpen(false);
-                }}
-                className="w-full h-8 flex items-center justify-between px-2 rounded-[8px] text-[14px] hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer"
-              >
-                <span className="flex items-center gap-2">
-                  <span className="w-5 h-5 rounded-[4px] bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[12px] font-medium text-[var(--foreground)]">
-                    {ws.initial}
+          <div className="absolute left-3 top-14 w-[224px] bg-[var(--card)] border border-[var(--border)] rounded-[12px] p-1 z-50 shadow-[0_8px_24px_rgba(0,0,0,0.12)]">
+            <div className="px-2 py-1 flex items-center justify-between text-[12px] text-[var(--muted-foreground)]">
+              <span>Brand extracts</span>
+              <span className="font-mono-code text-[11px] tabular-nums">{brands.length}</span>
+            </div>
+            <div className="max-h-[300px] overflow-y-auto space-y-0.5">
+              {brands.map((brand) => (
+                <button
+                  key={brand.id}
+                  type="button"
+                  onClick={() => {
+                    onSelectWorkspace(brand.id);
+                    setWsOpen(false);
+                  }}
+                  className="w-full py-1.5 flex items-center justify-between gap-2 px-2 rounded-[8px] text-left hover:bg-[var(--secondary)] text-[var(--foreground)] cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span className="w-5 h-5 rounded-[4px] bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-[11px] font-medium text-[var(--foreground)] shrink-0">
+                      {formatBrandInitial(brand.brandName)}
+                    </span>
+                    <span className="min-w-0 leading-tight">
+                      <span className="block text-[13px] truncate">{brand.brandName}</span>
+                      <span className="block text-[11px] text-[var(--muted-foreground)] truncate">
+                        {formatBrandSourceLabel(brand.sourceSummary)}
+                      </span>
+                    </span>
                   </span>
-                  <span>{ws.name}</span>
-                </span>
-                {ws.id === workspaceId && (
-                  <Check className="w-4 h-4 text-[var(--foreground)]" strokeWidth={1.5} />
-                )}
-              </button>
-            ))}
+                  {brand.id === workspaceId && (
+                    <Check className="w-4 h-4 text-[var(--foreground)] shrink-0" strokeWidth={1.5} />
+                  )}
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>
 
       {/* Primary navigation — 32px rows, 4px gap, aligned 16px icon column */}
-      <nav className="px-3 pt-2 flex-1 space-y-1" aria-label="Main navigation">
+      <nav className={`px-3 pt-2 ${collapsed ? 'flex-1' : 'shrink-0'} space-y-1`} aria-label="Main navigation">
         {navItems.map((item) => {
           const isActive = activeSection === item.id;
           return (
@@ -180,13 +219,23 @@ export function Sidebar({
           <button
             type="button"
             onClick={onToggleCollapse}
-            title="Expand sidebar"
+            title={`Expand sidebar (${brands.length} brand extracts)`}
             className="w-full h-8 mt-2 flex items-center justify-center rounded-[8px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 cursor-pointer"
           >
             <PanelLeftOpen className="w-4 h-4" strokeWidth={1.5} />
           </button>
         )}
       </nav>
+
+      {/* Persisted Cloud Run brand extracts listed directly under FINN */}
+      {!collapsed && (
+        <BrandExtractsList
+          brands={brands}
+          activeBrandId={workspaceId}
+          loading={brandsLoading}
+          onSelectBrand={onSelectBrandExtract}
+        />
+      )}
 
       {/* Bottom credits + profile footer — quiet graphite, no glowing dots */}
       <div className="mt-auto pb-2">

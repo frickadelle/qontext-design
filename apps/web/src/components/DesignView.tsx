@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import type { BrandSummary } from '../lib/brandCatalog';
 import { ErrorBoundary } from './ErrorBoundary';
 import { lazyWithRetry } from '../lib/lazyWithRetry';
 
@@ -6,10 +7,17 @@ const OnboardingView = lazyWithRetry(() => import('./onboarding/OnboardingView')
 
 interface DesignViewProps {
   workspaceId: string;
+  brands: BrandSummary[];
+  onSelectWorkspace: (workspaceId: string) => void;
   onPublishBrandToContext: (fileName: string, content: string) => void;
 }
 
-export function DesignView({ workspaceId, onPublishBrandToContext }: DesignViewProps) {
+export function DesignView({
+  workspaceId,
+  brands,
+  onSelectWorkspace,
+  onPublishBrandToContext,
+}: DesignViewProps) {
   return (
     <ErrorBoundary resetKey={workspaceId} label="Design">
       <Suspense
@@ -19,7 +27,12 @@ export function DesignView({ workspaceId, onPublishBrandToContext }: DesignViewP
           </div>
         }
       >
-        <OnboardingView workspaceId={workspaceId} onPublishToContext={onPublishBrandToContext} />
+        <OnboardingView
+          workspaceId={workspaceId}
+          brands={brands}
+          onSelectWorkspace={onSelectWorkspace}
+          onPublishToContext={onPublishBrandToContext}
+        />
       </Suspense>
     </ErrorBoundary>
   );

@@ -67,6 +67,7 @@ interface AnalyticsResponse {
 
 interface AnalyticsViewProps {
   workspaceId: string;
+  brandName?: string;
 }
 
 const WORKSPACE_LABELS: Record<string, string> = {
@@ -98,7 +99,7 @@ function decisionBadgeStyle(decision: string): string {
   return 'bg-[var(--secondary)] text-[var(--ink-secondary)] border-[var(--border)]';
 }
 
-export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
+export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
   const [windowHours, setWindowHours] = useState<number>(24);
   const [eventFilter, setEventFilter] = useState<
     'all' | 'hook_classify' | 'mcp_tool_call' | 'drift_detected' | 'extract_job'
@@ -181,7 +182,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
   );
 
   const isClickHouseLive = data?.storageMode === 'clickhouse';
-  const wsLabel = WORKSPACE_LABELS[workspaceId] ?? workspaceId;
+  const wsLabel = brandName || WORKSPACE_LABELS[workspaceId] || workspaceId;
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--background)]">

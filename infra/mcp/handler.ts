@@ -253,6 +253,7 @@ export async function handleMcpRequest(
         url: img.url,
         ...(img.gcsUri ? { gcsUri: img.gcsUri } : {}),
         role: img.role ?? img.kind,
+        ...(img.refRole ? { refRole: img.refRole } : {}),
         ...(img.clusterId ? { clusterId: img.clusterId } : {}),
         ...(img.referenceScore !== undefined ? { referenceScore: img.referenceScore } : {}),
         ...(img.goldenCandidate !== undefined ? { goldenCandidate: img.goldenCandidate } : {}),
@@ -268,16 +269,25 @@ export async function handleMcpRequest(
       }));
 
       // Split exact product anchors (max 1 recommended per generation) vs. style/lighting refs (2-3).
+      // Explicit user-curated `refRole` overrides automated cluster/role defaults.
       const productIdSet = new Set(activeCluster?.productReferenceIds ?? []);
       const styleIdSet = new Set(activeCluster?.styleReferenceIds ?? []);
       const productRefs = photos
-        .filter((p) => (productIdSet.size ? productIdSet.has(p.id) : p.role === "product"))
+        .filter((p) =>
+          p.refRole
+            ? p.refRole === "product"
+            : productIdSet.size
+              ? productIdSet.has(p.id)
+              : p.role === "product"
+        )
         .slice(0, 2);
       const styleRefs = photos
         .filter((p) =>
-          styleIdSet.size
-            ? styleIdSet.has(p.id)
-            : p.role !== "product" && !productRefs.some((pr) => pr.id === p.id)
+          p.refRole
+            ? p.refRole === "style"
+            : styleIdSet.size
+              ? styleIdSet.has(p.id)
+              : p.role !== "product" && !productRefs.some((pr) => pr.id === p.id)
         )
         .slice(0, 3);
 
@@ -290,6 +300,7 @@ export async function handleMcpRequest(
               clusters,
               activeCluster,
               style: profile.photoStyle ?? null,
+              guidelines: profile.visualGuidelines ?? [],
               nanoBananaPrompt: activeCluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || null,
               videoDirectives: activeCluster?.videoDirectives || profile.photoStyle?.videoDirectives || null,
               generationGuidance:

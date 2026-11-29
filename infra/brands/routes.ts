@@ -21,6 +21,8 @@ export interface BrandRouteDeps {
   rag: BrandRagService;
   gemini?: GeminiClient;
   assetStore?: GcsAssetStore;
+  extractorUrl?: string;
+  fetchImpl?: typeof fetch;
   telemetry?: ClickHouseTelemetry;
   jsonHeaders: (extra?: Record<string, string>) => Record<string, string>;
   securityHeaders: Record<string, string>;
@@ -124,6 +126,8 @@ export async function handleBrandRoute(
       rag,
       gemini: deps.gemini,
       assetStore: deps.assetStore,
+      extractorUrl: deps.extractorUrl,
+      fetchImpl: deps.fetchImpl,
       onIndexProfile: (p, key) => indexProfileInRag(rag, p, key),
       jsonHeaders,
       securityHeaders,

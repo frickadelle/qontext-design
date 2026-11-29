@@ -328,7 +328,7 @@ export class BrandStore {
   findSourceByHash(brandId: string, sha256: string): BrandSourceRecord | null {
     const target = slugifyBrandId(brandId);
     for (const s of this.sources.values()) {
-      if (s.brandId === target && s.sha256 === sha256 && s.status !== "error") return s;
+      if (s.brandId === target && s.sha256 === sha256 && s.status !== "error" && s.status !== "failed") return s;
     }
     return null;
   }

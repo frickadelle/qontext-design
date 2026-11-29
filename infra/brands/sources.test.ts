@@ -211,6 +211,124 @@ describe("GCS Asset Storage, ZIP extraction & Universal Brand Sources", () => {
     expect(listData.sources.some((s) => s.kind === "note")).toBe(true);
   });
 
+  test("POST /api/brands/:id/sources harvests webpage URLs, isolates blocked 403 URLs, and feeds .md guidelines into Vision + Brand RAG", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const assetStore = new GcsAssetStore({ projectId: "", bucket: "" });
+    const largeJpg = new Uint8Array(16 * 1024);
+    largeJpg.set(SAMPLE_JPG, 0);
+
+    const visionPrompts: string[] = [];
+    const gemini = new GeminiClient({
+      apiKey: "test-key",
+      fetchImpl: (async (_u: string, init?: RequestInit) => {
+        const parsed = JSON.parse(String(init?.body)) as { contents?: { parts?: { text?: string }[] }[] };
+        visionPrompts.push(parsed.contents?.[0]?.parts?.[0]?.text ?? "");
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        photos: [
+                          { index: 0, role: "lifestyle", referenceScore: 9, goldenCandidate: true, subject: "Harvester in green field", description: "Morning sun", tags: ["field"] },
+                        ],
+                        clusters: [
+                          {
+                            id: "field-editorial",
+                            name: "Field Editorial",
+                            summary: "Authentic agricultural scenes in morning daylight.",
+                            goldenReferenceIds: [],
+                            signaturePalette: ["#8DB924", "#F4F2EE"],
+                            mediumAndOptics: "50mm documentary daylight, honest grain",
+                            antiSlopDonts: ["no studio flash", "no CGI storm"],
+                            lighting: "Natural morning sun",
+                            color: "Seed green #8DB924 and earth tones",
+                            composition: "Wide field horizon",
+                            people: "Real farmers",
+                            settings: "Grain fields",
+                            mood: "Grounded",
+                            avoid: ["no studio flash"],
+                            nanoBananaPrompt: "Documentary field photograph with #8DB924 accents, natural daylight.",
+                          },
+                        ],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }) as typeof fetch,
+    });
+
+    const mockFetch = (async (url: string) => {
+      if (url === "https://brand.example/gallery") {
+        return new Response(
+          `<html><head><meta property="og:image" content="https://brand.example/media/field-hero.jpg"/></head><body></body></html>`,
+          { status: 200, headers: { "Content-Type": "text/html" } }
+        );
+      }
+      if (url === "https://brand.example/media/field-hero.jpg") {
+        return new Response(largeJpg, { status: 200, headers: { "Content-Type": "image/jpeg" } });
+      }
+      if (url === "https://blocked.example/private") {
+        return new Response("Forbidden", { status: 403 });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+
+    const deps = {
+      store,
+      rag,
+      gemini,
+      assetStore,
+      fetchImpl: mockFetch,
+      jsonHeaders: () => ({ "Content-Type": "application/json" }),
+      securityHeaders: {},
+    };
+
+    const form = new FormData();
+    form.append("urls", "https://brand.example/gallery\nhttps://blocked.example/private");
+    form.append(
+      "files",
+      new File(["# Photo Rules\n\nAlways seed green #8DB924. Never use studio flash."], "visual-rules.md", {
+        type: "text/markdown",
+      })
+    );
+
+    const res = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/finn/sources", { method: "POST", body: form }),
+      new URL("https://qontext.example/api/brands/finn/sources"),
+      deps
+    );
+    expect(res?.status).toBe(201);
+    const body = (await res!.json()) as {
+      addedImages: number;
+      failed: number;
+      sources: { kind: string; name: string; status: string; error?: string; extractedImageCount?: number }[];
+      profile: BrandSystemProfile;
+    };
+
+    expect(body.addedImages).toBe(1);
+    expect(body.failed).toBe(1);
+    const okUrl = body.sources.find((s) => s.kind === "url" && s.status === "ready");
+    const badUrl = body.sources.find((s) => s.kind === "url" && s.status === "failed");
+    expect(okUrl?.extractedImageCount).toBe(1);
+    expect(badUrl?.error).toContain("403");
+    expect(body.profile.visualGuidelines?.some((g) => g.includes("#8DB924"))).toBe(true);
+    expect(visionPrompts[0]).toContain("#8DB924");
+    expect(body.profile.photoClusters?.[0].signaturePalette).toEqual(["#8DB924", "#F4F2EE"]);
+    expect(body.profile.photoClusters?.[0].mediumAndOptics).toContain("50mm");
+
+    const ragHits = await rag.retrieve({ companyId: "finn", query: "seed green #8DB924 studio flash", category: "imagery" });
+    expect(ragHits.results.some((r) => r.asset.tags.includes("guideline"))).toBe(true);
+  });
+
   test("photoContext fetches public HTTPS URLs when dataUri is absent and blocks private SSRF hosts", async () => {
     expect(isSafePublicImageUrl("https://cdn.example.com/hero.jpg")).toBe(true);
     expect(isSafePublicImageUrl("http://127.0.0.1/secret.jpg")).toBe(false);

@@ -328,6 +328,7 @@ const server = Bun.serve({
         rag,
         gemini,
         assetStore,
+        extractorUrl: EXTRACTOR_URL || undefined,
         telemetry,
         jsonHeaders,
         securityHeaders: SECURITY_HEADERS,

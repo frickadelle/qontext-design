@@ -186,6 +186,8 @@ export interface BrandImageAsset {
   caution?: string;
   /** Human or automated exclusion from style/generation references. */
   excluded?: boolean;
+  /** Explicit curated reference role overriding automated classification (`style` = lighting/mood, `product` = exact object geometry). */
+  refRole?: 'style' | 'product';
 }
 
 export interface BrandVideoDirectives {
@@ -207,6 +209,12 @@ export interface BrandPhotoCluster {
   productReferenceIds?: string[];
   /** Lighting, color grading, framing, and environment references (pick 2–3 per generation). */
   styleReferenceIds?: string[];
+  /** Concrete hex palette swatches defining this cluster's photographic color grading. */
+  signaturePalette?: string[];
+  /** Camera lens, film/sensor optics, and surface realism specification. */
+  mediumAndOptics?: string;
+  /** Concrete brand-specific anti-CGI / anti-slop guardrails for generation. */
+  antiSlopDonts?: string[];
   lighting: string;
   color: string;
   composition: string;
@@ -219,7 +227,7 @@ export interface BrandPhotoCluster {
 }
 
 export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note';
-export type BrandSourceStatus = 'queued' | 'processing' | 'ready' | 'deduped' | 'error';
+export type BrandSourceStatus = 'queued' | 'processing' | 'ready' | 'deduped' | 'failed' | 'error';
 
 export interface BrandSourceRecord {
   id: string;
@@ -235,6 +243,7 @@ export interface BrandSourceRecord {
   status: BrandSourceStatus;
   extractedImageCount?: number;
   note?: string;
+  error?: string;
   createdAt: string;
 }
 
@@ -325,6 +334,8 @@ export interface BrandSystemProfile {
   images?: BrandImageAsset[];
   photoStyle?: BrandPhotoStyle;
   photoClusters?: BrandPhotoCluster[];
+  /** Concise visual art-direction guidelines distilled from ingested notes and markdown files. */
+  visualGuidelines?: string[];
   questions?: BrandQuestion[];
   constraints?: BrandConstraints;
   designMd?: string;

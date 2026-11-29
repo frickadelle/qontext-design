@@ -50,11 +50,15 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
         cluster.summary,
         cluster.lighting ? `Lighting: ${cluster.lighting}.` : "",
         cluster.color ? `Color: ${cluster.color}.` : "",
+        cluster.signaturePalette?.length ? `Signature palette: ${cluster.signaturePalette.join(", ")}.` : "",
+        cluster.mediumAndOptics ? `Medium & optics: ${cluster.mediumAndOptics}.` : "",
         cluster.composition ? `Composition: ${cluster.composition}.` : "",
         cluster.people ? `People: ${cluster.people}.` : "",
         cluster.settings ? `Settings: ${cluster.settings}.` : "",
         cluster.mood ? `Mood: ${cluster.mood}.` : "",
-        cluster.avoid.length ? `Avoid: ${cluster.avoid.join(", ")}.` : "",
+        (cluster.antiSlopDonts?.length || cluster.avoid.length)
+          ? `Avoid: ${(cluster.antiSlopDonts?.length ? cluster.antiSlopDonts : cluster.avoid).join(", ")}.`
+          : "",
         cluster.goldenReferenceIds.length
           ? `Golden References: ${cluster.goldenReferenceIds.join(", ")}.`
           : "",
@@ -98,6 +102,7 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
     const cluster = img.clusterId ? clustersById.get(img.clusterId) : undefined;
     const tags = [
       img.role ?? img.kind,
+      ...(img.refRole ? [`${img.refRole}-ref`] : []),
       ...(img.goldenCandidate ? ["golden-reference"] : []),
       ...(img.clusterId ? [img.clusterId] : []),
       ...(img.tags ?? []),
@@ -128,6 +133,23 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
         .join(" "),
       gcsUri: img.gcsUri ?? img.url,
       specCode: img.url || undefined,
+    });
+  }
+
+  // Index ingested visual guideline notes / markdown snippets so both get_brand_photos and retrieve_brand_assets surface them.
+  for (const [idx, note] of (profile.visualGuidelines ?? []).slice(0, 16).entries()) {
+    const clean = note.trim();
+    if (!clean) continue;
+    out.push({
+      id: `visual-guideline-${idx + 1}`,
+      title: `${profile.master.brandName} Visual Guideline #${idx + 1}`,
+      category: "imagery",
+      treePath: "/",
+      contextLabel: "Brand Visual Guideline (Note/MD)",
+      audience: "content",
+      channel: "all",
+      tags: ["guideline", "visual-guideline", "imagery", "note"],
+      description: clean,
     });
   }
 

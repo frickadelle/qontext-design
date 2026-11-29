@@ -441,6 +441,7 @@ export function extractedToBrandProfile(
     })),
     questions: extracted.questions.map((q) => ({ ...q })),
     constraints: extracted.constraints,
+    ...(extracted.fontStylesheetUrls?.length ? { fontStylesheetUrls: extracted.fontStylesheetUrls } : {}),
     designMd: extracted.designMd,
     dtcgTokens: extracted.dtcgTokens,
   };
@@ -576,6 +577,13 @@ export function serializeProfileToDesignMd(
     ``,
     `## Typography`,
     ...master.typography.map((t) => `- **${t.role}**: ${t.family} ${t.weight} · ${t.size}/${t.lineHeight}`),
+    `- **Loadable CSS & Brand Fonts:** \`${baseUrl}/api/brands/${slug}/tokens.css\``,
+    ...(profile.fontStylesheetUrls?.length
+      ? profile.fontStylesheetUrls.map((href) => `- **Font stylesheet:** ${href}`)
+      : []),
+    ...(profile.fontAssets?.length
+      ? profile.fontAssets.map((f) => `- **Self-hosted font:** \`${f.family}\` (${f.weight} ${f.style}, ${f.format}) — ${f.mediaUrl}`)
+      : []),
     ``,
     `## Spacing & Radii`,
     ...master.spacing.map((s) => `- **${s.token}**: \`${s.value}\` — ${s.usage}`),

@@ -435,6 +435,28 @@ export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction
   const favicon = extractBestFavicon(html, pageUrl);
   if (favicon) logos.push(favicon);
 
+  const allowedFontHosts = new Set([
+    "fonts.googleapis.com",
+    "fonts.bunny.net",
+    "api.fontshare.com",
+    "use.typekit.net",
+    "rsms.me",
+  ]);
+  const fontStylesheetUrls: string[] = [];
+  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
+    const href = m[0].match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+    if (!href) continue;
+    try {
+      const u = new URL(href.replace(/&amp;/gi, "&"), pageUrl);
+      if (u.protocol === "https:" && allowedFontHosts.has(u.hostname.toLowerCase())) {
+        const s = u.toString();
+        if (!fontStylesheetUrls.includes(s) && fontStylesheetUrls.length < 6) fontStylesheetUrls.push(s);
+      }
+    } catch {
+      // Ignore invalid href.
+    }
+  }
+
   return {
     url: pageUrl,
     title,
@@ -446,6 +468,7 @@ export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction
     buttons: [],
     radii: [],
     images: [],
+    fontStylesheetUrls,
   };
 }
 

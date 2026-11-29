@@ -241,4 +241,6 @@ export interface ExtractedBrandData {
   components?: ExtractedComponentSpec[];
   patternComponents?: ExtractedPatternComponent[];
   cssVariables?: Record<string, string>;
+  /** Public HTTPS webfont stylesheet URLs (Google Fonts, Bunny, Fontshare, Typekit) captured on crawl. */
+  fontStylesheetUrls?: string[];
 }

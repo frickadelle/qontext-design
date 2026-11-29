@@ -438,6 +438,10 @@ export function aggregateExtractions(
         }
       : undefined;
 
+  const fontStylesheetUrls = Array.from(
+    new Set(rawPages.flatMap((p) => p.fontStylesheetUrls ?? []))
+  ).slice(0, 6);
+
   return {
     url: rootUrl.toString(),
     domain,
@@ -465,6 +469,7 @@ export function aggregateExtractions(
     componentRadii,
     components,
     cssVariables,
+    ...(fontStylesheetUrls.length ? { fontStylesheetUrls } : {}),
     confidence: Math.min(100, confidence),
     questions,
   };

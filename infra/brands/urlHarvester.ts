@@ -8,6 +8,7 @@
  * and supports public Google Drive share links.
  */
 import { isSafePublicImageUrl } from "./photoContext";
+import { extractPublicFontStylesheets } from "./tokensCss";
 
 export interface HarvestedFile {
   name: string;
@@ -27,6 +28,7 @@ export interface HarvestUrlOptions {
 export interface HarvestUrlResult {
   kind: "direct-binary" | "webpage" | "drive";
   files: HarvestedFile[];
+  fontStylesheetUrls?: string[];
   statusCode?: number;
   usedExtractorFallback?: boolean;
   error?: string;
@@ -379,8 +381,9 @@ export async function harvestUrlSource(rawUrl: string, opts: HarvestUrlOptions =
     };
   }
 
-  // 2b. Webpage HTML -> extract and download diverse high-res raster images
+  // 2b. Webpage HTML -> extract public font stylesheets + high-res raster images
   const rawHtml = (await res.text()).slice(0, MAX_HTML_BYTES);
+  const fontStylesheetUrls = extractPublicFontStylesheets(rawHtml, res.url || rawUrl);
   const candidates = extractHtmlImageCandidates(rawHtml, res.url || rawUrl).slice(0, maxImages * 2 + 8);
   const files: HarvestedFile[] = [];
 
@@ -425,6 +428,7 @@ export async function harvestUrlSource(rawUrl: string, opts: HarvestUrlOptions =
   return {
     kind: "webpage",
     files,
+    ...(fontStylesheetUrls.length ? { fontStylesheetUrls } : {}),
     usedExtractorFallback,
     ...(files.length === 0 ? { error: "No high-res images found" } : {}),
   };

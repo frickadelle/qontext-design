@@ -21,6 +21,7 @@ import { extractZipEntries } from "../storage/zip";
 import { slugifyBrandId } from "./bridge";
 import { analyzeBrandPhotos } from "./photoContext";
 import type { BrandStore } from "./store";
+import { inferFontMetaFromFilename, isAllowedFontStylesheetUrl } from "./tokensCss";
 import { harvestUrlSource } from "./urlHarvester";
 
 export interface BrandSourcesDeps {
@@ -51,6 +52,13 @@ const RASTER_EXT_MIME: Record<string, string> = {
   heif: "image/heif",
 };
 
+const FONT_EXT_MIME: Record<string, { mime: string; format: "woff2" | "woff" | "ttf" | "otf" }> = {
+  woff2: { mime: "font/woff2", format: "woff2" },
+  woff: { mime: "font/woff", format: "woff" },
+  ttf: { mime: "font/ttf", format: "ttf" },
+  otf: { mime: "font/otf", format: "otf" },
+};
+
 const MAX_UPLOAD_BYTES = 25 * 1024 * 1024;
 const MAX_FILES_PER_REQUEST = 100;
 
@@ -73,6 +81,7 @@ function inferMime(name: string, declared: string): string {
   if (ext === "zip") return "application/zip";
   if (ext === "md" || ext === "markdown") return "text/markdown";
   if (ext === "txt") return "text/plain";
+  if (FONT_EXT_MIME[ext]) return FONT_EXT_MIME[ext].mime;
   return clean || "application/octet-stream";
 }
 
@@ -84,7 +93,21 @@ function extForMime(mime: string, fallbackName: string): string {
   if (mime === "application/pdf") return "pdf";
   if (mime === "text/markdown") return "md";
   if (mime === "text/plain") return "txt";
+  if (mime === "font/woff2") return "woff2";
+  if (mime === "font/woff") return "woff";
+  if (mime === "font/ttf") return "ttf";
+  if (mime === "font/otf") return "otf";
   return extOf(fallbackName) || "bin";
+}
+
+function fontFormatOf(mime: string, name: string): "woff2" | "woff" | "ttf" | "otf" | null {
+  const ext = extOf(name);
+  if (FONT_EXT_MIME[ext]) return FONT_EXT_MIME[ext].format;
+  if (mime === "font/woff2") return "woff2";
+  if (mime === "font/woff") return "woff";
+  if (mime === "font/ttf" || mime === "application/x-font-ttf") return "ttf";
+  if (mime === "font/otf" || mime === "application/x-font-opentype") return "otf";
+  return null;
 }
 
 function isRasterMime(mime: string): boolean {
@@ -168,7 +191,8 @@ async function ingestSingleBinary(
         isRasterMime(innerMime) ||
         innerMime === "application/pdf" ||
         innerMime === "image/svg+xml" ||
-        isTextNoteMime(innerMime, entry.name)
+        isTextNoteMime(innerMime, entry.name) ||
+        Boolean(fontFormatOf(innerMime, entry.name))
       ) {
         await ingestSingleBinary({ name: entry.name, mimeType: innerMime, bytes: entry.data }, ctx);
         count++;
@@ -244,6 +268,41 @@ async function ingestSingleBinary(
       status: "ready",
     });
     ctx.created.push(rec);
+    return true;
+  }
+
+  const fontFormat = fontFormatOf(mime, file.name);
+  if (fontFormat) {
+    const meta = inferFontMetaFromFilename(file.name);
+    const fontMime = FONT_EXT_MIME[fontFormat].mime;
+    const rec = await ctx.store.addSource({
+      id: assetId,
+      brandId: ctx.brandId,
+      name: file.name,
+      kind: "font",
+      mimeType: fontMime,
+      sizeBytes: file.bytes.byteLength,
+      sha256: hash,
+      gcsUri: stored.gcsUri,
+      mediaUrl,
+      status: "ready",
+    });
+    ctx.created.push(rec);
+    const existingFonts = ctx.profile.fontAssets ?? [];
+    if (!existingFonts.some((f) => f.id === assetId)) {
+      ctx.profile.fontAssets = [
+        ...existingFonts,
+        {
+          id: assetId,
+          family: meta.family,
+          weight: meta.weight,
+          style: meta.style,
+          format: fontFormat,
+          mediaUrl,
+          gcsUri: stored.gcsUri,
+        },
+      ];
+    }
     return true;
   }
 
@@ -326,7 +385,9 @@ export async function handleBrandSourcesRoute(
     let gcsUri = match?.gcsUri;
     if (!gcsUri) {
       const profile = await deps.store.getBrand(brandId);
-      gcsUri = profile?.images?.find((img) => img.id === assetId)?.gcsUri;
+      gcsUri =
+        profile?.images?.find((img) => img.id === assetId)?.gcsUri ??
+        profile?.fontAssets?.find((f) => f.id === assetId)?.gcsUri;
     }
     if (!gcsUri) {
       return new Response("Media asset not found", { status: 404, headers: deps.securityHeaders });
@@ -340,6 +401,8 @@ export async function handleBrandSourcesRoute(
         ...deps.securityHeaders,
         "Content-Type": obj.contentType || match?.mimeType || "application/octet-stream",
         "Cache-Control": "public, max-age=31536000, immutable",
+        "Access-Control-Allow-Origin": "*",
+        "Cross-Origin-Resource-Policy": "cross-origin",
       },
     });
   }
@@ -432,6 +495,15 @@ export async function handleBrandSourcesRoute(
         extractorUrl: deps.extractorUrl,
         ...(deps.minHarvestBytes !== undefined ? { minBytes: deps.minHarvestBytes } : {}),
       });
+      if (harvested.fontStylesheetUrls?.length) {
+        const mergedSheets = Array.from(
+          new Set([
+            ...(working.fontStylesheetUrls ?? []),
+            ...harvested.fontStylesheetUrls.filter(isAllowedFontStylesheetUrl),
+          ])
+        ).slice(0, 6);
+        if (mergedSheets.length) working.fontStylesheetUrls = mergedSheets;
+      }
       if (harvested.kind === "direct-binary" && harvested.files.length === 1) {
         await ingestSingleBinary(harvested.files[0], ingestCtx);
         continue;

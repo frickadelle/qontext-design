@@ -267,6 +267,20 @@ export async function handleMcpRequest(
         height: img.height,
       }));
 
+      // Split exact product anchors (max 1 recommended per generation) vs. style/lighting refs (2-3).
+      const productIdSet = new Set(activeCluster?.productReferenceIds ?? []);
+      const styleIdSet = new Set(activeCluster?.styleReferenceIds ?? []);
+      const productRefs = photos
+        .filter((p) => (productIdSet.size ? productIdSet.has(p.id) : p.role === "product"))
+        .slice(0, 2);
+      const styleRefs = photos
+        .filter((p) =>
+          styleIdSet.size
+            ? styleIdSet.has(p.id)
+            : p.role !== "product" && !productRefs.some((pr) => pr.id === p.id)
+        )
+        .slice(0, 3);
+
       return ok(
         id,
         textResult(
@@ -278,6 +292,10 @@ export async function handleMcpRequest(
               style: profile.photoStyle ?? null,
               nanoBananaPrompt: activeCluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || null,
               videoDirectives: activeCluster?.videoDirectives || profile.photoStyle?.videoDirectives || null,
+              generationGuidance:
+                "Attach at most 1 productRef (exact geometry) + 2-3 styleRefs (lighting/mood/framing) to avoid blended product geometry.",
+              productRefs,
+              styleRefs,
               logoUrls,
               photos,
             },

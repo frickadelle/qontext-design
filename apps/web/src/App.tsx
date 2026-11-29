@@ -83,14 +83,6 @@ export function App() {
     }
   }, []);
 
-  const handleSelectBrandExtract = useCallback(
-    (brandId: string) => {
-      handleSelectWorkspace(brandId);
-      setActiveSection('design');
-    },
-    [handleSelectWorkspace]
-  );
-
   useEffect(() => {
     if (typeof document === 'undefined') return;
     document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -199,9 +191,6 @@ export function App() {
         onSelectSection={setActiveSection}
         workspaceId={workspaceId}
         onSelectWorkspace={handleSelectWorkspace}
-        onSelectBrandExtract={handleSelectBrandExtract}
-        brands={brands}
-        brandsLoading={brandsLoading}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         theme={theme}
@@ -256,6 +245,7 @@ export function App() {
             <DesignView
               workspaceId={workspaceId}
               brands={brands}
+              brandsLoading={brandsLoading}
               onSelectWorkspace={handleSelectWorkspace}
               onPublishBrandToContext={handlePublishBrandToContext}
             />

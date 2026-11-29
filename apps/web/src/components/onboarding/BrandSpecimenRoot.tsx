@@ -165,7 +165,7 @@ export function BrandSpecimenRoot({
             Base tokens
           </h2>
           <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">
-            Inherited by all folders in {master.brandName}
+            Core visual tokens for {master.brandName}
           </span>
         </div>
 

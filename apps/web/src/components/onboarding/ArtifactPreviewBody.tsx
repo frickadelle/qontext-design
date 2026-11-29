@@ -20,7 +20,7 @@ export function renderTextWithHexSwatches(
             type="button"
             onClick={() => onCopy?.(part.toUpperCase(), part.toUpperCase())}
             title={`Copy ${part.toUpperCase()}`}
-            className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#1e1e22] px-1.5 py-[1px] font-mono-code text-[11.5px] text-[#ededed] hover:bg-[#27272c] transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded-[4px] bg-[#1e1e22] px-1.5 py-[1px] font-mono-code text-[11.5px] text-[var(--foreground)] hover:bg-[#27272c] transition-colors cursor-pointer"
           >
             <span>{part}</span>
             <span
@@ -56,7 +56,7 @@ function renderInlineMarkdown(text: string, onCopy?: (value: string, label: stri
     }
     if (seg.startsWith('**') && seg.endsWith('**')) {
       return (
-        <strong key={idx} className="font-medium text-[#ededed]">
+        <strong key={idx} className="font-medium text-[var(--foreground)]">
           {renderTextWithHexSwatches(seg.slice(2, -2), onCopy)}
         </strong>
       );
@@ -84,9 +84,9 @@ function ReadableCodeBlock({
             return (
               <div key={idx} className="whitespace-pre-wrap">
                 <span>{kv[1]}</span>
-                <span className="text-[#a1a1a6]">{kv[2]}</span>
+                <span className="text-[var(--ink-secondary)]">{kv[2]}</span>
                 <span className="text-[#6f6f76]">: </span>
-                <span className="text-[#ededed]">{renderTextWithHexSwatches(kv[3] ?? '', onCopy)}</span>
+                <span className="text-[var(--foreground)]">{renderTextWithHexSwatches(kv[3] ?? '', onCopy)}</span>
               </div>
             );
           }
@@ -96,9 +96,9 @@ function ReadableCodeBlock({
           return (
             <div key={idx} className="whitespace-pre-wrap">
               <span>{cssVar[1]}</span>
-              <span className="text-[#a1a1a6]">{cssVar[2]}</span>
+              <span className="text-[var(--ink-secondary)]">{cssVar[2]}</span>
               <span className="text-[#6f6f76]">: </span>
-              <span className="text-[#ededed]">{renderTextWithHexSwatches(cssVar[3] ?? '', onCopy)}</span>
+              <span className="text-[var(--foreground)]">{renderTextWithHexSwatches(cssVar[3] ?? '', onCopy)}</span>
               <span className="text-[#6f6f76]">{cssVar[4] ?? ''}</span>
             </div>
           );
@@ -107,7 +107,7 @@ function ReadableCodeBlock({
         return (
           <div
             key={idx}
-            className={`whitespace-pre-wrap ${isComment ? 'text-[#71717a]' : 'text-[#d4d4d8]'}`}
+            className={`whitespace-pre-wrap ${isComment ? 'text-[#71717a]' : 'text-[var(--prose-body)]'}`}
           >
             {renderTextWithHexSwatches(line || ' ', onCopy)}
           </div>
@@ -149,18 +149,18 @@ function ReadableJsonView({
     return (
       <div className="max-h-[380px] overflow-auto bg-[#111114] px-5 py-4 space-y-5">
         <div>
-          <div className="text-[12px] font-medium text-[#a1a1a6] mb-2">
+          <div className="text-[12px] font-medium text-[var(--ink-secondary)] mb-2">
             Color tokens ({colorEntries.length})
           </div>
-          <div className="divide-y divide-[rgba(237,237,237,0.06)] rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415]">
+          <div className="divide-y divide-[rgba(237,237,237,0.06)] rounded-[8px] border border-[var(--border)] bg-[var(--background)]">
             {colorEntries.map(([name, token]) => {
               const hex = String(token.$value ?? '');
               return (
                 <div key={name} className="px-3 py-2 flex items-center justify-between gap-3 text-[12px]">
                   <div className="min-w-0 flex items-center gap-2.5">
-                    <span className="font-mono-code text-[#ededed] shrink-0">{name}</span>
+                    <span className="font-mono-code text-[var(--foreground)] shrink-0">{name}</span>
                     {token.$description && (
-                      <span className="text-[#85858b] truncate hidden sm:inline">
+                      <span className="text-[var(--muted-foreground)] truncate hidden sm:inline">
                         {token.$description}
                       </span>
                     )}
@@ -174,19 +174,19 @@ function ReadableJsonView({
 
         {spaceEntries.length > 0 && (
           <div>
-            <div className="text-[12px] font-medium text-[#a1a1a6] mb-2">
+            <div className="text-[12px] font-medium text-[var(--ink-secondary)] mb-2">
               Spacing &amp; radius tokens ({spaceEntries.length})
             </div>
-            <div className="divide-y divide-[rgba(237,237,237,0.06)] rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415]">
+            <div className="divide-y divide-[rgba(237,237,237,0.06)] rounded-[8px] border border-[var(--border)] bg-[var(--background)]">
               {spaceEntries.map(([name, token]) => (
                 <div key={name} className="px-3 py-2 flex items-center justify-between gap-3 text-[12px]">
                   <div className="min-w-0 flex items-center gap-2.5">
-                    <span className="font-mono-code text-[#ededed]">{name}</span>
+                    <span className="font-mono-code text-[var(--foreground)]">{name}</span>
                     {token.$description && (
-                      <span className="text-[#85858b] truncate">{token.$description}</span>
+                      <span className="text-[var(--muted-foreground)] truncate">{token.$description}</span>
                     )}
                   </div>
-                  <span className="font-mono-code text-[#a1a1a6] shrink-0">
+                  <span className="font-mono-code text-[var(--ink-secondary)] shrink-0">
                     {String(token.$value ?? '')}
                   </span>
                 </div>
@@ -210,31 +210,31 @@ function ReadableJsonView({
           return (
             <div
               key={serverName}
-              className="rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415] divide-y divide-[rgba(237,237,237,0.06)] text-[12px]"
+              className="rounded-[8px] border border-[var(--border)] bg-[var(--background)] divide-y divide-[rgba(237,237,237,0.06)] text-[12px]"
             >
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span className="text-[#85858b]">MCP server</span>
-                <span className="font-mono-code text-[#ededed]">{serverName}</span>
+                <span className="text-[var(--muted-foreground)]">MCP server</span>
+                <span className="font-mono-code text-[var(--foreground)]">{serverName}</span>
               </div>
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span className="text-[#85858b]">Transport</span>
-                <span className="font-mono-code text-[#ededed]">Streamable {transport.toUpperCase()}</span>
+                <span className="text-[var(--muted-foreground)]">Transport</span>
+                <span className="font-mono-code text-[var(--foreground)]">Streamable {transport.toUpperCase()}</span>
               </div>
               <div className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                <span className="text-[#85858b]">Endpoint</span>
+                <span className="text-[var(--muted-foreground)]">Endpoint</span>
                 <button
                   type="button"
                   onClick={() => onCopy(url, 'MCP URL')}
-                  className="inline-flex items-center gap-1.5 font-mono-code text-[#ededed] hover:text-white cursor-pointer truncate"
+                  className="inline-flex items-center gap-1.5 font-mono-code text-[var(--foreground)] hover:text-white cursor-pointer truncate"
                 >
                   <span className="truncate">{url}</span>
-                  <Copy className="w-3 h-3 text-[#85858b] shrink-0" strokeWidth={1.5} />
+                  <Copy className="w-3 h-3 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                 </button>
               </div>
               {Object.entries(headers).map(([k, v]) => (
                 <div key={k} className="px-3.5 py-2.5 flex items-center justify-between gap-3">
-                  <span className="text-[#85858b]">Header · {k}</span>
-                  <span className="font-mono-code text-[#ededed]">{v}</span>
+                  <span className="text-[var(--muted-foreground)]">Header · {k}</span>
+                  <span className="font-mono-code text-[var(--foreground)]">{v}</span>
                 </div>
               ))}
             </div>
@@ -299,20 +299,20 @@ function ReadableMarkdownView({
       blocks.push(
         <div
           key={`code-${i}`}
-          className="rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#161619] overflow-hidden"
+          className="rounded-[8px] border border-[var(--border)] bg-[#161619] overflow-hidden"
         >
-          <div className="px-3 py-1.5 border-b border-[rgba(237,237,237,0.06)] flex items-center justify-between text-[11px] text-[#85858b]">
+          <div className="px-3 py-1.5 border-b border-[rgba(237,237,237,0.06)] flex items-center justify-between text-[11px] text-[var(--muted-foreground)]">
             <span className="font-mono-code">{lang || 'snippet'}</span>
             <button
               type="button"
               onClick={() => onCopy(snippet, lang || 'command')}
-              className="inline-flex items-center gap-1 hover:text-[#ededed] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 hover:text-[var(--foreground)] transition-colors cursor-pointer"
             >
               <Copy className="w-3 h-3" strokeWidth={1.5} />
               <span>Copy</span>
             </button>
           </div>
-          <pre className="px-3 py-2.5 font-mono-code text-[12px] leading-[18px] text-[#ededed] overflow-x-auto">
+          <pre className="px-3 py-2.5 font-mono-code text-[12px] leading-[18px] text-[var(--foreground)] overflow-x-auto">
             {renderTextWithHexSwatches(snippet, onCopy)}
           </pre>
         </div>
@@ -339,11 +339,11 @@ function ReadableMarkdownView({
       blocks.push(
         <div
           key={`table-${i}`}
-          className="overflow-x-auto rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415]"
+          className="overflow-x-auto rounded-[8px] border border-[var(--border)] bg-[var(--background)]"
         >
           <table className="w-full text-left text-[12px] border-collapse">
             <thead>
-              <tr className="border-b border-[rgba(237,237,237,0.08)] text-[#85858b]">
+              <tr className="border-b border-[var(--border)] text-[var(--muted-foreground)]">
                 {headers.map((h, hIdx) => (
                   <th key={hIdx} className="px-3 py-2 font-medium">
                     {h}
@@ -355,7 +355,7 @@ function ReadableMarkdownView({
               {rows.map((row, rIdx) => (
                 <tr key={rIdx}>
                   {row.map((cell, cIdx) => (
-                    <td key={cIdx} className="px-3 py-2 text-[#d4d4d8]">
+                    <td key={cIdx} className="px-3 py-2 text-[var(--prose-body)]">
                       {renderInlineMarkdown(cell, onCopy)}
                     </td>
                   ))}
@@ -371,7 +371,7 @@ function ReadableMarkdownView({
     // Headings
     if (line.startsWith('### ')) {
       blocks.push(
-        <h4 key={`h3-${i}`} className="text-[13px] font-medium text-[#ededed] pt-1">
+        <h4 key={`h3-${i}`} className="text-[13px] font-medium text-[var(--foreground)] pt-1">
           {renderInlineMarkdown(line.slice(4), onCopy)}
         </h4>
       );
@@ -380,7 +380,7 @@ function ReadableMarkdownView({
     }
     if (line.startsWith('## ')) {
       blocks.push(
-        <h3 key={`h2-${i}`} className="text-[14px] font-medium text-[#ededed] pt-2">
+        <h3 key={`h2-${i}`} className="text-[14px] font-medium text-[var(--foreground)] pt-2">
           {renderInlineMarkdown(line.slice(3), onCopy)}
         </h3>
       );
@@ -389,7 +389,7 @@ function ReadableMarkdownView({
     }
     if (line.startsWith('# ')) {
       blocks.push(
-        <h2 key={`h1-${i}`} className="text-[15px] font-medium text-[#ededed]">
+        <h2 key={`h1-${i}`} className="text-[15px] font-medium text-[var(--foreground)]">
           {renderInlineMarkdown(line.slice(2), onCopy)}
         </h2>
       );
@@ -402,7 +402,7 @@ function ReadableMarkdownView({
       blocks.push(
         <p
           key={`q-${i}`}
-          className="pl-3 border-l-2 border-[rgba(237,237,237,0.16)] text-[13px] text-[#a1a1a6]"
+          className="pl-3 border-l-2 border-[var(--input)] text-[13px] text-[var(--ink-secondary)]"
         >
           {renderInlineMarkdown(line.slice(2), onCopy)}
         </p>
@@ -419,7 +419,7 @@ function ReadableMarkdownView({
         i++;
       }
       blocks.push(
-        <ul key={`ul-${i}`} className="space-y-1.5 text-[12.5px] leading-[19px] text-[#d4d4d8]">
+        <ul key={`ul-${i}`} className="space-y-1.5 text-[12.5px] leading-[19px] text-[var(--prose-body)]">
           {items.map((item, idx) => (
             <li key={idx} className="flex items-start gap-2">
               <span className="text-[#6f6f76] mt-[1px]">·</span>
@@ -433,7 +433,7 @@ function ReadableMarkdownView({
 
     // Regular paragraph
     blocks.push(
-      <p key={`p-${i}`} className="text-[12.5px] leading-[19px] text-[#a1a1a6]">
+      <p key={`p-${i}`} className="text-[12.5px] leading-[19px] text-[var(--ink-secondary)]">
         {renderInlineMarkdown(line, onCopy)}
       </p>
     );
@@ -447,10 +447,10 @@ function ReadableMarkdownView({
           {frontmatterRows.slice(0, 8).map((row) => (
             <span
               key={`${row.key}-${row.value}`}
-              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#161619] border border-[rgba(237,237,237,0.08)] text-[11.5px]"
+              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#161619] border border-[var(--border)] text-[11.5px]"
             >
-              <span className="text-[#85858b]">{row.key}</span>
-              <span className="font-mono-code text-[#ededed]">
+              <span className="text-[var(--muted-foreground)]">{row.key}</span>
+              <span className="font-mono-code text-[var(--foreground)]">
                 {renderTextWithHexSwatches(row.value, onCopy)}
               </span>
             </span>

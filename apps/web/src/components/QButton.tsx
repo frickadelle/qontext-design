@@ -35,7 +35,7 @@ export function QButton({
   return (
     <button
       type={props.type ?? 'button'}
-      className={`inline-flex items-center font-medium whitespace-nowrap select-none cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8b96fd]/55 focus-visible:ring-offset-1 focus-visible:ring-offset-[#141415] ${variantClass} ${sizeClass} ${className}`}
+      className={`inline-flex items-center font-medium whitespace-nowrap select-none cursor-pointer disabled:cursor-default focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-1 focus-visible:ring-offset-[var(--background)] ${variantClass} ${sizeClass} ${className}`}
       {...props}
     >
       {children}
@@ -47,7 +47,7 @@ export function QButton({
               className={`inline-flex items-center justify-center min-w-[20px] h-[20px] px-1 rounded-[5px] text-[11px] font-medium font-sans leading-none ${
                 variant === 'primary'
                   ? 'bg-black/20 text-white/85'
-                  : 'bg-white/10 text-[#d4d4d8]'
+                  : 'bg-[var(--secondary)] text-[var(--muted-foreground)]'
               }`}
             >
               {key}

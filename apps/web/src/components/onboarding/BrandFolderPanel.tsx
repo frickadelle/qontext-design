@@ -27,19 +27,19 @@ export function BrandFolderPanel({
   return (
     <div className="space-y-6">
       {activeSub && (
-        <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-5">
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div>
-              <div className="text-[12px] leading-[16px] font-medium text-[#85858b] mb-2">
+              <div className="text-[12px] leading-[16px] font-medium text-[var(--muted-foreground)] mb-2">
                 Overrides
               </div>
               {activeSub.overrides.map((ov, idx) => (
                 <div
                   key={idx}
-                  className="min-h-8 py-1.5 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] last:border-b-0 text-[13px]"
+                  className="min-h-8 py-1.5 flex items-center justify-between gap-3 border-b border-[var(--border)] last:border-b-0 text-[13px]"
                 >
-                  <span className="text-[#a1a1a6] truncate">{ov.property}</span>
-                  <span className="font-mono-code text-[12px] text-[#ededed] text-right">
+                  <span className="text-[var(--ink-secondary)] truncate">{ov.property}</span>
+                  <span className="font-mono-code text-[12px] text-[var(--foreground)] text-right">
                     {ov.layerValue}
                   </span>
                 </div>
@@ -47,46 +47,46 @@ export function BrandFolderPanel({
             </div>
 
             <div>
-              <div className="text-[12px] leading-[16px] font-medium text-[#85858b] mb-2">
+              <div className="text-[12px] leading-[16px] font-medium text-[var(--muted-foreground)] mb-2">
                 Context and formats
               </div>
-              <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                <span className="text-[#a1a1a6]">Location</span>
-                <span className="font-mono-code text-[12px] text-[#ededed] truncate">
+              <div className="h-8 flex items-center justify-between gap-3 border-b border-[var(--border)] text-[13px]">
+                <span className="text-[var(--ink-secondary)]">Location</span>
+                <span className="font-mono-code text-[12px] text-[var(--foreground)] truncate">
                   {activeSub.contextHint}
                 </span>
               </div>
-              <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                <span className="text-[#a1a1a6]">Formats</span>
-                <span className="font-mono-code text-[12px] text-[#ededed] truncate">
+              <div className="h-8 flex items-center justify-between gap-3 border-b border-[var(--border)] text-[13px]">
+                <span className="text-[var(--ink-secondary)]">Formats</span>
+                <span className="font-mono-code text-[12px] text-[var(--foreground)] truncate">
                   {activeSub.formats?.join(' · ') ?? 'Responsive'}
                 </span>
               </div>
               <div className="h-8 flex items-center justify-between gap-3 text-[13px]">
-                <span className="text-[#a1a1a6]">Goal</span>
-                <span className="text-[12px] text-[#ededed] truncate max-w-[180px]">
+                <span className="text-[var(--ink-secondary)]">Goal</span>
+                <span className="text-[12px] text-[var(--foreground)] truncate max-w-[180px]">
                   {activeSub.goal}
                 </span>
               </div>
             </div>
 
             <div>
-              <div className="text-[12px] leading-[16px] font-medium text-[#85858b] mb-2">
+              <div className="text-[12px] leading-[16px] font-medium text-[var(--muted-foreground)] mb-2">
                 Inheritance
               </div>
-              <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                <span className="text-[#a1a1a6]">Parent</span>
-                <span className="font-mono-code text-[12px] text-[#ededed]">Meta-design system</span>
+              <div className="h-8 flex items-center justify-between gap-3 border-b border-[var(--border)] text-[13px]">
+                <span className="text-[var(--ink-secondary)]">Parent</span>
+                <span className="font-mono-code text-[12px] text-[var(--foreground)]">Meta-design system</span>
               </div>
-              <div className="h-8 flex items-center justify-between gap-3 border-b border-[rgba(237,237,237,0.08)] text-[13px]">
-                <span className="text-[#a1a1a6]">Inherited</span>
-                <span className="font-mono-code text-[12px] text-[#ededed] truncate max-w-[170px]">
+              <div className="h-8 flex items-center justify-between gap-3 border-b border-[var(--border)] text-[13px]">
+                <span className="text-[var(--ink-secondary)]">Inherited</span>
+                <span className="font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[170px]">
                   {activeSub.inheritedFromMaster.join(' · ')}
                 </span>
               </div>
               <div className="h-8 flex items-center justify-between gap-3 text-[13px]">
-                <span className="text-[#a1a1a6]">Key rule</span>
-                <span className="text-[12px] text-[#ededed] truncate max-w-[170px]">
+                <span className="text-[var(--ink-secondary)]">Key rule</span>
+                <span className="text-[12px] text-[var(--foreground)] truncate max-w-[170px]">
                   {activeSub.rules[0] ?? 'Follows master DNA'}
                 </span>
               </div>
@@ -94,10 +94,10 @@ export function BrandFolderPanel({
           </div>
 
           {activeGap && (
-            <div className="pt-4 border-t border-[rgba(237,237,237,0.08)] flex flex-wrap items-center justify-between gap-3">
+            <div className="pt-4 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 text-[13px] min-w-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#e5a93c] shrink-0" />
-                <span className="text-[#ededed]">{activeGap.title}</span>
+                <span className="text-[var(--foreground)]">{activeGap.title}</span>
               </div>
               <QButton
                 variant="outline"
@@ -113,10 +113,10 @@ export function BrandFolderPanel({
         </div>
       )}
 
-      <section className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-2">
+      <section className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-2">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-[14px] font-medium text-[#ededed]">Assets and rules</h2>
-          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+          <h2 className="text-[14px] font-medium text-[var(--foreground)]">Assets and rules</h2>
+          <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
             {scopedAssets.length}
           </span>
         </div>
@@ -127,8 +127,8 @@ export function BrandFolderPanel({
               <div key={asset.id} className="py-3 space-y-2">
                 <div className="flex items-center justify-between gap-3 flex-wrap">
                   <div className="flex items-baseline gap-2.5">
-                    <span className="text-[13px] font-medium text-[#ededed]">{asset.title}</span>
-                    <span className="font-mono-code text-[12px] text-[#85858b]">
+                    <span className="text-[13px] font-medium text-[var(--foreground)]">{asset.title}</span>
+                    <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
                       {asset.category}
                       {inheritedFromRoot ? ' · inherited' : ''}
                     </span>
@@ -153,11 +153,11 @@ export function BrandFolderPanel({
                     </div>
                   )}
                 </div>
-                <p className="text-[13px] leading-[20px] text-[#a1a1a6] max-w-[75ch]">
+                <p className="text-[13px] leading-[20px] text-[var(--ink-secondary)] max-w-[75ch]">
                   {asset.description}
                 </p>
                 {codeOpen && asset.specCode && (
-                  <pre className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-3 text-[12px] font-mono-code text-[#cad5e2] overflow-x-auto">
+                  <pre className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3 text-[12px] font-mono-code text-[#cad5e2] overflow-x-auto">
                     {asset.specCode}
                   </pre>
                 )}

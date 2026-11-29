@@ -49,10 +49,10 @@ export function LivePreviewReadyCard({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[#ededed]">
+        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
           {master.brandName} is ready in Qontext
         </h1>
-        <p className="text-[13px] text-[#a1a1a6]">
+        <p className="text-[13px] text-[var(--ink-secondary)]">
           Live preview using your confirmed colors, logo, and typography.
         </p>
       </div>
@@ -60,8 +60,8 @@ export function LivePreviewReadyCard({
       <div className="q-onboarding-card rounded-[12px] p-4 sm:p-5 space-y-4">
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] text-[#85858b]">Preview</span>
-            <div className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]">
+            <span className="text-[12px] text-[var(--muted-foreground)]">Preview</span>
+            <div className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]">
               {(
                 [
                   ['customer', 'Customer'],
@@ -74,8 +74,8 @@ export function LivePreviewReadyCard({
                   onClick={() => setPreviewSurface(id)}
                   className={`px-2 py-0.5 rounded-[4px] text-[11.5px] transition-colors cursor-pointer ${
                     previewSurface === id
-                      ? 'bg-[#232325] text-[#ededed]'
-                      : 'text-[#85858b] hover:text-[#ededed]'
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)]'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {label}
@@ -85,7 +85,7 @@ export function LivePreviewReadyCard({
           </div>
 
           <div
-            className="rounded-[8px] border border-[rgba(237,237,237,0.10)] transition-colors"
+            className="rounded-[8px] border border-[var(--border)] transition-colors"
             style={{
               backgroundColor: canvasHex,
               color: textOnCanvas,

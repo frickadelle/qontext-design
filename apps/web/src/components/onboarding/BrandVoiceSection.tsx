@@ -28,7 +28,7 @@ function VoiceSpectrumRow({
           type="button"
           onClick={() => onChange?.(Math.max(1, axis.value - 1))}
           className={`text-left text-[12.5px] leading-[16px] transition-colors cursor-pointer ${
-            axis.value <= 2 ? 'text-[#ededed] font-medium' : 'text-[#85858b] hover:text-[#ededed]'
+            axis.value <= 2 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
           }`}
         >
           {axis.left}
@@ -36,7 +36,7 @@ function VoiceSpectrumRow({
       ) : (
         <span
           className={`text-left text-[12.5px] leading-[16px] ${
-            axis.value <= 2 ? 'text-[#ededed] font-medium' : 'text-[#85858b]'
+            axis.value <= 2 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)]'
           }`}
         >
           {axis.left}
@@ -93,7 +93,7 @@ function VoiceSpectrumRow({
           type="button"
           onClick={() => onChange?.(Math.min(5, axis.value + 1))}
           className={`text-right text-[12.5px] leading-[16px] transition-colors cursor-pointer ${
-            axis.value >= 4 ? 'text-[#ededed] font-medium' : 'text-[#85858b] hover:text-[#ededed]'
+            axis.value >= 4 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
           }`}
         >
           {axis.right}
@@ -101,7 +101,7 @@ function VoiceSpectrumRow({
       ) : (
         <span
           className={`text-right text-[12.5px] leading-[16px] ${
-            axis.value >= 4 ? 'text-[#ededed] font-medium' : 'text-[#85858b]'
+            axis.value >= 4 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)]'
           }`}
         >
           {axis.right}
@@ -125,15 +125,15 @@ export function BrandVoiceSection({
     <section
       id="voice"
       aria-labelledby="voice-heading"
-      className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5"
+      className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <div className="flex flex-wrap items-baseline gap-3">
-          <h2 id="voice-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+          <h2 id="voice-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
             Voice and copy
           </h2>
-          <span className="font-mono-code text-[12px] text-[#85858b]">
+          <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
             {voiceSignals.pronoun} · {voiceSignals.headingCase}
           </span>
         </div>
@@ -152,7 +152,7 @@ export function BrandVoiceSection({
               </>
             ) : (
               <>
-                <Pencil className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                <Pencil className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                 <span>Edit</span>
               </>
             )}
@@ -173,8 +173,8 @@ export function BrandVoiceSection({
           ))}
         </div>
 
-        <div className="lg:border-l lg:border-[rgba(237,237,237,0.08)] lg:pl-6 border-t border-[rgba(237,237,237,0.08)] pt-4 lg:border-t-0 lg:pt-0">
-          <div className="grid grid-cols-2 gap-3.5 mb-2.5 text-[12px] text-[#85858b]">
+        <div className="lg:border-l lg:border-[var(--border)] lg:pl-6 border-t border-[var(--border)] pt-4 lg:border-t-0 lg:pt-0">
+          <div className="grid grid-cols-2 gap-3.5 mb-2.5 text-[12px] text-[var(--muted-foreground)]">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-1.5 h-1.5 rounded-full bg-[#4cc38a]" />
               <span>Say this</span>
@@ -191,13 +191,13 @@ export function BrandVoiceSection({
                 key={ex.context}
                 className="grid grid-cols-2 gap-3.5 py-2 first:pt-0 last:pb-0 text-[12.5px] leading-[18px]"
               >
-                <div className="text-[#ededed]">
-                  <span className="block font-mono-code text-[10.5px] text-[#85858b] mb-0.5">
+                <div className="text-[var(--foreground)]">
+                  <span className="block font-mono-code text-[10.5px] text-[var(--muted-foreground)] mb-0.5">
                     {ex.context}
                   </span>
                   {ex.say}
                 </div>
-                <div className="text-[#85858b]">
+                <div className="text-[var(--muted-foreground)]">
                   <span className="block font-mono-code text-[10.5px] mb-0.5">&nbsp;</span>
                   {ex.avoid}
                 </div>
@@ -208,13 +208,13 @@ export function BrandVoiceSection({
       </div>
 
       {/* Compact Use / Avoid footer strip */}
-      <div className="mt-4 pt-3.5 border-t border-[rgba(237,237,237,0.08)] flex flex-wrap items-center justify-between gap-3 text-[12px]">
+      <div className="mt-4 pt-3.5 border-t border-[var(--border)] flex flex-wrap items-center justify-between gap-3 text-[12px]">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono-code text-[#85858b] mr-1">Use</span>
+          <span className="font-mono-code text-[var(--muted-foreground)] mr-1">Use</span>
           {voiceSignals.ctaVerbs.map((verb) => (
             <span
               key={verb}
-              className="px-2 py-0.5 rounded-[5px] bg-[#141415] border border-[rgba(237,237,237,0.08)] font-mono-code text-[11.5px] text-[#ededed]"
+              className="px-2 py-0.5 rounded-[5px] bg-[var(--background)] border border-[var(--border)] font-mono-code text-[11.5px] text-[var(--foreground)]"
             >
               {verb}
             </span>
@@ -222,11 +222,11 @@ export function BrandVoiceSection({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-mono-code text-[#85858b] mr-1">Avoid</span>
+          <span className="font-mono-code text-[var(--muted-foreground)] mr-1">Avoid</span>
           {voiceSignals.avoid.map((item) => (
             <span
               key={item}
-              className="px-2 py-0.5 rounded-[5px] bg-[#141415] border border-[rgba(237,237,237,0.08)] text-[11.5px] text-[#85858b]"
+              className="px-2 py-0.5 rounded-[5px] bg-[var(--background)] border border-[var(--border)] text-[11.5px] text-[var(--muted-foreground)]"
             >
               {item}
             </span>
@@ -236,9 +236,9 @@ export function BrandVoiceSection({
 
       {/* Explicit rules + inline add (shown in edit mode or when adding) */}
       {master.intent.voiceRules.length > 0 && (
-        <div className="mt-3.5 pt-1 divide-y divide-[rgba(237,237,237,0.08)] border-t border-[rgba(237,237,237,0.08)]">
+        <div className="mt-3.5 pt-1 divide-y divide-[rgba(237,237,237,0.08)] border-t border-[var(--border)]">
           {master.intent.voiceRules.map((rule, i) => (
-            <div key={i} className="py-2.5 text-[12.5px] leading-[18px] text-[#a1a1a6]">
+            <div key={i} className="py-2.5 text-[12.5px] leading-[18px] text-[var(--ink-secondary)]">
               {rule}
             </div>
           ))}
@@ -253,14 +253,14 @@ export function BrandVoiceSection({
             onAddVoiceRule(ruleDraft.trim());
             setRuleDraft('');
           }}
-          className="mt-2 pt-3 flex items-center gap-2 border-t border-[rgba(237,237,237,0.08)]"
+          className="mt-2 pt-3 flex items-center gap-2 border-t border-[var(--border)]"
         >
           <input
             type="text"
             value={ruleDraft}
             onChange={(e) => setRuleDraft(e.target.value)}
             placeholder="Add a voice or copy rule"
-            className="flex-1 h-8 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.20)]"
+            className="flex-1 h-8 px-3 rounded-[8px] bg-[var(--background)] border border-[var(--border)] text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[rgba(237,237,237,0.20)]"
           />
           <QButton variant="outline" size="sm" type="submit" disabled={!ruleDraft.trim()}>
             <Plus className="w-4 h-4" strokeWidth={1.5} />

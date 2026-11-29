@@ -36,7 +36,7 @@ export function LazySection({
   const placeholder = (
     <div
       style={{ minHeight }}
-      className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.06)] animate-pulse"
+      className="rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)] animate-pulse"
       aria-hidden="true"
     />
   );

@@ -25,20 +25,20 @@ export function BillingView() {
     <PageScroll withSubnav>
       {/* Settings subnav aligned identically with Clients */}
       <div className="w-[184px] shrink-0 select-none">
-        <h2 className="text-[15px] font-semibold text-[#ededed] px-2.5 mb-3.5 leading-[34px]">
+        <h2 className="text-[15px] font-semibold text-[var(--foreground)] px-2.5 mb-3.5 leading-[34px]">
           Settings
         </h2>
 
-        <div className="text-[12px] text-[#85858b] px-2.5 mb-1.5">Personal</div>
+        <div className="text-[12px] text-[var(--muted-foreground)] px-2.5 mb-1.5">Personal</div>
         <button
           type="button"
-          className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2.5 text-[13.5px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/40 mb-4 cursor-pointer"
+          className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2.5 text-[13.5px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/40 mb-4 cursor-pointer"
         >
-          <UserSquare2 className="w-4 h-4 text-[#85858b]" />
+          <UserSquare2 className="w-4 h-4 text-[var(--muted-foreground)]" />
           <span>Profile</span>
         </button>
 
-        <div className="text-[12px] text-[#85858b] px-2.5 mb-1.5">Workspace</div>
+        <div className="text-[12px] text-[var(--muted-foreground)] px-2.5 mb-1.5">Workspace</div>
         <div className="space-y-0.5">
           {[
             { label: 'General', icon: SlidersHorizontal, active: false },
@@ -53,13 +53,13 @@ export function BillingView() {
                 type="button"
                 className={`w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2.5 text-[13.5px] transition-colors cursor-pointer ${
                   item.active
-                    ? 'bg-[#232325]/70 text-[#ededed] font-medium'
-                    : 'text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/40'
+                    ? 'bg-[var(--secondary)]/70 text-[var(--foreground)] font-medium'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/40'
                 }`}
               >
                 <Icon
                   className={`w-4 h-4 ${
-                    item.active ? 'text-[#8b96fd]' : 'text-[#85858b]'
+                    item.active ? 'text-[var(--primary-text)]' : 'text-[var(--muted-foreground)]'
                   }`}
                 />
                 <span>{item.label}</span>
@@ -76,29 +76,29 @@ export function BillingView() {
         {/* Plan card */}
         <SectionCard className="mb-7 flex items-center justify-between">
           <div>
-            <div className="text-[15px] font-semibold text-[#ededed]">Explore</div>
-            <div className="text-[13.5px] text-[#85858b] mt-1">
+            <div className="text-[15px] font-semibold text-[var(--foreground)]">Explore</div>
+            <div className="text-[13.5px] text-[var(--muted-foreground)] mt-1">
               Free plan · 100K credits included
             </div>
           </div>
           <QButton variant="primary">Upgrade</QButton>
         </SectionCard>
 
-        <h2 className="text-[15px] font-semibold text-[#ededed] mb-3.5">Usage</h2>
+        <h2 className="text-[15px] font-semibold text-[var(--foreground)] mb-3.5">Usage</h2>
 
         {/* Credits bar */}
         <SectionCard className="mb-5">
-          <div className="text-[14.5px] font-semibold text-[#ededed] mb-4">
+          <div className="text-[14.5px] font-semibold text-[var(--foreground)] mb-4">
             Credits
           </div>
           <div className="flex items-center justify-between text-[13px] mb-2">
-            <span className="text-[#ededed]">0% used</span>
-            <span className="text-[#85858b]">8.7 of 100K credits</span>
+            <span className="text-[var(--foreground)]">0% used</span>
+            <span className="text-[var(--muted-foreground)]">8.7 of 100K credits</span>
           </div>
-          <div className="w-full h-2.5 rounded-full bg-[#232325] overflow-hidden mb-3">
+          <div className="w-full h-2.5 rounded-full bg-[var(--secondary)] overflow-hidden mb-3">
             <div className="h-full w-[1%] bg-[#412bcf] rounded-full" />
           </div>
-          <div className="text-[12.5px] text-[#85858b]">
+          <div className="text-[12.5px] text-[var(--muted-foreground)]">
             Current period resets on Dec 21, 2026
           </div>
         </SectionCard>
@@ -106,17 +106,17 @@ export function BillingView() {
         {/* Daily credit usage chart */}
         <SectionCard>
           <div className="flex items-center justify-between mb-6">
-            <span className="text-[14.5px] font-semibold text-[#ededed]">
+            <span className="text-[14.5px] font-semibold text-[var(--foreground)]">
               Daily credit usage
             </span>
             <QButton variant="outline">
               <span>This period</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#85858b]" />
+              <ChevronDown className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
             </QButton>
           </div>
 
-          <div className="h-[164px] flex items-end gap-4 pl-6 pr-2 border-b border-[rgba(237,237,237,0.08)] relative">
-            <div className="absolute left-0 top-0 bottom-0 flex flex-col justify-between text-[12px] text-[#85858b]">
+          <div className="h-[164px] flex items-end gap-4 pl-6 pr-2 border-b border-[var(--border)] relative">
+            <div className="absolute left-0 top-0 bottom-0 flex flex-col justify-between text-[12px] text-[var(--muted-foreground)]">
               <span>9</span>
               <span>6</span>
               <span>3</span>
@@ -138,7 +138,7 @@ export function BillingView() {
             ))}
           </div>
 
-          <div className="flex gap-4 pl-6 pr-2 mt-2.5 text-[12px] text-[#85858b]">
+          <div className="flex gap-4 pl-6 pr-2 mt-2.5 text-[12px] text-[var(--muted-foreground)]">
             {DAILY_USAGE.map((d) => (
               <div key={d.date} className="flex-1 text-center">
                 {d.date}
@@ -146,7 +146,7 @@ export function BillingView() {
             ))}
           </div>
 
-          <div className="flex items-center gap-5 mt-5 text-[12.5px] text-[#85858b]">
+          <div className="flex items-center gap-5 mt-5 text-[12.5px] text-[var(--muted-foreground)]">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-[2px] bg-[#412bcf]" />
               <span className="border-b border-dotted border-white/30">Agents</span>

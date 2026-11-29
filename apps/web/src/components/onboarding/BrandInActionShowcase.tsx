@@ -72,12 +72,12 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
   return (
     <section aria-labelledby="brand-in-action-v2" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="brand-in-action-v2" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+        <h2 id="brand-in-action-v2" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
           Brand in action
         </h2>
 
         <div
-          className="inline-flex bg-[#121213] border border-[rgba(237,237,237,0.10)] rounded-[8px] p-[3px] gap-[3px]"
+          className="inline-flex bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[8px] p-[3px] gap-[3px]"
           role="tablist"
           aria-label="Preview category"
         >
@@ -92,8 +92,8 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                 onClick={() => setSurface(tab.id)}
                 className={`px-3 py-1.5 rounded-[6px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#232325] text-[#ededed] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[#85858b] hover:text-[#ededed]'
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                 }`}
               >
                 {tab.label}
@@ -106,7 +106,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
       {/* 1. CUSTOMER PORTAL (Landing Page) */}
       {surface === 'customer-portal' && (
         <div
-          className="rounded-[12px] overflow-hidden border border-[rgba(237,237,237,0.10)]"
+          className="rounded-[12px] overflow-hidden border border-[var(--border)]"
           style={{ background: portalCanvasHex, color: portalTextHex, fontFamily: bodyFont }}
         >
           {/* Top nav */}
@@ -234,11 +234,11 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
       {/* 2. INTERNAL TOOLING (High-density Ops Console) */}
       {surface === 'internal-tooling' && (
         <div
-          className="rounded-[12px] overflow-hidden border border-[rgba(237,237,237,0.10)] bg-[#111113] text-[#ededed]"
+          className="rounded-[12px] overflow-hidden border border-[var(--border)] bg-[#111113] text-[var(--foreground)]"
           style={{ fontFamily: bodyFont }}
         >
           {/* Compact header */}
-          <div className="px-4 h-11 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3 bg-[#161618]">
+          <div className="px-4 h-11 border-b border-[var(--border)] flex items-center justify-between gap-3 bg-[#161618]">
             <div className="flex items-center gap-3 min-w-0">
               {onDarkLogo ? (
                 <img src={onDarkLogo.src} alt={brandName} className="h-4 max-w-[96px] object-contain" />
@@ -248,10 +248,10 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                 </span>
               )}
               <span className="text-[rgba(237,237,237,0.18)]">/</span>
-              <span className="text-[12px] text-[#a1a1a6] truncate">Operations · Orders</span>
+              <span className="text-[12px] text-[var(--ink-secondary)] truncate">Operations · Orders</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] bg-[#111113] border border-[rgba(237,237,237,0.10)] text-[11px] text-[#85858b]">
+              <div className="hidden sm:flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] bg-[#111113] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">
                 <Search className="w-3 h-3" strokeWidth={1.5} />
                 <span>Filter records…</span>
               </div>
@@ -274,16 +274,16 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
               ].map((m) => (
                 <div
                   key={m.k}
-                  className="rounded-[8px] bg-[#161618] border border-[rgba(237,237,237,0.08)] px-3 py-2.5"
+                  className="rounded-[8px] bg-[#161618] border border-[var(--border)] px-3 py-2.5"
                 >
-                  <div className="text-[11px] text-[#85858b]">{m.k}</div>
+                  <div className="text-[11px] text-[var(--muted-foreground)]">{m.k}</div>
                   <div className="text-[18px] font-semibold tabular-nums mt-0.5">{m.v}</div>
                 </div>
               ))}
             </div>
 
-            <div className="rounded-[8px] border border-[rgba(237,237,237,0.08)] overflow-hidden">
-              <div className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] px-3 py-2 bg-[#161618] border-b border-[rgba(237,237,237,0.08)] text-[11px] text-[#85858b] font-medium">
+            <div className="rounded-[8px] border border-[var(--border)] overflow-hidden">
+              <div className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] px-3 py-2 bg-[#161618] border-b border-[var(--border)] text-[11px] text-[var(--muted-foreground)] font-medium">
                 <span>ID</span>
                 <span>Account</span>
                 <span>Status</span>
@@ -299,8 +299,8 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                   key={row.id}
                   className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] items-center px-3 h-9 border-b last:border-b-0 border-[rgba(237,237,237,0.06)] text-[12px]"
                 >
-                  <span className="font-mono-code text-[11px] text-[#a1a1a6]">{row.id}</span>
-                  <span className="truncate text-[#ededed]">{row.acct}</span>
+                  <span className="font-mono-code text-[11px] text-[var(--ink-secondary)]">{row.id}</span>
+                  <span className="truncate text-[var(--foreground)]">{row.acct}</span>
                   <span>
                     <span
                       className="inline-flex px-2 py-0.5 rounded-[4px] text-[10px] font-medium"
@@ -313,7 +313,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                       {row.status}
                     </span>
                   </span>
-                  <span className="text-right font-mono-code tabular-nums text-[#ededed]">
+                  <span className="text-right font-mono-code tabular-nums text-[var(--foreground)]">
                     {row.amount}
                   </span>
                 </div>
@@ -325,13 +325,13 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
 
       {/* 3. SOCIAL MEDIA (Instagram 4:5 Ad) */}
       {surface === 'social-media' && (
-        <div className="rounded-[12px] bg-[#121213] border border-[rgba(237,237,237,0.08)] p-5 sm:p-8 flex justify-center">
+        <div className="rounded-[12px] bg-[var(--surface-subtle)] border border-[var(--border)] p-5 sm:p-8 flex justify-center">
           <div
-            className="w-full max-w-[380px] rounded-[12px] overflow-hidden border border-[rgba(237,237,237,0.12)] bg-[#18181b] text-[#ededed]"
+            className="w-full max-w-[380px] rounded-[12px] overflow-hidden border border-[var(--input)] bg-[#18181b] text-[var(--foreground)]"
             style={{ fontFamily: bodyFont }}
           >
             {/* IG Post Header */}
-            <div className="px-3.5 h-12 flex items-center justify-between gap-2 border-b border-[rgba(237,237,237,0.08)]">
+            <div className="px-3.5 h-12 flex items-center justify-between gap-2 border-b border-[var(--border)]">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div
                   className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
@@ -341,10 +341,10 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                 </div>
                 <div className="min-w-0 leading-tight">
                   <div className="text-[12px] font-semibold truncate">{brandHandle}</div>
-                  <div className="text-[10px] text-[#85858b]">Sponsored</div>
+                  <div className="text-[10px] text-[var(--muted-foreground)]">Sponsored</div>
                 </div>
               </div>
-              <span className="text-[12px] text-[#85858b]">•••</span>
+              <span className="text-[12px] text-[var(--muted-foreground)]">•••</span>
             </div>
 
             {/* 4:5 Ad Canvas */}
@@ -407,7 +407,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
 
             {/* IG Action Bar + Caption */}
             <div className="px-3.5 py-3 space-y-2">
-              <div className="flex items-center justify-between text-[#ededed]">
+              <div className="flex items-center justify-between text-[var(--foreground)]">
                 <div className="flex items-center gap-3.5">
                   <Heart className="w-4 h-4" strokeWidth={1.6} />
                   <MessageCircle className="w-4 h-4" strokeWidth={1.6} />
@@ -415,8 +415,8 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                 </div>
                 <Bookmark className="w-4 h-4" strokeWidth={1.6} />
               </div>
-              <p className="text-[12px] leading-[1.45] text-[#d4d4d8]">
-                <span className="font-semibold text-[#ededed] mr-1.5">{brandHandle}</span>
+              <p className="text-[12px] leading-[1.45] text-[var(--prose-body)]">
+                <span className="font-semibold text-[var(--foreground)] mr-1.5">{brandHandle}</span>
                 {tagline}
               </p>
             </div>
@@ -425,7 +425,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
       )}
 
       {/* Compact token readout */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-code text-[11px] text-[#85858b]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-code text-[11px] text-[var(--muted-foreground)]">
         <span>primary {primaryHex}</span>
         <span>font {headingFont}</span>
         <span>radius {controlRadius}</span>

@@ -69,7 +69,7 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
   return (
     <div className="space-y-6">
       <div
-        className="inline-flex flex-wrap bg-[#121213] border border-[rgba(237,237,237,0.10)] rounded-[8px] p-[3px] gap-[3px]"
+        className="inline-flex flex-wrap bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[8px] p-[3px] gap-[3px]"
         role="tablist"
         aria-label="Setup method"
       >
@@ -82,8 +82,8 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
             onClick={() => setKind(tab.id)}
             className={`px-3 py-1.5 rounded-[6px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
               kind === tab.id
-                ? 'bg-[#232325] text-[#ededed] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                : 'text-[#85858b] hover:text-[#ededed]'
+                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
             }`}
           >
             {tab.label}
@@ -92,9 +92,9 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
       </div>
 
       {kind === 'claude' && (
-        <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-medium text-[#ededed]">Run in your terminal</span>
+            <span className="text-[13px] font-medium text-[var(--foreground)]">Run in your terminal</span>
             <QButton
               variant="outline"
               size="sm"
@@ -103,21 +103,21 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
               {copiedId === 'claude' ? (
                 <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
               ) : (
-                <Copy className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               )}
               <span>{copiedId === 'claude' ? 'Copied' : 'Copy'}</span>
             </QButton>
           </div>
-          <pre className="p-3.5 rounded-[8px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] font-mono-code text-[12px] text-[#ededed] overflow-x-auto">
+          <pre className="p-3.5 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
             {claudeCmd}
           </pre>
         </div>
       )}
 
       {kind === 'cli' && (
-        <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-medium text-[#ededed]">Run in your project root</span>
+            <span className="text-[13px] font-medium text-[var(--foreground)]">Run in your project root</span>
             <QButton
               variant="outline"
               size="sm"
@@ -126,22 +126,22 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
               {copiedId === 'cli' ? (
                 <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
               ) : (
-                <Copy className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               )}
               <span>{copiedId === 'cli' ? 'Copied' : 'Copy'}</span>
             </QButton>
           </div>
-          <pre className="p-3.5 rounded-[8px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] font-mono-code text-[12px] text-[#ededed] overflow-x-auto">
+          <pre className="p-3.5 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
             {cliCmd}
           </pre>
         </div>
       )}
 
       {kind === 'cursor' && (
-        <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-medium text-[#ededed]">
-              Save to <code className="font-mono-code text-[12px] text-[#a1a1a6]">.cursor/rules/brand.mdc</code>
+            <span className="text-[13px] font-medium text-[var(--foreground)]">
+              Save to <code className="font-mono-code text-[12px] text-[var(--ink-secondary)]">.cursor/rules/brand.mdc</code>
             </span>
             <div className="flex items-center gap-2">
               <QButton
@@ -152,7 +152,7 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
                 {copiedId === 'cursor' ? (
                   <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
                 ) : (
-                  <Copy className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                  <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                 )}
                 <span>{copiedId === 'cursor' ? 'Copied' : 'Copy'}</span>
               </QButton>
@@ -161,21 +161,21 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
                 size="sm"
                 onClick={() => downloadFile('brand.mdc', cursorRules, 'text/markdown')}
               >
-                <Download className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                <Download className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                 <span>Download</span>
               </QButton>
             </div>
           </div>
-          <pre className="p-3.5 rounded-[8px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] font-mono-code text-[12px] text-[#d4d4d8] max-h-[300px] overflow-auto">
+          <pre className="p-3.5 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--prose-body)] max-h-[300px] overflow-auto">
             {cursorRules}
           </pre>
         </div>
       )}
 
       {kind === 'mcp' && (
-        <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-medium text-[#ededed]">Add to your MCP config</span>
+            <span className="text-[13px] font-medium text-[var(--foreground)]">Add to your MCP config</span>
             <QButton
               variant="outline"
               size="sm"
@@ -184,22 +184,22 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
               {copiedId === 'mcp' ? (
                 <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
               ) : (
-                <Copy className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               )}
               <span>{copiedId === 'mcp' ? 'Copied' : 'Copy'}</span>
             </QButton>
           </div>
-          <pre className="p-3.5 rounded-[8px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] font-mono-code text-[12px] text-[#d4d4d8] overflow-x-auto">
+          <pre className="p-3.5 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--prose-body)] overflow-x-auto">
             {mcpJson}
           </pre>
         </div>
       )}
 
       {kind === 'files' && (
-        <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] divide-y divide-[rgba(237,237,237,0.08)]">
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] divide-y divide-[rgba(237,237,237,0.08)]">
           {exportFiles.map((file) => (
             <div key={file.id} className="px-4 py-3 flex items-center justify-between gap-3">
-              <span className="font-mono-code text-[13px] text-[#ededed]">{file.filename}</span>
+              <span className="font-mono-code text-[13px] text-[var(--foreground)]">{file.filename}</span>
               <div className="flex items-center gap-2">
                 <QButton
                   variant="outline"
@@ -209,7 +209,7 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
                   {copiedId === file.id ? (
                     <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
                   ) : (
-                    <Copy className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                    <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                   )}
                   <span>{copiedId === file.id ? 'Copied' : 'Copy'}</span>
                 </QButton>
@@ -218,7 +218,7 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
                   size="sm"
                   onClick={() => downloadFile(file.filename, file.content, file.mime)}
                 >
-                  <Download className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                  <Download className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                   <span>Download</span>
                 </QButton>
               </div>

@@ -30,14 +30,14 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
     <section
       id="space"
       aria-labelledby="space-heading"
-      className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-5"
+      className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="space-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+          <h2 id="space-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
             Space and corners
           </h2>
-          <p className="text-[12px] text-[#85858b] mt-0.5">
+          <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
             Spacing rhythm, corner radii by role, and live {spec.brandName} components
           </p>
         </div>
@@ -45,7 +45,7 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
         <div className="flex items-center gap-2">
           {spec.surface.isLightCanvas && (
             <div
-              className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]"
+              className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]"
               role="group"
               aria-label="Component preview surface"
             >
@@ -55,7 +55,7 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                   type="button"
                   onClick={() => setSurfaceOverride(mode)}
                   className={`px-2 py-1 rounded-[4px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
-                    surfaceOverride === mode ? 'bg-[#232325] text-[#ededed]' : 'text-[#85858b] hover:text-[#ededed]'
+                    surfaceOverride === mode ? 'bg-[var(--secondary)] text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {label}
@@ -70,8 +70,8 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
             aria-pressed={showGuides}
             className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] border text-[12px] transition-colors cursor-pointer ${
               showGuides
-                ? 'bg-[#232325] border-[rgba(237,237,237,0.22)] text-[#ededed]'
-                : 'bg-[#141415] border-[rgba(237,237,237,0.08)] text-[#85858b] hover:text-[#ededed]'
+                ? 'bg-[var(--secondary)] border-[rgba(237,237,237,0.22)] text-[var(--foreground)]'
+                : 'bg-[var(--background)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
             }`}
           >
             <Ruler className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -82,10 +82,10 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
 
       {/* Token scales: Spacing rhythm + Corner radii by role */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 space-y-2.5">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 space-y-2.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[12px] font-medium text-[#a1a1a6]">Spacing scale</span>
-            <span className="font-mono-code text-[11.5px] text-[#85858b] tabular-nums">
+            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Spacing scale</span>
+            <span className="font-mono-code text-[11.5px] text-[var(--muted-foreground)] tabular-nums">
               {spec.spacingScale.length} steps · click to copy
             </span>
           </div>
@@ -99,9 +99,9 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                   key={s.token}
                   type="button"
                   onClick={() => onCopy(s.value, s.token)}
-                  className="w-full flex items-center justify-between gap-3 py-1 px-1.5 -mx-1.5 rounded-[6px] hover:bg-[#19191b] text-left group transition-colors cursor-pointer"
+                  className="w-full flex items-center justify-between gap-3 py-1 px-1.5 -mx-1.5 rounded-[6px] hover:bg-[var(--card)] text-left group transition-colors cursor-pointer"
                 >
-                  <span className="font-mono-code text-[12px] text-[#ededed] w-24 shrink-0 truncate">
+                  <span className="font-mono-code text-[12px] text-[var(--foreground)] w-24 shrink-0 truncate">
                     {s.token}
                   </span>
                   <span className="flex-1 flex items-center gap-2.5 min-w-0">
@@ -109,11 +109,11 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                       className="h-2 rounded-[2px] shrink-0 opacity-85 group-hover:opacity-100"
                       style={{ width: `${widthPx}px`, backgroundColor: spec.surface.primaryHex }}
                     />
-                    <span className="text-[11.5px] text-[#85858b] truncate hidden sm:inline">
+                    <span className="text-[11.5px] text-[var(--muted-foreground)] truncate hidden sm:inline">
                       {s.usage}
                     </span>
                   </span>
-                  <span className="font-mono-code text-[12px] text-[#a1a1a6] tabular-nums shrink-0">
+                  <span className="font-mono-code text-[12px] text-[var(--ink-secondary)] tabular-nums shrink-0">
                     {s.value}
                   </span>
                 </button>
@@ -122,10 +122,10 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
           </div>
         </div>
 
-        <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 space-y-2.5">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 space-y-2.5">
           <div className="flex items-baseline justify-between gap-2">
-            <span className="text-[12px] font-medium text-[#a1a1a6]">Corner radii by role</span>
-            <span className="font-mono-code text-[11.5px] text-[#85858b]">
+            <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Corner radii by role</span>
+            <span className="font-mono-code text-[11.5px] text-[var(--muted-foreground)]">
               Default: {spec.buttons.primary.radius}
             </span>
           </div>
@@ -138,8 +138,8 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                 onClick={() => onCopy(`border-radius: ${role.value};`, `${role.usage} radius`)}
                 className={`flex items-center gap-2.5 p-2.5 rounded-[8px] border text-left transition-colors cursor-pointer ${
                   role.isDefault
-                    ? 'bg-[#19191b] border-[rgba(237,237,237,0.20)] hover:border-[rgba(237,237,237,0.32)]'
-                    : 'bg-[#19191b]/60 border-[rgba(237,237,237,0.08)] hover:border-[rgba(237,237,237,0.18)]'
+                    ? 'bg-[var(--card)] border-[rgba(237,237,237,0.20)] hover:border-[rgba(237,237,237,0.32)]'
+                    : 'bg-[var(--card)]/60 border-[var(--border)] hover:border-[rgba(237,237,237,0.18)]'
                 }`}
               >
                 <span
@@ -153,16 +153,16 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                 />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center justify-between gap-1">
-                    <span className="font-mono-code text-[12px] font-medium text-[#ededed] tabular-nums">
+                    <span className="font-mono-code text-[12px] font-medium text-[var(--foreground)] tabular-nums">
                       {role.label}
                     </span>
                     {role.isDefault && (
-                      <span className="font-mono-code text-[10px] px-1.5 py-[1px] rounded-[4px] bg-[#232325] text-[#a1a1a6]">
+                      <span className="font-mono-code text-[10px] px-1.5 py-[1px] rounded-[4px] bg-[var(--secondary)] text-[var(--ink-secondary)]">
                         Default
                       </span>
                     )}
                   </span>
-                  <span className="block text-[11.5px] text-[#85858b] truncate mt-0.5">{role.usage}</span>
+                  <span className="block text-[11.5px] text-[var(--muted-foreground)] truncate mt-0.5">{role.usage}</span>
                 </span>
               </button>
             ))}
@@ -173,23 +173,23 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
       {/* Live Component Specimens */}
       <div className="space-y-3 pt-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-[12px] font-medium text-[#a1a1a6]">Live component specimens</span>
-          <span className="font-mono-code text-[11.5px] text-[#85858b]">{spec.elevationNote}</span>
+          <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Live component specimens</span>
+          <span className="font-mono-code text-[11.5px] text-[var(--muted-foreground)]">{spec.elevationNote}</span>
         </div>
 
         {/* Buttons showcase */}
-        <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 space-y-3">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-baseline gap-2">
-              <span className="text-[13px] font-medium text-[#ededed]">Buttons</span>
-              <span className="font-mono-code text-[11.5px] text-[#85858b]">
+              <span className="text-[13px] font-medium text-[var(--foreground)]">Buttons</span>
+              <span className="font-mono-code text-[11.5px] text-[var(--muted-foreground)]">
                 Main CTA · Secondary · Ghost · Compact
               </span>
             </div>
             <button
               type="button"
               onClick={() => onCopy(spec.buttons.primary.cssSnippet, 'primary button CSS')}
-              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[5px] text-[11.5px] font-mono-code text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-2 py-1 rounded-[5px] text-[11.5px] font-mono-code text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
             >
               <Copy className="w-3 h-3" strokeWidth={1.5} />
               <span>Copy CSS</span>
@@ -319,12 +319,12 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                   className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-left group cursor-pointer"
                 >
                   <div className="min-w-0">
-                    <div className="text-[12.5px] font-medium text-[#ededed] group-hover:text-white">{btn.role}</div>
-                    <div className="text-[11.5px] text-[#85858b] truncate">{btn.specNote}</div>
+                    <div className="text-[12.5px] font-medium text-[var(--foreground)] group-hover:text-white">{btn.role}</div>
+                    <div className="text-[11.5px] text-[var(--muted-foreground)] truncate">{btn.specNote}</div>
                   </div>
-                  <div className="font-mono-code text-[11.5px] text-[#a1a1a6] tabular-nums text-right shrink-0">
+                  <div className="font-mono-code text-[11.5px] text-[var(--ink-secondary)] tabular-nums text-right shrink-0">
                     <div>{btn.heightPx}px · r {btn.radius}</div>
-                    <div className="text-[#85858b]">px {btn.paddingX}px · {btn.fontSize}</div>
+                    <div className="text-[var(--muted-foreground)]">px {btn.paddingX}px · {btn.fontSize}</div>
                   </div>
                 </button>
               ))}
@@ -334,13 +334,13 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
 
         {/* Supporting component specimens: Inputs, Badges, Card */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 flex flex-col justify-between gap-3">
+          <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-[#ededed]">Inputs</span>
+              <span className="text-[13px] font-medium text-[var(--foreground)]">Inputs</span>
               <button
                 type="button"
                 onClick={() => onCopy(spec.input.cssSnippet, 'input CSS')}
-                className="font-mono-code text-[11px] text-[#85858b] hover:text-[#ededed] cursor-pointer"
+                className="font-mono-code text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
               >
                 Copy CSS
               </button>
@@ -369,19 +369,19 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                 }}
               />
             </div>
-            <div className="flex items-center justify-between text-[11.5px] font-mono-code text-[#85858b] tabular-nums pt-1 border-t border-[rgba(237,237,237,0.08)]">
+            <div className="flex items-center justify-between text-[11.5px] font-mono-code text-[var(--muted-foreground)] tabular-nums pt-1 border-t border-[var(--border)]">
               <span>Height {spec.input.heightPx}px</span>
               <span>Radius {spec.input.radius}</span>
             </div>
           </div>
 
-          <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 flex flex-col justify-between gap-3">
+          <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 flex flex-col justify-between gap-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-[#ededed]">Badges &amp; tags</span>
+              <span className="text-[13px] font-medium text-[var(--foreground)]">Badges &amp; tags</span>
               <button
                 type="button"
                 onClick={() => onCopy(spec.badges.cssSnippet, 'badge CSS')}
-                className="font-mono-code text-[11px] text-[#85858b] hover:text-[#ededed] cursor-pointer"
+                className="font-mono-code text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
               >
                 Copy CSS
               </button>
@@ -418,19 +418,19 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                 {spec.brandName}
               </span>
             </div>
-            <div className="flex items-center justify-between text-[11.5px] font-mono-code text-[#85858b] tabular-nums pt-1 border-t border-[rgba(237,237,237,0.08)]">
+            <div className="flex items-center justify-between text-[11.5px] font-mono-code text-[var(--muted-foreground)] tabular-nums pt-1 border-t border-[var(--border)]">
               <span>Radius {spec.badges.radius}</span>
               <span>{spec.badges.heightPx}px · {spec.badges.fontSize}</span>
             </div>
           </div>
 
-          <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 flex flex-col justify-between gap-3 sm:col-span-2 xl:col-span-1">
+          <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 flex flex-col justify-between gap-3 sm:col-span-2 xl:col-span-1">
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[13px] font-medium text-[#ededed]">Card container</span>
+              <span className="text-[13px] font-medium text-[var(--foreground)]">Card container</span>
               <button
                 type="button"
                 onClick={() => onCopy(spec.card.cssSnippet, 'card CSS')}
-                className="font-mono-code text-[11px] text-[#85858b] hover:text-[#ededed] cursor-pointer"
+                className="font-mono-code text-[11px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
               >
                 Copy CSS
               </button>
@@ -466,7 +466,7 @@ export function SpaceAndCornersSection({ profile, onCopy }: SpaceAndCornersSecti
                 </p>
               </div>
             </div>
-            <div className="flex items-center justify-between text-[11.5px] font-mono-code text-[#85858b] tabular-nums pt-1 border-t border-[rgba(237,237,237,0.08)]">
+            <div className="flex items-center justify-between text-[11.5px] font-mono-code text-[var(--muted-foreground)] tabular-nums pt-1 border-t border-[var(--border)]">
               <span>Pad {spec.card.paddingPx}px · Gap {spec.card.gapPx}px</span>
               <span>Radius {spec.card.radius}</span>
             </div>

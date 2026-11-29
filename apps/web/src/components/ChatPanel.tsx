@@ -270,15 +270,15 @@ export function ChatPanel({
   };
 
   return (
-    <aside className="w-[344px] shrink-0 bg-[#141415] border-l border-[rgba(237,237,237,0.08)] flex flex-col h-full">
+    <aside className="w-[344px] shrink-0 bg-[var(--background)] border-l border-[var(--border)] flex flex-col h-full">
       <div className="h-12 px-4 flex items-center justify-between shrink-0">
         <button
           type="button"
           onClick={() => setMessages([])}
-          className="flex items-center gap-1.5 text-[14px] font-medium text-[#ededed] hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 text-[14px] font-medium text-[var(--foreground)] hover:text-white transition-colors cursor-pointer"
         >
           <span>{mode === 'design' ? 'Design chat' : 'New chat'}</span>
-          <ChevronDown className="w-4 h-4 text-[#85858b]" />
+          <ChevronDown className="w-4 h-4 text-[var(--muted-foreground)]" />
         </button>
 
         <div className="flex items-center gap-1">
@@ -294,7 +294,7 @@ export function ChatPanel({
           >
             <KeyRound
               className={`w-3.5 h-3.5 ${
-                activeKeyConfigured ? 'text-[#00d294]' : 'text-[#85858b]'
+                activeKeyConfigured ? 'text-[#00d294]' : 'text-[var(--muted-foreground)]'
               }`}
             />
           </QButton>
@@ -306,14 +306,14 @@ export function ChatPanel({
 
       {/* Model switcher */}
       <div className="px-3 pb-2.5 shrink-0">
-        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-[#19191b] border border-[rgba(237,237,237,0.08)]">
+        <div className="grid grid-cols-2 gap-1 p-0.5 rounded-[9px] bg-[var(--card)] border border-[var(--border)]">
           <button
             type="button"
             onClick={() => setModel('f13-espresso')}
             className={`h-7 px-2 rounded-[7px] text-[12px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               model === 'f13-espresso'
-                ? 'bg-[#232325] text-[#ededed] font-medium'
-                : 'text-[#85858b] hover:text-[#ededed]'
+                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
             }`}
           >
             <PenTool className="w-3 h-3 shrink-0" />
@@ -329,8 +329,8 @@ export function ChatPanel({
             onClick={() => setModel('gemini-3.8-flash')}
             className={`h-7 px-2 rounded-[7px] text-[12px] flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
               model === 'gemini-3.8-flash'
-                ? 'bg-[#232325] text-[#ededed] font-medium'
-                : 'text-[#85858b] hover:text-[#ededed]'
+                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
             }`}
           >
             <Sparkles className="w-3 h-3 shrink-0" />
@@ -360,14 +360,14 @@ export function ChatPanel({
             <div className="flex justify-center mb-4">
               <EmptyChatIllustration className="w-16 h-13" />
             </div>
-            <h3 className="text-[15px] font-semibold text-[#ededed] mb-1.5">
+            <h3 className="text-[15px] font-semibold text-[var(--foreground)] mb-1.5">
               {model === 'f13-espresso'
                 ? 'Generate editable SVGs with F13'
                 : mode === 'design'
                   ? 'Ask about your design'
                   : 'Ask about your context'}
             </h3>
-            <p className="text-[13px] text-[#85858b] leading-relaxed">
+            <p className="text-[13px] text-[var(--muted-foreground)] leading-relaxed">
               {model === 'f13-espresso'
                 ? 'Describe a drawing, chart, diagram, or map — or upload/paste a PNG, JPEG, or WebP to turn it into an editable SVG.'
                 : mode === 'design'
@@ -381,7 +381,7 @@ export function ChatPanel({
                     key={ex.label}
                     type="button"
                     onClick={() => void sendPrompt(ex.prompt)}
-                    className="px-2.5 py-1 rounded-[7px] bg-[#19191b] hover:bg-[#232325] border border-[rgba(237,237,237,0.08)] text-[11.5px] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer"
+                    className="px-2.5 py-1 rounded-[7px] bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[11.5px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
                   >
                     {ex.label}
                   </button>
@@ -396,11 +396,11 @@ export function ChatPanel({
                 key={m.id}
                 className={`rounded-[10px] px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap ${
                   m.role === 'user'
-                    ? 'bg-[#232325]/80 border border-[rgba(237,237,237,0.08)] text-[#ededed] ml-6'
-                    : 'bg-[#19191b] border border-white/[0.08] text-[#a1a1a6] mr-2'
+                    ? 'bg-[var(--secondary)]/80 border border-[var(--border)] text-[var(--foreground)] ml-6'
+                    : 'bg-[var(--card)] border border-white/[0.08] text-[var(--ink-secondary)] mr-2'
                 }`}
               >
-                <div className="text-[11px] text-[#85858b] mb-1 font-medium flex items-center justify-between gap-2">
+                <div className="text-[11px] text-[var(--muted-foreground)] mb-1 font-medium flex items-center justify-between gap-2">
                   <span>
                     {m.role === 'user'
                       ? 'You'
@@ -417,7 +417,7 @@ export function ChatPanel({
                   ) : null}
                 </div>
                 {m.referenceImage && (
-                  <div className="mb-2 rounded-[7px] bg-white/95 border border-[rgba(237,237,237,0.08)] p-1.5 inline-flex">
+                  <div className="mb-2 rounded-[7px] bg-white/95 border border-[var(--border)] p-1.5 inline-flex">
                     <img
                       src={m.referenceImage}
                       alt="Reference"
@@ -439,7 +439,7 @@ export function ChatPanel({
               </div>
             ))}
             {loading && (
-              <div className="rounded-[10px] px-3 py-2.5 bg-[#19191b] border border-white/[0.08] text-[#85858b] mr-3 flex items-center gap-2 text-[12.5px]">
+              <div className="rounded-[10px] px-3 py-2.5 bg-[var(--card)] border border-white/[0.08] text-[var(--muted-foreground)] mr-3 flex items-center gap-2 text-[12.5px]">
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 <span>
                   {model === 'f13-espresso'
@@ -472,7 +472,7 @@ export function ChatPanel({
           if (file) void attachImageFile(file);
         }}
         className={`p-3 pt-2 shrink-0 space-y-2 transition-colors ${
-          isDraggingImage ? 'bg-[#19191b]/80 ring-1 ring-inset ring-[#8b96fd]/50' : ''
+          isDraggingImage ? 'bg-[var(--card)]/80 ring-1 ring-inset ring-[#8b96fd]/50' : ''
         }`}
       >
         <input
@@ -494,8 +494,8 @@ export function ChatPanel({
               onClick={() => fileInputRef.current?.click()}
               className={`h-6 px-2 rounded-[6px] border flex items-center gap-1 transition-colors cursor-pointer ${
                 referenceImage
-                  ? 'bg-[#232325] border-white/25 text-[#ededed]'
-                  : 'bg-[#19191b] border-[rgba(237,237,237,0.08)] text-[#85858b] hover:text-[#ededed]'
+                  ? 'bg-[var(--secondary)] border-white/25 text-[var(--foreground)]'
+                  : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
               title="Upload a PNG, JPEG, or WebP (max 5 MB) to draw as SVG"
             >
@@ -508,8 +508,8 @@ export function ChatPanel({
               onClick={() => setLabels((v) => !v)}
               className={`h-6 px-2 rounded-[6px] border flex items-center gap-1 transition-colors cursor-pointer ${
                 labels
-                  ? 'bg-[#232325] border-white/25 text-[#ededed]'
-                  : 'bg-[#19191b] border-[rgba(237,237,237,0.08)] text-[#85858b] hover:text-[#ededed]'
+                  ? 'bg-[var(--secondary)] border-white/25 text-[var(--foreground)]'
+                  : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
               title="Name each part of a drawing"
             >
@@ -522,10 +522,10 @@ export function ChatPanel({
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
                 aria-label="Label language"
-                className="h-6 px-1.5 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.14)] text-[#ededed] text-[11.5px] outline-none cursor-pointer"
+                className="h-6 px-1.5 rounded-[6px] bg-[var(--card)] border border-[var(--input)] text-[var(--foreground)] text-[11.5px] outline-none cursor-pointer"
               >
                 {F13_LANGUAGES.map((lang) => (
-                  <option key={lang.code} value={lang.code} className="bg-[#19191b]">
+                  <option key={lang.code} value={lang.code} className="bg-[var(--card)]">
                     {lang.label}
                   </option>
                 ))}
@@ -537,8 +537,8 @@ export function ChatPanel({
               onClick={() => setPhoto((v) => !v)}
               className={`h-6 px-2 rounded-[6px] border flex items-center gap-1 transition-colors cursor-pointer ${
                 photo
-                  ? 'bg-[#232325] border-white/25 text-[#ededed]'
-                  : 'bg-[#19191b] border-[rgba(237,237,237,0.08)] text-[#85858b] hover:text-[#ededed]'
+                  ? 'bg-[var(--secondary)] border-white/25 text-[var(--foreground)]'
+                  : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
               title="Also return a matching reference PNG alongside the SVG"
             >
@@ -550,7 +550,7 @@ export function ChatPanel({
 
         {model === 'f13-espresso' && brandRefImages.length > 0 && !referenceImage && (
           <div className="space-y-1">
-            <div className="text-[10.5px] font-medium text-[#85858b]">
+            <div className="text-[10.5px] font-medium text-[var(--muted-foreground)]">
               Brand visuals · click to use as F13 reference
             </div>
             <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
@@ -563,7 +563,7 @@ export function ChatPanel({
                     setUploadError(null);
                     setReferenceImage(img);
                   }}
-                  className="w-10 h-10 rounded-[7px] shrink-0 overflow-hidden border border-[rgba(237,237,237,0.12)] hover:border-white/40 bg-white/95 p-0.5 transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-[7px] shrink-0 overflow-hidden border border-[var(--input)] hover:border-white/40 bg-white/95 p-0.5 transition-colors cursor-pointer"
                 >
                   <img
                     src={img.dataUrl}
@@ -577,15 +577,15 @@ export function ChatPanel({
         )}
 
         {model === 'f13-espresso' && referenceImage && (
-          <div className="flex items-center gap-2 p-1.5 rounded-[9px] bg-[#19191b] border border-[rgba(237,237,237,0.14)]">
+          <div className="flex items-center gap-2 p-1.5 rounded-[9px] bg-[var(--card)] border border-[var(--input)]">
             <img
               src={referenceImage.dataUrl}
               alt={referenceImage.name}
               className="w-9 h-9 rounded-[5px] object-contain bg-white p-0.5 shrink-0"
             />
             <div className="min-w-0 flex-1">
-              <div className="text-[12px] text-[#ededed] truncate">{referenceImage.name}</div>
-              <div className="text-[11px] text-[#85858b]">
+              <div className="text-[12px] text-[var(--foreground)] truncate">{referenceImage.name}</div>
+              <div className="text-[11px] text-[var(--muted-foreground)]">
                 {(referenceImage.bytes / 1024).toFixed(0)} KB · Reference image → SVG
               </div>
             </div>
@@ -593,7 +593,7 @@ export function ChatPanel({
               type="button"
               onClick={() => setReferenceImage(null)}
               title="Remove image"
-              className="p-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] cursor-pointer"
+              className="p-1 rounded-[6px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -604,7 +604,7 @@ export function ChatPanel({
           <div className="text-[11.5px] text-[#ff6568] px-1">{uploadError}</div>
         )}
 
-        <div className="bg-[#19191b] border border-[rgba(237,237,237,0.14)] focus-within:border-white/30 rounded-[12px] px-3.5 py-2 flex items-center gap-2 transition-colors">
+        <div className="bg-[var(--card)] border border-[var(--input)] focus-within:border-white/30 rounded-[12px] px-3.5 py-2 flex items-center gap-2 transition-colors">
           <input
             type="text"
             value={input}
@@ -626,7 +626,7 @@ export function ChatPanel({
                   : 'Describe an SVG or drop/paste a PNG…'
                 : 'Ask anything...'
             }
-            className="flex-1 bg-transparent text-[13.5px] text-[#ededed] placeholder:text-[#85858b] outline-none"
+            className="flex-1 bg-transparent text-[13.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
           />
           <button
             type="submit"

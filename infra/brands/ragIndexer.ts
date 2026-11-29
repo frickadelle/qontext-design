@@ -1,8 +1,9 @@
 /**
- * Shared Brand RAG indexer converting a BrandSystemProfile's structured assets,
- * labeled photos, and visual style clusters into `RagAssetInput` documents so
- * MCP (`get_brand_photos`, `retrieve_brand_assets`) and CLI (`qontext retrieve`)
- * retrieve visual context from the same Firestore Native Vector Search index.
+ * Shared Brand RAG indexer converting a BrandSystemProfile's complete Look & Feel
+ * (master colors, typography/fonts, spacing/radii, logos, voice rules, scoped
+ * sub-layers, structured assets, visual style clusters, labeled photos, and
+ * visual guidelines) into compact `RagAssetInput` documents for Firestore Native
+ * Vector Search.
  */
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import type { BrandRagService } from "../rag/service";
@@ -27,8 +28,201 @@ function pickChannel(channels?: string[]): RagChannel {
   return "all";
 }
 
+function cssVarSlug(raw: string): string {
+  return raw.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "token";
+}
+
 export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInput[] {
-  const out: RagAssetInput[] = [...(profile.assets ?? [])];
+  const brandName = profile.master.brandName || profile.id;
+  const slug = encodeURIComponent(profile.id || "brand");
+  const out: RagAssetInput[] = [];
+
+  // 1. Master Color Palette chunk (single compact doc with all hex tokens & CSS vars)
+  if (profile.master.colors.length > 0) {
+    const cssVars = profile.master.colors
+      .map((c) => `  --brand-${cssVarSlug(c.name || c.role)}: ${c.hex}; /* ${c.role}: ${c.usage} */`)
+      .join("\n");
+    out.push({
+      id: "master-colors",
+      title: `${brandName} Brand Color Palette & Hex Tokens`,
+      category: "token",
+      treePath: "/",
+      contextLabel: `${brandName} (Master Colors)`,
+      audience: "global",
+      channel: "all",
+      tags: [
+        "colors",
+        "palette",
+        "hex",
+        "tokens",
+        "css",
+        ...profile.master.colors.map((c) => c.role.toLowerCase()),
+        ...profile.master.colors.map((c) => c.hex.toLowerCase()),
+      ],
+      description: profile.master.colors
+        .map((c) => `${c.name} (${c.role}): ${c.hex} — ${c.usage}`)
+        .join("; "),
+      specCode: `:root {\n${cssVars}\n}`,
+    });
+  }
+
+  // 2. Master Typography & Fonts chunk (families, scale, CSS vars & loadable tokens.css path)
+  if (profile.master.typography.length > 0) {
+    const families = Array.from(new Set(profile.master.typography.map((t) => t.family).filter(Boolean)));
+    const headingFont = profile.master.typography[0]?.family;
+    const bodyFont =
+      profile.master.typography.find((t) => t.role.toLowerCase().includes("body"))?.family ?? headingFont;
+    out.push({
+      id: "master-typography",
+      title: `${brandName} Typography & Brand Fonts (${families.slice(0, 3).join(", ")})`,
+      category: "token",
+      treePath: "/",
+      contextLabel: `${brandName} (Master Typography)`,
+      audience: "global",
+      channel: "all",
+      tags: [
+        "typography",
+        "font",
+        "fonts",
+        "font-family",
+        "type-scale",
+        "css",
+        ...families.map((f) => f.toLowerCase()),
+      ],
+      description: [
+        profile.master.typography
+          .map((t) => `${t.role}: ${t.family} ${t.weight} ${t.size}/${t.lineHeight}`)
+          .join("; "),
+        `Load exact brand fonts and tokens via /api/brands/${slug}/tokens.css.`,
+      ].join(" "),
+      specCode: [
+        `/* Load fonts & brand variables: <link rel="stylesheet" href="/api/brands/${slug}/tokens.css"> */`,
+        `:root {`,
+        ...(headingFont ? [`  --brand-font-heading: "${headingFont}", sans-serif;`] : []),
+        ...(bodyFont ? [`  --brand-font-body: "${bodyFont}", sans-serif;`] : []),
+        `}`,
+      ].join("\n"),
+    });
+  }
+
+  // 3. Master Spacing, Radii & Control Constraints chunk
+  if (profile.master.spacing.length > 0 || profile.constraints) {
+    const constraintNotes = [
+      profile.constraints?.controlHeight
+        ? `controlHeight ${profile.constraints.controlHeight.min}-${profile.constraints.controlHeight.max}px`
+        : "",
+      profile.constraints?.controlRadius
+        ? `controlRadius ${profile.constraints.controlRadius.min}-${profile.constraints.controlRadius.max}px`
+        : "",
+    ].filter(Boolean);
+    out.push({
+      id: "master-spacing",
+      title: `${brandName} Spacing, Border Radii & Geometry`,
+      category: "token",
+      treePath: "/",
+      contextLabel: `${brandName} (Master Spacing & Radii)`,
+      audience: "global",
+      channel: "all",
+      tags: ["spacing", "radii", "border-radius", "geometry", "layout", "constraints"],
+      description: [
+        ...profile.master.spacing.map((s) => `${s.token}: ${s.value} (${s.usage})`),
+        ...constraintNotes,
+      ].join("; "),
+      specCode: `:root {\n${profile.master.spacing
+        .map((s) => `  --brand-${cssVarSlug(s.token)}: ${s.value};`)
+        .join("\n")}\n}`,
+    });
+  }
+
+  // 4. Master Voice & Copy Rules chunk
+  const intent = profile.master.intent;
+  if (intent.voiceRules.length > 0 || intent.toneKeywords.length > 0) {
+    const sig = intent.signals;
+    out.push({
+      id: "master-voice",
+      title: `${brandName} Voice, Tone & Copy Guidelines`,
+      category: "voice-rule",
+      treePath: "/",
+      contextLabel: `${brandName} (Master Voice)`,
+      audience: "global",
+      channel: "all",
+      tags: [
+        "voice",
+        "tone",
+        "copy",
+        "writing",
+        ...intent.toneKeywords.map((k) => k.toLowerCase()),
+        ...(sig?.pronoun ? [sig.pronoun.toLowerCase()] : []),
+      ],
+      description: [
+        intent.toneKeywords.length ? `Tone: ${intent.toneKeywords.join(", ")}.` : "",
+        sig?.pronoun ? `Pronoun: ${sig.pronoun}.` : "",
+        sig?.headingCase ? `Heading case: ${sig.headingCase}.` : "",
+        sig?.ctaVerbs?.length ? `CTA verbs: ${sig.ctaVerbs.join(", ")}.` : "",
+        sig?.avoid?.length ? `Avoid: ${sig.avoid.join(", ")}.` : "",
+        intent.voiceRules.length ? `Rules: ${intent.voiceRules.join(" | ")}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    });
+  }
+
+  // 5. Master Logos chunk (first-class category: "logo")
+  if (profile.logos?.onDark || profile.logos?.onLight || profile.logos?.mark) {
+    const variants: string[] = [];
+    if (profile.logos.onDark) {
+      variants.push(
+        `onDark (for dark/brand surfaces, never inside a white box): ${profile.logos.onDark.imageUrl || `/api/brands/${slug}/logos/dark.svg`}`
+      );
+    }
+    if (profile.logos.onLight) {
+      variants.push(
+        `onLight (for light/white surfaces): ${profile.logos.onLight.imageUrl || `/api/brands/${slug}/logos/light.svg`}`
+      );
+    }
+    if (profile.logos.mark) {
+      variants.push(`mark: ${profile.logos.mark.imageUrl || `/api/brands/${slug}/logos/mark.svg`}`);
+    }
+    out.push({
+      id: "master-logos",
+      title: `${brandName} Official Logos & Surface Polarity`,
+      category: "logo",
+      treePath: "/",
+      contextLabel: `${brandName} (Logos)`,
+      audience: "global",
+      channel: "all",
+      tags: ["logo", "logos", "wordmark", "brand-mark", "svg", "dark", "light"],
+      description: variants.join(" | "),
+      specCode: variants.join("\n"),
+    });
+  }
+
+  // 6. Scoped Sub-Layer Surface Rules (inherits master tokens, overrides surface rules via overrideKey)
+  for (const sub of profile.subLayers ?? []) {
+    out.push({
+      id: `surface-${sub.id}`,
+      title: `${brandName} Surface: ${sub.name}`,
+      category: "layout",
+      treePath: sub.treePath || "/",
+      contextLabel: sub.name,
+      overrideKey: "surface-rules",
+      tags: ["surface", "sub-layer", sub.id, ...(sub.formats ?? [])],
+      description: [
+        sub.goal,
+        sub.formats?.length ? `Formats: ${sub.formats.join(", ")}.` : "",
+        sub.overrides.length
+          ? `Overrides: ${sub.overrides.map((o) => `${o.property}=${o.layerValue} (${o.reason})`).join("; ")}.`
+          : "",
+        sub.rules.length ? `Rules: ${sub.rules.join(" | ")}.` : "",
+      ]
+        .filter(Boolean)
+        .join(" "),
+    });
+  }
+
+  // 7. Existing structured profile assets (components, patterns, etc.)
+  out.push(...(profile.assets ?? []));
+
   const clustersById = new Map((profile.photoClusters ?? []).map((c) => [c.id, c]));
 
   for (const cluster of profile.photoClusters ?? []) {
@@ -40,12 +234,7 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
       contextLabel: `Visual Style Cluster (${cluster.name})`,
       audience: cluster.audience ?? "content",
       channel: pickChannel(cluster.channels),
-      tags: [
-        "visual-cluster",
-        "photo-style",
-        cluster.id,
-        ...(cluster.channels ?? []),
-      ],
+      tags: ["visual-cluster", "photo-style", cluster.id, ...(cluster.channels ?? [])],
       description: [
         cluster.summary,
         cluster.lighting ? `Lighting: ${cluster.lighting}.` : "",
@@ -56,7 +245,7 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
         cluster.people ? `People: ${cluster.people}.` : "",
         cluster.settings ? `Settings: ${cluster.settings}.` : "",
         cluster.mood ? `Mood: ${cluster.mood}.` : "",
-        (cluster.antiSlopDonts?.length || cluster.avoid.length)
+        cluster.antiSlopDonts?.length || cluster.avoid.length
           ? `Avoid: ${(cluster.antiSlopDonts?.length ? cluster.antiSlopDonts : cluster.avoid).join(", ")}.`
           : "",
         cluster.goldenReferenceIds.length
@@ -73,7 +262,7 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
     const st = profile.photoStyle;
     out.push({
       id: "photo-style-guide",
-      title: `${profile.master.brandName} Photo Style Guide`,
+      title: `${brandName} Photo Style Guide`,
       category: "imagery",
       treePath: "/",
       contextLabel: "Brand Photo Style Guide",
@@ -136,13 +325,12 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
     });
   }
 
-  // Index ingested visual guideline notes / markdown snippets so both get_brand_photos and retrieve_brand_assets surface them.
   for (const [idx, note] of (profile.visualGuidelines ?? []).slice(0, 16).entries()) {
     const clean = note.trim();
     if (!clean) continue;
     out.push({
       id: `visual-guideline-${idx + 1}`,
-      title: `${profile.master.brandName} Visual Guideline #${idx + 1}`,
+      title: `${brandName} Visual Guideline #${idx + 1}`,
       category: "imagery",
       treePath: "/",
       contextLabel: "Brand Visual Guideline (Note/MD)",

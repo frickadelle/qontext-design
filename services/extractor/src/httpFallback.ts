@@ -19,7 +19,42 @@ export const BROWSER_USER_AGENT =
 export const BROWSER_ACCEPT_LANGUAGE = "de-DE,de;q=0.9,en-US;q=0.8,en;q=0.7";
 
 const ICON_OR_GENERIC_FONT_RE =
-  /^(sans-serif|serif|monospace|cursive|fantasy|system-ui|ui-sans-serif|inherit|initial|unset|arial|helvetica|times|verdana|tahoma|georgia)$|font\s*awesome|material\s*icons?|icomoon|glyphicons|dashicons|slick|swiper|bootstrap-icons/i;
+  /^(sans-serif|serif|monospace|cursive|fantasy|system-ui|ui-sans-serif|inherit|initial|unset|arial|helvetica|times|verdana|tahoma|georgia)$|(?:^|[\s._-])(?:icons?|icomoon|fontawesome|font\s*awesome|material\s*(?:icons?|symbols)|glyphicons|dashicons|slick|swiper|bootstrap-icons|geistnumbers)(?:$|[\s._-])|^[0-9a-f]{8,}$/i;
+
+const INTERSTITIAL_TITLE_RE =
+  /^(?:just a moment|access denied|access blocked|attention required|vercel security checkpoint|403 forbidden|404 not found|502 bad gateway|503 service|robot or human|are you a robot|checking your browser|pardon our interruption|hang tight|da ist etwas schief|service unavailable|cloudflare|ddos-guard|bot protection|please wait)/i;
+
+/**
+ * Returns true when a title clearly belongs to a WAF/bot-check/error/failover interstitial
+ * rather than a real company webpage.
+ */
+export function isInterstitialTitle(title: string | undefined | null): boolean {
+  const cleaned = (title || "").trim();
+  if (!cleaned) return false;
+  return INTERSTITIAL_TITLE_RE.test(cleaned) || /security checkpoint|access denied|access blocked|just a moment|hang tight!?\s*routing|da ist etwas schief/i.test(cleaned);
+}
+
+/**
+ * Detects WAF/challenge/failover/empty-shell pages so the crawler never returns
+ * `"Just a moment..."` + `Times New Roman` as a brand profile.
+ */
+export function isBlockedOrInterstitialPage(page: RawPageExtraction): boolean {
+  if (isInterstitialTitle(page.title)) return true;
+  const nonFaviconLogos = page.logos.filter((l) => l.kind !== "favicon" && l.placement !== "meta");
+  const hasOnlyFallbackFonts =
+    page.typography.length === 0 ||
+    page.typography.every((t) => /^(?:times|times new roman|arial|system-ui|-apple-system|sans-serif|serif)/i.test(t.family.trim()));
+  if (
+    nonFaviconLogos.length === 0 &&
+    page.buttons.length === 0 &&
+    page.images.length === 0 &&
+    page.colors.length <= 2 &&
+    hasOnlyFallbackFonts
+  ) {
+    return true;
+  }
+  return false;
+}
 
 const GENERIC_UI_ICON_RE =
   /(?:^|[^a-z0-9])(arrow|chevron|caret|search|magnifier|cart|basket|bag|user|account|profile|menu|hamburger|burger|close|cross|heart|wishlist|star|check|tick|info|warning|error|phone|mail|email|pin|location|globe|lang|flag|spinner|loader)(?:[^a-z0-9]|$)/i;
@@ -113,12 +148,13 @@ function isHomeHref(href: string | undefined, rootOrigin: string): boolean {
   }
 }
 
-function extractTitleAndDescription(html: string): { title: string; description: string } {
+function extractTitleAndDescription(html: string): { title: string; description: string; siteName: string } {
   const titleMatch = html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i);
   const title = titleMatch?.[1] ? decodeHtmlEntities(titleMatch[1].replace(/<[^>]+>/g, " ")) : "";
 
   let description = "";
   let ogDescription = "";
+  let siteName = "";
   for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
     const attrs = parseTagAttrs(m[0]);
     const name = (attrs.name || "").toLowerCase();
@@ -127,9 +163,10 @@ function extractTitleAndDescription(html: string): { title: string; description:
     if (!content) continue;
     if (name === "description" && !description) description = content;
     if (prop === "og:description" && !ogDescription) ogDescription = content;
+    if ((prop === "og:site_name" || name === "application-name") && !siteName) siteName = content.trim();
   }
 
-  return { title, description: description || ogDescription };
+  return { title, description: description || ogDescription, siteName };
 }
 
 function extractHeaderImgLogos(html: string, pageUrl: string, siteStems: string[]): RawLogoSample[] {
@@ -257,10 +294,12 @@ function cleanFontFilename(href: string): string | null {
   const file = withoutQuery.split("/").pop() || "";
   if (!file) return null;
   let stem = decodeURIComponent(file).replace(/\.(?:woff2?|ttf|otf|eot)$/i, "");
+  // Strip Next.js font build suffixes like `.p.1v5bejj26fx9h` or `-s.p.2svqvtuar83ra`
+  stem = stem.replace(/(?:[-_.\s]s)?\.p\.[a-z0-9._-]+$/i, "").replace(/[-_.]s\.p$/i, "");
   // Strip build hashes and weight/style suffixes iteratively (e.g. ObiSans-Regular -> ObiSans)
   for (let i = 0; i < 4; i++) {
     const next = stem
-      .replace(/[-_.](?:[0-9a-f]{6,16})$/i, "")
+      .replace(/[-_.](?:[0-9a-f]{6,16}|[a-z0-9]{8,})$/i, "")
       .replace(
         /[-_.\s](?:regular|bold|semibold|demibold|extrabold|ultrabold|medium|light|extralight|ultralight|thin|black|heavy|italic|oblique|roman|normal|book|variable|vf|latin|ext|extended|subset|webfont|v\d+|\d{3})$/i,
         ""
@@ -268,7 +307,9 @@ function cleanFontFilename(href: string): string | null {
     if (next === stem) break;
     stem = next;
   }
-  stem = stem.replace(/[_-]+/g, " ").trim();
+  stem = stem.replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  // Reject pure hex hashes or cryptic Next.js build chunks (e.g. `07a39a8a4660cc7c`, `443896d591e4f761`)
+  if (/^[0-9a-f\s]{8,}$/i.test(stem) || /\b[0-9a-f]{8,}\b/i.test(stem)) return null;
   if (stem.length < 2 || stem.length > 48 || ICON_OR_GENERIC_FONT_RE.test(stem)) return null;
   return stem;
 }
@@ -388,13 +429,60 @@ function extractFallbackColors(html: string): RawColorSample[] {
     });
 }
 
+function extractFallbackImages(html: string, pageUrl: string): RawPageExtraction["images"] {
+  const images: RawPageExtraction["images"] = [];
+  const seen = new Set<string>();
+  const skipRe = /logo|icon|favicon|avatar|flag|badge|sprite|pixel|tracking|cookie|trustpilot|visa|mastercard|paypal|\.svg(?:[?#]|$)/i;
+
+  for (const m of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const attrs = parseTagAttrs(m[0]);
+    const prop = (attrs.property || attrs.name || "").toLowerCase();
+    if (prop !== "og:image" && prop !== "og:image:secure_url" && prop !== "twitter:image") continue;
+    const url = resolveHttpUrl(attrs.content, pageUrl);
+    if (!url || seen.has(url) || skipRe.test(url)) continue;
+    seen.add(url);
+    images.push({
+      url,
+      kind: "hero",
+      alt: "Hero visual",
+      width: 1200,
+      height: 630,
+      area: 1200 * 630,
+      aboveFold: true,
+    });
+  }
+
+  for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
+    if (images.length >= 6) break;
+    const attrs = parseTagAttrs(m[0]);
+    const url = resolveHttpUrl(attrs.src || attrs["data-src"] || attrs["data-lazy-src"], pageUrl);
+    if (!url || seen.has(url) || skipRe.test(`${url} ${attrs.alt || ""} ${attrs.class || ""}`)) continue;
+    const w = parseDim(attrs.width, 1, 4000, 0);
+    const h = parseDim(attrs.height, 1, 4000, 0);
+    if ((w > 0 && w < 260) || (h > 0 && h < 140)) continue;
+    if (!/\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(url)) continue;
+    seen.add(url);
+    images.push({
+      url,
+      kind: images.length === 0 ? "hero" : "editorial",
+      alt: (attrs.alt || "").slice(0, 100),
+      width: w || 800,
+      height: h || 500,
+      area: (w || 800) * (h || 500),
+      aboveFold: images.length === 0,
+    });
+  }
+
+  return images;
+}
+
 /**
  * Pure SSR HTML parser used as a fast fallback when Playwright fails or misses header/JSON-LD logos.
  */
 export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction {
   const pageUrl = rootUrl.toString();
   const siteStems = extractSiteStems(pageUrl);
-  const { title, description } = extractTitleAndDescription(html);
+  const { title, description, siteName } = extractTitleAndDescription(html);
 
   const jsonLdBlocks: string[] = [];
   for (const m of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
@@ -460,6 +548,7 @@ export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction
   return {
     url: pageUrl,
     title,
+    ...(siteName ? { siteName } : {}),
     description,
     links: [],
     colors: extractFallbackColors(html),
@@ -467,7 +556,7 @@ export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction
     typography: extractWebfontTypography(html),
     buttons: [],
     radii: [],
-    images: [],
+    images: extractFallbackImages(html, pageUrl),
     fontStylesheetUrls,
   };
 }

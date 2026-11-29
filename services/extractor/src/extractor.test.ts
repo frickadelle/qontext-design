@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { BrandingResult } from "dembrandt/types";
-import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg, parseCssColorToRgb, rgbToHex } from "./aggregate";
+import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg, deriveBrandName, parseCssColorToRgb, rgbToHex } from "./aggregate";
 import { parseSitemapUrls, selectRepresentativeSubpages } from "./archetypes";
 import {
   computeDembrandtHardCapMs,
@@ -12,7 +12,7 @@ import {
   withHardTimeout,
 } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
-import { parseHtmlFallback } from "./httpFallback";
+import { isBlockedOrInterstitialPage, isInterstitialTitle, parseHtmlFallback } from "./httpFallback";
 import {
   canonicalizeExtractedLogos,
   extractJsonLdLogoCandidates,
@@ -1041,5 +1041,52 @@ describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resil
     expect(allUrls).not.toContain("PAYBACK");
     expect(allUrls).not.toContain("Chrisbox");
     expect(allUrls).not.toContain("favicon.png");
+  });
+
+  it("derives clean brand names across localized titles, og:site_name, subdomains, and WAF interstitials", () => {
+    expect(deriveBrandName("stripe.com", "Online-Bezahldienst und Zahlungsdienstleister | Stripe")).toBe("Stripe");
+    expect(deriveBrandName("www.anthropic.com", "Home \\ Anthropic")).toBe("Anthropic");
+    expect(deriveBrandName("www.viessmann.de", "Klimalösungen für Ihr Zuhause | Viessmann")).toBe("Viessmann");
+    expect(deriveBrandName("www.bmw.de", "Offizielle BMW DE Website: Premium Fahrzeuge")).toBe("BMW");
+    expect(deriveBrandName("www.siemens.com", "Startseite Siemens | Siemens")).toBe("Siemens");
+    expect(deriveBrandName("eu.patagonia.com", "Hang Tight! Routing to checkout...")).toBe("Patagonia");
+    expect(deriveBrandName("lovable.dev", "Just a moment...")).toBe("Lovable");
+    expect(deriveBrandName("www.festo.com", "Access Denied")).toBe("Festo");
+    expect(deriveBrandName("vercel.com", "Agentic Infrastructure", "Vercel")).toBe("Vercel");
+  });
+
+  it("detects WAF/interstitial pages, strips icon & Next.js hashed fonts, and harvests og:image in HTTP fallback", () => {
+    expect(isInterstitialTitle("Just a moment...")).toBe(true);
+    expect(isInterstitialTitle("Vercel Security Checkpoint")).toBe(true);
+    expect(isInterstitialTitle("Access Denied")).toBe(true);
+    expect(isInterstitialTitle("Da ist etwas schiefgelaufen")).toBe(true);
+    expect(isInterstitialTitle("Stripe | Financial Infrastructure")).toBe(false);
+
+    const blockedPage = parseHtmlFallback(
+      `<html><head><title>Just a moment...</title></head><body>Checking your browser...</body></html>`,
+      new URL("https://lovable.dev/")
+    );
+    expect(isBlockedOrInterstitialPage(blockedPage)).toBe(true);
+
+    const nextJsHtml = `<!doctype html><html><head>
+      <title>Acme Cloud | Developer Platform</title>
+      <meta property="og:site_name" content="Acme Cloud">
+      <meta property="og:image" content="https://acme.dev/hero-banner.jpg">
+      <link rel="preload" as="font" href="/_next/static/media/07a39a8a4660cc7c.p.1v5bejj26fx9h.woff2">
+      <link rel="preload" as="font" href="/_next/static/media/CalSansVF-s.p.01gtw8uoq3u.woff2">
+      <link rel="preload" as="font" href="/assets/Icons.mw1qydi3.woff2">
+    </head><body>
+      <header><a href="/"><img src="/assets/acme-logo.svg" alt="Acme Cloud"></a></header>
+    </body></html>`;
+    const parsed = parseHtmlFallback(nextJsHtml, new URL("https://acme.dev/"));
+    expect(isBlockedOrInterstitialPage(parsed)).toBe(false);
+    expect(parsed.siteName).toBe("Acme Cloud");
+    expect(parsed.typography.map((t) => t.family)).toContain("CalSansVF");
+    expect(parsed.typography.some((t) => /07a39a8a|icons/i.test(t.family))).toBe(false);
+    expect(parsed.images.some((i) => i.url === "https://acme.dev/hero-banner.jpg")).toBe(true);
+
+    const agg = aggregateExtractions(new URL("https://acme.dev/"), [parsed], [], 300);
+    expect(agg.brandName).toBe("Acme Cloud");
+    expect(agg.images.length).toBeGreaterThan(0);
   });
 });

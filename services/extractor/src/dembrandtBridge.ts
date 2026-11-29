@@ -13,6 +13,8 @@ import type {
   LogoSurface,
   WcagSummary,
 } from "@qontext/schema";
+import { deriveBrandName } from "./aggregate";
+import { isInterstitialTitle } from "./httpFallback";
 import {
   buildLogoAssetBlob,
   extractSiteStems,
@@ -534,9 +536,15 @@ export function enrichBrandDataWithDembrandt(
   }
   const darkModeColors = opts.darkModeResult ? mapDembrandtColors(opts.darkModeResult) : undefined;
 
+  const demSiteName = dembrandt.siteName?.trim();
+  const safeBrandName =
+    demSiteName && !isInterstitialTitle(demSiteName)
+      ? deriveBrandName(base.domain, demSiteName, demSiteName)
+      : base.brandName;
+
   return {
     ...base,
-    brandName: dembrandt.siteName?.trim() || base.brandName,
+    brandName: safeBrandName || base.brandName,
     logos: mergedLogos,
     colors: mergedColors.length > 0 ? mergedColors : base.colors,
     typography: mergedTypography,

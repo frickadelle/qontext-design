@@ -81,6 +81,7 @@ export interface RawIconSample {
 export interface RawPageExtraction {
   url: string;
   title: string;
+  siteName?: string;
   description: string;
   links: CandidateLink[];
   colors: RawColorSample[];
@@ -671,24 +672,42 @@ export function evaluatePageDom(): RawPageExtraction {
     }
   }
 
-  // 4. Typography
+  // 4. Typography (skip icon fonts & hashed webfont placeholders)
+  const ICON_OR_HASH_FONT_RE =
+    /(?:^|[\s._-])(?:icons?|icomoon|fontawesome|font\s*awesome|material\s*(?:icons?|symbols)|glyphicons|bootstrap-icons|lucide|feather|remixicon|tabler|heroicons?|phosphor|slick|swiper|dashicons|geistnumbers)(?:$|[\s._-])|^[0-9a-f]{8,}(?:$|[._\s-])/i;
+  const pickUsableFontFamily = (rawFamily: string): string | null => {
+    for (const part of rawFamily.split(",")) {
+      const cleaned = part.replace(/["']/g, "").trim();
+      if (!cleaned) continue;
+      if (ICON_OR_HASH_FONT_RE.test(cleaned)) continue;
+      return cleaned;
+    }
+    return null;
+  };
   const typography: RawTypographySample[] = [];
   const typoSelectors: { role: RawTypographySample["role"]; sel: string }[] = [
     { role: "display", sel: "h1" },
     { role: "heading", sel: "h2, h3" },
     { role: "body", sel: "main p, article p, p" },
-    { role: "button", sel: "button, a[role='button']" },
+    { role: "button", sel: "button, a[role='button'], a[class*='btn' i]" },
     { role: "mono", sel: "code, pre" },
   ];
   for (const { role, sel } of typoSelectors) {
-    const el = [...document.querySelectorAll(sel)].find(
-      (n) => isVisible(n) && (n.textContent || "").trim().length > 1 && parseFloat(getComputedStyle(n).fontSize) >= 10
-    );
+    const el = [...document.querySelectorAll(sel)].find((n) => {
+      if (!isVisible(n)) return false;
+      const txt = (n.textContent || "").trim();
+      if (txt.length <= 1) return false;
+      const st = getComputedStyle(n);
+      if (parseFloat(st.fontSize) < 10) return false;
+      return Boolean(pickUsableFontFamily(st.fontFamily));
+    });
     if (!el) continue;
     const st = getComputedStyle(el);
+    const usableFamily = pickUsableFontFamily(st.fontFamily);
+    if (!usableFamily) continue;
     typography.push({
       role,
-      family: st.fontFamily,
+      family: usableFamily,
       weight: st.fontWeight,
       size: st.fontSize,
       lineHeight: st.lineHeight,
@@ -763,18 +782,18 @@ export function evaluatePageDom(): RawPageExtraction {
 
   for (const img of document.querySelectorAll("img")) {
     if (!isVisible(img)) continue;
-    const src = img.currentSrc || img.src;
+    const src = img.currentSrc || img.src || img.getAttribute("data-src") || img.getAttribute("data-lazy-src") || "";
     if (!src || src.startsWith("data:") || seenImg.has(src)) continue;
     const rect = img.getBoundingClientRect();
     const natW = img.naturalWidth || rect.width;
     const natH = img.naturalHeight || rect.height;
-    if (natW < 360 || rect.width < 220 || rect.height < 120) continue;
+    if (natW < 260 || rect.width < 180 || rect.height < 100) continue;
     const metaBlob = `${img.alt || ""} ${img.className || ""} ${src}`;
     if (skipImgPattern.test(metaBlob)) continue;
     seenImg.add(src);
     const aboveFold = rect.top < vh * 1.1;
     const kind: RawImageSample["kind"] =
-      aboveFold && rect.width >= vw * 0.45 ? "hero" : rect.width >= 300 ? "product" : "editorial";
+      aboveFold && rect.width >= vw * 0.45 ? "hero" : rect.width >= 260 ? "product" : "editorial";
     images.push({
       url: src,
       kind,
@@ -786,8 +805,34 @@ export function evaluatePageDom(): RawPageExtraction {
     });
   }
 
-  // CSS background images in hero/sections
-  for (const el of document.querySelectorAll("section, header, main > div, [class*='hero' i]")) {
+  // Video hero posters
+  for (const vid of document.querySelectorAll("video[poster]")) {
+    if (!isVisible(vid)) continue;
+    const rawPoster = vid.getAttribute("poster") || "";
+    if (!rawPoster || rawPoster.startsWith("data:")) continue;
+    let src = rawPoster;
+    try {
+      src = new URL(rawPoster, location.href).toString();
+    } catch {
+      continue;
+    }
+    if (seenImg.has(src) || skipImgPattern.test(src)) continue;
+    const rect = vid.getBoundingClientRect();
+    if (rect.width < 260 || rect.height < 140) continue;
+    seenImg.add(src);
+    images.push({
+      url: src,
+      kind: "hero",
+      alt: "Hero video poster",
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      area: Math.round(rect.width * rect.height),
+      aboveFold: rect.top < vh,
+    });
+  }
+
+  // CSS background images in hero/sections/banners
+  for (const el of document.querySelectorAll("section, header, main > div, [class*='hero' i], [class*='banner' i], [class*='stage' i], [style*='background-image']")) {
     if (!isVisible(el)) continue;
     const bgImg = getComputedStyle(el).backgroundImage;
     if (!bgImg || !bgImg.includes("url(")) continue;
@@ -796,7 +841,7 @@ export function evaluatePageDom(): RawPageExtraction {
     const src = match[1];
     if (seenImg.has(src) || skipImgPattern.test(src)) continue;
     const rect = el.getBoundingClientRect();
-    if (rect.width < 400 || rect.height < 180) continue;
+    if (rect.width < 320 || rect.height < 160) continue;
     seenImg.add(src);
     images.push({
       url: src,
@@ -807,6 +852,30 @@ export function evaluatePageDom(): RawPageExtraction {
       area: Math.round(rect.width * rect.height),
       aboveFold: rect.top < vh,
     });
+  }
+
+  // Fallback to og:image / twitter:image when DOM yielded fewer than 2 editorial visuals
+  if (images.length < 2) {
+    for (const sel of ["meta[property='og:image']", "meta[property='og:image:secure_url']", "meta[name='twitter:image']"]) {
+      const content = document.querySelector(sel)?.getAttribute("content") || "";
+      if (!content || content.startsWith("data:")) continue;
+      try {
+        const resolved = new URL(content.trim(), location.href).toString();
+        if (seenImg.has(resolved) || skipImgPattern.test(resolved) || /\.svg(?:[?#]|$)/i.test(resolved)) continue;
+        seenImg.add(resolved);
+        images.push({
+          url: resolved,
+          kind: "hero",
+          alt: "Open Graph hero visual",
+          width: 1200,
+          height: 630,
+          area: 1200 * 630,
+          aboveFold: true,
+        });
+      } catch {
+        // ignore invalid meta URL
+      }
+    }
   }
 
   // 7. UI Icons (header, nav, buttons, main) — detect filled vs outlined style & sample SVGs
@@ -940,6 +1009,33 @@ export function evaluatePageDom(): RawPageExtraction {
     document.querySelector("meta[property='og:description']")?.getAttribute("content") ||
     "";
 
+  let siteName =
+    document.querySelector("meta[property='og:site_name']")?.getAttribute("content")?.trim() ||
+    document.querySelector("meta[name='application-name']")?.getAttribute("content")?.trim() ||
+    "";
+  if (!siteName) {
+    for (const script of document.querySelectorAll("script[type='application/ld+json']")) {
+      try {
+        const parsed = JSON.parse(script.textContent || "");
+        const stack = Array.isArray(parsed) ? [...parsed] : [parsed];
+        while (stack.length > 0 && !siteName) {
+          const item = stack.shift();
+          if (!item || typeof item !== "object") continue;
+          const rec = item as Record<string, unknown>;
+          if (Array.isArray(rec["@graph"])) stack.push(...rec["@graph"]);
+          const t = Array.isArray(rec["@type"]) ? rec["@type"].join(" ") : String(rec["@type"] || "");
+          if (/organization|corporation|brand|website|localbusiness|store|airline/i.test(t) && typeof rec.name === "string" && rec.name.trim().length >= 2 && rec.name.trim().length <= 40) {
+            siteName = rec.name.trim();
+            break;
+          }
+        }
+      } catch {
+        // ignore invalid JSON-LD
+      }
+      if (siteName) break;
+    }
+  }
+
   const allowedFontHosts = new Set([
     "fonts.googleapis.com",
     "fonts.bunny.net",
@@ -964,6 +1060,7 @@ export function evaluatePageDom(): RawPageExtraction {
   return {
     url: location.href,
     title: document.title || "",
+    ...(siteName ? { siteName } : {}),
     description: metaDesc.trim().slice(0, 220),
     links,
     colors,

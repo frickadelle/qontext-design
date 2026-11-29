@@ -12,6 +12,7 @@ import {
   BROWSER_ACCEPT_LANGUAGE,
   BROWSER_USER_AGENT,
   extractFastHttpHtmlFallback,
+  isBlockedOrInterstitialPage,
   parseHtmlFallback,
 } from "./httpFallback";
 import { canonicalizeExtractedLogos } from "./logoFilter";
@@ -22,9 +23,9 @@ import { assertPublicHost, normalizeAndValidateUrl, resolveReachableRootUrl } fr
 export { extractFastHttpHtmlFallback, parseHtmlFallback };
 
 const MAX_ASSET_BYTES = 450_000;
-const PAGE_TIMEOUT_MS = 10_000;
-const SUBPAGE_TIMEOUT_MS = 7_000;
-const CRAWL_BUDGET_MS = 16_000;
+const PAGE_TIMEOUT_MS = 14_000;
+const SUBPAGE_TIMEOUT_MS = 8_000;
+const CRAWL_BUDGET_MS = 22_000;
 const TRACKER_BLOCK_PATTERN =
   /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint)/i;
 
@@ -163,12 +164,32 @@ async function crawlSinglePage(
     });
 
     await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
-    // Brief settle for hydrated SPAs & web fonts, then clear any EU cookie modal before measuring
-    await page.waitForTimeout(archetype === "landing" ? 600 : 450);
+    // Brief settle for hydrated SPAs & web fonts (bounded 1.2s wait for document.fonts.ready)
+    await page
+      .evaluate(
+        () =>
+          Promise.race([
+            document.fonts?.ready ?? Promise.resolve(),
+            new Promise((resolve) => setTimeout(resolve, 1200)),
+          ])
+      )
+      .catch(() => undefined);
+    await page.waitForTimeout(archetype === "landing" ? 500 : 350);
     await dismissCookieBanner(page);
 
+    // On landing page, briefly scroll to trigger lazy-loaded hero/editorial images then return to y=0 for accurate above-fold screenshot
+    if (archetype === "landing") {
+      await page
+        .evaluate(async () => {
+          window.scrollTo(0, 650);
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          window.scrollTo(0, 0);
+        })
+        .catch(() => undefined);
+    }
+
     const raw = await page.evaluate(evaluatePageDom);
-    const coverage = captureCoverage ? await captureViewportCoverage(page) : null;
+    const coverage = captureCoverage && !isBlockedOrInterstitialPage(raw) ? await captureViewportCoverage(page) : null;
     return {
       raw,
       coverage,
@@ -286,27 +307,38 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
   });
 
   try {
-    // Run Smart 2-Layer Archetype Crawl and dembrandt (MIT) in parallel on separate
-    // BrowserContexts of the same Chromium process (~2x faster than sequential).
-    const [{ rawPages, summaries, visualCoverage }, dembrandtOut] = await Promise.all([
-      crawlSitePages(browser, rootUrl, maxPages, req.auth),
+    // Run Smart 2-Layer Archetype Crawl FIRST so heavy containers never OOM from
+    // competing simultaneous Chromium navigations, then optionally enrich with dembrandt
+    // when budget permits.
+    const { rawPages: crawledPages, summaries, visualCoverage } = await crawlSitePages(
+      browser,
+      rootUrl,
+      maxPages,
       req.auth
-        ? Promise.resolve(null)
-        : runDembrandtOnBrowser(browser, rootUrl.toString(), {
+    );
+
+    // Drop WAF/challenge/interstitial/empty-shell pages so they never pollute brand tokens or name
+    const rawPages = crawledPages.filter((p) => !isBlockedOrInterstitialPage(p));
+    const usableCoverage = rawPages.length > 0 ? visualCoverage : null;
+
+    const remainingDembrandtBudget = 24_000 - (Date.now() - startedAt);
+    const dembrandtOut =
+      !req.auth && rawPages.length > 0 && remainingDembrandtBudget >= 8_500
+        ? await runDembrandtOnBrowser(browser, rootUrl.toString(), {
             includeDarkMode: Boolean(req.includeDarkMode),
-            timeoutMs: PAGE_TIMEOUT_MS,
-          }),
-    ]);
+            timeoutMs: Math.min(10_000, remainingDembrandtBudget - 2_000),
+          }).catch(() => null)
+        : null;
 
     let baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
 
-    // Fast SSR HTTP HTML fallback when Playwright fails or misses header/JSON-LD brand logos
+    // Fast SSR HTTP HTML fallback when Playwright fails, hits a WAF/interstitial, or misses header/JSON-LD brand logos
     const missingBrandLogo =
       baseAggregated.logos.all.length === 0 || (!baseAggregated.logos.onDark && !baseAggregated.logos.onLight);
     if (rawPages.length === 0 || missingBrandLogo) {
       const fallbackStartedAt = Date.now();
       const fallbackPage = await extractFastHttpHtmlFallback(rootUrl);
-      if (fallbackPage) {
+      if (fallbackPage && !isBlockedOrInterstitialPage(fallbackPage)) {
         if (rawPages.length === 0) {
           rawPages.push(fallbackPage);
           summaries.push({
@@ -323,8 +355,10 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
           rawPages[0] = {
             ...rawPages[0],
             title: rawPages[0].title || fallbackPage.title,
+            siteName: rawPages[0].siteName || fallbackPage.siteName,
             description: rawPages[0].description || fallbackPage.description,
             logos: [...rawPages[0].logos, ...fallbackPage.logos],
+            images: rawPages[0].images.length === 0 ? fallbackPage.images : rawPages[0].images,
           };
         }
         baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
@@ -341,7 +375,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
           extractorEngine: "playwright" as const,
           constraints: deriveControlConstraints(null, baseAggregated.buttons, baseAggregated.spacing.borderRadii),
         };
-    const aggregated = applyVisualCoverage(enriched, visualCoverage);
+    const aggregated = applyVisualCoverage(enriched, usableCoverage);
 
     // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos & top 4 brand images
     if (includeImageDataUris) {

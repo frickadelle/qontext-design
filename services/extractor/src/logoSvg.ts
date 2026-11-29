@@ -76,6 +76,28 @@ export function svgToDataUri(rawMarkup: string): string {
 }
 
 /**
+ * Returns true when an SVG contains at least one drawable vector primitive or `<use>`/`<image>`/`<text>`.
+ * Rejects empty wrapper `<svg>` shells or broken inline icons.
+ */
+export function hasDrawableSvgShapes(rawMarkup: string | undefined | null): boolean {
+  if (!rawMarkup) return false;
+  const withoutDefs = rawMarkup
+    .replace(/<defs\b[\s\S]*?<\/defs>/gi, "")
+    .replace(/<clipPath\b[\s\S]*?<\/clipPath>/gi, "")
+    .replace(/<mask\b[\s\S]*?<\/mask>/gi, "");
+  return /<(?:path|rect|circle|polygon|ellipse|polyline|line|text|image|use)\b/i.test(withoutDefs);
+}
+
+/**
+ * Extracts deduplicated uppercase `#RRGGBB` painted colors from an SVG outside `<defs>`.
+ */
+export function extractPaintedSvgHexes(rawMarkup: string): string[] {
+  const toHex = ([r, g, b]: [number, number, number]) =>
+    `#${[r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+  return Array.from(new Set(extractPaintedSvgColors(rawMarkup).map(toHex)));
+}
+
+/**
  * Extracts painted RGB colors from an SVG outside `<defs>`, `<clipPath>`, and `<mask>`.
  */
 function extractPaintedSvgColors(svg: string): [number, number, number][] {

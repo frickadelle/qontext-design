@@ -15,6 +15,7 @@ import type { RawPageExtraction } from "./domExtract";
 import {
   buildRegionalComFallbackUrl,
   detectBotProtectionInfo,
+  detectCloudflareChallenge,
   isBlockedOrInterstitialPage,
   isInterstitialTitle,
   parseHtmlFallback,
@@ -1233,5 +1234,17 @@ describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resil
     expect(parsed.fontStylesheetUrls).toEqual([
       "https://fonts.googleapis.com/css?family=Roboto%3A400%2C700&ver=2.1",
     ]);
+  });
+});
+
+describe("detectCloudflareChallenge", () => {
+  const url = "https://meiller-umwelttechnik.de/";
+  it("flags the cf-mitigated header and the __cf_chl_ redirect token", () => {
+    expect(detectCloudflareChallenge({ "cf-mitigated": "challenge" }, url, url)?.provider).toBe("cloudflare");
+    expect(detectCloudflareChallenge({}, `${url}?__cf_chl_rt_tk=abc`, url)?.detected).toBe(true);
+  });
+  it("ignores normal Cloudflare-served pages", () => {
+    expect(detectCloudflareChallenge({ server: "cloudflare", "cf-cache-status": "DYNAMIC" }, url, url)).toBeNull();
+    expect(detectCloudflareChallenge(undefined, url, url)).toBeNull();
   });
 });

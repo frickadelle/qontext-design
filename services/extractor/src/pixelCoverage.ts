@@ -1,4 +1,5 @@
 import type { ExtractedBrandData, ExtractedColor } from "@qontext/schema";
+import { hexToRgb, rgbToHex, srgbLuminance as rgbLuminance } from "./aggregate";
 
 export interface PixelColorCluster {
   hex: string;
@@ -14,26 +15,8 @@ export interface VisualCoverageReport {
   dominantBrandPct?: number;
 }
 
-function hexToRgb(hex: string): [number, number, number] {
-  const clean = hex.replace("#", "");
-  return [
-    parseInt(clean.slice(0, 2), 16) || 0,
-    parseInt(clean.slice(2, 4), 16) || 0,
-    parseInt(clean.slice(4, 6), 16) || 0,
-  ];
-}
-
-function rgbToHex([r, g, b]: [number, number, number]): string {
-  const f = (n: number) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0").toUpperCase();
-  return `#${f(r)}${f(g)}${f(b)}`;
-}
-
 function rgbDistance(a: [number, number, number], b: [number, number, number]): number {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-}
-
-function rgbLuminance([r, g, b]: [number, number, number]): number {
-  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 }
 
 function isSaturatedRgb([r, g, b]: [number, number, number]): boolean {

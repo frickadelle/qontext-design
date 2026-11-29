@@ -6,6 +6,7 @@ import { BrandRagService } from "../rag/service";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
 import { runBrandPlayground } from "./playground";
 import { handleBrandRoute } from "./routes";
+import { SAMPLE_BRAND_PROFILES } from "../../apps/web/src/data/onboardingPresets";
 import { BrandStore } from "./store";
 
 const SAMPLE_EXTRACTED: ExtractedBrandData = {
@@ -264,5 +265,19 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     expect(pg.baseline.totalViolations).toBeGreaterThan(0);
     expect(pg.qontext.totalViolations).toBe(0);
     expect(pg.qontext.judge.overallScore).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe("BrandStore cold start", () => {
+  test("getBrand waits for Firestore instead of serving the in-memory FINN seed", async () => {
+    const stored = { ...structuredClone(SAMPLE_BRAND_PROFILES["existing-brand"]), id: "finn", images: [{ id: "img-1", url: "https://cdn.example/1.jpg", kind: "hero", alt: "x" }] };
+    const fetchImpl = (async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return Response.json({ documents: [{ fields: { json: { stringValue: JSON.stringify(stored) } } }] });
+    }) as unknown as typeof fetch;
+    const store = new BrandStore({ projectId: "p", accessToken: "t", fetchImpl });
+    const [a, b] = await Promise.all([store.getBrand("finn"), store.getBrand("finn")]);
+    expect(a?.images?.length).toBe(1);
+    expect(b?.images?.length).toBe(1);
   });
 });

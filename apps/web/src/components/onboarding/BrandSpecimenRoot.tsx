@@ -2,6 +2,7 @@ import { lazy, useRef, useState } from 'react';
 import { Check, Copy, Download, Pencil, Upload } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
+import type { PhotoRefState } from '../../lib/visualContextState';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { CornerRadiusShowcase } from './CornerRadiusShowcase';
@@ -36,7 +37,7 @@ interface BrandSpecimenRootProps {
   onPublishFile?: (filename: string, content: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
   onProfileUpdated?: (next: BrandSystemProfile, message: string) => void;
-  onToggleExcludeImage?: (imageId: string) => void;
+  onSetImageRefState?: (imageId: string, state: PhotoRefState) => void;
 }
 
 function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: string) {
@@ -71,7 +72,7 @@ export function BrandSpecimenRoot({
   onPublishFile,
   onUploadLogo,
   onProfileUpdated,
-  onToggleExcludeImage,
+  onSetImageRefState,
 }: BrandSpecimenRootProps) {
   const { master } = profile;
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
@@ -450,13 +451,13 @@ export function BrandSpecimenRoot({
       {/* Corner geometry graph & live demo button */}
       <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
 
-      {onProfileUpdated && onToggleExcludeImage && (
+      {onProfileUpdated && onSetImageRefState && (
         <LazySection minHeight={260}>
           <BrandVisualContextSection
             profile={profile}
             onCopy={onCopy}
             onProfileUpdated={onProfileUpdated}
-            onToggleExcludeImage={onToggleExcludeImage}
+            onSetImageRefState={onSetImageRefState}
           />
         </LazySection>
       )}

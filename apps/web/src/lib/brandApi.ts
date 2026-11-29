@@ -215,6 +215,7 @@ export interface BrandSourcesUploadResult {
   brandId: string;
   ingested: number;
   deduped: number;
+  failed?: number;
   addedImages: number;
   sources: BrandSourceRecord[];
   profile: BrandSystemProfile;

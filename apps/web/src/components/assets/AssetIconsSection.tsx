@@ -52,21 +52,21 @@ export function AssetIconsSection({ icons, iconStyle, onCopy }: AssetIconsSectio
         )}
       </div>
 
-      <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8 gap-2.5">
+      <div className="grid grid-cols-3 sm:grid-cols-5 md:grid-cols-6 xl:grid-cols-8 gap-3">
         {icons.map((icon) => {
           const dataUri = resolveIconDataUri(icon);
           const cleanSvg = ensureStandaloneSvg(icon.svgMarkup);
           return (
             <div
               key={icon.id}
-              className="group relative rounded-[10px] border border-[var(--border)] bg-[var(--card)] hover:border-[var(--input)] transition-colors duration-150 flex flex-col items-center p-2.5 gap-2"
+              className="group relative rounded-[10px] border border-[var(--border)] bg-[var(--card)] hover:border-[var(--input)] transition-colors duration-150 flex flex-col items-center p-3 gap-2"
             >
               <button
                 type="button"
                 onClick={() => onCopy(cleanSvg, `${icon.name} SVG`)}
                 aria-label={`Copy ${icon.name} SVG markup`}
                 title={`Copy ${icon.name} SVG`}
-                className="w-full h-11 rounded-[6px] bg-[var(--surface-subtle)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                className="w-full h-12 rounded-[6px] bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
               >
                 <img
                   src={dataUri}
@@ -85,24 +85,24 @@ export function AssetIconsSection({ icons, iconStyle, onCopy }: AssetIconsSectio
                 </span>
               </div>
 
-              <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+              <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
                 <button
                   type="button"
                   aria-label={`Copy ${icon.name} SVG`}
                   title="Copy SVG"
                   onClick={() => onCopy(cleanSvg, `${icon.name} SVG`)}
-                  className="size-5 rounded-[4px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                  className="size-6 rounded-[6px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                 >
-                  <Copy className="size-2.5" strokeWidth={1.5} />
+                  <Copy className="size-3.5" strokeWidth={1.5} />
                 </button>
                 <button
                   type="button"
                   aria-label={`Download ${icon.name} SVG`}
                   title="Download SVG"
                   onClick={() => downloadSvg(icon.name, icon.svgMarkup)}
-                  className="size-5 rounded-[4px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                  className="size-6 rounded-[6px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                 >
-                  <Download className="size-2.5" strokeWidth={1.5} />
+                  <Download className="size-3.5" strokeWidth={1.5} />
                 </button>
               </div>
             </div>

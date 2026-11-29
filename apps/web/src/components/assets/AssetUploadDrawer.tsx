@@ -86,33 +86,33 @@ export function AssetUploadDrawer({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           {isUploading ? (
-            <Loader2 className="w-4 h-4 text-[var(--primary-text)] animate-spin shrink-0" strokeWidth={1.5} />
+            <Loader2 className="size-4 text-[var(--primary-text)] animate-spin shrink-0" strokeWidth={1.5} />
           ) : (
-            <Upload className="w-4 h-4 text-[var(--ink-secondary)] shrink-0" strokeWidth={1.5} />
+            <Upload className="size-4 text-[var(--ink-secondary)] shrink-0" strokeWidth={1.5} />
           )}
           <span className="text-[13px] text-[var(--foreground)]">
             {isUploading
-              ? 'Uploading, scraping & categorizing images with Gemini Vision…'
-              : 'Drop images, SVGs, ZIPs, PDFs, or folders — or paste a website URL to harvest'}
+              ? 'Uploading and categorizing assets…'
+              : 'Drop files, folders, or ZIPs, or paste a URL below'}
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => fileInputRef.current?.click()}>
-            <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <Upload className="size-3.5" strokeWidth={1.5} />
             <span>Files / ZIP</span>
           </QButton>
           <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => folderInputRef.current?.click()}>
-            <FolderUp className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <FolderUp className="size-3.5" strokeWidth={1.5} />
             <span>Folder</span>
           </QButton>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close upload panel"
-            className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
+            className="size-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] cursor-pointer"
           >
-            <X className="w-4 h-4" strokeWidth={1.5} />
+            <X className="size-4" strokeWidth={1.5} />
           </button>
         </div>
       </div>
@@ -150,12 +150,12 @@ export function AssetUploadDrawer({
         }}
       >
         <div className="flex-1 min-w-[220px] flex items-center gap-2 px-3 h-8 rounded-[8px] bg-[var(--background)] border border-[var(--border)]">
-          <Link2 className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+          <Link2 className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
           <input
             type="text"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
-            placeholder="Paste website, Google Drive, or image URLs to scrape…"
+            placeholder="Paste website, Drive, or image URL"
             aria-label="Asset harvest URLs"
             className="w-full bg-transparent text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
           />

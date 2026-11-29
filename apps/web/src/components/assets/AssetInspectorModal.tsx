@@ -27,8 +27,8 @@ interface AssetInspectorModalProps {
 }
 
 const REF_OPTIONS: { value: PhotoRefState; label: string }[] = [
-  { value: 'style', label: 'Style Ref' },
-  { value: 'product', label: 'Product Ref' },
+  { value: 'style', label: 'Style' },
+  { value: 'product', label: 'Product' },
   { value: 'exclude', label: 'Exclude' },
 ];
 
@@ -77,7 +77,7 @@ export function AssetInspectorModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[920px] max-h-[88dvh] rounded-[14px] border border-[var(--border)] bg-[var(--background)] shadow-xl overflow-hidden flex flex-col lg:flex-row"
+        className="w-full max-w-[920px] max-h-[88dvh] rounded-[12px] border border-[var(--border)] bg-[var(--background)] shadow-xl overflow-hidden flex flex-col lg:flex-row"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="lg:w-[54%] flex flex-col border-b lg:border-b-0 lg:border-r border-[var(--border)]">

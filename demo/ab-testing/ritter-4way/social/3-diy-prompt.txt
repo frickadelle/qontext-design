@@ -1,0 +1,25 @@
+Create a clean, bold 4:5 vertical Instagram Feed Ad (1080x1350px) for the Ritter Sport Winter-Edition 2026 campaign, strictly following Ritter Sport's official corporate identity from ritter-sport.com/de:
+
+BRAND & COLOR PALETTE:
+- Deep Ritter Sport Navy Blue (#182462) as the primary studio background, accented by geometric winter-color blocks in official Ritter Sport Yellow (#FFCF00), Crimson Red (#D32737), Warm Caramel Gold (#D1AA64), Cinnamon Spice Orange (#E35310), and crisp Frost Blue (#98C6E6).
+- High-contrast white (#FFFFFF) typography and crisp square geometry everywhere — zero rounded pill shapes, zero soft gradients or generic clipart.
+
+COMPOSITION & HERO PRODUCT SHOT:
+- Top-left: Official square Ritter Sport logo lockup (white square frame, deep navy #182462 lettering, signature yellow #FFCF00 bar) with generous clear space.
+- Center focal point: Editorial overhead/three-quarter studio product photography of three iconic square 100g Ritter Sport Winter-Edition chocolate bars fanned in a crisp geometric diagonal:
+  1. "Gebrannte Mandel" (crimson-red #D32737 wrapper) with a few caramelized roasted almonds nearby.
+  2. "Spekulatius" (warm caramel-gold #D1AA64 wrapper) with spiced speculoos biscuit crumbs.
+  3. "Zimt & Koriander" (warm spice-orange #E35310 wrapper) with a cinnamon stick and subtle coriander seeds.
+- One bar partially snapped into clean square chocolate pieces showing rich cocoa texture. Crisp, bright German commercial studio lighting with clean directional shadows and subtle frosty winter sheen.
+
+TYPOGRAPHY & EXACT GERMAN COPY:
+- Use bold geometric sans-serif Futura-style typography (matching FuturaRS20 Bold, uppercase, tight line-height).
+- Small top-right or eyebrow rectangular badge (sharp 1px corners, #FFCF00 yellow fill, #182462 navy bold uppercase text): "LIMITIERTE WINTER-EDITION"
+- Bold headline in upper third (#FFFFFF white, with "WINTER." highlighted in #FFCF00 yellow):
+  "QUADRATISCH.
+  PRAKTISCH.
+  WINTER."
+- Bottom-center CTA button matching ritter-sport.com/de button CI: sharp rectangular 1px border-radius, solid 3px white border (#FFFFFF) or solid #FFCF00 yellow fill with #182462 bold uppercase text reading: "JETZT ENTDECKEN".
+
+STYLE GUARDRAILS:
+- Modern, crisp, Swiss/German geometric brand advertising. No clutter, no generic snowflakes or cheesy Santa motifs, no distorted packaging text, no rounded pill buttons.

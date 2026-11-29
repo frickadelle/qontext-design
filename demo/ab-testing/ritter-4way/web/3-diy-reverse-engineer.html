@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ritter Sport Winter-Edition 2026 — Quadratisch. Praktisch. Winter.</title>
+  <link rel="icon" type="image/x-icon" href="https://irp.cdn-website.com/6cb74a62/site_favicon_16_1770122563548.ico" />
+  <style>
+    /* Reverse-engineered official @font-face declarations from https://www.ritter-sport.com/de */
+    @font-face {
+      font-family: "FuturaRS20_EL_Bold";
+      src: url("https://irp.cdn-website.com/6cb74a62/fonts/FuturaRS20_EL_Bold-3f88_400.woff") format("woff");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "FuturaRS20_EL_Medium";
+      src: url("https://irp.cdn-website.com/6cb74a62/fonts/FuturaRS20_EL_Medium-a61a_400.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "FuturaRS20_EL_Book";
+      src: url("https://irp.cdn-website.com/6cb74a62/fonts/FuturaRS20_EL_Book-61a3_400.ttf") format("truetype");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "FuturaRS20_EL_Light";
+      src: url("https://irp.cdn-website.com/6cb74a62/fonts/FuturaRS20_EL_Light-ff30_400.woff") format("woff");
+      font-weight: 300;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    /* Official Ritter Sport CSS tokens reverse-engineered from ritter-sport.com/de */
+    :root {
+      --rs-navy: #182462;          /* --color_2: rgba(24,36,98,1) */
+      --rs-royal: #1F3275;         /* --color_7: rgba(31,50,117,1) */
+      --rs-yellow: #FFCF00;        /* --color_3: rgba(255,207,0,1) */
+      --rs-yellow-deep: #FFC600;   /* rgb(255,198,0) */
+      --rs-red: #D32737;           /* --color_4: rgba(211,39,55,1) */
+      --rs-caramel: #D1AA64;       /* --color_8: rgba(209,170,100,1) */
+      --rs-spice: #E35310;         /* --color_9: rgba(227,83,16,1) */
+      --rs-petrol: #173D4F;        /* --color_10: rgba(23,61,79,1) */
+      --rs-petrol-dark: #003E51;   /* --color_11: rgba(0,62,81,1) */
+      --rs-frost: #98C6E6;         /* --color_12: rgba(152,198,230,1) */
+      --rs-sky: #6FB8DD;           /* --color_6: rgba(111,184,221,1) */
+      --rs-white: #FFFFFF;
+      --rs-surface: #F7F7F7;
+      --rs-ink: #182462;
+      --rs-body: #272A2F;
+      --rs-muted: #666666;
+      --rs-nav-muted: #5C6270;
+
+      /* Official button & corner geometry from ritter-sport.com/de :root */
+      --btn-border-width: 3px;
+      --btn-border-radius: 1px;
+      --card-radius: 0px;
+
+      --font-bold: "FuturaRS20_EL_Bold", "Futura", "Century Gothic", Arial, sans-serif;
+      --font-medium: "FuturaRS20_EL_Medium", "Futura", "Century Gothic", Arial, sans-serif;
+      --font-book: "FuturaRS20_EL_Book", "Futura", "Century Gothic", Arial, sans-serif;
+      --font-light: "FuturaRS20_EL_Light", "Futura", "Century Gothic", Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: var(--font-light);
+      font-size: 18px;
+      line-height: 1.45;
+      color: var(--rs-body);
+      background-color: var(--rs-white);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Official Ritter Sport Button System (--btn-border-width: 3px; --btn-border-radius: 1px) */
+    .rs-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 13px 28px;
+      font-family: var(--font-bold);
+      font-size: 16px;
+      line-height: 1;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      border-radius: var(--btn-border-radius);
+      border: var(--btn-border-width) solid var(--rs-white);
+      background: transparent;
+      color: var(--rs-white);
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .rs-btn:hover {
+      background: rgba(255, 255, 255, 0.5);
+      color: var(--rs-white);
+    }
+
+    .rs-btn--yellow {
+      background: var(--rs-yellow);
+      border-color: var(--rs-yellow);
+      color: var(--rs-navy);
+    }
+
+    .rs-btn--yellow:hover {
+      background: var(--rs-yellow-deep);
+      border-color: var(--rs-yellow-deep);
+      color: var(--rs-navy);
+      transform: translateY(-1px);
+    }
+
+    .rs-btn--navy {
+      background: var(--rs-navy);
+      border-color: var(--rs-navy);
+      color: var(--rs-white);
+    }
+
+    .rs-btn--navy:hover {
+      background: var(--rs-royal);
+      border-color: var(--rs-royal);
+      color: var(--rs-white);
+    }
+
+    .rs-btn--navy-outline {
+      background: transparent;
+      border-color: var(--rs-navy);
+      color: var(--rs-navy);
+      padding: 10px 20px;
+      font-size: 14px;
+    }
+
+    .rs-btn--navy-outline:hover {
+      background: var(--rs-navy);
+      color: var(--rs-white);
+    }
+
+    /* Top Navigation (white bar with official Ritter Sport square logo, matching ritter-sport.com/de) */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--rs-white);
+      border-bottom: 1px solid rgba(24, 36, 98, 0.1);
+    }
+
+    .site-header__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 78px;
+      gap: 24px;
+    }
+
+    .site-header__brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .site-header__logo {
+      height: 54px;
+      width: auto;
+      object-fit: contain;
+    }
+
+    .site-nav {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+    }
+
+    .site-nav__link {
+      font-family: var(--font-medium);
+      font-size: 15px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--rs-nav-muted);
+      padding: 6px 0;
+      border-bottom: 3px solid transparent;
+      transition: color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .site-nav__link:hover,
+    .site-nav__link--active {
+      color: var(--rs-navy);
+      border-bottom-color: var(--rs-yellow);
+    }
+
+    .site-header__cta {
+      flex-shrink: 0;
+    }
+
+    /* Winter-Edition Hero */
+    .hero {
+      position: relative;
+      background: var(--rs-navy);
+      color: var(--rs-white);
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(105deg, rgba(24, 36, 98, 0.96) 0%, rgba(24, 36, 98, 0.88) 54%, rgba(23, 61, 79, 0.72) 100%),
+        url("https://irp.cdn-website.com/6cb74a62/dms3rep/multi/opt/211110_RS_Komposition_Ingredients_optimiert-2880w.webp") center/cover no-repeat;
+      z-index: 0;
+    }
+
+    /* Subtle geometric square accents echoing Ritter Sport's iconic square */
+    .hero__grid-accent {
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 14px;
+      height: 100%;
+      background: repeating-linear-gradient(
+        to bottom,
+        var(--rs-yellow) 0 48px,
+        var(--rs-red) 48px 96px,
+        var(--rs-frost) 96px 144px,
+        var(--rs-caramel) 144px 192px
+      );
+      z-index: 1;
+    }
+
+    .hero__inner {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      align-items: center;
+      gap: 48px;
+      padding: 72px 0 80px;
+    }
+
+    .hero__eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      background: var(--rs-yellow);
+      color: var(--rs-navy);
+      font-family: var(--font-bold);
+      font-size: 13px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      border-radius: var(--btn-border-radius);
+      margin-bottom: 24px;
+    }
+
+    .hero__title {
+      font-family: var(--font-bold);
+      font-size: clamp(2.5rem, 5vw, 4.1rem);
+      line-height: 1.04;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--rs-white);
+      margin-bottom: 20px;
+    }
+
+    .hero__title span {
+      color: var(--rs-yellow);
+      display: block;
+    }
+
+    .hero__lead {
+      font-family: var(--font-light);
+      font-size: 20px;
+      line-height: 1.45;
+      color: rgba(255, 255, 255, 0.9);
+      max-width: 520px;
+      margin-bottom: 34px;
+    }
+
+    .hero__actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .hero__visual {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      max-width: 440px;
+      margin-left: auto;
+    }
+
+    .hero__tile {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: var(--rs-white);
+      padding: 14px;
+      border: 3px solid rgba(255, 255, 255, 0.95);
+      border-radius: var(--card-radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(8, 14, 42, 0.35);
+    }
+
+    .hero__tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .hero__tile--featured {
+      grid-column: span 2;
+      aspect-ratio: 16 / 10;
+      background: var(--rs-royal);
+      border-color: var(--rs-yellow);
+      padding: 0;
+    }
+
+    .hero__tile--featured img {
+      object-fit: cover;
+    }
+
+    .hero__tile-tag {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: var(--rs-navy);
+      color: var(--rs-yellow);
+      font-family: var(--font-bold);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+    }
+
+    /* Section Header */
+    .products {
+      padding: 84px 0 92px;
+      background: var(--rs-surface);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 44px;
+      border-bottom: 3px solid var(--rs-navy);
+      padding-bottom: 20px;
+    }
+
+    .section-head__kicker {
+      font-family: var(--font-bold);
+      font-size: 13px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--rs-red);
+      margin-bottom: 8px;
+    }
+
+    .section-head__title {
+      font-family: var(--font-bold);
+      font-size: clamp(1.85rem, 3.2vw, 2.6rem);
+      line-height: 1.1;
+      text-transform: uppercase;
+      color: var(--rs-navy);
+    }
+
+    .section-head__meta {
+      font-family: var(--font-book);
+      font-size: 15px;
+      color: var(--rs-muted);
+      max-width: 340px;
+      text-align: right;
+    }
+
+    /* 3 Square Product Cards */
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+    }
+
+    .product-card {
+      background: var(--rs-white);
+      border-radius: var(--card-radius);
+      border: 2px solid rgba(24, 36, 98, 0.12);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .product-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--rs-navy);
+      box-shadow: 0 16px 32px rgba(24, 36, 98, 0.12);
+    }
+
+    /* Crisp 1:1 square stage echoing the 100g Ritter Sport square */
+    .product-card__square {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      overflow: hidden;
+    }
+
+    .product-card__square--mandel {
+      background: linear-gradient(135deg, #D32737 0%, #9E1B28 100%);
+    }
+
+    .product-card__square--spekulatius {
+      background: linear-gradient(135deg, #D1AA64 0%, #A9813C 100%);
+    }
+
+    .product-card__square--zimt {
+      background: linear-gradient(135deg, #E35310 0%, #9C3409 100%);
+    }
+
+    .product-card__badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background: var(--rs-white);
+      color: var(--rs-navy);
+      font-family: var(--font-bold);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: var(--btn-border-radius);
+    }
+
+    .product-card__weight {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: var(--rs-navy);
+      color: var(--rs-yellow);
+      font-family: var(--font-bold);
+      font-size: 12px;
+      padding: 5px 9px;
+    }
+
+    .product-card__photo-frame {
+      width: 82%;
+      height: 82%;
+      background: var(--rs-white);
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+    }
+
+    .product-card__photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .product-card__body {
+      padding: 24px 24px 26px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .product-card__type {
+      font-family: var(--font-bold);
+      font-size: 12px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--rs-muted);
+      margin-bottom: 6px;
+    }
+
+    .product-card__title {
+      font-family: var(--font-bold);
+      font-size: 24px;
+      line-height: 1.15;
+      text-transform: uppercase;
+      color: var(--rs-navy);
+      margin-bottom: 10px;
+    }
+
+    .product-card__desc {
+      font-family: var(--font-light);
+      font-size: 16px;
+      line-height: 1.45;
+      color: var(--rs-body);
+      margin-bottom: 20px;
+      flex: 1;
+    }
+
+    .product-card__footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 16px;
+      border-top: 1px solid rgba(24, 36, 98, 0.12);
+    }
+
+    .product-card__cocoa {
+      font-family: var(--font-medium);
+      font-size: 13px;
+      color: var(--rs-petrol);
+    }
+
+    /* Compact Sustainability / Craft Strip */
+    .cocoa-strip {
+      background: var(--rs-yellow);
+      color: var(--rs-navy);
+      padding: 28px 0;
+    }
+
+    .cocoa-strip__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .cocoa-strip__text {
+      font-family: var(--font-bold);
+      font-size: 18px;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+    }
+
+    .cocoa-strip__sub {
+      font-family: var(--font-book);
+      font-size: 15px;
+      text-transform: none;
+      letter-spacing: 0;
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Compact Footer */
+    .site-footer {
+      background: var(--rs-navy);
+      color: rgba(255, 255, 255, 0.85);
+      padding: 36px 0;
+    }
+
+    .site-footer__inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    .site-footer__brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .site-footer__logo {
+      height: 44px;
+      width: auto;
+      background: var(--rs-white);
+      padding: 4px;
+    }
+
+    .site-footer__copy {
+      font-family: var(--font-light);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+
+    .site-footer__links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 22px;
+      font-family: var(--font-medium);
+      font-size: 14px;
+      letter-spacing: 0.03em;
+    }
+
+    .site-footer__links a:hover {
+      color: var(--rs-yellow);
+    }
+
+    @media (max-width: 960px) {
+      .hero__inner {
+        grid-template-columns: 1fr;
+        padding: 52px 0 60px;
+      }
+      .hero__visual {
+        margin-left: 0;
+        max-width: 100%;
+      }
+      .product-grid {
+        grid-template-columns: 1fr;
+      }
+      .section-head {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .section-head__meta {
+        text-align: left;
+      }
+      .site-nav {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <header class="site-header">
+    <div class="container site-header__inner">
+      <a class="site-header__brand" href="https://www.ritter-sport.com/de" aria-label="Ritter Sport Startseite">
+        <img
+          class="site-header__logo"
+          src="https://lirp.cdn-website.com/6cb74a62/dms3rep/multi/opt/logo-ritter-sport-1920w.png"
+          alt="Ritter Sport Logo"
+        />
+      </a>
+
+      <nav class="site-nav" aria-label="Hauptnavigation">
+        <a class="site-nav__link site-nav__link--active" href="#winter-sorten">Winter-Edition</a>
+        <a class="site-nav__link" href="https://www.ritter-sport.com/de/produkte">Produkte</a>
+        <a class="site-nav__link" href="https://www.ritter-sport.com/de/unser-kakao">Unser Kakao</a>
+        <a class="site-nav__link" href="https://www.ritter-sport.com/de/nachhaltigkeit">Nachhaltigkeit</a>
+      </nav>
+
+      <div class="site-header__cta">
+        <a class="rs-btn rs-btn--navy" href="#winter-sorten">Sorten entdecken</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Winter-Edition 2026 Hero -->
+  <section class="hero">
+    <div class="hero__grid-accent" aria-hidden="true"></div>
+    <div class="container hero__inner">
+      <div>
+        <div class="hero__eyebrow">Limitierte Winter-Edition 2026</div>
+        <h1 class="hero__title">
+          Quadratisch. Praktisch.
+          <span>Winter.</span>
+        </h1>
+        <p class="hero__lead">
+          Drei winterliche Lieblingsquadrate aus 100&nbsp;% zertifiziert nachhaltigem Kakao:
+          knackig karamellisierte Gebrannte Mandel, würziger Spekulatius und feine Wintergewürze
+          mit Zimt &amp; Koriander. Nur für kurze Zeit.
+        </p>
+        <div class="hero__actions">
+          <a class="rs-btn rs-btn--yellow" href="#winter-sorten">Jetzt entdecken</a>
+          <a class="rs-btn" href="https://www.ritter-sport.com/de/unser-kakao">100&nbsp;% nachhaltiger Kakao</a>
+        </div>
+      </div>
+
+      <div class="hero__visual" aria-label="Ritter Sport Winter-Edition Vorschau">
+        <div class="hero__tile hero__tile--featured">
+          <img
+            src="https://irp.cdn-website.com/6cb74a62/dms3rep/multi/opt/Row1-Products-DE-1920w.webp"
+            alt="Ritter Sport Quadrat-Vielfalt"
+          />
+          <span class="hero__tile-tag">Edition 2026 · 100g</span>
+        </div>
+        <div class="hero__tile">
+          <img
+            src="https://i.otto.de/i/otto/beb0eaa1-74de-57c4-8c89-a24cdd8c2140/ritter-sport-schokolade-ritter-sport-gebrannte-mandel-winterleckerei-vollmilchschokolade-100g.jpg"
+            alt="Ritter Sport Gebrannte Mandel 100g"
+          />
+        </div>
+        <div class="hero__tile">
+          <img
+            src="https://i.otto.de/i/otto/a24a7b89-2ae4-5252-b802-fea8eb388a26/rittersport-suessigkeit-ritter-sport-vielfalt-weisse-spekulatius.jpg"
+            alt="Ritter Sport Spekulatius 100g"
+          />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 Square Product Cards -->
+  <main id="winter-sorten" class="products">
+    <div class="container">
+      <div class="section-head">
+        <div>
+          <p class="section-head__kicker">Nur im Winter 2026</p>
+          <h2 class="section-head__title">Unsere 3 Winter-Quadrate</h2>
+        </div>
+        <p class="section-head__meta">
+          Jede 100g Tafel im unverwechselbaren Ritter Sport Quadrat — mit ausgesuchten Winterzutaten.
+        </p>
+      </div>
+
+      <div class="product-grid">
+        <!-- Card 1: Gebrannte Mandel -->
+        <article class="product-card">
+          <div class="product-card__square product-card__square--mandel">
+            <span class="product-card__badge">Winter-Klassiker</span>
+            <span class="product-card__weight">100g</span>
+            <div class="product-card__photo-frame">
+              <img
+                src="https://i.otto.de/i/otto/beb0eaa1-74de-57c4-8c89-a24cdd8c2140/ritter-sport-schokolade-ritter-sport-gebrannte-mandel-winterleckerei-vollmilchschokolade-100g.jpg"
+                alt="Ritter Sport Gebrannte Mandel Tafel"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div class="product-card__body">
+            <span class="product-card__type">Vollmilchschokolade</span>
+            <h3 class="product-card__title">Gebrannte Mandel</h3>
+            <p class="product-card__desc">
+              Knusprig karamellisierte Mandelstückchen in zart schmelzender Vollmilchschokolade —
+              wie frisch vom Weihnachtsmarkt.
+            </p>
+            <div class="product-card__footer">
+              <span class="product-card__cocoa">100&nbsp;% nachhaltiger Kakao</span>
+              <a class="rs-btn rs-btn--navy-outline" href="https://www.ritter-sport.com/de/produkte">Details</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 2: Spekulatius -->
+        <article class="product-card">
+          <div class="product-card__square product-card__square--spekulatius">
+            <span class="product-card__badge">Winter-Edition</span>
+            <span class="product-card__weight">100g</span>
+            <div class="product-card__photo-frame">
+              <img
+                src="https://i.otto.de/i/otto/a24a7b89-2ae4-5252-b802-fea8eb388a26/rittersport-suessigkeit-ritter-sport-vielfalt-weisse-spekulatius.jpg"
+                alt="Ritter Sport Spekulatius Tafel"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div class="product-card__body">
+            <span class="product-card__type">Gefüllte Schokolade</span>
+            <h3 class="product-card__title">Spekulatius</h3>
+            <p class="product-card__desc">
+              Knuspriges Gewürzspekulatius-Gebäck umhüllt von feiner Winter-Creme und knackiger
+              Ritter Sport Schokolade.
+            </p>
+            <div class="product-card__footer">
+              <span class="product-card__cocoa">100&nbsp;% nachhaltiger Kakao</span>
+              <a class="rs-btn rs-btn--navy-outline" href="https://www.ritter-sport.com/de/produkte">Details</a>
+            </div>
+          </div>
+        </article>
+
+        <!-- Card 3: Zimt & Koriander -->
+        <article class="product-card">
+          <div class="product-card__square product-card__square--zimt">
+            <span class="product-card__badge">Limited Edition</span>
+            <span class="product-card__weight">100g</span>
+            <div class="product-card__photo-frame">
+              <img
+                src="https://images.openfoodfacts.org/images/products/400/041/792/3004/front_de.8.400.jpg"
+                alt="Ritter Sport Zimt &amp; Koriander Tafel"
+                loading="lazy"
+              />
+            </div>
+          </div>
+          <div class="product-card__body">
+            <span class="product-card__type">Gewürz-Komposition</span>
+            <h3 class="product-card__title">Zimt &amp; Koriander</h3>
+            <p class="product-card__desc">
+              Aromatischer Ceylon-Zimt trifft auf eine feine, warme Koriandernote und knusprige
+              Crisps in cremig-zarter Schokolade.
+            </p>
+            <div class="product-card__footer">
+              <span class="product-card__cocoa">100&nbsp;% nachhaltiger Kakao</span>
+              <a class="rs-btn rs-btn--navy-outline" href="https://www.ritter-sport.com/de/produkte">Details</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </main>
+
+  <!-- Brand Proof Strip -->
+  <section class="cocoa-strip" aria-label="Kakao-Versprechen">
+    <div class="container cocoa-strip__inner">
+      <div class="cocoa-strip__text">
+        Aus Liebe zu gutem Kakao
+        <span class="cocoa-strip__sub">Seit 1912 in Waldenbuch · 100&nbsp;% zertifiziert nachhaltiger Kakaobezug</span>
+      </div>
+      <a class="rs-btn rs-btn--navy" href="https://www.ritter-sport.com/de/nachhaltigkeit">Mehr erfahren</a>
+    </div>
+  </section>
+
+  <!-- Compact Footer -->
+  <footer class="site-footer">
+    <div class="container site-footer__inner">
+      <div class="site-footer__brand">
+        <img
+          class="site-footer__logo"
+          src="https://lirp.cdn-website.com/6cb74a62/dms3rep/multi/opt/logo-ritter-sport-1920w.png"
+          alt="Ritter Sport"
+        />
+        <div class="site-footer__copy">
+          <strong>Alfred Ritter GmbH &amp; Co. KG</strong><br />
+          Alfred-Ritter-Straße 25 · 71111 Waldenbuch · Winter-Edition 2026
+        </div>
+      </div>
+
+      <div class="site-footer__links">
+        <a href="https://www.ritter-sport.com/de/impressum">Impressum</a>
+        <a href="https://www.ritter-sport.com/de/rechtliche_hinweise">Datenschutz</a>
+        <a href="https://www.ritter-sport.com/de/barrierefreiheitserklaerung">Barrierefreiheit</a>
+        <a href="https://www.ritter-sport.com/de/kontakt">Kontakt</a>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

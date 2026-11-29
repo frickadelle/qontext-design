@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Ritter Sport · 4-Wege-Vergleich (Web + Social Ad) — Qontext Design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg-deep: #0F0F10;
+    --bg-page: #141415;
+    --bg-card: #19191B;
+    --bg-raised: #232325;
+    --hairline: rgba(237, 237, 237, 0.08);
+    --hairline-strong: rgba(237, 237, 237, 0.15);
+    --text-primary: #EDEDED;
+    --text-secondary: #A1A1A6;
+    --text-muted: #7E7E85;
+    --primary: #412BCF;
+    --primary-text: #8B96FD;
+    --positive: #4CC38A;
+    --warning: #E5A93B;
+    --negative: #E5484D;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { margin: 0; background: var(--bg-page); }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+
+  .container { max-width: 1420px; margin: 0 auto; padding: 0 28px; }
+  .mono { font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .good { color: var(--positive); }
+  .warn { color: var(--warning); }
+  .bad { color: var(--negative); }
+  .accent { color: var(--primary-text); }
+
+  .topbar {
+    position: sticky; top: 0; z-index: 40; height: 54px;
+    background: rgba(15, 15, 16, 0.92); backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 500; }
+  .brand-mark {
+    width: 20px; height: 20px; border-radius: 5px; background: var(--primary); color: #FFF;
+    display: inline-grid; place-items: center; font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+  }
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    height: 32px; padding: 0 12px; border-radius: 7px; font-size: 12.5px; font-weight: 500;
+    border: 1px solid var(--hairline-strong); background: var(--bg-raised); color: var(--text-primary);
+    cursor: pointer; transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+  }
+  .btn:hover { background: #2B2B2E; }
+  .btn-primary { background: var(--primary); border-color: transparent; color: #FFF; }
+  .btn-primary:hover { background: #4D37DE; }
+
+  .hero { padding: 36px 0 28px; border-bottom: 1px solid var(--hairline); }
+  .meta-line { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--text-muted); margin-bottom: 10px; }
+  .swatch-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px;
+    border-radius: 5px; background: var(--bg-card); border: 1px solid var(--hairline);
+    color: var(--text-secondary);
+  }
+  .swatch { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(255,255,255,0.18); display: inline-block; }
+  h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.12; font-weight: 500; letter-spacing: -0.025em; }
+  .hero-sub { margin: 0; font-size: 15px; color: var(--text-secondary); max-width: 60rem; }
+
+  .section { padding: 32px 0; border-bottom: 1px solid var(--hairline); }
+  .sec-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+  h2 { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.015em; }
+  .sec-sub { margin: 0; font-size: 13.5px; color: var(--text-secondary); }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .card {
+    background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 12px;
+    overflow: hidden; display: flex; flex-direction: column;
+  }
+  .card.winner { border-color: rgba(139, 150, 253, 0.45); background: #1B1B20; }
+  .card-head {
+    padding: 12px 14px; border-bottom: 1px solid var(--hairline);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--bg-deep);
+  }
+  .card.winner .card-head { background: #161622; border-bottom-color: rgba(139, 150, 253, 0.22); }
+  .card-title { font-size: 13.5px; font-weight: 500; }
+  .tag {
+    font-family: var(--font-mono); font-size: 11px; padding: 2px 7px; border-radius: 4px;
+    background: var(--bg-raised); color: var(--text-secondary); white-space: nowrap;
+  }
+  .tag.good { background: rgba(76, 195, 138, 0.14); color: var(--positive); }
+  .tag.warn { background: rgba(229, 169, 59, 0.14); color: var(--warning); }
+  .tag.bad { background: rgba(229, 72, 77, 0.14); color: var(--negative); }
+
+  .media-box {
+    position: relative; background: #0B0B0C; border-bottom: 1px solid var(--hairline);
+    cursor: zoom-in; overflow: hidden;
+  }
+  .media-box img { display: block; width: 100%; height: auto; object-fit: cover; transition: transform 220ms var(--ease); }
+  .media-box:hover img { transform: scale(1.015); }
+  .media-box.web-shot img { aspect-ratio: 16 / 10; object-position: top; }
+  .media-box.social-shot img { aspect-ratio: 4 / 5; object-position: center; }
+
+  .card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .obs { margin: 0; font-size: 12.5px; color: var(--text-secondary); line-height: 1.48; flex: 1; }
+  .obs strong { color: var(--text-primary); font-weight: 500; }
+  .card-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+  .card-link { font-size: 12px; color: var(--primary-text); font-weight: 500; }
+  .card-link:hover { text-decoration: underline; }
+
+  /* Honest Engineering Verdict Table */
+  .table-wrap { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 12px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; font-weight: 500; color: var(--text-muted); font-size: 12px;
+    padding: 11px 14px; background: var(--bg-deep); border-bottom: 1px solid var(--hairline);
+  }
+  td { padding: 11px 14px; border-bottom: 1px solid var(--hairline); vertical-align: top; color: var(--text-secondary); }
+  tr:last-child td { border-bottom: none; }
+  td:first-child { color: var(--text-primary); font-weight: 500; white-space: nowrap; }
+  td.col-qontext { background: rgba(65, 43, 207, 0.07); color: var(--text-primary); }
+
+  .lightbox {
+    position: fixed; inset: 0; z-index: 100; background: rgba(10, 10, 12, 0.92);
+    backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 24px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox-inner {
+    width: min(1060px, 100%); background: var(--bg-card); border: 1px solid var(--hairline-strong);
+    border-radius: 14px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .lightbox-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .lightbox-img { width: 100%; max-height: 82vh; object-fit: contain; border-radius: 8px; background: var(--bg-deep); }
+
+  @media (max-width: 1120px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .grid-4 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">Q</span>
+        <span>Ritter Sport · 4-Wege-Vergleich (Web + Social Ad)</span>
+      </div>
+      <div class="top-actions">
+        <a class="btn" href="./DESIGN.md" target="_blank">Extrahierte DESIGN.md</a>
+        <a class="btn" href="./social/3-diy-prompt.txt" target="_blank">DIY Social-Prompt</a>
+        <a class="btn" href="../../pitch/index.html">Pitch Deck</a>
+        <a class="btn btn-primary" href="../../index.html">Demo Hub</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <div class="meta-line mono">
+        <span>Target: ritter-sport.com/de</span>
+        <span>·</span>
+        <span>Kampagne: „Quadratisch. Praktisch. Winter.“</span>
+        <span class="swatch-pill"><span class="swatch" style="background:#182462"></span>#182462 Primary</span>
+        <span class="swatch-pill"><span class="swatch" style="background:#EEEEEE"></span>#EEEEEE Gallery Canvas</span>
+        <span class="swatch-pill"><span class="swatch" style="background:#150D98"></span>#150D98 Ink</span>
+        <span>·</span>
+        <span>Font: FuturaRS20</span>
+      </div>
+      <h1>Kann „Reverse-Engineere erst die Website“ Qontext ersetzen?</h1>
+      <p class="hero-sub">
+        Vier identische Briefings auf Ritter Sport (Web-Kampagnenseite + 4:5 Instagram Social Ad): 1) Websearch AUS, 2) Default, 3) Fair DIY Core-Instructions (Agent untersucht ritter-sport.com/de live und leitet CSS + Social-Prompt ab) und 4) Qontext (0 ms Crawl aus der extrahierten Brand-Spec).
+      </p>
+    </div>
+  </section>
+
+  <!-- ROW 1: WEB CAMPAIGN LANDING PAGES -->
+  <section class="section">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>Reihe 1 · Web-Kampagnenseite („Quadratisch. Praktisch. Winter.“)</h2>
+          <p class="sec-sub">Klicke auf einen Screenshot zum Zoomen oder öffne jede generierte HTML-Seite direkt live im Browser.</p>
+        </div>
+        <span class="mono" style="color:var(--text-muted)">Gleiches Modell · 4 Bedingungen</span>
+      </div>
+
+      <div class="grid-4">
+        <article class="card">
+          <div class="card-head">
+            <span class="card-title">1. Websearch AUS</span>
+            <span class="tag bad">Off-Brand</span>
+          </div>
+          <div class="media-box web-shot" data-lb="./thumbs/web-1-no-search.jpg" data-title="Web 1 · Websearch AUS (Ohne Qontext)">
+            <img src="./thumbs/web-1-no-search.jpg" alt="Ritter Sport Web — Websearch AUS"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>Generischer Dark-Blue SaaS-Hero:</strong> Erfindet SVG-Schokoquadrate, Fake-Logo und dunklen Verlauf statt Ritter Sports heller Galerie-Ästhetik. Keine echten Packshots, falsche Typografie.
+            </p>
+            <div class="card-foot">
+              <span class="mono" style="color:var(--text-muted)">0 echte Assets</span>
+              <a class="card-link" href="./web/1-no-search.html" target="_blank">Live-HTML öffnen ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-title">2. Default (Agent wählt)</span>
+            <span class="tag bad">Off-Brand</span>
+          </div>
+          <div class="media-box web-shot" data-lb="./thumbs/web-2-default.jpg" data-title="Web 2 · Default (Websearch AN, Agent wählt selbst)">
+            <img src="./thumbs/web-2-default.jpg" alt="Ritter Sport Web — Default"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>Fast identisch zu „Websearch AUS“:</strong> Trotz aktiviertem Websearch inspiziert der Agent ritter-sport.com nicht selbst — wieder dunkler Hero, Fake-Logo und synthetische SVG-Quadrate.
+            </p>
+            <div class="card-foot">
+              <span class="mono" style="color:var(--text-muted)">Kein Live-Inspect</span>
+              <a class="card-link" href="./web/2-default.html" target="_blank">Live-HTML öffnen ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-title">3. Fair DIY Core-Instructions</span>
+            <span class="tag warn">253 s · Polarity-Drift</span>
+          </div>
+          <div class="media-box web-shot" data-lb="./thumbs/web-3-diy-reverse-engineer.jpg" data-title="Web 3 · Fair DIY Core-Instructions (253 s Crawl + Build)">
+            <img src="./thumbs/web-3-diy-reverse-engineer.jpg" alt="Ritter Sport Web — Fair DIY Core-Instructions"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>Gut, aber 3× langsamer &amp; falscher Hero-Canvas:</strong> Holt echtes CSS, <code>FuturaRS20</code>, Logo &amp; Packshots — kippt den Hero aber trotzdem auf schweren Navy-Balken und mischt Nussklasse in die Winter-Edition.
+            </p>
+            <div class="card-foot">
+              <span class="mono warn">253 s (~3× langsamer)</span>
+              <a class="card-link" href="./web/3-diy-reverse-engineer.html" target="_blank">Live-HTML öffnen ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card winner">
+          <div class="card-head">
+            <span class="card-title">4. Qontext (DESIGN.md)</span>
+            <span class="tag good">88 s · 0 ms Crawl</span>
+          </div>
+          <div class="media-box web-shot" data-lb="./thumbs/web-4-qontext.jpg" data-title="Web 4 · Qontext (88 s, 0 ms Crawl — Authentische Light Gallery CI)">
+            <img src="./thumbs/web-4-qontext.jpg" alt="Ritter Sport Web — Qontext"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>100 % authentische Ritter-Sport-CI:</strong> Helle <code>#FFFFFF</code>/<code>#EEEEEE</code> Galerie-Fläche, <code>#182462</code> Display-Type, <code>1px</code>-eckige Buttons, offizielles 4C-SVG-Logo &amp; freigestellte Winter-Packshots.
+            </p>
+            <div class="card-foot">
+              <span class="mono good">88 s · 0 ms Crawl</span>
+              <a class="card-link" href="./web/4-qontext.html" target="_blank">Live-HTML öffnen ↗</a>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ROW 2: 4:5 INSTAGRAM SOCIAL MEDIA ADS -->
+  <section class="section">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>Reihe 2 · 4:5 Instagram Social Media Ad (Generative Media / Nano Banana)</h2>
+          <p class="sec-sub">Gleiches Kampagnen-Briefing als Feed-Ad: Wie gut überträgt jeder Ansatz die Markenidentität ins Bildmodell?</p>
+        </div>
+        <span class="mono" style="color:var(--text-muted)">Format: 4:5 Instagram Feed</span>
+      </div>
+
+      <div class="grid-4">
+        <article class="card">
+          <div class="card-head">
+            <span class="card-title">1. Websearch AUS</span>
+            <span class="tag bad">Kitsch + 2023</span>
+          </div>
+          <div class="media-box social-shot" data-lb="./social/1-no-search.jpg" data-title="Social Ad 1 · Websearch AUS">
+            <img src="./social/1-no-search.jpg" alt="Ritter Sport Social Ad — Websearch AUS"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>Generische Winter-Stock-Optik:</strong> Falsche Jahreszahl („Winter-Edition 2023“), Schneeflocken-Kitsch, runde Pill-CTA-Form und fehlender Marken-Lockup am oberen Rand.
+            </p>
+            <div class="card-foot">
+              <span class="mono bad">Keine Brand-Regeln</span>
+              <span class="mono" style="color:var(--text-muted)">4:5 JPEG</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-title">2. Default</span>
+            <span class="tag bad">Falsche Schrift</span>
+          </div>
+          <div class="media-box social-shot" data-lb="./social/2-default.jpg" data-title="Social Ad 2 · Default">
+            <img src="./social/2-default.jpg" alt="Ritter Sport Social Ad — Default"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>Komplett markenfremd:</strong> Rustikaler Holztisch, dekorative Serifenschrift statt geometrischer Futura, roter Fremd-Button und fehlerhafter Kleintext („Spesulch“).
+            </p>
+            <div class="card-foot">
+              <span class="mono bad">CI-Bruch</span>
+              <span class="mono" style="color:var(--text-muted)">4:5 JPEG</span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head">
+            <span class="card-title">3. Fair DIY-Prompted</span>
+            <span class="tag warn">Stark, aber 2-Step</span>
+          </div>
+          <div class="media-box social-shot" data-lb="./social/3-diy-reverse-engineer.jpg" data-title="Social Ad 3 · Fair DIY Core-Instructions (2-Step Prompt-Ableitung)">
+            <img src="./social/3-diy-reverse-engineer.jpg" alt="Ritter Sport Social Ad — Fair DIY"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>Ehrlicher Befund — sehr stark!</strong> Trifft <code>#182462</code> Navy, geometrische Farbblöcke, Logo &amp; Futura-Stil. Braucht dafür aber 4+ Min. Live-Crawl + 2-Step-Prompt-Orchestrierung — ohne Garantie auf Wiederholbarkeit.
+            </p>
+            <div class="card-foot">
+              <span class="mono warn">4+ Min. + Multi-Step</span>
+              <a class="card-link" href="./social/3-diy-prompt.txt" target="_blank">DIY-Prompt ↗</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="card winner">
+          <div class="card-head">
+            <span class="card-title">4. Qontext (/social)</span>
+            <span class="tag good">Cross-Channel CI</span>
+          </div>
+          <div class="media-box social-shot" data-lb="./social/4-qontext.jpg" data-title="Social Ad 4 · Qontext (/social Surface Rules — Exakte Light-Gallery-CI)">
+            <img src="./social/4-qontext.jpg" alt="Ritter Sport Social Ad — Qontext"/>
+          </div>
+          <div class="card-body">
+            <p class="obs">
+              <strong>Wie direkt aus Waldenbuch:</strong> Exakt derselbe helle Galerie-Canvas (<code>#EEEEEE</code>/<code>#FFFFFF</code>), feiner Rahmen, <code>#182462</code> Geometrie-Type, eckiger Navy-CTA &amp; 3 freigestellte Winter-Tafeln — 100 % konsistent zur Web-Seite.
+            </p>
+            <div class="card-foot">
+              <span class="mono good">Sofort · Deterministisch</span>
+              <span class="mono accent">Web = Social CI</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- HONEST ENGINEERING VERDICT -->
+  <section class="section" style="border-bottom:none">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>Ehrliches Fazit: Wo DIY-Core-Instructions funktionieren — und wo sie scheitern</h2>
+          <p class="sec-sub">Warum Qontext für Unternehmen selbst dann gewinnt, wenn Mitarbeiter gute System-Prompts schreiben.</p>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Kriterium</th>
+              <th>1 &amp; 2 · Ohne / Default</th>
+              <th>3 · Fair DIY Core-Instructions</th>
+              <th>4 · Qontext (DESIGN.md + MCP)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Web-Ergebnis (Ritter Sport)</td>
+              <td>Falscher Dark-Hero, Fake-Logo, SVG-Klötze</td>
+              <td>Echtes Logo/Font, aber Polarity-Drift (dunkler Hero)</td>
+              <td class="col-qontext"><strong>Exakte Light-Gallery-CI (#EEEEEE / #182462)</strong></td>
+            </tr>
+            <tr>
+              <td>Social Ad (Nano Banana 4:5)</td>
+              <td>Schneeflocken-Kitsch / falsche Serifenschrift</td>
+              <td>Visuell stark (Navy + Blöcke), aber 2-Step-Orchestrierung</td>
+              <td class="col-qontext"><strong>100 % konsistent zur Website (gleicher Canvas + CTA)</strong></td>
+            </tr>
+            <tr>
+              <td>Latenz &amp; Token-Verbrauch</td>
+              <td>Schnell, aber unbrauchbar</td>
+              <td><span class="warn mono">253 s</span> (~3× langsamer, +20k Crawl-Tokens pro Task)</td>
+              <td class="col-qontext"><span class="good mono">88 s</span> (<strong>0 ms Crawl</strong> pro Mitarbeiter-Task)</td>
+            </tr>
+            <tr>
+              <td>Consent-Walls &amp; SPAs</td>
+              <td>—</td>
+              <td>Scheitert an Akamai/Cloudflare/Consent (z. B. FC Bayern)</td>
+              <td class="col-qontext"><strong>Einmal extrahiert &amp; kuratiert — funktioniert überall</strong></td>
+            </tr>
+            <tr>
+              <td>Interne Brandbooks &amp; Governance</td>
+              <td>Keine</td>
+              <td>Sieht nur öffentliche HTML/CSS, kein Print/Figma/MCP</td>
+              <td class="col-qontext"><strong>Scoped Surfaces (Web, Social, E-Mail) + MCP-Enforcement</strong></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="lightbox" id="lb" role="dialog" aria-modal="true">
+    <div class="lightbox-inner">
+      <div class="lightbox-head">
+        <strong id="lbTitle"></strong>
+        <button type="button" class="btn" id="lbClose">Schließen (Esc)</button>
+      </div>
+      <img class="lightbox-img" id="lbImg" src="" alt="Vollansicht"/>
+    </div>
+  </div>
+
+<script>
+const lb = document.getElementById('lb');
+const lbImg = document.getElementById('lbImg');
+const lbTitle = document.getElementById('lbTitle');
+document.addEventListener('click', (e) => {
+  const trigger = e.target.closest('[data-lb]');
+  if (!trigger) return;
+  lbImg.src = trigger.dataset.lb;
+  lbTitle.textContent = trigger.dataset.title || '';
+  lb.classList.add('open');
+});
+const closeLb = () => lb.classList.remove('open');
+document.getElementById('lbClose').addEventListener('click', closeLb);
+lb.addEventListener('click', (e) => { if (e.target === lb) closeLb(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLb(); });
+</script>
+</body>
+</html>

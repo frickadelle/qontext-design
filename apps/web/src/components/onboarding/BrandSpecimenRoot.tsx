@@ -1,18 +1,13 @@
 import { lazy, useRef, useState } from 'react';
-import { Check, Copy, Download, Pencil, Upload } from 'lucide-react';
+import { AlertTriangle, Check, Copy, Download, Pencil, Upload, X } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
-import type { PhotoRefState } from '../../lib/visualContextState';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
-import { QButton } from '../QButton';
 import { CornerRadiusShowcase } from './CornerRadiusShowcase';
 import { LazySection } from './LazySection';
 
 const BrandInActionShowcase = lazy(() =>
   import('./BrandInActionShowcase').then((m) => ({ default: m.BrandInActionShowcase }))
-);
-const BrandVisualContextSection = lazy(() =>
-  import('./BrandVisualContextSection').then((m) => ({ default: m.BrandVisualContextSection }))
 );
 
 interface BrandSpecimenRootProps {
@@ -24,8 +19,6 @@ interface BrandSpecimenRootProps {
   onUpdateTypography?: (role: 'heading' | 'body', family: string) => void;
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
-  onProfileUpdated?: (next: BrandSystemProfile, message: string) => void;
-  onSetImageRefState?: (imageId: string, state: PhotoRefState) => void;
 }
 
 function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: string) {
@@ -56,8 +49,6 @@ export function BrandSpecimenRoot({
   onUpdateTypography,
   onResolveQuestion,
   onUploadLogo,
-  onProfileUpdated,
-  onSetImageRefState,
 }: BrandSpecimenRootProps) {
   const { master } = profile;
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
@@ -65,6 +56,8 @@ export function BrandSpecimenRoot({
   const [hexDraft, setHexDraft] = useState('');
   const [editingFontRole, setEditingFontRole] = useState<'heading' | 'body' | null>(null);
   const [fontDraft, setFontDraft] = useState('');
+  const [dismissedBanner, setDismissedBanner] = useState(false);
+  const [selectedScale, setSelectedScale] = useState<string>('');
 
   const brandSlug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
   const primaryDisplayFont = master.typography[0]?.family ?? 'Geist';
@@ -103,42 +96,54 @@ export function BrandSpecimenRoot({
 
   return (
     <div className="space-y-8">
-      {/* Proactive extracted taste questions — surface ambiguities for 1-click confirmation */}
-      {openQuestions.length > 0 && (
-        <section
-          aria-labelledby="questions-heading"
-          className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-4"
+      {/* Compact, dismissible warning banner for unresolved brand intent */}
+      {openQuestions.length > 0 && !dismissedBanner && (
+        <div
+          role="status"
+          className="rounded-[10px] border border-amber-500/25 bg-amber-500/[0.06] px-4 py-3 space-y-2.5"
         >
-          <div className="flex items-baseline justify-between gap-4">
-            <h2 id="questions-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
-              Clarify brand intent
-            </h2>
-            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
-              {openQuestions.length} open
-            </span>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-2 text-[12.5px] font-medium text-amber-600 dark:text-amber-400">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
+              <span>
+                {openQuestions.length === 1
+                  ? '1 brand detail needs confirmation'
+                  : `${openQuestions.length} brand details need confirmation`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setDismissedBanner(true)}
+              aria-label="Dismiss reminder"
+              className="w-5 h-5 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </button>
           </div>
 
-          <div className="divide-y divide-[rgba(237,237,237,0.08)]">
+          <div className="space-y-2">
             {openQuestions.map((q) => (
-              <div key={q.id} className="py-3 first:pt-0 last:pb-0 space-y-2">
-                <div className="text-[13px] font-medium text-[var(--foreground)]">{q.question}</div>
-                <p className="text-[12px] text-[var(--muted-foreground)]">{q.reason}</p>
-                <div className="flex flex-wrap gap-2 pt-1">
+              <div
+                key={q.id}
+                className="flex flex-wrap items-center justify-between gap-2 pt-2 first:pt-0 border-t first:border-t-0 border-amber-500/15"
+              >
+                <span className="text-[12.5px] text-[var(--foreground)]">{q.question}</span>
+                <div className="flex flex-wrap items-center gap-1.5">
                   {q.options.map((opt) => (
-                    <QButton
+                    <button
                       key={opt.value}
-                      variant="outline"
-                      size="sm"
+                      type="button"
                       onClick={() => onResolveQuestion(q, opt.value, opt.label)}
+                      className="h-7 px-2.5 rounded-[6px] bg-[var(--card)] border border-[var(--border)] hover:border-[var(--input)] text-[11.5px] font-medium text-[var(--foreground)] transition-colors cursor-pointer"
                     >
-                      <span>{opt.label}</span>
-                    </QButton>
+                      {opt.label}
+                    </button>
                   ))}
                 </div>
               </div>
             ))}
           </div>
-        </section>
+        </div>
       )}
 
       {/* Specimen Grid: Logos, Colors (inline editable), Typography */}
@@ -477,17 +482,30 @@ export function BrandSpecimenRoot({
               {typeScaleSizes.length > 0 && (
                 <div className="pt-2.5 flex items-center justify-between gap-3">
                   <span className="text-[13px] text-[var(--ink-secondary)] shrink-0">Scale</span>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
-                    {typeScaleSizes.map((size) => (
-                      <button
-                        key={size}
-                        type="button"
-                        onClick={() => onCopy(`${size}px`, `${size}px`)}
-                        className="px-2 py-0.5 rounded-[6px] bg-[var(--background)] border border-[var(--border)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[var(--foreground)] tabular-nums transition-colors cursor-pointer"
-                      >
-                        {size}px
-                      </button>
-                    ))}
+                  <div className="flex items-center gap-1.5">
+                    <select
+                      aria-label="Typography scale step"
+                      value={selectedScale || typeScaleSizes[0]}
+                      onChange={(e) => setSelectedScale(e.target.value)}
+                      className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] tabular-nums cursor-pointer outline-none"
+                    >
+                      {typeScaleSizes.map((size) => (
+                        <option key={size} value={size}>
+                          {size}px
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      title="Copy selected scale size"
+                      onClick={() => {
+                        const activeSize = `${selectedScale || typeScaleSizes[0]}px`;
+                        onCopy(activeSize, activeSize);
+                      }}
+                      className="w-7 h-7 shrink-0 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                    >
+                      <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    </button>
                   </div>
                 </div>
               )}
@@ -498,17 +516,6 @@ export function BrandSpecimenRoot({
 
       {/* Corner geometry graph & live demo button */}
       <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
-
-      {onProfileUpdated && onSetImageRefState && (
-        <LazySection minHeight={260}>
-          <BrandVisualContextSection
-            profile={profile}
-            onCopy={onCopy}
-            onProfileUpdated={onProfileUpdated}
-            onSetImageRefState={onSetImageRefState}
-          />
-        </LazySection>
-      )}
 
       <LazySection minHeight={360}>
         <BrandInActionShowcase profile={profile} />

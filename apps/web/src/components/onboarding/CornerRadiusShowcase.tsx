@@ -6,7 +6,7 @@ interface CornerRadiusShowcaseProps {
   onCopy: (value: string, label: string) => void;
 }
 
-function resolveBrandRadiusPx(profile: BrandSystemProfile): number {
+export function resolveBrandRadiusPx(profile: BrandSystemProfile): number {
   const radiusToken = profile.master.spacing.find((s) => /radius/i.test(s.token));
   if (radiusToken) {
     const match = radiusToken.value.match(/\d+(?:\.\d+)?/);

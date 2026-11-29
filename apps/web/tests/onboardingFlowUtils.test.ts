@@ -36,7 +36,7 @@ describe('onboarding flow helpers', () => {
     assert.ok(/figma/i.test(figmaStages[0].runningLabel));
   });
 
-  test('builds live crawl stages from real crawled page URLs plus extraction stages', () => {
+  test('builds live crawl stages from real crawled page URLs plus logo verification and DESIGN.md', () => {
     const stages = buildCrawledStagesFromPages('finn.com', [
       { url: 'https://www.finn.com/de-DE', status: 'ok' },
       { url: 'https://www.finn.com/de-DE/subscribe/deals', status: 'ok' },
@@ -47,12 +47,12 @@ describe('onboarding flow helpers', () => {
     assert.equal(stages[0].runningLabel, 'Scanning finn.com/de-DE');
     assert.equal(stages[1].doneLabel, 'Scanned finn.com/de-DE/subscribe/deals');
     assert.equal(stages[2].doneLabel, 'Scanned finn.com/de-DE/imprint');
-    assert.ok(stages[3].doneLabel.includes('header logo'));
+    assert.ok(stages[3].doneLabel.includes('Verified brand logo'));
     assert.ok(stages[4].doneLabel.includes('DESIGN.md'));
     assert.ok(stages.every((s) => !/converting logo to svg/i.test(s.runningLabel)));
   });
 
-  test('detects native SVG, raster image, and wordmark fallback logos accurately', () => {
+  test('supports native SVG, direct raster PNG logos, and Gemini verification status without F13', () => {
     assert.equal(
       isRasterLogo({ surface: 'light', dataUri: 'data:image/png;base64,iVBORw0KGgo=' }),
       true
@@ -62,27 +62,54 @@ describe('onboarding flow helpers', () => {
       false
     );
 
-    const finn = SAMPLE_BRAND_PROFILES['existing-brand'];
-    const nativeSvg = resolveLogoSvgSummary(finn, 'finn.com');
-    assert.equal(nativeSvg.statusKind, 'native-svg');
-    assert.equal(nativeSvg.badgeText, 'Vector SVG');
-    assert.ok(nativeSvg.darkSrc.startsWith('data:image/svg+xml'));
-    assert.ok(nativeSvg.lightSrc.startsWith('data:image/svg+xml'));
-
-    const rasterBrand = {
-      ...finn,
+    const finn = {
+      ...SAMPLE_BRAND_PROFILES['existing-brand'],
       logos: {
-        onLight: { surface: 'light' as const, dataUri: 'data:image/png;base64,iVBORw0KGgo=' },
+        ...SAMPLE_BRAND_PROFILES['existing-brand'].logos,
+        verification: {
+          verifiedBy: 'gemini-vision' as const,
+          confidence: 0.96,
+          reason: 'Selected header SVG wordmark.',
+        },
       },
     };
-    const rasterSummary = resolveLogoSvgSummary(rasterBrand, 'example.com');
-    assert.equal(rasterSummary.statusKind, 'raster-image');
-    assert.equal(rasterSummary.badgeText, 'Extracted image');
+    const svgSummary = resolveLogoSvgSummary(finn, 'finn.com');
+    assert.equal(svgSummary.headline, 'Brand logo extracted');
+    assert.equal(svgSummary.statusKind, 'native-svg');
+    assert.equal(svgSummary.badgeText, 'Gemini verified · SVG');
+    assert.ok(svgSummary.darkSrc.startsWith('data:image/svg+xml'));
+    assert.ok(svgSummary.lightSrc.startsWith('data:image/svg+xml'));
 
-    const noLogoBrand = { ...finn, logos: undefined };
-    const fallbackSummary = resolveLogoSvgSummary(noLogoBrand, 'example.com');
-    assert.equal(fallbackSummary.statusKind, 'generated-wordmark');
-    assert.equal(fallbackSummary.badgeText, 'Wordmark fallback');
+    const rasterProfile = {
+      ...SAMPLE_BRAND_PROFILES['existing-brand'],
+      logos: {
+        onLight: { surface: 'light' as const, dataUri: 'data:image/png;base64,iVBORw0KGgo=' },
+        verification: {
+          verifiedBy: 'gemini-vision' as const,
+          reason: 'Picked MEILLER logo.png and rejected TÜV badge.',
+        },
+      },
+    };
+    const rasterSummary = resolveLogoSvgSummary(rasterProfile, 'meiller.com');
+    assert.equal(rasterSummary.statusKind, 'native-raster');
+    assert.equal(rasterSummary.badgeText, 'Gemini verified · image');
+    assert.equal(rasterSummary.lightSrc, 'data:image/png;base64,iVBORw0KGgo=');
+    assert.equal(rasterSummary.darkSrc, 'data:image/png;base64,iVBORw0KGgo=');
+    assert.ok(rasterSummary.lightFilename.endsWith('.png'));
+
+    const missingLogoProfile = {
+      ...SAMPLE_BRAND_PROFILES['existing-brand'],
+      logos: {
+        verification: {
+          verifiedBy: 'gemini-vision' as const,
+          reason: 'Rejected third-party TÜV seal.',
+          rejectedCount: 1,
+        },
+      },
+    };
+    const fallbackSummary = resolveLogoSvgSummary(missingLogoProfile, 'meiller.com');
+    assert.equal(fallbackSummary.statusKind, 'generated-vector');
+    assert.equal(fallbackSummary.badgeText, 'Gemini filtered · fallback');
   });
 
   test('prefers wide wordmark SVG over tiny 24x24 icon when deriving dark variant', () => {

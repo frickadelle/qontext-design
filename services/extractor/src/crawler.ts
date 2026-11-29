@@ -16,6 +16,13 @@ import {
   parseHtmlFallback,
 } from "./httpFallback";
 import { canonicalizeExtractedLogos } from "./logoFilter";
+import {
+  applyGeminiLogoDecision,
+  parseDataUriForVision,
+  pickLogoCandidatesForVision,
+  selectLogosWithGemini,
+  type LogoCandidatePreview,
+} from "./logoSelector";
 import { ensureStandaloneSvg, svgToDataUri } from "./logoSvg";
 import { analyzeRgbaPixels, applyVisualCoverage, type VisualCoverageReport } from "./pixelCoverage";
 import { assertPublicHost, normalizeAndValidateUrl, resolveReachableRootUrl } from "./urlSafety";
@@ -115,6 +122,103 @@ async function captureViewportCoverage(page: import("playwright-core").Page): Pr
   }
 }
 
+async function captureHeaderStripBase64(page: import("playwright-core").Page): Promise<string | undefined> {
+  try {
+    const buf = await page.screenshot({
+      type: "jpeg",
+      quality: 60,
+      clip: { x: 0, y: 0, width: 1440, height: 180 },
+      timeout: 4_000,
+    });
+    return buf.toString("base64");
+  } catch {
+    return undefined;
+  }
+}
+
+async function renderLogoPreviewsInBrowser(
+  browser: Browser,
+  candidates: ExtractedBrandData["logos"]["all"]
+): Promise<LogoCandidatePreview[]> {
+  if (candidates.length === 0) return [];
+  const context = await browser.newContext({ viewport: { width: 320, height: 160 } });
+  try {
+    const page = await context.newPage();
+    const inputs = candidates.map((logo) => ({
+      id: logo.id,
+      src: logo.dataUri || (logo.svgMarkup ? svgToDataUri(logo.svgMarkup) : ""),
+      bgHex:
+        logo.backgroundHex ||
+        (logo.surface === "dark" ? "#18181B" : logo.surface === "light" ? "#F4F4F5" : "#9CA3AF"),
+    }));
+    const rendered = await page.evaluate(async (items: { id: string; src: string; bgHex: string }[]) => {
+      const results: Record<string, string> = {};
+      await Promise.all(
+        items.map(async (item) => {
+          if (!item.src) return;
+          try {
+            const img = new Image();
+            img.src = item.src;
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(() => reject(new Error("timeout")), 2000);
+              img.onload = () => {
+                clearTimeout(timer);
+                resolve();
+              };
+              img.onerror = () => {
+                clearTimeout(timer);
+                reject(new Error("decode error"));
+              };
+            });
+            const w = 256;
+            const h = 112;
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return;
+            ctx.fillStyle = item.bgHex;
+            ctx.fillRect(0, 0, w, h);
+            const natW = img.naturalWidth || img.width || 120;
+            const natH = img.naturalHeight || img.height || 40;
+            const pad = 14;
+            const scale = Math.min((w - pad * 2) / natW, (h - pad * 2) / natH);
+            const drawW = Math.max(1, Math.round(natW * scale));
+            const drawH = Math.max(1, Math.round(natH * scale));
+            ctx.drawImage(img, Math.round((w - drawW) / 2), Math.round((h - drawH) / 2), drawW, drawH);
+            const png = canvas.toDataURL("image/png");
+            const comma = png.indexOf(",");
+            if (comma >= 0) results[item.id] = png.slice(comma + 1);
+          } catch {
+            // Fall back to direct dataUri below if raster.
+          }
+        })
+      );
+      return results;
+    }, inputs);
+
+    return candidates.map((logo) => {
+      const renderedPng = rendered[logo.id];
+      if (renderedPng) {
+        return { logo, previewBase64: renderedPng, previewMimeType: "image/png" as const };
+      }
+      const direct = parseDataUriForVision(logo.dataUri);
+      return direct
+        ? { logo, previewBase64: direct.base64, previewMimeType: direct.mimeType }
+        : { logo };
+    });
+  } catch {
+    return candidates.map((logo) => {
+      const direct = parseDataUriForVision(logo.dataUri);
+      return direct
+        ? { logo, previewBase64: direct.base64, previewMimeType: direct.mimeType }
+        : { logo };
+    });
+  } finally {
+    await context.close().catch(() => undefined);
+  }
+}
+
 function buildOriginAuthHeaders(auth?: ExtractAuthSession): Record<string, string> | null {
   if (!auth) return null;
   const out: Record<string, string> = {};
@@ -141,7 +245,12 @@ async function crawlSinglePage(
   allowedAuthOrigin?: string,
   originAuthHeaders?: Record<string, string> | null,
   timeoutMs = PAGE_TIMEOUT_MS
-): Promise<{ raw: RawPageExtraction | null; summary: ExtractedPageSummary; coverage?: VisualCoverageReport | null }> {
+): Promise<{
+  raw: RawPageExtraction | null;
+  summary: ExtractedPageSummary;
+  coverage?: VisualCoverageReport | null;
+  headerScreenshotBase64?: string;
+}> {
   const startedAt = Date.now();
   const page = await context.newPage();
   try {
@@ -189,10 +298,14 @@ async function crawlSinglePage(
     }
 
     const raw = await page.evaluate(evaluatePageDom);
-    const coverage = captureCoverage && !isBlockedOrInterstitialPage(raw) ? await captureViewportCoverage(page) : null;
+    const [coverage, headerScreenshotBase64] =
+      captureCoverage && !isBlockedOrInterstitialPage(raw)
+        ? await Promise.all([captureViewportCoverage(page), captureHeaderStripBase64(page)])
+        : [null, undefined];
     return {
       raw,
       coverage,
+      headerScreenshotBase64,
       summary: {
         url: raw.url || targetUrl,
         archetype,
@@ -248,7 +361,12 @@ async function crawlSitePages(
   rootUrl: URL,
   maxPages: number,
   auth?: ExtractAuthSession
-): Promise<{ rawPages: RawPageExtraction[]; summaries: ExtractedPageSummary[]; visualCoverage: VisualCoverageReport | null }> {
+): Promise<{
+  rawPages: RawPageExtraction[];
+  summaries: ExtractedPageSummary[];
+  visualCoverage: VisualCoverageReport | null;
+  headerScreenshotBase64?: string;
+}> {
   const crawlStartedAt = Date.now();
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
@@ -287,13 +405,21 @@ async function crawlSitePages(
       }
     }
 
-    return { rawPages, summaries, visualCoverage: landingRes.coverage ?? null };
+    return {
+      rawPages,
+      summaries,
+      visualCoverage: landingRes.coverage ?? null,
+      headerScreenshotBase64: landingRes.headerScreenshotBase64,
+    };
   } finally {
     await context.close().catch(() => undefined);
   }
 }
 
-export async function runBrandExtraction(req: ExtractRequest): Promise<ExtractedBrandData> {
+export async function runBrandExtraction(
+  req: ExtractRequest,
+  opts: { geminiApiKey?: string } = {}
+): Promise<ExtractedBrandData> {
   const startedAt = Date.now();
   const rootUrl = await resolveReachableRootUrl(normalizeAndValidateUrl(req.url));
 
@@ -310,12 +436,12 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
     // Run Smart 2-Layer Archetype Crawl FIRST so heavy containers never OOM from
     // competing simultaneous Chromium navigations, then optionally enrich with dembrandt
     // when budget permits.
-    const { rawPages: crawledPages, summaries, visualCoverage } = await crawlSitePages(
-      browser,
-      rootUrl,
-      maxPages,
-      req.auth
-    );
+    const {
+      rawPages: crawledPages,
+      summaries,
+      visualCoverage,
+      headerScreenshotBase64,
+    } = await crawlSitePages(browser, rootUrl, maxPages, req.auth);
 
     // Drop WAF/challenge/interstitial/empty-shell pages so they never pollute brand tokens or name
     const rawPages = crawledPages.filter((p) => !isBlockedOrInterstitialPage(p));
@@ -387,7 +513,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
         };
     const aggregated = applyVisualCoverage(enriched, usableCoverage);
 
-    // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos & top 4 brand images
+    // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos & top 8 brand images
     if (includeImageDataUris) {
       const logoTargets = Array.from(
         new Set(
@@ -395,7 +521,7 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
             aggregated.logos.onDark,
             aggregated.logos.onLight,
             aggregated.logos.mark,
-            ...aggregated.logos.all.slice(0, 6),
+            ...aggregated.logos.all.slice(0, 8),
           ].filter((l): l is NonNullable<typeof l> => Boolean(l && l.imageUrl && (!l.dataUri || (!l.svgMarkup && /\.svg(\?|$)/i.test(l.imageUrl)))))
         )
       );
@@ -415,7 +541,36 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
       ]);
     }
 
-    return canonicalizeExtractedLogos(aggregated);
+    const canonical = canonicalizeExtractedLogos(aggregated);
+
+    // Use Gemini Vision (when configured) to verify which fetched header/page candidate
+    // is the true company logo and reject third-party badges (e.g. TÜV, Trustpilot, partners).
+    const geminiKey = (opts.geminiApiKey ?? process.env.GEMINI_API_KEY ?? "").trim();
+    const visionCandidates = pickLogoCandidatesForVision(canonical.logos);
+    if (geminiKey && visionCandidates.length > 0) {
+      const previews = await renderLogoPreviewsInBrowser(browser, visionCandidates);
+      const selected = await selectLogosWithGemini(
+        {
+          brandName: canonical.brandName,
+          domain: canonical.domain,
+          pageTitle: rawPages[0]?.title,
+          candidates: previews,
+          headerScreenshotBase64,
+        },
+        { apiKey: geminiKey }
+      );
+      if (selected) {
+        return applyGeminiLogoDecision(canonical, selected.decision, selected.model);
+      }
+    }
+
+    return {
+      ...canonical,
+      logos: {
+        ...canonical.logos,
+        verification: canonical.logos.verification ?? { verifiedBy: "heuristic" },
+      },
+    };
   } finally {
     await Promise.all(browser.contexts().map((ctx) => ctx.close().catch(() => undefined))).catch(() => undefined);
     await Promise.race([

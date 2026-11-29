@@ -3,7 +3,7 @@ import { FileCode2, FileImage, FileText, Upload, X } from 'lucide-react';
 import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { LiveCrawlPill } from './LiveCrawlPill';
-import { type ExtractionSourceKind, resolveLogoSvgSummary } from './onboardingFlowUtils';
+import { type ExtractionSourceKind } from './onboardingFlowUtils';
 
 const DEMO_DOMAINS = ['finn.com', 'linear.app', 'stripe.com'];
 
@@ -253,7 +253,6 @@ export function CrawlProgressCard({
   const uniqueFonts = profile
     ? Array.from(new Set(profile.master.typography.map((t) => t.family).filter(Boolean))).slice(0, 2)
     : [];
-  const logoSummary = profile ? resolveLogoSvgSummary(profile, domain) : null;
 
   const [slowHint, setSlowHint] = useState(false);
 
@@ -329,9 +328,15 @@ export function CrawlProgressCard({
           </div>
 
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-[var(--ink-secondary)]">Logo &amp; context</span>
-            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] truncate">
-              {logoSummary ? `${logoSummary.badgeText} · DESIGN.md` : 'Detecting…'}
+            <span className="text-[var(--ink-secondary)]">Logo</span>
+            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
+              {!profile
+                ? 'Detecting…'
+                : profile.logos?.verification?.verifiedBy === 'gemini-vision'
+                  ? 'Verified by Gemini'
+                  : profile.logos?.onLight || profile.logos?.onDark
+                    ? 'Extracted from site'
+                    : 'Fallback wordmark'}
             </span>
           </div>
         </div>

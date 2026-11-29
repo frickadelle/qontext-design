@@ -99,7 +99,7 @@ export function CornerRadiusShowcase({ profile, onCopy }: CornerRadiusShowcasePr
             <path
               d={pathD}
               fill="none"
-              stroke="#ededed"
+              stroke="var(--foreground)"
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"

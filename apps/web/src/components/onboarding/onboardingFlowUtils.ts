@@ -11,10 +11,13 @@ export interface CrawlStage {
 }
 
 export interface LogoSvgSummary {
-  statusKind: 'native-svg' | 'raster-image' | 'generated-wordmark';
+  statusKind: 'native-svg' | 'native-raster' | 'generated-vector';
   headline: string;
+  subline: string;
   badgeText: string;
+  formatLabel: string;
   sourceLabel: string;
+  verificationReason?: string;
   darkSrc: string;
   lightSrc: string;
   darkFilename: string;
@@ -85,7 +88,7 @@ export function buildPendingCrawlStages(
       return [
         { id: 'home', runningLabel: `Loading ${target}`, doneLabel: `Loaded ${target}`, phase: 'running' },
         { id: 'styles', runningLabel: 'Measuring colors, typography & webfonts', doneLabel: 'Measured colors, typography & webfonts', phase: 'running' },
-        { id: 'logos', runningLabel: 'Extracting header logo & brand imagery', doneLabel: 'Extracted header logo & brand imagery', phase: 'running' },
+        { id: 'logo', runningLabel: 'Verifying header logo & brand imagery', doneLabel: 'Verified header logo & brand imagery', phase: 'running' },
         { id: 'tokens', runningLabel: 'Building DESIGN.md & Brand RAG', doneLabel: 'Built DESIGN.md & Brand RAG', phase: 'running' },
       ];
   }
@@ -115,9 +118,9 @@ export function buildCrawledStagesFromPages(
 
   pageStages.push(
     {
-      id: 'assets',
-      runningLabel: 'Extracting colors, fonts & header logo',
-      doneLabel: 'Extracted colors, fonts & header logo',
+      id: 'logo',
+      runningLabel: 'Verifying brand logo & extracting tokens',
+      doneLabel: 'Verified brand logo & extracted tokens',
       phase: 'done',
     },
     {
@@ -197,10 +200,12 @@ export function isRasterLogo(logo?: BrandLogoAsset): boolean {
   if (!logo) return false;
   if (logo.svgMarkup && logo.svgMarkup.includes('<svg')) return false;
   if (logo.dataUri?.startsWith('data:image/svg+xml')) return false;
+  if (logo.imageUrl && /\.svg(\?|$)/i.test(logo.imageUrl)) return false;
   return Boolean(
     logo.dataUri?.startsWith('data:image/png') ||
       logo.dataUri?.startsWith('data:image/jpeg') ||
-      logo.dataUri?.startsWith('data:image/webp')
+      logo.dataUri?.startsWith('data:image/webp') ||
+      logo.imageUrl
   );
 }
 
@@ -228,6 +233,8 @@ export function resolveLogoSvgSummary(
   const onDark = profile.logos?.onDark;
   const onLight = profile.logos?.onLight;
   const mark = profile.logos?.mark;
+  const verification = profile.logos?.verification;
+  const verifiedByGemini = verification?.verifiedBy === 'gemini-vision';
 
   const darkScore = scoreSvgLogoCandidate(onDark?.svgMarkup);
   const lightScore = scoreSvgLogoCandidate(onLight?.svgMarkup);
@@ -242,17 +249,11 @@ export function resolveLogoSvgSummary(
       onLight?.svgMarkup ||
       mark?.svgMarkup ||
       onDark?.dataUri?.startsWith('data:image/svg+xml') ||
-      onLight?.dataUri?.startsWith('data:image/svg+xml')
+      onLight?.dataUri?.startsWith('data:image/svg+xml') ||
+      (onDark?.imageUrl && /\.svg(\?|$)/i.test(onDark.imageUrl)) ||
+      (onLight?.imageUrl && /\.svg(\?|$)/i.test(onLight.imageUrl))
   );
-
-  const hasAnyRaster = Boolean(
-    isRasterLogo(onDark) ||
-      isRasterLogo(onLight) ||
-      isRasterLogo(mark) ||
-      onDark?.imageUrl ||
-      onLight?.imageUrl ||
-      mark?.imageUrl
-  );
+  const hasAnyRaster = !hasAnySvg && (isRasterLogo(onDark) || isRasterLogo(onLight) || isRasterLogo(mark));
 
   const fallbackDark = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'dark'));
   const fallbackLight = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'light'));
@@ -261,6 +262,7 @@ export function resolveLogoSvgSummary(
     ? svgMarkupToDataUrl(tintMonochromeSvg(onLight!.svgMarkup!, '#ededed'))
     : resolveAssetSrc(onDark) ||
       (onLight?.svgMarkup ? svgMarkupToDataUrl(tintMonochromeSvg(onLight.svgMarkup, '#ededed')) : null) ||
+      resolveAssetSrc(onLight) ||
       resolveAssetSrc(mark) ||
       fallbackDark;
 
@@ -268,28 +270,39 @@ export function resolveLogoSvgSummary(
     ? svgMarkupToDataUrl(tintMonochromeSvg(onDark!.svgMarkup!, '#1a1a1a'))
     : resolveAssetSrc(onLight) ||
       (onDark?.svgMarkup ? svgMarkupToDataUrl(tintMonochromeSvg(onDark.svgMarkup, '#1a1a1a')) : null) ||
+      resolveAssetSrc(onDark) ||
       resolveAssetSrc(mark) ||
       fallbackLight;
 
   if (hasAnySvg) {
     return {
       statusKind: 'native-svg',
-      headline: 'Native SVG logo',
-      badgeText: 'Vector SVG',
-      sourceLabel: `Extracted from ${domain}`,
+      headline: 'Brand logo extracted',
+      subline: verifiedByGemini
+        ? `Verified by Gemini from ${domain} and ready for dark and light surfaces.`
+        : `Fetched directly from ${domain} as a native SVG for dark and light surfaces.`,
+      badgeText: verifiedByGemini ? 'Gemini verified · SVG' : 'Extracted SVG · 2 variants',
+      formatLabel: 'scalable vector',
+      sourceLabel: verifiedByGemini ? `${domain} -> header SVG (Gemini verified)` : `${domain} -> header SVG`,
+      verificationReason: verification?.reason,
       darkSrc,
       lightSrc,
-      darkFilename: `${slug}-white.svg`,
-      lightFilename: `${slug}-black.svg`,
+      darkFilename: `${slug}-dark.svg`,
+      lightFilename: `${slug}-light.svg`,
     };
   }
 
   if (hasAnyRaster) {
     return {
-      statusKind: 'raster-image',
-      headline: 'Brand logo image',
-      badgeText: 'Extracted image',
-      sourceLabel: `Extracted from ${domain}`,
+      statusKind: 'native-raster',
+      headline: 'Brand logo extracted',
+      subline: verifiedByGemini
+        ? `Verified by Gemini from ${domain} and kept directly in its original image format.`
+        : `Fetched directly from ${domain} in its original image format.`,
+      badgeText: verifiedByGemini ? 'Gemini verified · image' : 'Extracted logo · image',
+      formatLabel: 'original image',
+      sourceLabel: verifiedByGemini ? `${domain} -> header image (Gemini verified)` : `${domain} -> header image`,
+      verificationReason: verification?.reason,
       darkSrc,
       lightSrc,
       darkFilename: `${slug}-dark.png`,
@@ -298,14 +311,17 @@ export function resolveLogoSvgSummary(
   }
 
   return {
-    statusKind: 'generated-wordmark',
-    headline: 'Wordmark fallback',
-    badgeText: 'Wordmark fallback',
-    sourceLabel: `No logo detected on ${domain}`,
+    statusKind: 'generated-vector',
+    headline: 'No company logo detected',
+    subline: `No verified company logo was found on ${domain}. Upload an SVG or PNG logo, or continue with this wordmark fallback.`,
+    badgeText: verifiedByGemini ? 'Gemini filtered · fallback' : 'Wordmark fallback',
+    formatLabel: 'fallback wordmark',
+    sourceLabel: `${domain} -> text fallback`,
+    verificationReason: verification?.reason,
     darkSrc,
     lightSrc,
-    darkFilename: `${slug}-white.svg`,
-    lightFilename: `${slug}-black.svg`,
+    darkFilename: `${slug}-dark.svg`,
+    lightFilename: `${slug}-light.svg`,
   };
 }
 

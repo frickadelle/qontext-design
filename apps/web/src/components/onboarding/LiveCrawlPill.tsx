@@ -127,10 +127,10 @@ export function LiveCrawlPill({
         </span>
       </div>
 
-      <div className="h-[2.5px] rounded-full bg-[var(--border)] overflow-hidden">
+      <div className="h-[3px] rounded-full bg-[var(--border)] overflow-hidden">
         <div
           className={`h-full rounded-full transition-[width,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isComplete ? 'bg-[var(--success)]' : 'bg-[var(--primary)]'
+            isComplete ? 'bg-[var(--success)]' : 'bg-[var(--foreground)]'
           }`}
           style={{ width: `${pct}%` }}
         />

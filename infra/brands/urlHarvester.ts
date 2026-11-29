@@ -274,7 +274,7 @@ async function fetchExtractorFallbackImages(
       method: "POST",
       headers,
       body: JSON.stringify({ url: targetUrl, maxPages: 1, includeImageDataUris: true }),
-      signal: AbortSignal.timeout(18_000),
+      signal: AbortSignal.timeout(45_000),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as { images?: { url?: string; dataUri?: string; alt?: string }[] };
@@ -303,7 +303,7 @@ export async function harvestUrlSource(rawUrl: string, opts: HarvestUrlOptions =
   const fetchImpl = opts.fetchImpl ?? fetch;
   const maxImages = Math.max(1, Math.min(24, opts.maxImages ?? DEFAULT_MAX_IMAGES));
   const minBytes = Math.max(0, opts.minBytes ?? DEFAULT_MIN_BYTES);
-  const timeoutMs = opts.timeoutMs ?? 12_000;
+  const timeoutMs = opts.timeoutMs ?? 25_000;
   const extractorUrl = (opts.extractorUrl ?? process.env.EXTRACTOR_URL ?? "").trim();
 
   if (!isSafePublicImageUrl(rawUrl)) {
@@ -396,7 +396,7 @@ export async function harvestUrlSource(rawUrl: string, opts: HarvestUrlOptions =
           const imgRes = await fetchImpl(imgUrl, {
             headers: { ...BROWSER_HEADERS, Accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", Referer: res.url || rawUrl },
             redirect: "follow",
-            signal: AbortSignal.timeout(Math.min(8000, timeoutMs)),
+            signal: AbortSignal.timeout(Math.min(15_000, timeoutMs)),
           });
           if (!imgRes.ok) return null;
           if (imgRes.url && !isSafePublicImageUrl(imgRes.url)) return null;

@@ -114,8 +114,8 @@ export async function extractBrandFromPdf(input: {
   return body;
 }
 
-const EXTRACT_TIMEOUT_MS = 28_000;
-const CONVERT_TIMEOUT_MS = 18_000;
+const EXTRACT_TIMEOUT_MS = 45_000;
+const CONVERT_TIMEOUT_MS = 30_000;
 
 function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -141,7 +141,7 @@ export async function extractBrandFromUrl(
   try {
     const res = await fetch('/api/extract', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         url,
         maxPages: 2,

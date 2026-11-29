@@ -23,7 +23,7 @@ const ROLES: BrandPhotoRole[] = ["product", "lifestyle", "people", "environment"
 const AUDIENCES = ["global", "external", "internal", "content"] as const;
 const VISION_MIME = /^data:(image\/(?:png|jpe?g|webp|heic|heif));base64,(.+)$/i;
 const RASTER_CONTENT_TYPE = /^image\/(png|jpe?g|webp|heic|heif)/i;
-const BATCH_SIZE = 5;
+const BATCH_SIZE = 8;
 const MAX_BATCHES = 12;
 const MAX_FETCH_BYTES = 6 * 1024 * 1024;
 
@@ -115,7 +115,7 @@ async function resolveImageInlineData(
     try {
       const res = await fetchFn(img.url, {
         headers: { Accept: "image/webp,image/jpeg,image/png,image/*;q=0.8" },
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(15_000),
       });
       if (!res.ok) return null;
       const contentType = (res.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
@@ -420,13 +420,17 @@ export async function analyzeBrandPhotos(
   const alreadyLabeledCount = images.filter((img) => !img.excluded && !isSvgImage(img) && Boolean(img.role)).length;
   if (unlabeledIndices.length === 0 && !(opts.forceReduce && alreadyLabeledCount > 0)) return profile;
 
-  const resolved: { i: number; id: string; inline: { mimeType: string; data: string } }[] = [];
   const maxNew = batchSize * MAX_BATCHES;
-  for (const { img, i } of unlabeledIndices) {
-    if (resolved.length >= maxNew) break;
-    const inline = await resolveImageInlineData(img, opts);
-    if (inline) resolved.push({ i, id: img.id, inline });
-  }
+  const candidateSlots = unlabeledIndices.slice(0, maxNew);
+  const fetchedSlots = await Promise.all(
+    candidateSlots.map(async ({ img, i }) => {
+      const inline = await resolveImageInlineData(img, opts);
+      return inline ? { i, id: img.id, inline } : null;
+    })
+  );
+  const resolved = fetchedSlots.filter(
+    (slot): slot is { i: number; id: string; inline: { mimeType: string; data: string } } => slot !== null
+  );
   if (resolved.length === 0 && !(opts.forceReduce && alreadyLabeledCount > 0)) return profile;
 
   const nextImages = [...images];

@@ -271,8 +271,17 @@ export function OnboardingIntake({
         if (rawExtracted) {
           if (Array.isArray(rawExtracted.pagesCrawled)) {
             crawledPages = rawExtracted.pagesCrawled as Array<{ url?: string; status?: string }>;
+            if (crawledPages.length > 0) {
+              const realStages = buildCrawledStagesFromPages(activeDomain, crawledPages);
+              setStages(realStages);
+              setStageIdx(Math.max(0, realStages.length - 1));
+              setStagePhase('running');
+            }
           }
           resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
+          if (!resultProfile) {
+            throw new Error(`Extracted ${activeDomain}, but saving the brand profile timed out. Please retry.`);
+          }
         }
       }
 
@@ -482,12 +491,12 @@ export function OnboardingIntake({
               <LogoSvgStepCard
                 profile={profile}
                 domain={domain}
-                onUpdateLogo={(logos) => {
+                onUpdateLogos={(nextLogos) => {
                   setProfile({
                     ...profile,
                     logos: {
                       ...profile.logos,
-                      ...logos,
+                      ...nextLogos,
                     },
                   });
                 }}

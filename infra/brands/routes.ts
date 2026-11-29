@@ -39,6 +39,39 @@ function safeDecodeSegment(raw: string): string | null {
   }
 }
 
+function saveAndEnrichBrand(
+  brandId: string,
+  profile: BrandSystemProfile,
+  deps: BrandRouteDeps,
+  overrideKey?: string
+) {
+  return deps.store.saveBrand(brandId, profile).then(async (saved) => {
+    const isOfflineMemory =
+      deps.rag.getStatus().mode === "memory" && !deps.gemini?.isConfigured() && !overrideKey;
+    if (isOfflineMemory) {
+      await indexBrandProfileInRag(deps.rag, saved.profile, overrideKey);
+      return saved;
+    }
+    // Never block onboarding/save HTTP responses on multi-image Gemini Vision or Firestore RAG indexing.
+    void (async () => {
+      try {
+        let finalProfile = saved.profile;
+        const enriched = await analyzeBrandPhotos(finalProfile, deps.gemini, overrideKey, {
+          assetStore: deps.assetStore,
+        });
+        if (enriched !== finalProfile) {
+          const resaved = await deps.store.saveBrand(brandId, enriched);
+          finalProfile = resaved.profile;
+        }
+        await indexBrandProfileInRag(deps.rag, finalProfile, overrideKey);
+      } catch {
+        // Non-fatal background enrichment.
+      }
+    })();
+    return saved;
+  });
+}
+
 export async function handleBrandRoute(
   req: Request,
   url: URL,
@@ -69,9 +102,7 @@ export async function handleBrandRoute(
         brandName: body.brandName,
       });
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
-      const withPhotos = await analyzeBrandPhotos(mapped, deps.gemini, overrideKey, { assetStore: deps.assetStore });
-      const saved = await store.saveBrand(withPhotos.id, withPhotos);
-      await indexBrandProfileInRag(rag, saved.profile, overrideKey);
+      const saved = await saveAndEnrichBrand(mapped.id, mapped, deps, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
       return Response.json(
@@ -115,9 +146,7 @@ export async function handleBrandRoute(
         );
       }
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
-      const withPhotos = await analyzeBrandPhotos(profile, deps.gemini, overrideKey, { assetStore: deps.assetStore });
-      const saved = await store.saveBrand(brandId, withPhotos);
-      await indexBrandProfileInRag(rag, saved.profile, overrideKey);
+      const saved = await saveAndEnrichBrand(brandId, profile, deps, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
       return Response.json(

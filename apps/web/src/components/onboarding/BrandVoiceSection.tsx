@@ -78,7 +78,7 @@ function VoiceSpectrumRow({
             ))}
 
           <span
-            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rounded-[1px] bg-[#ededed] transition-[left,height] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rounded-[1px] bg-[var(--foreground)] transition-[left,height] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               isEditing ? 'w-1 h-4' : 'w-[2px] h-3'
             }`}
             style={{ left: `${pct}%` }}

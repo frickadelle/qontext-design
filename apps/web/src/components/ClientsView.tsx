@@ -271,11 +271,11 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             />
 
             <SectionCard className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
-              <div className="max-w-[430px]">
-                <h2 className="text-[15px] font-semibold text-[#ededed] mb-2">
-                  Connect AI tools to your context repository.
+              <div className="max-w-[440px]">
+                <h2 className="text-[15px] font-medium text-[#ededed] mb-2">
+                  Connect AI tools to your context repository
                 </h2>
-                <p className="text-[13.5px] text-[#85858b] leading-[1.6] mb-4">
+                <p className="text-[14px] text-[#a1a1a6] leading-[1.55] mb-4">
                   AI tools — like Claude, ChatGPT, or Gemini — retrieve context from
                   your context repository through the Qontext MCP server. Point your AI
                   tool at the server URL on the right to give it access.
@@ -283,44 +283,39 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 <a
                   href="#mcp-docs"
                   onClick={(e) => e.preventDefault()}
-                  className="inline-flex items-center gap-1.5 text-[13.5px] text-[#8b96fd] hover:underline font-medium"
+                  className="inline-flex items-center gap-2 text-[13px] text-[#8b96fd] hover:underline font-medium"
                 >
                   <span>More about MCP clients in Qontext</span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink className="w-4 h-4" strokeWidth={1.5} />
                 </a>
               </div>
 
-              <div className="shrink-0 space-y-2.5">
-                <div className="flex items-center justify-between gap-4 rounded-[10px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] px-3.5 py-2.5">
-                  <code className="font-mono-code text-[12.5px] text-[#a1a1a6]">
+              <div className="shrink-0 space-y-2">
+                <div className="flex items-center justify-between gap-4 rounded-[8px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] px-3 py-2">
+                  <code className="font-mono-code text-[12px] text-[#a1a1a6]">
                     {MCP_URL}
                   </code>
                   <button
                     type="button"
                     onClick={() => handleCopy('mcp', MCP_URL)}
                     title="Copy MCP URL"
-                    className="p-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] cursor-pointer"
+                    className="p-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
                   >
                     {copiedId === 'mcp' ? (
-                      <Check className="w-3.5 h-3.5 text-[#00d294]" />
+                      <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
                     ) : (
-                      <Copy className="w-3.5 h-3.5" />
+                      <Copy className="w-4 h-4" strokeWidth={1.5} />
                     )}
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2.5">
-                  {[
-                    { name: 'Gemini', glyph: '✦', color: '#60a5fa' },
-                    { name: 'Claude', glyph: '✳', color: '#d97757' },
-                    { name: 'ChatGPT', glyph: '◎', color: '#a1a1aa' },
-                  ].map((tool) => (
+                <div className="grid grid-cols-3 gap-2">
+                  {['Gemini', 'Claude', 'ChatGPT'].map((name) => (
                     <div
-                      key={tool.name}
-                      title={tool.name}
-                      className="h-[60px] rounded-[11px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[22px]"
-                      style={{ color: tool.color }}
+                      key={name}
+                      title={name}
+                      className="h-14 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[13px] font-medium text-[#a1a1a6]"
                     >
-                      {tool.glyph}
+                      {name}
                     </div>
                   ))}
                 </div>

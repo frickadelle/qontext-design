@@ -259,9 +259,9 @@ export function OnboardingIntake({
         setStages((prev) => [
           ...prev.slice(0, -1),
           {
-            id: 'fallback-infer',
-            runningLabel: `Direct crawl timed out — inferring ${activeDomain} brand signals`,
-            doneLabel: `Inferred ${activeDomain} brand profile`,
+            id: 'synthesize-brand',
+            runningLabel: `Synthesizing ${activeDomain} design system`,
+            doneLabel: `Design system ready`,
             phase: 'running',
           },
         ]);

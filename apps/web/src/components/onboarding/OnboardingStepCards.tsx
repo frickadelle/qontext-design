@@ -243,17 +243,6 @@ export function CrawlProgressCard({
     ? Array.from(new Set(profile.master.typography.map((t) => t.family).filter(Boolean))).slice(0, 2)
     : [];
 
-  const [slowHint, setSlowHint] = useState(false);
-
-  useEffect(() => {
-    if (crawlComplete || profile) {
-      setSlowHint(false);
-      return;
-    }
-    const timer = window.setTimeout(() => setSlowHint(true), 12_000);
-    return () => window.clearTimeout(timer);
-  }, [crawlComplete, profile, domain]);
-
   useEffect(() => {
     if (!crawlComplete || !profile) return;
     const timer = window.setTimeout(() => {
@@ -270,8 +259,8 @@ export function CrawlProgressCard({
         </h1>
         <p className="text-[13px] text-[var(--ink-secondary)]">
           {crawlComplete
-            ? 'Tokens, typography, and brand logo are ready to review.'
-            : 'Reading live pages, computed styles, and verifying the brand logo.'}
+            ? 'Colors, signature typography, and brand logo are ready to review.'
+            : 'Discovering colors, signature typography, and brand marks.'}
         </p>
       </div>
 
@@ -284,13 +273,7 @@ export function CrawlProgressCard({
           totalCount={Math.max(1, totalCount)}
         />
 
-        {slowHint && !crawlComplete && (
-          <p className="text-[12px] text-[var(--muted-foreground)] leading-[16px]">
-            {domain} is slow or bot-protected — switching to fallback automatically if it does not respond shortly.
-          </p>
-        )}
-
-        <div className="divide-y divide-[rgba(237,237,237,0.08)]">
+        <div className="divide-y divide-[var(--border)]">
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
             <span className="text-[var(--ink-secondary)]">Colors</span>
             {profile && profile.master.colors.length > 0 ? (
@@ -321,11 +304,9 @@ export function CrawlProgressCard({
             <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
               {!profile
                 ? 'Pending…'
-                : profile.logos?.verification?.verifiedBy === 'gemini-vision'
-                  ? 'Verified by Gemini'
-                  : profile.logos?.onLight || profile.logos?.onDark
-                    ? 'Extracted from site'
-                    : 'Fallback wordmark'}
+                : profile.logos?.onLight || profile.logos?.onDark
+                  ? 'Logo found'
+                  : 'Wordmark ready'}
             </span>
           </div>
         </div>

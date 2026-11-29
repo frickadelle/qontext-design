@@ -36,8 +36,8 @@ export async function judgeAssetFit(
     const matchId = typeof data.matchId === "string" && candidates.some((c) => c.id === data.matchId) ? data.matchId : null;
     return { matchId, reason: typeof data.reason === "string" ? data.reason : "" };
   } catch (err) {
-    // A failed judge must not block the caller; generating a fresh image is the safe fallback.
-    return { matchId: null, reason: `Fit check failed (${err instanceof Error ? err.message : "unknown"}); generated instead.` };
+    // A failed judge must not block the caller; fall back to the best RAG-ranked library photo.
+    return { matchId: candidates[0].id, reason: `Fit check failed (${err instanceof Error ? err.message : "unknown"}); returned best search match.` };
   }
 }
 
@@ -77,7 +77,11 @@ export async function handleGetBrandImage(
     return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }], isError: false };
   }
 
-  const generated = await handleGenerateBrandImage(profile, { ...args, subject: brief }, deps);
+  const generated = await handleGenerateBrandImage(
+    profile,
+    { ...args, subject: `${brief}. Pure photograph: no text, captions, logos or watermarks in the image` },
+    deps
+  );
   if (generated.isError) return generated;
   // handleGenerateBrandImage returns its metadata as JSON in the first text block.
   const meta = JSON.parse(String(generated.content[0].text)) as Record<string, unknown> & {

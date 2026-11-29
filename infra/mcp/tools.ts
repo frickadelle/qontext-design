@@ -160,7 +160,7 @@ export const MCP_TOOLS: McpToolSchema[] = [
         brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
         context: { type: "string", description: "What you are building and why, e.g. 'Black Friday offer, 20% off, Instagram feed post'." },
         subject: { type: "string", description: "Optional concrete scene to render if a new image is needed." },
-        aspectRatio: { type: "string", description: "Optional aspect ratio, e.g. '1:1', '4:5', '16:9', '9:16'" },
+        aspectRatio: { type: "string", description: "Aspect ratio for a generated image, e.g. '1:1', '4:5', '16:9', '9:16'. Pass it here; a ratio written only in 'context' is ignored." },
         channel: {
           type: "string",
           enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],

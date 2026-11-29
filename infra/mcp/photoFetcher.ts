@@ -41,6 +41,46 @@ function composeNanoBananaPrompt(
   return parts.join(". ") + ".";
 }
 
+function composeVeoPrompt(
+  profile: BrandSystemProfile,
+  cluster: BrandPhotoCluster | null,
+  subject: string,
+  opts: { aspectRatio?: string; durationSeconds?: number }
+): string | null {
+  const directives = cluster?.videoDirectives || profile.photoStyle?.videoDirectives;
+  const baseStyle = cluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || "";
+  if (!subject && !directives) return null;
+
+  const lighting = cluster?.lighting || profile.photoStyle?.lighting;
+  const parts: string[] = [
+    ...(subject ? [subject.trim().replace(/\.$/, "")] : []),
+    ...(baseStyle ? [baseStyle.trim().replace(/\.$/, "")] : []),
+    ...(directives?.cameraMotion ? [`Camera motion: ${directives.cameraMotion}`] : []),
+    ...(directives?.pacing ? [`Pacing: ${directives.pacing}`] : []),
+    ...(directives?.transitions ? [`Transitions: ${directives.transitions}`] : []),
+    ...(lighting ? [`Lighting: ${lighting}`] : []),
+    ...(cluster?.mediumAndOptics ? [`Optics & medium: ${cluster.mediumAndOptics}`] : []),
+    ...(cluster?.signaturePalette?.length
+      ? [`Color grading palette: ${cluster.signaturePalette.join(", ")}`]
+      : []),
+    ...(opts.durationSeconds ? [`Target duration: ${opts.durationSeconds}s`] : []),
+    ...(opts.aspectRatio ? [`Aspect ratio: ${opts.aspectRatio}`] : []),
+  ];
+
+  const avoidList = [
+    ...(directives?.avoid ? [directives.avoid] : []),
+    ...(cluster?.antiSlopDonts?.length
+      ? cluster.antiSlopDonts
+      : cluster?.avoid?.length
+        ? cluster.avoid
+        : profile.photoStyle?.avoid ?? []),
+  ];
+  if (avoidList.length) {
+    parts.push(`Avoid: ${avoidList.join(", ")}`);
+  }
+  return parts.length ? parts.join(". ") + "." : null;
+}
+
 export async function fetchBrandPhotos(
   profile: BrandSystemProfile,
   args: Record<string, unknown>,
@@ -51,6 +91,14 @@ export async function fetchBrandPhotos(
   const clusterFilter = typeof args.cluster === "string" ? args.cluster.trim().toLowerCase() : "";
   const channel = deps.normalizeChannel(args.channel);
   const aspectRatio = typeof args.aspectRatio === "string" ? args.aspectRatio.trim() : undefined;
+  const durationSeconds =
+    typeof args.durationSeconds === "number" && Number.isFinite(args.durationSeconds)
+      ? Math.min(60, Math.max(2, Math.round(args.durationSeconds)))
+      : undefined;
+  const mediaType =
+    args.mediaType === "image" || args.mediaType === "video" || args.mediaType === "both"
+      ? args.mediaType
+      : "both";
   const role = typeof args.role === "string" ? args.role : undefined;
   const goldenOnly = args.goldenOnly === true;
   const limit = typeof args.limit === "number" ? Math.min(20, Math.max(1, args.limit)) : 6;
@@ -151,7 +199,14 @@ export async function fetchBrandPhotos(
     .slice(0, 3);
 
   const nanoBananaPrompt = activeCluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || null;
-  const composedNanoBananaPrompt = composeNanoBananaPrompt(profile, activeCluster, subject, aspectRatio);
+  const composedNanoBananaPrompt =
+    mediaType === "video" ? null : composeNanoBananaPrompt(profile, activeCluster, subject, aspectRatio);
+  const videoDirectives = activeCluster?.videoDirectives || profile.photoStyle?.videoDirectives || null;
+  const composedVeoPrompt =
+    mediaType === "image"
+      ? null
+      : composeVeoPrompt(profile, activeCluster, subject, { aspectRatio, durationSeconds });
+  const motionAssets = (profile.assets ?? []).filter((a) => a.category === "motion");
 
   return {
     brandId: profile.id,
@@ -159,11 +214,13 @@ export async function fetchBrandPhotos(
     activeCluster,
     style: profile.photoStyle ?? null,
     guidelines: profile.visualGuidelines ?? [],
-    nanoBananaPrompt,
+    ...(mediaType !== "video" ? { nanoBananaPrompt } : {}),
     ...(composedNanoBananaPrompt ? { composedNanoBananaPrompt } : {}),
-    videoDirectives: activeCluster?.videoDirectives || profile.photoStyle?.videoDirectives || null,
+    ...(mediaType !== "image" ? { videoDirectives } : {}),
+    ...(composedVeoPrompt ? { composedVeoPrompt } : {}),
+    ...(mediaType !== "image" && motionAssets.length ? { motionAssets } : {}),
     generationGuidance:
-      "Attach at most 1 productRef (exact geometry) + 2-3 styleRefs (lighting/mood/framing) to avoid blended product geometry.",
+      "Image (Nano Banana): attach at most 1 productRef (exact geometry) + 2-3 styleRefs (lighting/mood/framing). Video (Veo): use composedVeoPrompt with 1 productRef or styleRef as the start-frame / ingredient reference and follow videoDirectives.",
     productRefs,
     styleRefs,
     logoUrls: buildLogoUrls(profile, deps.origin),

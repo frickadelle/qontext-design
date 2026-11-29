@@ -54,16 +54,11 @@ export function formatCrawledPath(pageUrl: string, fallbackDomain: string): stri
 
 export function buildPendingCrawlStages(domain: string): CrawlStage[] {
   return [
-    { id: 'home', runningLabel: `Crawling ${domain}`, doneLabel: `Crawled ${domain}`, phase: 'running' },
-    { id: 'features', runningLabel: `Crawling ${domain}/features`, doneLabel: `Crawled ${domain}/features`, phase: 'running' },
-    { id: 'pricing', runningLabel: `Crawling ${domain}/pricing`, doneLabel: `Crawled ${domain}/pricing`, phase: 'running' },
-    { id: 'docs', runningLabel: `Crawling ${domain}/docs`, doneLabel: `Crawled ${domain}/docs`, phase: 'running' },
-    {
-      id: 'logo',
-      runningLabel: 'Verifying brand logo & extracting tokens',
-      doneLabel: 'Verified brand logo & extracted tokens',
-      phase: 'running',
-    },
+    { id: 'scan', runningLabel: `Scanning ${domain}`, doneLabel: `Scanned ${domain}`, phase: 'running' },
+    { id: 'colors', runningLabel: 'Detecting primary & secondary colors', doneLabel: 'Primary & secondary colors found', phase: 'running' },
+    { id: 'typography', runningLabel: 'Identifying signature fonts', doneLabel: 'Signature font found', phase: 'running' },
+    { id: 'logo', runningLabel: 'Capturing brand logo & marks', doneLabel: 'Brand logo captured', phase: 'running' },
+    { id: 'tokens', runningLabel: 'Mapping spacing, radii & tone', doneLabel: 'Design tokens ready', phase: 'running' },
   ];
 }
 
@@ -73,7 +68,7 @@ export function buildCrawledStagesFromPages(
 ): CrawlStage[] {
   const validPages = (pagesCrawled ?? [])
     .filter((p) => typeof p.url === 'string' && p.url.trim())
-    .slice(0, 8);
+    .slice(0, 3);
 
   if (validPages.length === 0) {
     return buildPendingCrawlStages(domain);
@@ -83,18 +78,17 @@ export function buildCrawledStagesFromPages(
     const label = formatCrawledPath(page.url!, domain);
     return {
       id: `page-${idx}`,
-      runningLabel: `Crawling ${label}`,
-      doneLabel: `Crawled ${label}`,
+      runningLabel: `Scanning ${label}`,
+      doneLabel: `Scanned ${label}`,
       phase: 'done',
     };
   });
 
-  pageStages.push({
-    id: 'logo',
-    runningLabel: 'Verifying brand logo & extracting tokens',
-    doneLabel: 'Verified brand logo & extracted tokens',
-    phase: 'done',
-  });
+  pageStages.push(
+    { id: 'colors', runningLabel: 'Detecting primary & secondary colors', doneLabel: 'Primary & secondary colors found', phase: 'done' },
+    { id: 'typography', runningLabel: 'Identifying signature fonts', doneLabel: 'Signature font found', phase: 'done' },
+    { id: 'logo', runningLabel: 'Capturing brand logo & marks', doneLabel: 'Brand logo captured', phase: 'done' }
+  );
 
   return pageStages;
 }
@@ -277,11 +271,11 @@ export function resolveLogoSvgSummary(
 
   return {
     statusKind: 'generated-vector',
-    headline: 'No company logo detected',
-    subline: `No verified company logo was found on ${domain}. Upload an SVG or PNG logo, or continue with this wordmark fallback.`,
-    badgeText: verifiedByGemini ? 'Gemini filtered · fallback' : 'Wordmark fallback',
-    formatLabel: 'fallback wordmark',
-    sourceLabel: `${domain} -> text fallback`,
+    headline: 'Wordmark ready',
+    subline: `Upload an SVG or PNG logo, or continue with this clean wordmark for ${domain}.`,
+    badgeText: 'Wordmark',
+    formatLabel: 'wordmark',
+    sourceLabel: `${domain} -> wordmark`,
     verificationReason: verification?.reason,
     darkSrc,
     lightSrc,

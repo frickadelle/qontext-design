@@ -1,397 +1,315 @@
-# Qontext Design — Brand as Software
+<div align="center">
 
-> **The home for a company's brand and design system:** the single source of truth every AI coding & creative agent reads—and is verified against—so everything your company ships feels unmistakably like your brand.
+# Qontext Design
 
-Built for **Big Berlin Hack 2026** (`{Tech: Europe}`) by **Team KI Buben** (Julius Frick, Jan Heiselbetz, Luca Buss).
+### Brand as Software — The living design system your AI agents actually follow.
 
-- **Live App (Google Cloud Run):** https://qontext-core-333429242603.europe-west3.run.app
-- **GitHub Repository:** https://github.com/frickadelle/qontext-design
-- **Track:** Qontext — *Brand as Software*
-- **Partner Technologies (5):** Google DeepMind (Gemini), ClickHouse, Vonage, Aikido Security, Tavily
-- **License:** [MIT](LICENSE)
+Turn any company website, PDF brandbook, Figma file, or asset dump into a living Brand Home, a hosted MCP server, and a zero-dependency CLI — so Claude Code, Cursor, Codex, and creative agents ship on-brand UIs, launch emails, decks, and social posts out of the box.
 
----
+[![Live App](https://img.shields.io/badge/Live_App-Try_Now-3B44F6?style=for-the-badge)](https://qontext-core-333429242603.europe-west3.run.app)
+[![License: MIT](https://img.shields.io/badge/License-MIT-111827?style=for-the-badge)](LICENSE)
+[![MCP v2](https://img.shields.io/badge/MCP-Streamable_HTTP_v2-0F766E?style=for-the-badge)](#what-your-agents-get-mcp--cli)
+[![Built with Bun](https://img.shields.io/badge/Runtime-Bun_%2B_React_19-111827?style=for-the-badge)](#run-locally)
 
-## Product Tour (Live Screenshots)
+[**Try the Live App**](https://qontext-core-333429242603.europe-west3.run.app) · [**Connect in 60 Seconds**](#try-it-in-60-seconds) · [**Product Tour**](#product-tour) · [**MCP & CLI**](#what-your-agents-get-mcp--cli) · [**Built With**](#built-with--hackathon-partners) · [**Meet the Team**](#about-us--team-ki-buben)
 
-### 1. Brand Home — Living Tokens, Logos, Typography & Editable Tone of Voice
-![Qontext Brand Home — FINN Brandbook](docs/screenshots/brand-home.png)
+</div>
 
-### 2. Proactive Onboarding — URL, Figma, PDF, `.fig`, Office & Universal Brand Dump
-![Qontext Brand Onboarding — Universal Brand Import](docs/screenshots/onboarding-import.png)
+<br />
 
-### 3. Brand in Action — 1-Click Hosted MCP & CLI Setup
-![Qontext MCP Client Setup](docs/screenshots/setup-mcp.png)
-
-### 4. Real-Time Agent Telemetry & Drift Diagnostics (ClickHouse Live — 58 ms)
-![Qontext ClickHouse Live Analytics](docs/screenshots/analytics-clickhouse.png)
-
-### 5. Workspace Access, Scoped MCP Keys & Vonage Verify v2 2FA / OAuth 2.1
-![Qontext Access & MCP Security](docs/screenshots/access-vonage-2fa.png)
+![Qontext Design — Brand Home with living tokens, logos, typography, and tone of voice](docs/screenshots/brand-home.png)
 
 ---
 
-## Table of Contents
+## Why Qontext Design?
 
-1. [What Qontext Design Solves](#what-qontext-design-solves)
-2. [Architecture Overview](#architecture-overview)
-3. [Partner Technologies & Side Challenges](#partner-technologies--side-challenges)
-4. [Gemini Models & AI Core Path](#gemini-models--ai-core-path)
-5. [Monorepo Structure](#monorepo-structure)
-6. [Quickstart & Local Setup](#quickstart--local-setup)
-7. [Environment Variables](#environment-variables)
-8. [REST API Reference (Detailed Endpoint Guide)](#rest-api-reference-detailed-endpoint-guide)
-9. [MCP Server Reference (13 Tools, 5 Prompts, 4 Resources)](#mcp-server-reference-13-tools-5-prompts-4-resources)
-10. [Agent Kit CLI — 1:1 MCP Parity (`packages/agent-kit`)](#agent-kit-cli--11-mcp-parity-packagesagent-kit)
-11. [Frameworks, Open-Source Libraries & Standards](#frameworks-open-source-libraries--standards)
-12. [Testing, CI & Performance Budgets](#testing-ci--performance-budgets)
-13. [Cloud Deployment (Google Cloud)](#cloud-deployment-google-cloud)
-14. [Demo Hub & A/B Benchmarks](#demo-hub--ab-benchmarks)
+AI coding and creative agents can ship a landing page, newsletter, or pitch deck in seconds — and still miss your brand completely. Colors drift into generic Tailwind blues, fonts fall back to system sans, logos get recreated as broken SVGs, and emails read like walls of hype copy.
+
+**Qontext Design turns your brand into executable software:**
+
+1. **Zero-Friction Onboarding** — Drop in a URL, a PDF brandbook, an offline `.fig` file, slide decks, CSS/DTCG tokens, or an image folder (or start from scratch with a guided interview). Qontext extracts your palette, typography, light/dark logos, icon library, tagged photography, and channel tone of voice automatically.
+2. **One Living Brand Home** — Edit colors, fonts, corner radii, canonical photo tags (`Hero`, `Product`, `Editorial`, `Social`, `Off-brand`), Tone of Voice sliders, and channel rules in one clean workspace. Every change updates `DESIGN.md`, W3C DTCG tokens, `tokens.css`, and vector search immediately.
+3. **Instant Enforcement Across Every Agent** — Connect **Claude Code, Cursor, Codex, Antigravity, or Higgsfield** in one click via our stateless Hosted MCP server or the 1:1 parity `qontext` CLI. In our [8-model A/B benchmark](demo/README.md), Qontext lifted brand color compliance from **35% → 100%**.
 
 ---
 
-## What Qontext Design Solves
+## Try It in 60 Seconds
 
-When AI agents can ship UIs, decks, emails, and social campaigns in seconds, **brand taste and coherence** become the bottleneck. Qontext Design turns a company's brand into executable software across three pillars:
+Qontext Design is open and live — anyone can explore existing brands or import their own with zero setup.
 
-1. **A Home for the Brand (`apps/web/`, `infra/brands/`, `infra/storage/`):**
-   A living workspace for light/dark SVG & PNG logos, editable color palettes, typography & uploaded font binaries (`.woff2`/`.ttf`/`.otf`), interactive corner radii, detected icon libraries, visual photography clusters with reverse-engineered reference prompts, editable multi-channel Tone of Voice, and scoped brand-tree sub-layers (`/`, `/web`, `/internal-tooling`, `/social`, `/email`, `/slides`, `/tv`). Every edit regenerates `DESIGN.md`, W3C DTCG tokens, and drop-in `tokens.css`, and re-indexes Firestore Vector RAG.
-2. **Proactive, Agent-Driven Onboarding (`services/extractor/`, `infra/brands/deepCrawl.ts`, `infra/brands/sources.ts`):**
-   Zero-friction onboarding regardless of starting material:
-   - **Fast 2-Level Scrape + Async 5-Level Deep Crawl:** Playwright + `dembrandt` (MIT) extracts tokens immediately on level 2 (with SSRF guards, Cloudflare early detection, WCAG contrast checks, reusable icon library detection, and **Gemini Vision logo verification**), then continues an asynchronous 5-level deep crawl in the background to enrich assets and icons without clobbering user edits.
-   - **Universal Brand Sources Dump:** Drag-and-drop ingestion for `.pdf` brandbooks (`unpdf`), offline `.fig` exports (`kiwi-schema` + `fzstd`, no Figma API token required), `.pptx`/`.docx` decks, `.html`, `.css`, `.json`, `.svg`, font files, and ZIP archives stored in GCS with SHA-256 deduplication and Map-Reduce Gemini Vision photo clustering.
-   - **Async Channel Voice Research:** Tavily + Gemini research across public LinkedIn, Instagram, and web presence to synthesize editable, channel-specific Tone of Voice guidelines.
-   - **No-Website-Yet Flow:** Guided AI interview that creates a complete brand system from scratch.
-3. **Brand in Action (`infra/mcp/`, `packages/agent-kit/`, `infra/brands/playground.ts`, `demo/`):**
-   - **Stateless Hosted MCP v2 Server (`/mcp` & `/mcp/:brandId`):** **13 tools** (including smart reuse-or-generate `get_brand_image`), **5 prompts**, and **4 resources** usable from Claude Code, Cursor, Codex, Antigravity, or Higgsfield, secured by **Vonage Verify v2 2FA + scoped API keys + OAuth 2.1**.
-   - **1:1 Parity Zero-Dependency CLI (`packages/agent-kit`):** Every MCP tool is mirrored as a CLI command (`qontext pull | tokens | components | voice | assets | photos | deliverable | retrieve | check | verify | screenshot | propose`) with deterministic source checks and headless Chrome rendered pixel verification.
-   - **Live Brand Playground & A/B Benchmarks:** Side-by-side baseline vs. Qontext generation with MCP trace, auto-fix loop, and Gemini Brand Taste Judge—backed by reproducible 8-model and 50-company benchmarks in [`demo/`](demo/README.md).
+### 1. Open the Public Web App
 
----
+Visit **[qontext-core-333429242603.europe-west3.run.app](https://qontext-core-333429242603.europe-west3.run.app)** to:
+- Browse live brand systems (e.g. **FINN**, **KILN & NORD**) with their Brandbook, tagged Asset Library, and 1-click Setup Instructions.
+- Click **+ Import brand** to extract a full brand system from any public website URL, PDF brandbook, `.fig` export, or brand dump.
+- Test baseline vs. Qontext-grounded generation live in the **Brand Playground** or inspect real-time drift in **Analytics**.
 
-## Architecture Overview
+### 2. Connect Your AI Agent (Hosted MCP — Zero Install)
 
-```mermaid
-flowchart LR
-  User["Browser / Brand Team"] --> Core["Cloud Run: qontext-core<br/>(Bun HTTP + React SPA + REST + MCP + OAuth 2.1)"]
-  Agent["Coding & Creative Agents<br/>(Claude Code, Cursor, Codex, Antigravity)"] -->|POST /mcp/:brandId| Core
-  Agent -->|1:1 Parity CLI| Kit["packages/agent-kit<br/>(qontext CLI + Chrome Verify)"]
-  Kit -->|MCP / REST + Telemetry| Core
+Every brand gets its own stateless Streamable HTTP MCP endpoint at `/mcp/<brandId>` (no local server required):
 
-  Core -->|2-Level Scrape + 5-Level Deep Crawl| Extractor["Cloud Run: qontext-extractor<br/>(Playwright + dembrandt + Gemini Vision)"]
-  Core -->|Brand Profiles & 768-dim Vector RAG| Firestore["Firestore Native (eur3)"]
-  Core -->|Logos, Fonts, Photos, PDFs| GCS["Cloud Storage Bucket"]
-  Core -->|LLM, Vision, Image, Video, Embeddings| Gemini["Google Gemini API"]
-  Core -->|SMS / OTP 2FA Verify v2| Vonage["Vonage Verify v2"]
-  Core -->|Async Channel Voice Search| Tavily["Tavily Search API"]
-  Core -->|Real-time Agent Telemetry| CH["ClickHouse Cloud (qontext_events)"]
+```bash
+# Claude Code (1-click connect)
+claude mcp add --transport http qontext-design https://qontext-core-333429242603.europe-west3.run.app/mcp/finn
+```
+
+Or drop this into **Cursor**, **Windsurf**, **Codex**, or **Antigravity** (`mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "qontext-design": {
+      "url": "https://qontext-core-333429242603.europe-west3.run.app/mcp/finn"
+    }
+  }
+}
+```
+
+> Replace `finn` with your own brand slug after importing your company in the web app (or point to `/mcp` and pass `brandId` per tool call).
+
+### 3. Or Use the Zero-Dependency CLI (`qontext`)
+
+Prefer a terminal workflow, CI script, or an agent without native MCP? Install our zero-dependency Node/Bun CLI with **1:1 MCP payload parity** plus headless Chrome visual verification:
+
+```bash
+curl -fsSL https://qontext-core-333429242603.europe-west3.run.app/api/agent-kit/install.sh | sh
+
+# Connect a project to your brand and pull a scoped brief
+qontext init --source https://qontext-core-333429242603.europe-west3.run.app/api/brands/finn --path /web
+qontext pull
+qontext deliverable email
+qontext verify dist/index.html
 ```
 
 ---
 
-## Partner Technologies & Side Challenges
+## Product Tour
 
-| Partner | Side Challenge | How Qontext Design Uses It | Key Files |
-| --- | --- | --- | --- |
-| **Google DeepMind** | *Best use of Gemini* | Powers the entire live AI core path: `gemini-3.8-flash` (onboarding, Vision logo verification, Map-Reduce photo clustering, asset fit judging, Tone of Voice, Brand Playground Judge, design chat), `gemini-2.5-flash-image` (Nano Banana on-brand image generation), `veo-2.0-generate-001` (video generation), and `gemini-embedding-001` (768-dim Firestore Vector Search RAG). | [`infra/ai/gemini.ts`](infra/ai/gemini.ts), [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/rag/firestore.ts`](infra/rag/firestore.ts), [`services/extractor/src/logoSelector.ts`](services/extractor/src/logoSelector.ts) |
-| **ClickHouse** | *Best Build on ClickHouse* | Real-time agent telemetry & root-cause drift analytics (`qontext_events` MergeTree table partitioned by month). Tracks `hook_classify`, `stop_gate`, `mcp_tool_call`, `drift_detected`, `extract_job`, and `web_action` events with ~58 ms live queries powering [`AnalyticsView.tsx`](apps/web/src/components/AnalyticsView.tsx). | [`infra/clickhouse/schema.sql`](infra/clickhouse/schema.sql), [`infra/telemetry/clickhouse.ts`](infra/telemetry/clickhouse.ts), [`apps/web/src/components/AnalyticsView.tsx`](apps/web/src/components/AnalyticsView.tsx) |
-| **Vonage** | *Lock It Down with 2FA* | Full 4-step **Vonage Verify v2** 2FA flow protecting workspace login, team directory, personal MCP keys, and MCP OAuth 2.1 consent: **(1) Trigger** → **(2) Delivery** (SMS OTP via Vonage Verify v2) → **(3) Verification** (server-side code check) → **(4) Result** (signed session + personal MCP token granted or denied). *(Default `QONTEXT_AUTH_REQUIRED=false` on the open hackathon preview; toggle `QONTEXT_AUTH_REQUIRED=true` to enforce 2FA across all routes.)* | [`infra/auth/vonage.ts`](infra/auth/vonage.ts), [`infra/auth/routes.ts`](infra/auth/routes.ts), [`infra/auth/oauthPage.ts`](infra/auth/oauthPage.ts), [`infra/auth/middleware.ts`](infra/auth/middleware.ts) |
-| **Aikido Security** | *Most Secure Build* | Three-layer security integration: **(1) Aikido GitHub App** (`Aikido Security: check code` & `Deep Review` running on every PR); **(2) Aikido Safe Chain** (`v1.5.30`, SHA-256 pinned) wrapping `bun install` in CI to block supply-chain malware; **(3) Aikido MCP** (`@aikidosec/mcp` in `.mcp.json`) + `.github/workflows/aikido.yml` local scanner + Gitleaks secret gate. | [`.mcp.json`](.mcp.json), [`.github/workflows/ci.yml`](.github/workflows/ci.yml), [`.github/workflows/aikido.yml`](.github/workflows/aikido.yml), [`infra/setup-aikido-gcp.sh`](infra/setup-aikido-gcp.sh) |
-| **Tavily** | *Best use of Tavily* | Asynchronous brand & social-channel research (`POST https://api.tavily.com/search`) discovering real brand copy across LinkedIn, Instagram, and web channels to ground editable channel-specific Tone of Voice specs. | [`infra/ai/tavily.ts`](infra/ai/tavily.ts), [`infra/brands/toneContext.ts`](infra/brands/toneContext.ts) |
+| **Universal Brand Onboarding** — Import from any URL (fast 2-level scrape + async 5-level deep crawl), `.pdf`, offline `.fig`, `.pptx`/`.docx`, CSS/DTCG tokens, or drag-and-drop asset folders. | **1-Click Agent Setup** — Copy-paste Hosted MCP configs for Cursor, Claude Code, Codex, Antigravity, and Higgsfield — or switch to the 1:1 parity CLI tab. |
+| --- | --- |
+| ![Universal Brand Onboarding](docs/screenshots/onboarding-import.png) | ![1-Click Hosted MCP & CLI Setup](docs/screenshots/setup-mcp.png) |
 
----
-
-## Gemini Models & AI Core Path
-
-All Gemini API calls execute **server-side** on `qontext-core` and `qontext-extractor` with `GEMINI_API_KEY` stored exclusively in GCP Secret Manager (`gemini-api-key`)—zero API keys are committed to Git or bundled into `apps/web`.
-
-| Capability | Primary Model | Fallback Model | Implementation |
-| --- | --- | --- | --- |
-| Brand Chat, Onboarding, Structured Extraction, Asset Fit Judge & Taste Judge | `gemini-3.8-flash` | `gemini-flash-latest` | [`infra/ai/gemini.ts`](infra/ai/gemini.ts), [`infra/mcp/brandImageTool.ts`](infra/mcp/brandImageTool.ts), [`infra/brands/playground.ts`](infra/brands/playground.ts) |
-| Multimodal Logo Verification (header screenshot + thumbnails) | `gemini-3.8-flash` | `gemini-flash-latest` | [`services/extractor/src/logoSelector.ts`](services/extractor/src/logoSelector.ts) |
-| Map-Reduce Visual Photo Clustering & Reverse-Engineered Reference Prompts | `gemini-3.8-flash` | `gemini-flash-latest` | [`infra/brands/photoContext.ts`](infra/brands/photoContext.ts) |
-| On-Brand Image Generation (Nano Banana) | `gemini-2.5-flash-image` | `gemini-2.0-flash-exp-image-generation` | [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/mcp/mediaTools.ts`](infra/mcp/mediaTools.ts) |
-| On-Brand Video Generation (Veo) | `veo-2.0-generate-001` | — | [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/mcp/mediaTools.ts`](infra/mcp/mediaTools.ts) |
-| 768-dim Brand RAG Embeddings (Firestore `findNearest` COSINE) | `gemini-embedding-001` | `text-embedding-004` | [`infra/rag/firestore.ts`](infra/rag/firestore.ts) |
-| Automated PR Review Maintainer (GitHub Actions) | `gemini-3.8-flash` | `gemini-4-hydrogen` | [`scripts/gemini-pr-maintainer.mjs`](scripts/gemini-pr-maintainer.mjs) |
+| **Real-Time Agent Analytics** — Track every agent tool call, off-brand hex/font drift violation, and extraction job live (~58 ms queries via ClickHouse Cloud). | **Workspace Access & 2FA Security** — Scoped MCP keys (`qtx_live_*`), team directory, and OAuth 2.1 consent protected by Vonage Verify v2 SMS 2FA. |
+| --- | --- |
+| ![Real-Time ClickHouse Analytics](docs/screenshots/analytics-clickhouse.png) | ![Workspace Access & Vonage 2FA](docs/screenshots/access-vonage-2fa.png) |
 
 ---
 
-## Monorepo Structure
+## What Your Agents Get (MCP & CLI)
 
-| Path | Package / Service | Responsibility |
+Every tool exposed by the Hosted MCP server (`/mcp/:brandId`) is mirrored 1:1 in the `qontext` CLI (`packages/agent-kit`), so coding and creative agents receive the exact same brand truth regardless of how they connect.
+
+| MCP Tool (13) | CLI Command | What It Delivers |
 | --- | --- | --- |
-| [`apps/web/`](apps/web/) | `@qontext/web` | React 19 + Vite 6 + Tailwind v4 SPA (Onboarding, Brand Home, Asset Library, Setup Instructions, Playground, Analytics, Access & MCP). Served statically by `qontext-core`. |
-| [`infra/`](infra/) | `qontext-core` runtime & GCP IaC | Bun HTTP server (`server.core.ts`), Brand Store & deep crawl (`brands/`), Stateless MCP (`mcp/`), Firestore Vector RAG (`rag/`), Vonage 2FA & OAuth 2.1 (`auth/`), ClickHouse telemetry (`telemetry/`, `clickhouse/`), GCS storage (`storage/`), Gemini/Tavily clients (`ai/`), Cloud Build & bootstrap scripts. |
-| [`services/extractor/`](services/extractor/) | `@qontext/extractor` | Isolated Cloud Run Playwright + Chromium worker (`dembrandt`, `culori`, `svgo`, `unpdf`, `kiwi-schema`, `fzstd`, icon library detector, Gemini Vision logo selector). |
-| [`packages/agent-kit/`](packages/agent-kit/) | Qontext Agent Kit | Zero-dependency Node/Bun CLI with 1:1 Hosted MCP parity + local Chrome rendered verification (`qontext init \| pull \| tokens \| components \| voice \| assets \| photos \| deliverable \| retrieve \| check \| verify \| screenshot \| propose`). |
-| [`packages/schema/`](packages/schema/) | `@qontext/schema` | Shared TypeScript contracts across extractor, core API, and web UI. |
-| [`demo/`](demo/) | Presentation & A/B Suite | Self-contained HTML demo hub, 8-model & 50-company A/B benchmarks, and Bundesliga / MEILLER brand showcases. |
-| [`docs/`](docs/) | Documentation & ADRs | 23 Architecture Decision Records ([`docs/decisions.md`](docs/decisions.md)), meeting notes ([`docs/meetings.md`](docs/meetings.md)), PRDs, and live screenshots. |
+| `get_brand_brief` | `qontext pull` | Scoped `DESIGN.md` brief (master tokens + sub-layer overrides + component rules). |
+| `get_brand_tokens` | `qontext tokens` | Color, typography, spacing, and radius tokens in `css`, `json`, or W3C `dtcg` format. |
+| `get_brand_components` | `qontext components` | Button CSS, surface constraints, component patterns, and detected reusable icon library. |
+| `get_brand_voice` | `qontext voice` | Editable Tone of Voice spectrum, address style, vocabulary, and channel do/don'ts. |
+| `get_brand_assets` | `qontext assets` | Canonical light/dark SVG logos, favicons, and loadable font stylesheets/binaries. |
+| `get_brand_photos` | `qontext photos` | Curated, tag-filtered Asset Library photography (`Hero`, `Product`, `Editorial`, `Social`) & reference prompts — with favicons/UI buttons excluded by default. |
+| `get_brand_image` | — | Smart media tool: searches your Asset Library via a Gemini fit judge to reuse an existing photo, or generates and saves a new on-brand image via Nano Banana so future calls reuse it. |
+| `generate_brand_image` | — | Direct on-brand image generation (`gemini-2.5-flash-image`) grounded in brand tokens and Golden References. |
+| `generate_brand_video` | — | Start/poll on-brand video generation via Veo (`veo-2.0-generate-001`). |
+| `get_brand_deliverable` | `qontext deliverable <channel>` | Channel-ready execution kits across 7 channels (`web`, `email`, `linkedin`, `instagram`, `slides`, `internal-app`, `tv`), including strict craft rules (e.g., 1-1-1 product-launch emails ≤ 55 words, standalone 4:5 Instagram posts without pitch-deck wrappers). |
+| `retrieve_brand_assets` | `qontext retrieve "<query>"` | Semantic 768-dim vector search across brand tokens, guidelines, and assets. |
+| `check_brand_compliance` | `qontext check <files>` | Deterministic palette, font, and copy check catching off-brand hexes, foreign fonts, and AI-slop hype words. |
+| `propose_brand_update` | `qontext propose` | Escalates a proposed token or rule change into the Brand Home human review queue. |
+| — | `qontext verify` / `screenshot` | Local headless Chrome verification of rendered colors, fonts, and corner radii + PNG capture. |
+
+- **5 Built-In MCP Prompts:** `landing-page`, `pitch-deck`, `social-post`, `email-campaign`, `brand-copy`
+- **4 MCP Resources:** `Brand DESIGN.md`, `Brand tokens.css`, `Brand W3C DTCG Tokens`, `Channel Deliverable`
 
 ---
 
-## Quickstart & Local Setup
+## Built With & Hackathon Partners
 
-### Prerequisites
+Qontext Design is built on open standards (`DESIGN.md`, W3C DTCG `2025.10`, MCP Streamable HTTP v2, OAuth 2.1 + PKCE) and permissive open-source libraries (`MIT`, `Apache-2.0`, `ISC` — `dembrandt`, `playwright-core`, `culori`, `svgo`, `unpdf`, `kiwi-schema`, `dompurify`).
 
-- **Bun** `>= 1.2` (`curl -fsSL https://bun.sh/install | bash`)
-- **Node.js** `>= 18` (optional, for running `packages/agent-kit` in Node-only repos)
-- Optional for live external integrations: `GEMINI_API_KEY`, ClickHouse Cloud credentials, Vonage Verify v2 credentials, `TAVILY_API_KEY` (all subsystems degrade cleanly to offline/in-memory fallbacks when unset).
+| Partner | Track / Role | How We Use It |
+| --- | --- | --- |
+| **Google DeepMind (Gemini)** | *Best use of Gemini* | Powers our full live AI pipeline server-side: `gemini-3.8-flash` (onboarding, Vision logo verification, asset tagging & fit judge, Tone of Voice, Brand Assistant chat, Playground Taste Judge), `gemini-2.5-flash-image` (Nano Banana media), `veo-2.0-generate-001` (video), and `gemini-embedding-001` (768-dim Firestore Vector Search). |
+| **ClickHouse** | *Best Build on ClickHouse* | Real-time agent telemetry & drift root-cause analytics (`qontext_events` MergeTree table) powering ~58 ms live dashboards in [AnalyticsView.tsx](apps/web/src/components/AnalyticsView.tsx). |
+| **Vonage** | *Lock It Down with 2FA* | Complete 4-step **Vonage Verify v2** SMS OTP flow securing workspace login, personal MCP keys, and OAuth 2.1 consent (`QONTEXT_AUTH_REQUIRED=false` on the open public preview; flip to `true` to enforce globally). |
+| **Aikido Security** | *Most Secure Build* | Three-layer security posture: Aikido GitHub App (`check code` + `Deep Review` on every PR), SHA-256-pinned **Aikido Safe Chain** wrapping `bun install` in CI, and `@aikidosec/mcp` + Gitleaks secret scanning. |
+| **Tavily** | *Best use of Tavily* | Asynchronous web & social-channel research discovering authentic public brand copy across LinkedIn, Instagram, and web pages to ground editable channel Tone of Voice guidelines. |
 
-### 1. Install Dependencies
+---
+
+## Benchmarks & Demo Hub
+
+Want to see the before/after impact? Open the self-contained benchmark & showcase hub locally (no server needed):
+
+```bash
+open demo/index.html
+```
+
+- **8-Model A/B Benchmark** ([`demo/ab-testing/meiller-8-models/report.html`](demo/ab-testing/meiller-8-models/report.html)): 8 frontier models × 3 conditions showing `35% → 100%` color compliance uplift.
+- **50-Company Extraction Audit** ([`demo/ab-testing/sweep-50/neon-verified-50.json`](demo/ab-testing/sweep-50/neon-verified-50.json)): Live extraction verification across 50 real websites.
+- **Multi-Format Showcases** ([`demo/README.md`](demo/README.md)): Landing pages, 600px HTML newsletters, slides, and social campaigns.
+
+---
+
+## Run Locally
+
+Everything runs locally with **zero external API keys required** (Firestore, GCS, Gemini, ClickHouse, and Vonage degrade cleanly to offline/in-memory fallbacks for local development and tests).
 
 ```bash
 git clone https://github.com/frickadelle/qontext-design.git
 cd qontext-design
 bun install
 cp .env.example .env
-```
 
-### 2. Run Locally (Frontend + Core API + Optional Extractor)
-
-```bash
-# Terminal 1 — Build frontend bundle & start qontext-core (API, MCP, Auth, Static UI on :8080)
+# Build the React SPA and start Qontext (Web UI + API + Hosted MCP on http://localhost:8080)
 bun run build
 bun run infra/server.core.ts
-
-# Terminal 2 (optional) — Hot-reload Vite dev server for apps/web (:5173)
-bun run dev
-
-# Terminal 3 (optional) — Start Playwright brand extractor worker (:8081)
-PORT=8081 bun run --cwd services/extractor start
 ```
 
-Open `http://localhost:8080` (or `http://localhost:5173` during frontend development).
-
-### 3. Verify Health & Tests (100% Offline)
+Optional commands for active development & verification:
 
 ```bash
-# Run full unit & integration test suite (zero API quota used)
-bun run test
-
-# Typecheck, production build & strict Brotli bundle budget check
-bun run typecheck
-bun run build
-bun scripts/check-bundle-budget.mjs apps/web/dist
-
-# Check live health endpoint
-curl -s http://localhost:8080/api/health | jq .
+bun run dev                                          # Hot-reload frontend on http://localhost:5173
+PORT=8081 bun run --cwd services/extractor start     # Local Playwright + dembrandt extractor worker
+bun run test && bun run typecheck                    # Full offline test suite & TypeScript check
 ```
 
 ---
 
-## Environment Variables
+## Technical Reference (Optional Deep Dive)
 
-Copy [`.env.example`](.env.example) to `.env` for local development. **Never commit `.env` or real keys.**
+We keep the main README focused on the product — expand any section below for architecture diagrams, API endpoints, environment variables, or deployment details.
 
-| Variable | Service | Required? | Purpose |
+<details>
+<summary><strong>Architecture Overview & Monorepo Structure</strong></summary>
+
+```mermaid
+flowchart LR
+  User["Browser / Brand Team"] --> Core["qontext-core<br/>(Bun HTTP + React SPA + REST + MCP + OAuth 2.1)"]
+  Agent["AI Agents<br/>(Claude Code, Cursor, Codex, Antigravity)"] -->|POST /mcp/:brandId| Core
+  Agent -->|1:1 Parity CLI| Kit["packages/agent-kit<br/>(qontext CLI + Chrome Verify)"]
+  Kit -->|MCP / REST + Telemetry| Core
+
+  Core -->|2-Level Scrape + Async 5-Level Deep Crawl| Extractor["qontext-extractor<br/>(Playwright + dembrandt + Gemini Vision)"]
+  Core -->|Brand Profiles & 768-dim Vector RAG| Firestore["Firestore Native"]
+  Core -->|Logos, Fonts, Photos, PDFs| GCS["Cloud Storage"]
+  Core -->|LLM, Vision, Image, Video, Embeddings| Gemini["Google Gemini API"]
+  Core -->|SMS / OTP 2FA| Vonage["Vonage Verify v2"]
+  Core -->|Async Channel Voice Research| Tavily["Tavily Search API"]
+  Core -->|Real-time Agent Telemetry| CH["ClickHouse Cloud"]
+```
+
+| Path | Package / Service | Responsibility |
+| --- | --- | --- |
+| [`apps/web/`](apps/web/) | `@qontext/web` | React 19 + Vite 6 + Tailwind v4 SPA (Onboarding, Brand Home, Asset Library, Setup Instructions, Playground, Analytics, Access & MCP). |
+| [`infra/`](infra/) | `qontext-core` | Bun HTTP server (`server.core.ts`), Brand Store & deep crawl (`brands/`), Stateless MCP (`mcp/`), Firestore Vector RAG (`rag/`), Vonage 2FA & OAuth 2.1 (`auth/`), ClickHouse telemetry (`telemetry/`), GCS (`storage/`), and Gemini/Tavily clients (`ai/`). |
+| [`services/extractor/`](services/extractor/) | `@qontext/extractor` | Isolated Playwright + Chromium worker (`dembrandt`, `culori`, `svgo`, `unpdf`, `kiwi-schema`, `fzstd`, icon library detector, Gemini Vision logo selector). |
+| [`packages/agent-kit/`](packages/agent-kit/) | Qontext Agent Kit | Zero-dependency Node/Bun CLI with 1:1 Hosted MCP parity + local Chrome rendered verification. |
+| [`packages/schema/`](packages/schema/) | `@qontext/schema` | Shared TypeScript contracts across extractor, core API, and web UI. |
+| [`demo/`](demo/) | Demo & Benchmarks | Self-contained presentation hub, 8-model & 50-company A/B benchmarks, and format showcases. |
+| [`docs/`](docs/) | Documentation | Architecture Decision Records ([`docs/decisions.md`](docs/decisions.md)), meeting notes, and live screenshots. |
+
+</details>
+
+<details>
+<summary><strong>Gemini Models & AI Pipeline</strong></summary>
+
+All Gemini API calls execute server-side with `GEMINI_API_KEY` stored in Secret Manager — zero API keys are committed to Git or bundled into `apps/web`.
+
+| Capability | Primary Model | Fallback Model | Implementation |
 | --- | --- | --- | --- |
-| `PORT` | `qontext-core` / `extractor` | No (`8080`) | HTTP listen port |
-| `EXTRACTOR_URL` | `qontext-core` | No | URL of `qontext-extractor` worker (e.g. `http://localhost:8081`) |
-| `GEMINI_API_KEY` | `qontext-core` / `extractor` | For live AI | Google Gemini API key (Secret Manager `gemini-api-key` on Cloud Run) |
-| `GEMINI_MODEL` / `GEMINI_FALLBACK_MODEL` | `qontext-core` | No | Override default `gemini-3.8-flash` / `gemini-flash-latest` |
-| `GEMINI_IMAGE_MODEL` / `GEMINI_VIDEO_MODEL` | `qontext-core` | No | Override `gemini-2.5-flash-image` / `veo-2.0-generate-001` |
-| `RAG_EMBEDDING_MODEL` | `qontext-core` | No | Override `gemini-embedding-001` |
-| `GCP_PROJECT_ID` / `GCS_ASSETS_BUCKET` | `qontext-core` | For GCP | Enables Firestore Native & GCS persistence (falls back to in-memory/local disk offline) |
-| `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE` | `qontext-core` | For ClickHouse | ClickHouse Cloud HTTP endpoint & credentials for `qontext_events` |
-| `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_VERIFY_BRAND` | `qontext-core` | For 2FA | Vonage Verify v2 SMS/OTP authentication |
-| `QONTEXT_AUTH_SECRET`, `QONTEXT_ALLOWED_PHONES`, `QONTEXT_AUTH_REQUIRED` | `qontext-core` | For 2FA | Session signing secret, phone allowlist, and strict auth enforcement toggle |
-| `QONTEXT_AUTH_DEV_MOCK` | `qontext-core` | Local dev | Enables deterministic local OTP mock without sending real SMS |
-| `TAVILY_API_KEY` | `qontext-core` | For Tavily | Enables async multi-channel Tone of Voice web/social research |
-| `FIGMA_ACCESS_TOKEN` / `INSTAGRAM_ACCESS_TOKEN` | `qontext-core` / `extractor` | Optional | Optional live Figma REST & Instagram Graph connectors (`.fig` files work offline without a token) |
-| `AIKIDO_API_KEY` | GitHub Actions / MCP | Optional | Activates `.github/workflows/aikido.yml` local scanner PR/release gates |
+| Brand Chat, Onboarding, Structured Extraction, Asset Fit Judge & Taste Judge | `gemini-3.8-flash` | `gemini-flash-latest` | [`infra/ai/gemini.ts`](infra/ai/gemini.ts), [`infra/mcp/brandImageTool.ts`](infra/mcp/brandImageTool.ts), [`infra/brands/playground.ts`](infra/brands/playground.ts) |
+| Multimodal Logo Verification (header screenshot + thumbnails) | `gemini-3.8-flash` | `gemini-flash-latest` | [`services/extractor/src/logoSelector.ts`](services/extractor/src/logoSelector.ts) |
+| Map-Reduce Visual Photo Tagging & Reference Prompts | `gemini-3.8-flash` | `gemini-flash-latest` | [`infra/brands/photoContext.ts`](infra/brands/photoContext.ts) |
+| On-Brand Image Generation (Nano Banana) | `gemini-2.5-flash-image` | `gemini-2.0-flash-exp-image-generation` | [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/mcp/mediaTools.ts`](infra/mcp/mediaTools.ts) |
+| On-Brand Video Generation (Veo) | `veo-2.0-generate-001` | — | [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/mcp/mediaTools.ts`](infra/mcp/mediaTools.ts) |
+| 768-dim Brand RAG Embeddings (Firestore `findNearest` COSINE) | `gemini-embedding-001` | `text-embedding-004` | [`infra/rag/firestore.ts`](infra/rag/firestore.ts) |
+| Automated PR Review Maintainer | `gemini-3.8-flash` | `gemini-4-hydrogen` | [`scripts/gemini-pr-maintainer.mjs`](scripts/gemini-pr-maintainer.mjs) |
 
----
+</details>
 
-## REST API Reference (Detailed Endpoint Guide)
+<details>
+<summary><strong>REST API Reference</strong></summary>
 
 All endpoints are served from `qontext-core` (`https://qontext-core-333429242603.europe-west3.run.app` or `http://localhost:8080`).
 
-### Health & Agent Kit Distribution
+#### Brands, Assets, Deliverables & Playground
 
 | Method | Path | What It Does |
 | --- | --- | --- |
-| `GET` | `/api/health` | Returns liveness and readiness status of Firestore, GCS, Gemini, ClickHouse, Vonage Auth, and the `/mcp` endpoint. |
-| `GET` | `/api/agent-kit/install.sh` | Serves a self-hosted shell installer (`curl -fsSL .../api/agent-kit/install.sh \| sh`) that installs the zero-dependency `qontext` CLI into any repo. |
-| `GET` | `/api/agent-kit/files/:file` | Serves individual `packages/agent-kit` ESM runtime files fetched by the installer. |
+| `GET` | `/api/health` | Liveness and readiness status of Firestore, GCS, Gemini, ClickHouse, Vonage Auth, and `/mcp`. |
+| `GET` | `/api/agent-kit/install.sh` | Self-hosted shell installer for the zero-dependency `qontext` CLI. |
+| `GET` | `/api/brands` | Lists all persisted brand profiles. |
+| `POST` | `/api/brands/from-extract` | Saves an extracted `BrandSystemProfile` and asynchronously triggers Vision photo tagging, Tavily voice research, 5-level deep crawl enrichment, and RAG indexing. |
+| `GET` / `PUT` / `PATCH` | `/api/brands/:id` | Read, replace, or partially update brand tokens, assets, and editable Tone of Voice rules. |
+| `GET` | `/api/brands/:id/design.md` | Live-generated `DESIGN.md` specification (`@google/design.md` open standard). |
+| `GET` | `/api/brands/:id/tokens.css` | Sanitized drop-in CSS stylesheet (`@import` / `@font-face` + `:root` custom properties). |
+| `GET` | `/api/brands/:id/deliverables/:channel` | Channel execution kit (`web`, `email`, `linkedin`, `instagram`, `slides`, `internal-app`, `tv`). Append `?format=md` for Markdown. |
+| `GET` | `/api/brands/:id/logos/:variant.svg` | Canonical sanitized SVG brand logos (`onLight` / `onDark`). |
+| `GET` | `/api/brands/:id/brand-book.html` | Standalone HTML Brand Book preview styled with the brand's own tokens. |
+| `POST` / `GET` | `/api/brands/:id/sources` & `/api/brands/:id/media` | Universal Brand Sources Dump (images, SVG, PDF, `.fig`, `.pptx`, `.docx`, CSS/JSON, fonts, ZIP, URLs) with SHA-256 deduplication and Vision tagging. |
+| `POST` | `/api/brands/:id/playground` | Parallel A/B generation (Baseline LLM vs. Qontext MCP) with compliance check, auto-fix, and Gemini Taste Judge. |
+| `GET` / `POST` / `PATCH` | `/api/brands/:id/reviews[/:reviewId]` | Human-in-the-loop review queue for agent-proposed brand updates. |
 
-### Brands, Assets, Deliverables & Live Playground
-
-| Method | Path | What It Does |
-| --- | --- | --- |
-| `GET` | `/api/brands` | Lists all persisted brand profiles (hydrating from Firestore on cold start so Cloud Run restarts never lose data). |
-| `POST` | `/api/brands/from-extract` | Converts an extraction payload into a persisted `BrandSystemProfile`, immediately returns the saved brand, and asynchronously runs Gemini Vision photo clustering, Tavily voice research, 5-level deep crawl enrichment, and Firestore RAG indexing. |
-| `GET` | `/api/brands/:id` | Returns the full canonical `BrandSystemProfile` JSON (master tokens, logos, fonts, icon library, photo clusters, tone of voice, sub-layers). |
-| `PUT` | `/api/brands/:id` | Replaces and saves a brand profile, regenerates `DESIGN.md` & `tokens.css`, and re-indexes Firestore Vector RAG. |
-| `PATCH` | `/api/brands/:id` & `/api/brands/:id/tone` | Partially updates brand fields or editable Tone of Voice rules (address style, spectrum sliders, channel do/don'ts) without overwriting concurrent background crawl assets. |
-| `GET` | `/api/brands/:id/design.md` | Returns the live-generated `DESIGN.md` specification (`@google/design.md` open standard) including downloadable logo URLs and serialized voice axes. |
-| `GET` | `/api/brands/:id/tokens.css` | Returns a sanitized drop-in CSS stylesheet (`@import` for allowlisted webfonts, `@font-face` for uploaded company fonts, and `:root` CSS custom properties). |
-| `GET` | `/api/brands/:id/deliverables/:channel` | Returns a channel-scoped execution kit across 7 channels (`web`, `email`, `linkedin`, `instagram`, `slides`, `internal-app`, `tv`). Append `?format=md` for agent-ready Markdown. |
-| `GET` | `/api/brands/:id/logos/:variant.svg` | Serves canonical sanitized SVG brand logos (`onLight` / `onDark`) directly with SVG content headers. |
-| `GET` | `/api/brands/:id/brand-book.html` | Renders a standalone, styled HTML Brand Book preview using the brand's own `tokens.css` and fonts. |
-| `POST` / `GET` | `/api/brands/:id/sources` & `/api/brands/:id/media` | Universal Brand Sources Dump: accepts multipart/base64 uploads (`.png`, `.jpg`, `.svg`, `.pdf`, `.fig`, `.pptx`, `.docx`, `.html`, `.css`, `.json`, `.woff2`/`.ttf`/`.otf`, `.zip`) or webpage/Google Drive URLs, deduplicates by SHA-256 into GCS, serves binaries at `/media/:assetId`, and triggers Vision tagging. |
-| `POST` | `/api/brands/:id/playground` | Runs a live parallel A/B generation (Baseline LLM vs. Qontext MCP-grounded LLM), executes deterministic compliance checks + auto-fix, and scores both outputs with the Gemini Brand Taste Judge. |
-| `GET` / `POST` / `PATCH` | `/api/brands/:id/reviews[/:reviewId]` | Human-in-the-loop review queue: agents propose brand token/rule updates (`POST`) and brand owners approve or reject them (`PATCH`) in the `Changes` view. |
-
-### Extraction, Connectors, Gemini & Brand RAG
+#### Extraction, Connectors, Gemini, RAG, Auth & Telemetry
 
 | Method | Path | What It Does |
 | --- | --- | --- |
-| `POST` | `/api/extract` | Proxies a target URL to `qontext-extractor` (Playwright + `dembrandt` + Gemini Vision logo verification + icon library detection + Cloudflare early detection). |
-| `POST` | `/api/extract/pdf` | Parses uploaded brandbook PDFs in-process via `unpdf`, extracting HEX/RGB/CMYK palettes, typography families, guidelines, and embedded reference images. |
-| `POST` | `/api/extract/tokens` | Parses uploaded CSS stylesheets or W3C DTCG / Tokens Studio JSON files (resolving `{alias.path}` token chains). |
-| `POST` | `/api/extract/figma` | Extracts colors, variables, typography, and component sets from a Figma file URL (requires `FIGMA_ACCESS_TOKEN`; offline `.fig` uploads via `/sources` need no token). |
-| `POST` | `/api/extract/social` | Pulls visual & caption Tone of Voice signals from public social profiles / Instagram Graph API. |
-| `GET` | `/api/connectors/status` | Reports which optional external connectors (Figma, Instagram, Tavily, Extractor) are configured. |
-| `GET` / `POST` | `/api/gemini/status`, `/api/gemini/chat`, `/api/gemini/structured` | Server-side Gemini 3.8 Flash proxy for interactive design chat and schema-validated JSON extraction (keeps `GEMINI_API_KEY` off the client). |
-| `GET` / `POST` | `/api/rag/status`, `/api/rag/index`, `/api/rag/retrieve` | 4-dimension Brand RAG (`companyId`, `treePath`, `audience`, `channel`) backed by 768-dim Gemini embeddings + Firestore Native Vector Search (`findNearest` COSINE). |
+| `POST` | `/api/extract` | Live URL extraction via `qontext-extractor` (Playwright + `dembrandt` + Gemini Vision logo verification + icon library detection). |
+| `POST` | `/api/extract/pdf` · `/tokens` · `/figma` · `/social` | Direct ingestion for brandbook PDFs, CSS/DTCG token files, Figma URLs, and social profiles. |
+| `GET` / `POST` | `/api/gemini/status`, `/chat`, `/structured` | Server-side Gemini proxy for Brand Assistant chat and schema-validated JSON extraction. |
+| `GET` / `POST` | `/api/rag/status`, `/index`, `/retrieve` | 4-dimension Brand RAG (`companyId`, `treePath`, `audience`, `channel`) via Firestore Vector Search. |
+| `GET` / `POST` | `/api/auth/status`, `/me`, `/start`, `/verify`, `/logout`, `/team`, `/keys` | Vonage Verify v2 2FA login, team directory, and brand-scoped MCP keys (`qtx_live_*`). |
+| `GET` / `POST` | `/.well-known/oauth-*`, `/oauth/register`, `/authorize*`, `/token` | RFC 9728 / OAuth 2.1 + PKCE + Dynamic Client Registration for 1-click MCP client auth. |
+| `POST` / `GET` | `/api/telemetry/events`, `/api/analytics[/:companyId]` | Streams `qontext_events` into ClickHouse Cloud and serves parameterized live drift analytics. |
 
-### Authentication (Vonage Verify v2 2FA & OAuth 2.1 for MCP)
+</details>
 
-| Method | Path | What It Does |
+<details>
+<summary><strong>Environment Variables, CI Budgets & Self-Hosting / Cloud Deployment</strong></summary>
+
+Copy [`.env.example`](.env.example) to `.env` for local configuration (never commit `.env` or real keys):
+
+| Variable | Required? | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/auth/status`, `/api/auth/me` | Returns whether strict 2FA enforcement is enabled, current user identity, display name, and stable personal MCP bearer token. |
-| `POST` | `/api/auth/start` | **Vonage Step 1 & 2 (Trigger + Delivery):** Validates phone against team allowlist and dispatches an OTP via Vonage Verify v2 SMS. |
-| `POST` | `/api/auth/verify` | **Vonage Step 3 & 4 (Verification + Result):** Verifies the user's OTP against Vonage Verify v2 and issues an HTTP-only signed session cookie + personal MCP token (or returns 401 on invalid code). |
-| `POST` / `PATCH` | `/api/auth/logout`, `/api/auth/profile`, `/api/auth/personal-token/rotate` | Clears session cookie, updates user display name, or rotates the personal MCP token. |
-| `GET` / `POST` | `/api/auth/team`, `/api/auth/keys` | Manages the team phone allowlist directory and brand-scoped MCP/API keys (`qtx_live_*`). |
-| `GET` | `/.well-known/oauth-protected-resource[/mcp*]`, `/.well-known/oauth-authorization-server` | RFC 9728 / OAuth 2.1 discovery metadata for 1-click MCP client login (automatically hidden when `QONTEXT_AUTH_REQUIRED=false`). |
-| `GET` / `POST` | `/oauth/register`, `/oauth/authorize`, `/oauth/authorize/start`, `/oauth/authorize/approve`, `/oauth/authorize/approve-session`, `/oauth/token` | Dynamic Client Registration (DCR) + PKCE S256 OAuth 2.1 authorization code flow gated by Vonage Verify v2 2FA (1-click approval if already logged in). |
+| `PORT` | No (`8080`) | HTTP listen port |
+| `EXTRACTOR_URL` | Optional | URL of `qontext-extractor` worker (e.g. `http://localhost:8081`) |
+| `GEMINI_API_KEY` | For live AI | Google Gemini API key (server-side only) |
+| `GCP_PROJECT_ID` / `GCS_ASSETS_BUCKET` | For GCP | Enables Firestore Native & GCS persistence (in-memory fallback offline) |
+| `CLICKHOUSE_URL`, `CLICKHOUSE_USER`, `CLICKHOUSE_PASSWORD`, `CLICKHOUSE_DATABASE` | For analytics | ClickHouse Cloud credentials for `qontext_events` |
+| `VONAGE_API_KEY`, `VONAGE_API_SECRET`, `VONAGE_VERIFY_BRAND` | For 2FA | Vonage Verify v2 SMS/OTP authentication |
+| `QONTEXT_AUTH_SECRET`, `QONTEXT_ALLOWED_PHONES`, `QONTEXT_AUTH_REQUIRED` | For 2FA | Session signing secret, phone allowlist, and enforcement toggle |
+| `TAVILY_API_KEY` | Optional | Async multi-channel Tone of Voice web/social research |
+| `FIGMA_ACCESS_TOKEN` / `INSTAGRAM_ACCESS_TOKEN` | Optional | Live Figma REST & Instagram Graph connectors (`.fig` uploads work offline without a token) |
 
-### Real-Time Telemetry & Analytics (ClickHouse)
+**CI & Performance Budgets:** Every PR runs Gitleaks, `shellcheck`, Aikido Safe Chain + Aikido GitHub App, unit tests, typecheck, and strict Brotli frontend bundle budgets (`≤ 150 KiB` entry JS, `≤ 50 KiB` lazy route JS, `≤ 20 KiB` total CSS) in under 1 minute.
 
-| Method | Path | What It Does |
+**Cloud Deployment:** Merges to `main` auto-deploy to Google Cloud Run (`qontext-core` + `qontext-extractor`) via `infra/cloudbuild.yaml`. See [`infra/README.md`](infra/README.md) for bootstrap, Secret Manager, and state export scripts.
+
+</details>
+
+---
+
+## About Us — Team KI Buben
+
+Qontext Design was built in 48 hours at **Big Berlin Hack 2026 (`{Tech: Europe}`)** on the **Qontext — *Brand as Software*** track. We wanted to solve a problem we kept hitting ourselves: coding and creative agents are fast enough to build almost anything, yet keeping every landing page, email, slide deck, and campaign faithfully on-brand still took constant manual babysitting.
+
+| Builder | GitHub | Focus |
 | --- | --- | --- |
-| `POST` | `/api/telemetry/events` | Buffers and streams structured `qontext_events` (`hook_classify`, `stop_gate`, `mcp_tool_call`, `drift_detected`, `extract_job`, `web_action`) into ClickHouse Cloud (`JSONEachRow`). |
-| `POST` | `/api/telemetry/simulate`, `/api/telemetry/flush` | Generates labeled demo telemetry (`is_simulated=1`, hidden by default in Analytics) or immediately flushes pending event batches to ClickHouse. |
-| `GET` | `/api/analytics[/:companyId]` | Executes parameterized real-time aggregations on ClickHouse `qontext_events` (~58 ms live), returning drift violations, top offending hex/font values, extraction errors, p95 latency, and live event streams. |
+| **Julius Frick** | [@frickadelle](https://github.com/frickadelle) | Product Vision, Brand Home UI, Onboarding & Cloud Deployment |
+| **Jan Heiselbetz** | [@heiselbenz](https://github.com/heiselbenz) | Core Platform, Hosted MCP Server, Vonage 2FA & ClickHouse Analytics |
+| **Luca Buss** | [@bussIightyear](https://github.com/bussIightyear) | Extraction Pipeline, Asset Intelligence, CLI Parity & Agent Channel Craft |
+
+### Further Reading
+
+- [`docs/decisions.md`](docs/decisions.md) — Architecture Decision Records (ADRs)
+- [`packages/agent-kit/README.md`](packages/agent-kit/README.md) — Agent Kit CLI reference
+- [`demo/README.md`](demo/README.md) — Presentation hub & reproducible A/B benchmarks
+- [`infra/README.md`](infra/README.md) — Self-hosting & GCP bootstrap scripts
+- [`AGENTS.md`](AGENTS.md) — Engineering contract & Open-Source-First policy
 
 ---
 
-## MCP Server Reference (13 Tools, 5 Prompts, 4 Resources)
+## Contributing & License
 
-Connect any MCP client (Claude Code, Cursor, Codex, Antigravity, Higgsfield) to:
-- **Workspace endpoint:** `POST https://qontext-core-333429242603.europe-west3.run.app/mcp` (pass `X-Qontext-Brand: <slug>` or `brandId` argument)
-- **Brand-scoped endpoint:** `POST https://qontext-core-333429242603.europe-west3.run.app/mcp/<brandId>`
+Issues, feedback, and pull requests are welcome — feel free to open an issue or fork the repository and submit a PR.
 
-```bash
-# Example: 1-click connect in Claude Code
-claude mcp add --transport http qontext-design https://qontext-core-333429242603.europe-west3.run.app/mcp/finn
-```
-
-### Tools (13)
-
-| Tool | Purpose |
-| --- | --- |
-| `get_brand_brief` | Scoped `DESIGN.md` brief (master tokens + sub-layer overrides + component catalog) for a `treePath`. |
-| `get_brand_tokens` | Structured color, typography, spacing, radius tokens (`css`, `json`, or W3C `dtcg` format). |
-| `get_brand_components` | Scoped UI component specs, button CSS, surface constraints, and detected reusable icon library. |
-| `get_brand_voice` | Channel-specific Tone of Voice spectrum, do/don't rules, address style, and vocabulary. |
-| `get_brand_assets` | Canonical light/dark SVG logo URLs, favicons, and loadable brand fonts. |
-| `get_brand_photos` | Visually clustered Asset Library photography, Golden Reference photos & reverse-engineered prompts. |
-| `get_brand_image` | Smart media tool: searches the Asset Library and uses a Gemini fit judge to reuse a matching photo—or generates & stores a new on-brand image via Nano Banana (forbidding on-image text) so future calls reuse it. |
-| `generate_brand_image` | Direct on-brand image generation via Gemini Nano Banana (`gemini-2.5-flash-image`) grounded in brand tokens & Golden References. |
-| `generate_brand_video` | Start/poll on-brand video generation via Veo (`veo-2.0-generate-001`). |
-| `get_brand_deliverable` | Ready-to-execute deliverable kit across 7 channels (`web`, `email`, `linkedin`, `instagram`, `slides`, `internal-app`, `tv`). |
-| `retrieve_brand_assets` | Semantic 768-dim Firestore Vector Search across brand assets, tokens, and imagery. |
-| `check_brand_compliance` | Deterministic token/color/font/copy compliance check against the active brand system. |
-| `propose_brand_update` | Escalate a proposed token/rule change into the Brand Home human review queue. |
-
-### Prompts (5) & Resources (4)
-
-- **Prompts:** `landing-page`, `pitch-deck`, `social-post`, `email-campaign`, `brand-copy`
-- **Resources:** `Brand DESIGN.md`, `Brand tokens.css`, `Brand W3C DTCG Tokens`, `Channel Deliverable`
-
----
-
-## Agent Kit CLI — 1:1 MCP Parity (`packages/agent-kit`)
-
-For terminal agents, scripts, or environments without native MCP support, `packages/agent-kit` ships a **zero-dependency Node/Bun CLI** with **1:1 payload parity** against the Hosted MCP server—plus local headless Chrome verification:
-
-```bash
-# Install via self-hosted one-liner
-curl -fsSL https://qontext-core-333429242603.europe-west3.run.app/api/agent-kit/install.sh | sh
-
-# Or run directly from this repo
-node packages/agent-kit/src/cli.mjs init \
-  --source https://qontext-core-333429242603.europe-west3.run.app/api/brands/finn \
-  --path /internal-tooling
-```
-
-| CLI Command | Hosted MCP Equivalent | Purpose |
-| --- | --- | --- |
-| `qontext init --source <url\|file> [--path /branch]` | — | Writes `.qontext/config.json` and `AGENTS.md` instructions. |
-| `qontext pull [--intent "..."] [--path /branch]` | `get_brand_brief` | Prints the scoped `DESIGN.md` brief for the target branch. |
-| `qontext tokens [--format css\|json\|dtcg]` | `get_brand_tokens` | Outputs brand colors, typography, spacing, and `tokens.css`. |
-| `qontext components [--kind all\|button\|icon\|pattern]` | `get_brand_components` | Returns button CSS, component patterns, constraints & icons. |
-| `qontext voice [--channel web\|linkedin\|...]` | `get_brand_voice` | Returns Tone of Voice rules and channel wording. |
-| `qontext assets` | `get_brand_assets` | Lists canonical logos, favicons, and font stylesheets. |
-| `qontext photos [--tag Hero] [--subject "..."]` | `get_brand_photos` | Queries categorized Asset Library photos & reference prompts. |
-| `qontext deliverable <channel> [--format markdown\|json]` | `get_brand_deliverable` | Outputs a ready-to-use 7-channel deliverable kit. |
-| `qontext retrieve "<query>" [--channel all]` | `retrieve_brand_assets` | Runs semantic Brand RAG search. |
-| `qontext check <file...>` | `check_brand_compliance` | Deterministic source check for off-palette colors & foreign fonts. |
-| `qontext verify <file...>` | — | Source check + local headless Chrome rendered color/font/radius measurement. |
-| `qontext screenshot <file> [--out shot.png]` | — | Renders a PNG screenshot for visual inspection. |
-| `qontext propose --title "..." --summary "..."` | `propose_brand_update` | Submits a brand update proposal to the human review queue. |
-
----
-
-## Frameworks, Open-Source Libraries & Standards
-
-Every adopted library uses a permissive license (`MIT`, `Apache-2.0`, or `ISC`)—see [`AGENTS.md`](AGENTS.md) and [`docs/decisions.md`](docs/decisions.md):
-
-- **Runtime & Frontend:** Bun, TypeScript 5.8, React 19, Vite 6, Tailwind CSS 4, `lucide-react` (ISC), `dompurify` (Apache-2.0), `react-colorful` (MIT).
-- **Extraction & Asset Processing:** `playwright-core` (Apache-2.0), `dembrandt` (MIT), `culori` (MIT), `svgo` (MIT), `unpdf` (MIT), `kiwi-schema` (MIT, offline `.fig` decoding), `fzstd` (MIT).
-- **Open Standards:** `@google/design.md` (`DESIGN.md` format), W3C Design Tokens Community Group (`DTCG 2025.10`), Model Context Protocol (MCP Streamable HTTP JSON-RPC 2.0), OAuth 2.1 + PKCE + RFC 9728.
-- **Security & DevOps:** Aikido GitHub App + Aikido Safe Chain + `@aikidosec/mcp` + `aikidosecurity/local-scanner`, Gitleaks, `shellcheck`, GitHub Actions, Google Cloud Build.
-
----
-
-## Testing, CI & Performance Budgets
-
-CI (`.github/workflows/ci.yml`) runs in **under 1 minute** on every PR and push to `main`:
-
-1. **Secret Scan (Gitleaks):** Blocks any accidentally committed API key or credential.
-2. **Infra & Workflow Check:** Runs `shellcheck -S warning infra/*.sh scripts/*.sh`.
-3. **Sub-1-Min Bun Gate (wrapped in Aikido Safe Chain):** Runs `bun run test`, `bun run typecheck`, `bun run build`, and enforces strict **Brotli frontend bundle budgets** (`scripts/check-bundle-budget.mjs`):
-   - Entry JS: `≤ 150 KiB`
-   - Lazy route JS: `≤ 50 KiB`
-   - Total CSS: `≤ 20 KiB`
-4. **Aikido Security Advisor:** Runs via the Aikido GitHub App (`check code` + `Deep Review`) and `.github/workflows/aikido.yml`.
-
----
-
-## Cloud Deployment (Google Cloud)
-
-Every merge to `main` deploys automatically via Cloud Build (`infra/cloudbuild.yaml`) to two isolated Cloud Run services:
-
-- **`qontext-core`** (`europe-west3`, warm `min=1`, 512 MiB): Static Web UI + REST API + MCP + Vonage 2FA + ClickHouse telemetry + Firestore Vector RAG.
-- **`qontext-extractor`** (`europe-west3`, `min=0`, 2 GiB, private IAM): Playwright + Chromium + `dembrandt` brand extraction worker.
-
-For one-command GCP bootstrap, Secret Manager setup, Workload Identity Federation (WIF), and pre-teardown state export (`./infra/export-state.sh`), see [`infra/README.md`](infra/README.md).
-
----
-
-## Demo Hub & A/B Benchmarks
-
-Open the self-contained presentation & benchmark hub locally (no server required):
-
-```bash
-open demo/index.html
-```
-
-Includes:
-- **8-Model A/B Benchmark** (`demo/ab-testing/meiller-8-models/report.html`): 8 frontier models × 3 conditions (24 rendered pages) proving brand-compliance uplift (`35% → 100%` color compliance).
-- **50-Company Extraction Audit** (`demo/ab-testing/sweep-50/neon-verified-50.json`): Live extraction quality across 50 real-world company sites.
-- **Multi-Format & Bundesliga Showcases** (`demo/football/index.html`, `demo/ab-testing/social-ads/report.html`): Landing pages, 600px HTML newsletters, and social ad formats.
-
----
-
-## Further Documentation
-
-- [`docs/decisions.md`](docs/decisions.md) — 23 Architecture Decision Records (ADRs) documenting every technical choice.
-- [`infra/README.md`](infra/README.md) — GCP bootstrap, Cloud Run deploys, Secret Manager, and handover export.
-- [`packages/agent-kit/README.md`](packages/agent-kit/README.md) — Agent Kit CLI reference.
-- [`demo/README.md`](demo/README.md) — Presentation hub and reproducible A/B testing benchmarks.
-- [`AGENTS.md`](AGENTS.md) — Repository engineering contract and Open-Source-First policy.
+Released under the **[MIT License](LICENSE)** — free to use, adapt, and build on.

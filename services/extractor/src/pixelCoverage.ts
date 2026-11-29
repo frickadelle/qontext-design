@@ -298,6 +298,103 @@ export function applyVisualCoverage(
     }
   }
 
+  // Ensure a verified `background` always exists (e.g. if a saturated hero wrapper was promoted to primary,
+  // leaving BMW with 83.4% white viewport marked as accent/surface and background missing).
+  if (!colors.some((c) => c.role === "background")) {
+    const neutralByCov = colors
+      .filter((c) => !isSaturatedRgb(hexToRgb(c.hex)) && (c.coveragePct ?? 0) >= 15)
+      .sort((a, b) => (b.coveragePct ?? 0) - (a.coveragePct ?? 0))[0];
+    if (neutralByCov) {
+      neutralByCov.role = "background";
+      neutralByCov.sampleUsage = `Primary page background (~${Math.round(neutralByCov.coveragePct ?? 0)}% viewport)`;
+    } else {
+      const topNeutralCluster = report.clusters
+        .filter((cl) => !isSaturatedRgb(cl.rgb) && cl.coveragePct >= 20)
+        .sort((a, b) => b.coveragePct - a.coveragePct)[0];
+      if (topNeutralCluster) {
+        colors.unshift({
+          hex: topNeutralCluster.hex,
+          role: "background",
+          occurrences: 1,
+          areaWeight: Math.round(topNeutralCluster.coveragePct * 10_000),
+          sampleUsage: `Primary page background (~${Math.round(topNeutralCluster.coveragePct)}% viewport)`,
+          coveragePct: topNeutralCluster.coveragePct,
+        });
+      }
+    }
+  }
+
+  // Ensure foreground contrasts with the resolved background (fixes Cal.com white-on-white after polarity flip)
+  const resolvedBg = colors.find((c) => c.role === "background");
+  if (resolvedBg) {
+    const bgLum = rgbLuminance(hexToRgb(resolvedBg.hex));
+    const fg = colors.find((c) => c.role === "foreground");
+    if (fg && Math.abs(rgbLuminance(hexToRgb(fg.hex)) - bgLum) < 0.25) {
+      const contrasting = colors.find(
+        (c) =>
+          c !== resolvedBg &&
+          c !== fg &&
+          !isSaturatedRgb(hexToRgb(c.hex)) &&
+          Math.abs(rgbLuminance(hexToRgb(c.hex)) - bgLum) >= 0.45
+      );
+      if (contrasting) {
+        fg.role = "surface";
+        contrasting.role = "foreground";
+      }
+    }
+  }
+
+  // Demote invisible 0%-coverage focus-ring / hover-only chromatic outliers (e.g. Porsche #9E9EFF)
+  // that have 0% rendered viewport pixels, low occurrences, and do not appear on any filled CTA button or logo SVG.
+  const logoSvgBlob = [data.logos.onLight?.svgMarkup ?? "", data.logos.onDark?.svgMarkup ?? ""].join(" ").toUpperCase();
+  const filledBtnHexes = new Set(
+    data.buttons
+      .filter((b) => b.backgroundHex && b.backgroundHex !== "transparent")
+      .map((b) => b.backgroundHex.toUpperCase())
+  );
+  const currentPrimary = colors.find((c) => c.role === "primary");
+  if (
+    currentPrimary &&
+    (currentPrimary.coveragePct ?? 0) === 0 &&
+    currentPrimary.occurrences <= 8 &&
+    currentPrimary.areaWeight < 25_000 &&
+    isSaturatedRgb(hexToRgb(currentPrimary.hex)) &&
+    !filledBtnHexes.has(currentPrimary.hex.toUpperCase()) &&
+    !logoSvgBlob.includes(currentPrimary.hex.toUpperCase()) &&
+    !domCluster
+  ) {
+    currentPrimary.role = "accent";
+    currentPrimary.sampleUsage = "Secondary focus / highlight accent (0% viewport)";
+  }
+
+  // Guarantee a high-contrast `primary` exists after polarity flips or focus-ring demotions
+  // (fixes Cal.com missing_primary & Anthropic low-contrast beige #E8E6DC on #FAF9F5)
+  const activeBg = colors.find((c) => c.role === "background");
+  const activePrimary = colors.find((c) => c.role === "primary");
+  const primaryTooCloseToBg =
+    Boolean(activeBg && activePrimary) &&
+    !isSaturatedRgb(hexToRgb(activePrimary!.hex)) &&
+    Math.abs(rgbLuminance(hexToRgb(activePrimary!.hex)) - rgbLuminance(hexToRgb(activeBg!.hex))) < 0.18;
+
+  if (!activePrimary || primaryTooCloseToBg) {
+    if (activePrimary && primaryTooCloseToBg) {
+      activePrimary.role = "surface";
+    }
+    const bgLum = activeBg ? rgbLuminance(hexToRgb(activeBg.hex)) : 0.9;
+    const fgHex = colors.find(
+      (c) => c.role === "foreground" && Math.abs(rgbLuminance(hexToRgb(c.hex)) - bgLum) >= 0.35
+    )?.hex;
+    const fallbackHex = fgHex ?? (bgLum >= 0.5 ? "#141413" : "#FFFFFF");
+    colors.push({
+      hex: fallbackHex,
+      role: "primary",
+      occurrences: 1,
+      areaWeight: 50_000,
+      sampleUsage: "Primary monochrome brand & CTA tone",
+      coveragePct: 0,
+    });
+  }
+
   // On predominantly light sites, prevent tiny (< 2%) black/charcoal artifacts from posing as dark surfaces.
   const filteredColors =
     report.lightPct >= 45

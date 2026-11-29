@@ -241,4 +241,50 @@ describe("pixelCoverage (rendered viewport % election)", () => {
     const siemensApplied = applyVisualCoverage(siemens, siemensReport);
     expect(siemensApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#00CCCC");
   });
+
+  it("recovers missing background (BMW), demotes 0%-coverage focus-ring primary (Porsche), and replaces low-contrast beige primary (Anthropic)", () => {
+    // 1. BMW: missing background while white has 83.4% viewport coverage
+    const bmw = aggregateExtractions(new URL("https://www.bmw.de/"), [], [], 300);
+    bmw.colors = [
+      { hex: "#262626", role: "foreground", occurrences: 313, areaWeight: 100_000, sampleUsage: "fg" },
+      { hex: "#1C69D4", role: "primary", occurrences: 5, areaWeight: 50_000, sampleUsage: "primary" },
+      { hex: "#FFFFFF", role: "accent", occurrences: 46, areaWeight: 400_000, sampleUsage: "white" },
+    ];
+    const bmwApplied = applyVisualCoverage(bmw, {
+      clusters: [{ hex: "#FFFFFF", rgb: [255, 255, 255], coveragePct: 83.4 }],
+      lightPct: 86,
+      darkPct: 12,
+    });
+    expect(bmwApplied.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(bmwApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#1C69D4");
+
+    // 2. Porsche: 0%-coverage focus ring #9E9EFF (occ=6, not in buttons/logos) demoted to accent -> #000000 primary
+    const porsche = aggregateExtractions(new URL("https://www.porsche.com/"), [], [], 300);
+    porsche.colors = [
+      { hex: "#F6F6F6", role: "background", occurrences: 17, areaWeight: 500_000, sampleUsage: "bg" },
+      { hex: "#000000", role: "foreground", occurrences: 78, areaWeight: 100_000, sampleUsage: "fg" },
+      { hex: "#9E9EFF", role: "primary", occurrences: 6, areaWeight: 10_000, sampleUsage: "focus ring" },
+    ];
+    const porscheApplied = applyVisualCoverage(porsche, {
+      clusters: [{ hex: "#2B2D30", rgb: [43, 45, 48], coveragePct: 29 }],
+      lightPct: 3,
+      darkPct: 29,
+    });
+    expect(porscheApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#000000");
+    expect(porscheApplied.colors.find((c) => c.hex === "#9E9EFF")?.role).toBe("accent");
+
+    // 3. Anthropic: low-contrast beige #E8E6DC on #FAF9F5 demoted to surface -> #141413 primary
+    const anthropic = aggregateExtractions(new URL("https://www.anthropic.com/"), [], [], 300);
+    anthropic.colors = [
+      { hex: "#FAF9F5", role: "background", occurrences: 44, areaWeight: 500_000, sampleUsage: "bg" },
+      { hex: "#141413", role: "foreground", occurrences: 178, areaWeight: 100_000, sampleUsage: "fg" },
+      { hex: "#E8E6DC", role: "primary", occurrences: 33, areaWeight: 50_000, sampleUsage: "button" },
+    ];
+    const anthropicApplied = applyVisualCoverage(anthropic, {
+      clusters: [{ hex: "#FAF9F5", rgb: [250, 249, 245], coveragePct: 37 }],
+      lightPct: 37,
+      darkPct: 0,
+    });
+    expect(anthropicApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#141413");
+  });
 });

@@ -587,6 +587,11 @@ export async function runDembrandtOnBrowser(
   const timeoutMs = opts.timeoutMs ?? DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS;
   const hardCapMs = computeDembrandtHardCapMs(timeoutMs);
   const startedAt = Date.now();
+  const existingContexts = new Set(browser.contexts());
+  const cleanupLeakedContexts = async () => {
+    const leaked = browser.contexts().filter((ctx) => !existingContexts.has(ctx));
+    await Promise.all(leaked.map((ctx) => ctx.close().catch(() => undefined)));
+  };
   try {
     const primary = await withHardTimeout(
       extractBranding(url, NOOP_SPINNER, browser as never, { wcag: true, reveal: false, navigationTimeout: timeoutMs }),
@@ -606,6 +611,9 @@ export async function runDembrandtOnBrowser(
         : null;
     return { primary, darkMode };
   } catch {
+    await cleanupLeakedContexts();
     return null;
+  } finally {
+    await cleanupLeakedContexts();
   }
 }

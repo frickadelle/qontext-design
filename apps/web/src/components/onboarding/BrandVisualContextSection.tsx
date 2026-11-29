@@ -11,6 +11,13 @@ interface BrandVisualContextSectionProps {
   onToggleExcludeImage: (imageId: string) => void;
 }
 
+function resolveThumbSrc(img: { dataUri?: string; url: string }): string {
+  if (img.dataUri) return img.dataUri;
+  // Prefer same-origin relative path for qontext-core /media routes so both HTTP localhost and HTTPS Cloud Run work cleanly.
+  const mediaMatch = img.url.match(/(\/api\/brands\/[^/]+\/media\/[^/?#]+)$/);
+  return mediaMatch ? mediaMatch[1] : img.url;
+}
+
 export function BrandVisualContextSection({
   profile,
   onCopy,
@@ -319,7 +326,7 @@ export function BrandVisualContextSection({
       {visibleImages.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {visibleImages.slice(0, 12).map((img) => {
-            const thumb = img.dataUri || img.url;
+            const thumb = resolveThumbSrc(img);
             const excluded = Boolean(img.excluded);
             return (
               <div

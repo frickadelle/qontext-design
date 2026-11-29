@@ -34,7 +34,7 @@ export class BrandStore {
   private readonly reviews = new Map<string, BrandReviewItem>();
   private readonly sources = new Map<string, BrandSourceRecord>();
   private mode: "firestore" | "memory" = "memory";
-  private hydratedBrands = false;
+  private brandsHydration: Promise<void> | null = null;
   private hydratedReviews = false;
   private hydratedSources = false;
 
@@ -161,9 +161,13 @@ export class BrandStore {
     }
   }
 
-  async hydrateBrands(): Promise<void> {
-    if (this.hydratedBrands) return;
-    this.hydratedBrands = true;
+  /** Shared promise so concurrent callers wait for Firestore instead of reading the in-memory FINN seed. */
+  hydrateBrands(): Promise<void> {
+    this.brandsHydration ??= this.loadBrandsFromFirestore();
+    return this.brandsHydration;
+  }
+
+  private async loadBrandsFromFirestore(): Promise<void> {
     const remote = await this.listJsonDocs<BrandSystemProfile>("brands", 50);
     if (!remote) return;
     for (const item of remote) {
@@ -200,6 +204,8 @@ export class BrandStore {
 
   async getBrand(rawId: string): Promise<BrandSystemProfile | null> {
     const id = slugifyBrandId(rawId);
+    // Without this, a cold instance serves the FINN seed and a client PUT of it wipes the stored profile.
+    await this.hydrateBrands();
     const local = this.brands.get(id);
     if (local) return local;
     const remote = await this.readJsonDoc<BrandSystemProfile>("brands", id);
@@ -216,6 +222,8 @@ export class BrandStore {
     opts: { preserveCustomDesignMd?: boolean } = {}
   ): Promise<{ profile: BrandSystemProfile; mode: "firestore" | "memory" }> {
     const id = slugifyBrandId(rawId || profile.id || profile.master.brandName);
+    // A late hydration would otherwise overwrite this save with the older Firestore copy.
+    await this.hydrateBrands();
     const base: BrandSystemProfile = {
       ...profile,
       id,

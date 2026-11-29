@@ -4,6 +4,12 @@
  * directly to MCP clients such as Cursor, Claude Code, and Codex.
  */
 import { serializeProfileToDesignMd } from "../brands/bridge";
+import {
+  buildBrandChannelDeliverable,
+  DELIVERABLE_CHANNELS,
+  isDeliverableChannel,
+  renderChannelDeliverableMarkdown,
+} from "../brands/deliverables";
 import type { BrandStore } from "../brands/store";
 import { renderBrandTokensCss } from "../brands/tokensCss";
 
@@ -33,6 +39,13 @@ export const MCP_RESOURCE_TEMPLATES = [
     description: "W3C Design Token Community Group JSON export for the brand.",
     mimeType: "application/json",
   },
+  {
+    uriTemplate: "qontext://brand/{brandId}/channel/{channel}",
+    name: "Channel Deliverable",
+    description:
+      "Ready-to-use deliverable kit for slides, email, instagram, linkedin, tv, web, or internal-app (tokens, layout rules, channel-adapted wording, drop-in starter).",
+    mimeType: "text/markdown",
+  },
 ];
 
 function resourcesForBrand(brandId: string, label?: string): McpResourceDescriptor[] {
@@ -57,6 +70,12 @@ function resourcesForBrand(brandId: string, label?: string): McpResourceDescript
       description: "W3C DTCG JSON design tokens for the brand.",
       mimeType: "application/json",
     },
+    ...DELIVERABLE_CHANNELS.map((ch) => ({
+      uri: `qontext://brand/${slug}/channel/${ch}`,
+      name: `${title} — ${ch}`,
+      description: `Ready-to-use ${ch} deliverable kit (tokens, layout, channel wording, starter).`,
+      mimeType: "text/markdown",
+    })),
   ];
 }
 
@@ -77,8 +96,37 @@ export async function readMcpResource(
   uri: string,
   deps: { store: BrandStore; origin?: string }
 ): Promise<{ contents: { uri: string; mimeType: string; text: string }[] } | { error: string }> {
+  const trimmed = uri.trim();
+  const channelMatch = /^qontext:\/\/brand\/([^/]+)\/channel\/([^/]+)$/.exec(trimmed);
+  if (channelMatch) {
+    let brandId = channelMatch[1];
+    try {
+      brandId = decodeURIComponent(brandId);
+    } catch {
+      // keep raw segment
+    }
+    const channel = channelMatch[2].trim().toLowerCase();
+    if (!isDeliverableChannel(channel)) {
+      return { error: `Unknown channel "${channel}". Expected one of: ${DELIVERABLE_CHANNELS.join(", ")}.` };
+    }
+    const profile = await deps.store.getBrand(brandId);
+    if (!profile) {
+      return { error: `Brand "${brandId}" not found.` };
+    }
+    const deliverable = buildBrandChannelDeliverable(profile, channel, deps.origin);
+    return {
+      contents: [
+        {
+          uri,
+          mimeType: "text/markdown",
+          text: renderChannelDeliverableMarkdown(deliverable),
+        },
+      ],
+    };
+  }
+
   const match = /^qontext:\/\/brand\/([^/]+)\/(design\.md|tokens\.css|tokens\.dtcg\.json)$/.exec(
-    uri.trim()
+    trimmed
   );
   if (!match) {
     return { error: `Unknown resource URI: ${uri}` };

@@ -26,6 +26,7 @@ interface BrandSpecimenRootProps {
   onUpdateTypography?: (role: 'heading' | 'body', family: string) => void;
   onUpdateScaleSize?: (oldSize: string, newSizePx: string) => void;
   onUpdateRadius?: (radiusPx: number) => void;
+  onUpdateVoiceAxis?: (axisId: string, value: number) => void;
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
 }
@@ -59,6 +60,7 @@ export function BrandSpecimenRoot({
   onUpdateTypography,
   onUpdateScaleSize,
   onUpdateRadius,
+  onUpdateVoiceAxis,
   onResolveQuestion,
   onUploadLogo,
 }: BrandSpecimenRootProps) {
@@ -515,8 +517,7 @@ export function BrandSpecimenRoot({
         onUpdateRadius={onUpdateRadius}
       />
 
-      {/* Tone of voice (updates live once background LLM extraction finishes) */}
-      <ToneOfVoiceShowcase profile={profile} />
+      <ToneOfVoiceShowcase profile={profile} onUpdateAxis={onUpdateVoiceAxis} />
 
       <LazySection minHeight={360}>
         <BrandInActionShowcase profile={profile} />

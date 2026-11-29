@@ -27,6 +27,7 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
       "get_brand_photos",
       "generate_brand_image",
       "generate_brand_video",
+      "get_brand_deliverable",
       "retrieve_brand_assets",
       "check_brand_compliance",
       "propose_brand_update",

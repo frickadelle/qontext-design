@@ -7,19 +7,32 @@
  */
 import type { ExtractedBrandData } from "../../packages/schema/src/index";
 import type {
+  BrandChannelVoice,
   BrandMasterLayer,
   BrandSystemProfile,
   BrandVoiceAxis,
   BrandVoiceExample,
 } from "../../apps/web/src/types/brandSystem";
 import type { GeminiClient } from "../ai/gemini";
+import { researchBrandVoiceWithTavily } from "../ai/tavily";
+
+const VALID_VOICE_CHANNELS = new Set([
+  "web",
+  "internal-app",
+  "instagram",
+  "linkedin",
+  "slides",
+  "email",
+  "tv",
+]);
 
 const TONE_SYSTEM_INSTRUCTION = [
-  "You are a senior brand strategist and UX copywriter analyzing real extracted website copy and visual signals for a single company.",
+  "You are a senior brand strategist and UX copywriter analyzing real extracted website copy, social media snippets, and visual signals for a single company.",
   "Distill a crisp, grounded Tone of Voice specification — never invent generic marketing buzzwords when concrete copy evidence is available.",
   "Match the brand's actual language (e.g., if the copy is German with informal 'Du', set pronoun to 'Du (informal)'; if English, use 'You-focused' or 'We / Direct').",
+  "Include concise channelVoice adaptations for web, linkedin, instagram, email, slides, internal-app, and tv so wording shifts naturally per channel while staying unmistakably the same brand.",
   'Return ONLY valid JSON with this exact shape:',
-  '{"targetAudience":"1 concise sentence","brandValues":["3-4 crisp values"],"toneKeywords":["3-5 concrete tone adjectives"],"voiceRules":["3-5 actionable copywriting rules grounded in the brand"],"signals":{"pronoun":"e.g. You-focused | Du (informal) | Sie (formal)","headingCase":"Sentence case | Title Case | Uppercase display","ctaVerbs":["3-5 short CTA verbs"],"avoid":["3-4 concrete anti-patterns to avoid"],"axes":[{"id":"formality","left":"Formal","right":"Casual","value":3},{"id":"seriousness","left":"Serious","right":"Playful","value":2},{"id":"directness","left":"Reserved","right":"Bold","value":4},{"id":"warmth","left":"Technical","right":"Warm","value":3}],"examples":[{"context":"Hero headline","say":"Concise on-brand line","avoid":"Generic off-brand line"}]}}',
+  '{"targetAudience":"1 concise sentence","brandValues":["3-4 crisp values"],"toneKeywords":["3-5 concrete tone adjectives"],"voiceRules":["3-5 actionable copywriting rules grounded in the brand"],"signals":{"pronoun":"e.g. You-focused | Du (informal) | Sie (formal)","headingCase":"Sentence case | Title Case | Uppercase display","ctaVerbs":["3-5 short CTA verbs"],"avoid":["3-4 concrete anti-patterns to avoid"],"axes":[{"id":"formality","left":"Formal","right":"Casual","value":3},{"id":"seriousness","left":"Serious","right":"Playful","value":2},{"id":"directness","left":"Reserved","right":"Bold","value":4},{"id":"warmth","left":"Technical","right":"Warm","value":3}],"examples":[{"context":"Hero headline","say":"Concise on-brand line","avoid":"Generic off-brand line"}],"channelVoice":{"web":{"tone":"Short channel tone","wording":["2-3 concrete phrasing cues"],"avoid":["1-2 anti-patterns"]},"linkedin":{"tone":"...","wording":["..."]},"instagram":{"tone":"...","wording":["..."]},"email":{"tone":"...","wording":["..."]},"slides":{"tone":"...","wording":["..."]},"internal-app":{"tone":"...","wording":["..."]},"tv":{"tone":"...","wording":["..."]}}}}',
   "Keep every axis value an integer from 1 (left pole) to 5 (right pole), and provide 1-2 short examples.",
 ].join("\n");
 
@@ -79,6 +92,26 @@ function sanitizeExamples(input: unknown): BrandVoiceExample[] {
     if (out.length >= 2) break;
   }
   return out;
+}
+
+function sanitizeChannelVoice(input: unknown): Record<string, BrandChannelVoice> | undefined {
+  if (!input || typeof input !== "object") return undefined;
+  const out: Record<string, BrandChannelVoice> = {};
+  for (const [rawKey, rawVal] of Object.entries(input as Record<string, unknown>)) {
+    const key = rawKey.trim().toLowerCase();
+    if (!VALID_VOICE_CHANNELS.has(key) || !rawVal || typeof rawVal !== "object") continue;
+    const rec = rawVal as Record<string, unknown>;
+    const tone = typeof rec.tone === "string" ? rec.tone.replace(/\s+/g, " ").trim().slice(0, 120) : "";
+    const wording = uniqueTrimmed(rec.wording, 4, 120);
+    const avoid = uniqueTrimmed(rec.avoid, 3, 100);
+    if (!tone && wording.length === 0) continue;
+    out[key] = {
+      tone: tone || wording[0] || "",
+      wording,
+      ...(avoid.length > 0 ? { avoid } : {}),
+    };
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /**
@@ -167,19 +200,27 @@ export async function extractBrandToneWithLlm(
   profile: BrandSystemProfile,
   gemini?: GeminiClient,
   overrideKey?: string,
-  extraCopyContext?: string
+  extraCopyContext?: string,
+  opts?: { tavilyApiKey?: string; fetchImpl?: typeof fetch }
 ): Promise<BrandMasterLayer["intent"] | null> {
   if (!gemini || (!gemini.isConfigured() && !overrideKey)) {
     return null;
   }
 
-  const promptText = buildCopyContextFromProfile(profile, extraCopyContext);
+  const basePromptText = buildCopyContextFromProfile(profile, extraCopyContext);
+  const tavilyDigest = await researchBrandVoiceWithTavily(
+    profile.master.brandName,
+    profile.sourceUrl,
+    { apiKey: opts?.tavilyApiKey, fetchImpl: opts?.fetchImpl }
+  );
+  const promptText = tavilyDigest ? `${basePromptText}\n\n${tavilyDigest}`.slice(0, 4400) : basePromptText;
+
   const { data } = await gemini.generateStructuredJson(
     {
       systemInstruction: TONE_SYSTEM_INSTRUCTION,
       userParts: [{ text: `Extract the brand Tone of Voice from these measured signals:\n\n${promptText}` }],
       temperature: 0.25,
-      maxOutputTokens: 1600,
+      maxOutputTokens: 2000,
       thinkingBudget: 0,
     },
     overrideKey
@@ -202,6 +243,7 @@ export async function extractBrandToneWithLlm(
   const avoid = uniqueTrimmed(rawSignals.avoid, 5, 100);
   const axes = sanitizeAxes(rawSignals.axes);
   const examples = sanitizeExamples(rawSignals.examples);
+  const channelVoice = sanitizeChannelVoice(rawSignals.channelVoice);
 
   const pronoun =
     typeof rawSignals.pronoun === "string" && rawSignals.pronoun.trim()
@@ -225,6 +267,7 @@ export async function extractBrandToneWithLlm(
       avoid: avoid.length > 0 ? avoid : fallback.signals?.avoid,
       ...(axes.length > 0 ? { axes } : {}),
       ...(examples.length > 0 ? { examples } : {}),
+      ...(channelVoice ? { channelVoice } : {}),
     },
     toneStatus: "ready",
     toneSource: "llm",

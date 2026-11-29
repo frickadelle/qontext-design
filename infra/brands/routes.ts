@@ -10,6 +10,12 @@ import type { BrandRagService } from "../rag/service";
 import type { GcsAssetStore } from "../storage/gcs";
 import type { ClickHouseTelemetry } from "../telemetry/clickhouse";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
+import {
+  buildBrandChannelDeliverable,
+  DELIVERABLE_CHANNELS,
+  isDeliverableChannel,
+  renderChannelDeliverableMarkdown,
+} from "./deliverables";
 import { analyzeBrandPhotos } from "./photoContext";
 import { runBrandPlayground } from "./playground";
 import { indexBrandProfileInRag } from "./ragIndexer";
@@ -311,6 +317,59 @@ export async function handleBrandRoute(
         "Cross-Origin-Resource-Policy": "cross-origin",
       },
     });
+  }
+
+  if (sub === "deliverables" && req.method === "GET") {
+    const profile = await store.getBrand(brandId);
+    if (!profile) {
+      return Response.json(
+        { error: { code: "not_found", message: `Brand "${brandId}" not found.` } },
+        { status: 404, headers: jsonHeaders() }
+      );
+    }
+    const origin = resolvePublicOrigin(req, url);
+    if (!subId) {
+      const slug = encodeURIComponent(profile.id);
+      return Response.json(
+        {
+          brandId: profile.id,
+          channels: DELIVERABLE_CHANNELS.map((ch) => ({
+            channel: ch,
+            url: `${origin}/api/brands/${slug}/deliverables/${ch}`,
+            markdownUrl: `${origin}/api/brands/${slug}/deliverables/${ch}?format=md`,
+            mcpResourceUri: `qontext://brand/${slug}/channel/${ch}`,
+          })),
+        },
+        { headers: jsonHeaders() }
+      );
+    }
+    const channelRaw = (safeDecodeSegment(subId) ?? "").trim().toLowerCase();
+    if (!isDeliverableChannel(channelRaw)) {
+      return Response.json(
+        {
+          error: {
+            code: "invalid_channel",
+            message: `Channel must be one of: ${DELIVERABLE_CHANNELS.join(", ")}.`,
+          },
+        },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
+    const deliverable = buildBrandChannelDeliverable(profile, channelRaw, origin);
+    const wantMd =
+      url.searchParams.get("format") === "md" ||
+      url.searchParams.get("format") === "markdown" ||
+      (req.headers.get("accept") || "").includes("text/markdown");
+    if (wantMd) {
+      return new Response(renderChannelDeliverableMarkdown(deliverable), {
+        headers: {
+          ...securityHeaders,
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+    return Response.json(deliverable, { headers: jsonHeaders() });
   }
 
   if (sub === "logos" && subId && req.method === "GET") {

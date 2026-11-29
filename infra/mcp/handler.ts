@@ -6,6 +6,12 @@
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import { checkText } from "../../packages/agent-kit/src/check.mjs";
 import { serializeProfileToDesignMd, slugifyBrandId } from "../brands/bridge";
+import {
+  buildBrandChannelDeliverable,
+  DELIVERABLE_CHANNELS,
+  isDeliverableChannel,
+  renderChannelDeliverableMarkdown,
+} from "../brands/deliverables";
 import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandStore } from "../brands/store";
 import type { BrandRagService } from "../rag/service";
@@ -19,6 +25,7 @@ import {
 } from "./fetchers";
 import { handleGenerateBrandImage, handleGenerateBrandVideo } from "./mediaTools";
 import { fetchBrandPhotos } from "./photoFetcher";
+import { buildMcpPromptMessages, MCP_PROMPTS } from "./prompts";
 import { listMcpResources, MCP_RESOURCE_TEMPLATES, readMcpResource } from "./resources";
 import { buildMcpInstructions, buildToolsForBrand } from "./tools";
 
@@ -135,8 +142,8 @@ export async function handleMcpRequest(
       : "2025-03-26";
     return ok(id, {
       protocolVersion,
-      capabilities: { tools: {}, resources: {} },
-      serverInfo: { name: "qontext-design", version: "0.5.0" },
+      capabilities: { tools: {}, resources: {}, prompts: {} },
+      serverInfo: { name: "qontext-design", version: "0.6.0" },
       instructions: buildMcpInstructions(effectiveDefaultBrand),
     });
   }
@@ -172,7 +179,27 @@ export async function handleMcpRequest(
   }
 
   if (method === "prompts/list") {
-    return ok(id, { prompts: [] });
+    return ok(id, { prompts: MCP_PROMPTS });
+  }
+
+  if (method === "prompts/get") {
+    const promptName = typeof params.name === "string" ? params.name.trim() : "";
+    const rawArgs =
+      params.arguments && typeof params.arguments === "object"
+        ? (params.arguments as Record<string, unknown>)
+        : {};
+    const promptArgs: Record<string, string> = {};
+    for (const [k, v] of Object.entries(rawArgs)) {
+      if (typeof v === "string") promptArgs[k] = v;
+    }
+    const brandId = String(promptArgs.brandId || fallbackBrand);
+    const denied = checkAllowedBrand(brandId);
+    if (denied) return fail(id, -32003, denied);
+    const profile = await deps.store.getBrand(brandId);
+    if (!profile) return fail(id, -32602, `Brand "${brandId}" not found.`);
+    const built = buildMcpPromptMessages(promptName, profile, promptArgs, deps.origin);
+    if (!built) return fail(id, -32602, `Unknown prompt: ${promptName}`);
+    return ok(id, built);
   }
 
   if (method === "tools/list") {
@@ -211,6 +238,23 @@ export async function handleMcpRequest(
       const profile = await deps.store.getBrand(brandId);
       if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
       return ok(id, jsonResult(fetchBrandVoice(profile, args)));
+    }
+
+    if (name === "get_brand_deliverable") {
+      const profile = await deps.store.getBrand(brandId);
+      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      const ch = String(args.channel || "").trim().toLowerCase();
+      if (!isDeliverableChannel(ch)) {
+        return ok(
+          id,
+          textResult(`Invalid channel "${ch}". Expected one of: ${DELIVERABLE_CHANNELS.join(", ")}.`, true)
+        );
+      }
+      const deliverable = buildBrandChannelDeliverable(profile, ch, deps.origin);
+      if (args.format === "markdown") {
+        return ok(id, textResult(renderChannelDeliverableMarkdown(deliverable)));
+      }
+      return ok(id, jsonResult(deliverable));
     }
 
     if (name === "get_brand_assets") {

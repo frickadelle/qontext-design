@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { Sidebar } from './components/Sidebar';
 import { ContextView } from './components/ContextView';
 import { ChangesView } from './components/ChangesView';
@@ -9,6 +9,8 @@ import { DesignView } from './components/DesignView';
 import { ChatPanel } from './components/ChatPanel';
 import { InsetPanel } from './components/PageShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { fetchBrandList, type BrandSummary } from './lib/brandApi';
+import { DEFAULT_FINN_SUMMARY, mergeAndSortBrandExtracts } from './lib/brandCatalog';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 
 const AnalyticsView = lazyWithRetry(() => import('./components/AnalyticsView'), 'analytics');
@@ -19,9 +21,21 @@ import {
 } from './data/mockWorkspace';
 import type { ContextNode, NavSection } from './types';
 
+function readInitialWorkspaceId(): string {
+  if (typeof window === 'undefined') return 'finn';
+  try {
+    const param = new URLSearchParams(window.location.search).get('brand')?.trim();
+    return param || 'finn';
+  } catch {
+    return 'finn';
+  }
+}
+
 export function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('design');
-  const [workspaceId, setWorkspaceId] = useState<string>('finn');
+  const [workspaceId, setWorkspaceId] = useState<string>(readInitialWorkspaceId);
+  const [brands, setBrands] = useState<BrandSummary[]>([DEFAULT_FINN_SUMMARY]);
+  const [brandsLoading, setBrandsLoading] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -34,6 +48,48 @@ export function App() {
     () => typeof window !== 'undefined' && window.innerWidth < 1024
   );
   const [chatOpen, setChatOpen] = useState(false);
+
+  const loadBrands = useCallback(async () => {
+    const list = await fetchBrandList();
+    setBrands(mergeAndSortBrandExtracts(list));
+    setBrandsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    void loadBrands();
+    if (typeof window === 'undefined') return;
+    const onUpdated = () => {
+      void loadBrands();
+    };
+    window.addEventListener('qontext:brand-updated', onUpdated);
+    return () => window.removeEventListener('qontext:brand-updated', onUpdated);
+  }, [loadBrands]);
+
+  const handleSelectWorkspace = useCallback((nextId: string) => {
+    const cleanId = nextId.trim() || 'finn';
+    setWorkspaceId(cleanId);
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        if (cleanId === 'finn') {
+          url.searchParams.delete('brand');
+        } else {
+          url.searchParams.set('brand', cleanId);
+        }
+        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+      } catch {
+        // Ignore history errors in restricted frames.
+      }
+    }
+  }, []);
+
+  const handleSelectBrandExtract = useCallback(
+    (brandId: string) => {
+      handleSelectWorkspace(brandId);
+      setActiveSection('design');
+    },
+    [handleSelectWorkspace]
+  );
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -142,7 +198,10 @@ export function App() {
         activeSection={activeSection}
         onSelectSection={setActiveSection}
         workspaceId={workspaceId}
-        onSelectWorkspace={setWorkspaceId}
+        onSelectWorkspace={handleSelectWorkspace}
+        onSelectBrandExtract={handleSelectBrandExtract}
+        brands={brands}
+        brandsLoading={brandsLoading}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         theme={theme}
@@ -185,7 +244,10 @@ export function App() {
                   </div>
                 }
               >
-                <AnalyticsView workspaceId={workspaceId} />
+                <AnalyticsView
+                  workspaceId={workspaceId}
+                  brandName={brands.find((b) => b.id === workspaceId)?.brandName}
+                />
               </Suspense>
             </ErrorBoundary>
           )}
@@ -193,6 +255,8 @@ export function App() {
           {activeSection === 'design' && (
             <DesignView
               workspaceId={workspaceId}
+              brands={brands}
+              onSelectWorkspace={handleSelectWorkspace}
               onPublishBrandToContext={handlePublishBrandToContext}
             />
           )}

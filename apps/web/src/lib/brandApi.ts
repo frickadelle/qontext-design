@@ -1,9 +1,31 @@
 import type { BrandReviewItem, BrandSourceRecord, BrandSystemProfile } from '../types/brandSystem';
+import type { BrandSummary } from './brandCatalog';
 import { getGeminiApiKey } from './gemini';
+
+export type { BrandSummary } from './brandCatalog';
 
 function authHeaders(): Record<string, string> {
   const key = getGeminiApiKey();
   return key ? { 'x-gemini-api-key': key } : {};
+}
+
+function notifyBrandUpdated(workspaceId?: string) {
+  if (typeof window !== 'undefined' && workspaceId) {
+    window.dispatchEvent(new CustomEvent('qontext:brand-updated', { detail: { workspaceId } }));
+  }
+}
+
+export async function fetchBrandList(): Promise<BrandSummary[]> {
+  try {
+    const res = await fetch('/api/brands', {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { brands?: BrandSummary[] };
+    return Array.isArray(data.brands) ? data.brands : [];
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchBrandProfile(brandId: string): Promise<BrandSystemProfile | null> {
@@ -29,9 +51,7 @@ export async function saveBrandProfile(
     });
     if (!res.ok) return null;
     const saved = (await res.json()) as { profile: BrandSystemProfile; mode: 'firestore' | 'memory' };
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('qontext:brand-updated', { detail: { workspaceId: saved.profile.id } }));
-    }
+    notifyBrandUpdated(saved.profile.id);
     return saved;
   } catch {
     return null;
@@ -65,6 +85,7 @@ export async function extractBrandFromFigma(
   if (!res.ok) {
     throw new Error(body.error?.message || `Figma extraction failed (${res.status}).`);
   }
+  notifyBrandUpdated(body.profile?.id);
   return body.profile ?? null;
 }
 
@@ -82,6 +103,7 @@ export async function extractBrandFromTokensJson(
   if (!res.ok) {
     throw new Error(body.error?.message || `Tokens JSON extraction failed (${res.status}).`);
   }
+  notifyBrandUpdated(body.profile?.id);
   return body.profile ?? null;
 }
 
@@ -120,6 +142,7 @@ export async function extractBrandFromPdf(input: {
   if (!res.ok) {
     throw new Error(body.error?.message || `PDF extraction failed (${res.status}).`);
   }
+  notifyBrandUpdated(body.profile?.id);
   return body.profile ?? null;
 }
 
@@ -162,7 +185,9 @@ export async function extractBrandFromUrl(
       signal: combineSignals(opts.timeoutMs ?? EXTRACT_TIMEOUT_MS, opts.signal),
     });
     if (!res.ok) return null;
-    return (await res.json()) as ExtractedProfileResponse;
+    const body = (await res.json()) as ExtractedProfileResponse;
+    notifyBrandUpdated(body.profile?.id);
+    return body;
   } catch {
     return null;
   }

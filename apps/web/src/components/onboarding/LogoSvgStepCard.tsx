@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { AlertCircle, Check, Loader2, Upload } from 'lucide-react';
+import { Loader2, Upload } from 'lucide-react';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { resolveLogoSvgSummary, tintMonochromeSvg } from './onboardingFlowUtils';
@@ -92,20 +92,6 @@ export function LogoSvgStepCard({
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
-        <div className="flex items-center justify-between gap-3">
-          {summary.hasExtractedLogo ? (
-            <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[#26bc58] bg-[#26bc58]/10 border border-[#26bc58]/25 px-2 py-0.5 rounded-[6px]">
-              <Check className="w-3 h-3" strokeWidth={2} />
-              <span>{summary.badgeText}</span>
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[#e5a93c] bg-[#e5a93c]/10 border border-[#e5a93c]/25 px-2 py-0.5 rounded-[6px]">
-              <AlertCircle className="w-3 h-3" strokeWidth={2} />
-              <span>{summary.badgeText}</span>
-            </span>
-          )}
-        </div>
-
         <div
           className={`h-[120px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-5 transition-colors duration-200 ${
             summary.hasExtractedLogo
@@ -138,15 +124,6 @@ export function LogoSvgStepCard({
             </div>
           )}
         </div>
-
-        {summary.verificationReason && (
-          <div className="flex items-start justify-between gap-3 text-[12px] pt-1 border-t border-[var(--border)]">
-            <span className="text-[var(--ink-secondary)] shrink-0">Gemini note</span>
-            <span className="text-[var(--muted-foreground)] text-right">
-              {summary.verificationReason}
-            </span>
-          </div>
-        )}
 
         {uploadError && (
           <div className="text-[12px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">

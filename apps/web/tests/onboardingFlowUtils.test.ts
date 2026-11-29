@@ -62,7 +62,7 @@ describe('4-step onboarding flow helpers', () => {
     assert.equal(svgSummary.hasExtractedLogo, true);
     assert.equal(svgSummary.primarySurface, 'light');
     assert.ok(svgSummary.primarySrc?.startsWith('data:image/svg+xml'));
-    assert.equal(svgSummary.badgeText, 'Gemini verified · SVG');
+    assert.equal(svgSummary.badgeText, 'Extracted SVG');
     assert.ok(svgSummary.darkSrc.startsWith('data:image/svg+xml'));
     assert.ok(svgSummary.lightSrc.startsWith('data:image/svg+xml'));
 
@@ -99,7 +99,7 @@ describe('4-step onboarding flow helpers', () => {
     const rasterSummary = resolveLogoSvgSummary(rasterProfile, 'meiller.com');
     assert.equal(rasterSummary.statusKind, 'native-raster');
     assert.equal(rasterSummary.hasExtractedLogo, true);
-    assert.equal(rasterSummary.badgeText, 'Gemini verified · image');
+    assert.equal(rasterSummary.badgeText, 'Extracted logo');
     assert.equal(rasterSummary.primarySrc, 'data:image/png;base64,iVBORw0KGgo=');
     assert.equal(rasterSummary.lightSrc, 'data:image/png;base64,iVBORw0KGgo=');
     assert.equal(rasterSummary.darkSrc, 'data:image/png;base64,iVBORw0KGgo=');

@@ -1,7 +1,20 @@
 import { useState } from 'react';
-import { Bookmark, Heart, MessageCircle, Search, Send } from 'lucide-react';
+import {
+  Bookmark,
+  ChevronLeft,
+  ChevronRight,
+  Heart,
+  Loader2,
+  MessageCircle,
+  Search,
+  Send,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import { getGeminiApiKey } from '../../lib/gemini';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
-import type { BrandSystemProfile } from '../../types/brandSystem';
+import type { BrandImageAsset, BrandSystemProfile } from '../../types/brandSystem';
+import { QButton } from '../QButton';
 import { normalizeHexInput, pickReadableTextHex } from './onboardingFlowUtils';
 
 export type ShowcaseSurface = 'customer-portal' | 'internal-tooling' | 'social-media';
@@ -10,16 +23,65 @@ interface BrandInActionShowcaseProps {
   profile: BrandSystemProfile;
 }
 
-const SURFACE_TABS: { id: ShowcaseSurface; label: string }[] = [
-  { id: 'customer-portal', label: 'Customer Portal' },
-  { id: 'internal-tooling', label: 'Internal Tooling' },
-  { id: 'social-media', label: 'Social Media' },
+interface PlaygroundPreviewResult {
+  mode: 'live' | 'fallback';
+  durationMs: number;
+  qontext: {
+    html: string;
+    totalViolations: number;
+    judge?: { overallScore?: number };
+  };
+}
+
+const SURFACE_TABS: { id: ShowcaseSurface; label: string; treePath: string }[] = [
+  { id: 'customer-portal', label: 'Customer Portal', treePath: '/customer-web' },
+  { id: 'internal-tooling', label: 'Internal Tooling', treePath: '/internal-tooling' },
+  { id: 'social-media', label: 'Social Media', treePath: '/social' },
 ];
+
+function formatFontStack(family: string): string {
+  const clean = family.replace(/["']/g, '').trim() || 'Inter';
+  if (/mono|code|courier/i.test(clean)) {
+    return `"${clean}", ui-monospace, SFMono-Regular, Menlo, monospace`;
+  }
+  return `"${clean}", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+}
+
+function parsePxRadius(raw: string | undefined, fallbackPx: number, maxPx = 24): string {
+  if (!raw) return `${fallbackPx}px`;
+  const nums = raw.match(/\d+(?:\.\d+)?/g)?.map(Number).filter((n) => Number.isFinite(n) && n >= 0);
+  if (!nums || nums.length === 0) return `${fallbackPx}px`;
+  // Prefer the upper bound of a range like "2–6px" (clamped to maxPx unless pill)
+  const chosen = nums.length >= 2 ? nums[nums.length - 1] : nums[0];
+  return `${Math.min(maxPx, Math.round(chosen))}px`;
+}
+
+function pickApprovedImages(profile: BrandSystemProfile): BrandImageAsset[] {
+  const imgs = profile.images ?? [];
+  const usable = imgs.filter((img) => Boolean(img.dataUri || img.url));
+  // Prioritize golden candidates and highest Vision referenceScore photos from the Asset Library
+  return [...usable].sort((a, b) => {
+    const score = (img: BrandImageAsset) =>
+      (img.goldenCandidate ? 40 : 0) +
+      (img.referenceScore ?? 0) * 3 +
+      (img.kind === 'hero' ? 10 : img.kind === 'product' ? 8 : 2);
+    return score(b) - score(a);
+  });
+}
 
 export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
   const [surface, setSurface] = useState<ShowcaseSurface>('customer-portal');
+  const [assetIndex, setAssetIndex] = useState(0);
+  const [generatedBySurface, setGeneratedBySurface] = useState<
+    Partial<Record<ShowcaseSurface, PlaygroundPreviewResult>>
+  >({});
+  const [showGenerated, setShowGenerated] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
 
-  const { master } = profile;
+  const { master, subLayers } = profile;
+  const brandSlug =
+    profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
   const brandName = master.brandName || 'Brand';
   const brandHandle = brandName.toLowerCase().replace(/[^a-z0-9]+/g, '') || 'brand';
 
@@ -45,390 +107,497 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
   const portalIsLight = portalTextHex === '#111114';
   const portalCardBg = portalIsLight ? '#FFFFFF' : '#18181B';
   const portalBorder = portalIsLight ? 'rgba(17,17,20,0.10)' : 'rgba(255,255,255,0.10)';
-  const portalMuted = portalIsLight ? '#64646C' : '#A1A1A6';
+  const portalMuted = portalIsLight ? '#5C5C66' : '#A1A1A6';
   const textOnPrimary = pickReadableTextHex(primaryHex);
 
-  const headingFont = master.typography[0]?.family ?? 'Inter';
-  const bodyFont = master.typography.find((t) => /body/i.test(t.role))?.family ?? headingFont;
-  const controlRadius =
-    master.spacing.find((s) => /control.*radius|button.*radius|radius/i.test(s.token))?.value.split(/[–-]/)[0]?.trim() ||
-    '8px';
-  const cardRadius =
-    master.spacing.find((s) => /card.*radius/i.test(s.token))?.value.split(/[–-]/)[0]?.trim() || '12px';
+  const headingFamily = master.typography[0]?.family ?? 'Inter';
+  const bodyFamily =
+    master.typography.find((t) => /body/i.test(t.role))?.family ?? headingFamily;
+  const headingStack = formatFontStack(headingFamily);
+  const bodyStack = formatFontStack(bodyFamily);
+
+  const internalSub = subLayers.find((s) => /internal/i.test(`${s.id} ${s.treePath} ${s.name}`));
+  const controlRadiusRaw = master.spacing.find((s) =>
+    /control.*radius|button.*radius|radius/i.test(s.token)
+  )?.value;
+  const cardRadiusRaw = master.spacing.find((s) => /card.*radius/i.test(s.token))?.value;
+  const controlRadius = parsePxRadius(controlRadiusRaw, 6, 999);
+  const cardRadius = parsePxRadius(cardRadiusRaw, 12, 24);
+  const internalRadius = internalSub?.constraints?.controlRadius
+    ? `${internalSub.constraints.controlRadius.min}px`
+    : '6px';
+  const internalControlHeight = internalSub?.constraints?.controlHeight
+    ? `${internalSub.constraints.controlHeight.max}px`
+    : '30px';
 
   const lightLogo = resolveLogoForSurface(profile.logos, 'light');
   const darkLogo = resolveLogoForSurface(profile.logos, 'dark');
   const portalLogo = portalIsLight ? lightLogo ?? darkLogo : darkLogo ?? lightLogo;
   const onDarkLogo = darkLogo ?? lightLogo;
 
-  const heroImage =
-    profile.images?.find((img) => img.kind === 'hero' || img.kind === 'product') ??
-    profile.images?.[0];
-  const heroImgSrc = heroImage?.dataUri || heroImage?.url || null;
+  const approvedImages = pickApprovedImages(profile);
+  const activeImage =
+    approvedImages.length > 0 ? approvedImages[assetIndex % approvedImages.length] : null;
+  const heroImgSrc = activeImage?.dataUri || activeImage?.url || null;
 
   const ctaLabel = master.intent.signals?.ctaVerbs?.[0] || 'Get started';
-  const tagline = master.tagline || `Built with ${brandName} design tokens.`;
+  const tagline = master.tagline || `${brandName} — built to spec.`;
+  const activeGenerated = generatedBySurface[surface];
+
+  const handleGenerateLive = async () => {
+    const activeTab = SURFACE_TABS.find((t) => t.id === surface) ?? SURFACE_TABS[0];
+    setIsGenerating(true);
+    setGenError(null);
+    const promptBySurface: Record<ShowcaseSurface, string> = {
+      'customer-portal': `Design a realistic ${brandName} customer landing page hero and product highlight card using the real brandbook tokens, logo, and photography.`,
+      'internal-tooling': `Design a compact, high-density ${brandName} internal operations dashboard with a status table and filter controls.`,
+      'social-media': `Design a 4:5 Instagram campaign ad for ${brandName} using the real brand logo, colors, typography, and photography.`,
+    };
+
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      const key = getGeminiApiKey();
+      if (key) headers['x-gemini-api-key'] = key;
+      const res = await fetch(`/api/brands/${encodeURIComponent(brandSlug)}/playground`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          prompt: promptBySurface[surface],
+          treePath: activeTab.treePath,
+        }),
+      });
+      const body = (await res.json()) as PlaygroundPreviewResult & { error?: { message?: string } };
+      if (!res.ok || !body.qontext?.html) {
+        throw new Error(body.error?.message || `Playground request failed (${res.status}).`);
+      }
+      setGeneratedBySurface((prev) => ({ ...prev, [surface]: body }));
+      setShowGenerated(true);
+    } catch (err) {
+      setGenError(err instanceof Error ? err.message : 'Could not generate live preview.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   return (
     <section aria-labelledby="brand-in-action-v2" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="brand-in-action-v2" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
-          Brand in action
-        </h2>
-
-        <div
-          className="inline-flex bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[8px] p-[3px] gap-[3px]"
-          role="tablist"
-          aria-label="Preview category"
-        >
-          {SURFACE_TABS.map((tab) => {
-            const active = surface === tab.id;
-            return (
+        <div className="flex items-center gap-3">
+          <h2 id="brand-in-action-v2" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
+            Brand in action
+          </h2>
+          {approvedImages.length > 1 && !showGenerated && surface !== 'internal-tooling' && (
+            <div className="inline-flex items-center gap-1 rounded-[6px] border border-[var(--border)] bg-[var(--card)] px-1.5 py-0.5 text-[11px] font-mono-code text-[var(--muted-foreground)]">
               <button
-                key={tab.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setSurface(tab.id)}
-                className={`px-3 py-1.5 rounded-[6px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
+                aria-label="Previous brand asset"
+                onClick={() => setAssetIndex((i) => (i - 1 + approvedImages.length) % approvedImages.length)}
+                className="p-0.5 hover:text-[var(--foreground)] cursor-pointer"
               >
-                {tab.label}
+                <ChevronLeft className="w-3 h-3" />
               </button>
-            );
-          })}
+              <span>
+                Asset {(assetIndex % approvedImages.length) + 1}/{approvedImages.length}
+              </span>
+              <button
+                type="button"
+                aria-label="Next brand asset"
+                onClick={() => setAssetIndex((i) => (i + 1) % approvedImages.length)}
+                className="p-0.5 hover:text-[var(--foreground)] cursor-pointer"
+              >
+                <ChevronRight className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[8px] p-[3px] gap-[3px]"
+            role="tablist"
+            aria-label="Preview category"
+          >
+            {SURFACE_TABS.map((tab) => {
+              const active = surface === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => {
+                    setSurface(tab.id);
+                    setGenError(null);
+                  }}
+                  className={`px-3 py-1.5 rounded-[6px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <QButton
+            variant="outline"
+            size="sm"
+            disabled={isGenerating}
+            onClick={() => void handleGenerateLive()}
+          >
+            {isGenerating ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
+            ) : (
+              <Sparkles className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
+            )}
+            <span>{isGenerating ? 'Generating…' : 'Generate via MCP'}</span>
+          </QButton>
         </div>
       </div>
 
-      {/* 1. CUSTOMER PORTAL (Landing Page) */}
-      {surface === 'customer-portal' && (
-        <div
-          className="rounded-[12px] overflow-hidden border border-[var(--border)]"
-          style={{ background: portalCanvasHex, color: portalTextHex, fontFamily: bodyFont }}
-        >
-          {/* Top nav */}
-          <div
-            className="px-6 h-14 flex items-center justify-between gap-4 border-b"
-            style={{ borderColor: portalBorder }}
-          >
-            <div className="flex items-center gap-6 min-w-0">
-              {portalLogo ? (
-                <img
-                  src={portalLogo.src}
-                  alt={brandName}
-                  className="h-5 max-w-[128px] object-contain"
-                />
-              ) : (
-                <span className="text-[15px] font-semibold tracking-tight" style={{ fontFamily: headingFont }}>
-                  {brandName}
-                </span>
-              )}
-              <nav className="hidden sm:flex items-center gap-5 text-[12px]" style={{ color: portalMuted }}>
-                <span>Overview</span>
-                <span>Pricing</span>
-                <span>Customers</span>
-              </nav>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-[12px] hidden sm:inline" style={{ color: portalMuted }}>
-                Sign in
-              </span>
-              <span
-                className="px-3.5 py-1.5 text-[12px] font-medium"
-                style={{ background: primaryHex, color: textOnPrimary, borderRadius: controlRadius }}
-              >
-                {ctaLabel}
-              </span>
-            </div>
-          </div>
+      {genError && (
+        <div className="text-[12px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">
+          {genError}
+        </div>
+      )}
 
-          {/* Hero */}
-          <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-[1.1fr_1fr] gap-8 items-center">
-            <div className="space-y-4">
-              <h3
-                className="text-[28px] sm:text-[34px] leading-[1.12] font-semibold tracking-[-0.025em]"
-                style={{ fontFamily: headingFont }}
+      {/* LIVE MCP-GENERATED PREVIEW */}
+      {showGenerated && activeGenerated ? (
+        <div className="rounded-[12px] overflow-hidden border border-[var(--border)] bg-[var(--card)]">
+          <div className="px-4 h-10 border-b border-[var(--border)] flex items-center justify-between gap-3 text-[12px]">
+            <span className="inline-flex items-center gap-1.5 text-[#4cc38a] font-mono-code text-[11px]">
+              <ShieldCheck className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <span>
+                MCP brief + RAG · {activeGenerated.qontext.totalViolations} violations
+                {activeGenerated.qontext.judge?.overallScore
+                  ? ` · Score ${activeGenerated.qontext.judge.overallScore}/100`
+                  : ''}
+              </span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowGenerated(false)}
+              className="text-[11px] font-mono-code text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+            >
+              Switch to live tokens
+            </button>
+          </div>
+          <iframe
+            title={`${brandName} ${surface} MCP preview`}
+            srcDoc={activeGenerated.qontext.html}
+            sandbox="allow-same-origin"
+            className="w-full h-[460px] bg-white border-0"
+          />
+        </div>
+      ) : (
+        <>
+          {/* 1. CUSTOMER PORTAL */}
+          {surface === 'customer-portal' && (
+            <div
+              className="rounded-[12px] overflow-hidden border border-[var(--border)]"
+              style={{ background: portalCanvasHex, color: portalTextHex, fontFamily: bodyStack }}
+            >
+              <div
+                className="px-6 h-14 flex items-center justify-between gap-4 border-b"
+                style={{ borderColor: portalBorder }}
               >
-                {tagline}
-              </h3>
-              <p className="text-[14px] leading-[1.55] max-w-[420px]" style={{ color: portalMuted }}>
-                Every headline, button, spacing step, and color surface inherits directly from the{' '}
-                {brandName} brandbook.
-              </p>
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex items-center gap-6 min-w-0">
+                  {portalLogo ? (
+                    <img
+                      src={portalLogo.src}
+                      alt={brandName}
+                      className="h-5 max-w-[128px] object-contain"
+                    />
+                  ) : (
+                    <span className="text-[15px] font-semibold tracking-tight" style={{ fontFamily: headingStack }}>
+                      {brandName}
+                    </span>
+                  )}
+                  <nav className="hidden sm:flex items-center gap-5 text-[12px]" style={{ color: portalMuted }}>
+                    <span>Product</span>
+                    <span>Pricing</span>
+                    <span>Company</span>
+                  </nav>
+                </div>
                 <span
-                  className="inline-flex items-center justify-center px-5 h-10 text-[13px] font-medium"
+                  className="px-3.5 py-1.5 text-[12px] font-medium"
                   style={{ background: primaryHex, color: textOnPrimary, borderRadius: controlRadius }}
                 >
                   {ctaLabel}
                 </span>
-                <span
-                  className="inline-flex items-center justify-center px-4 h-10 text-[13px] font-medium border"
-                  style={{ borderColor: portalBorder, borderRadius: controlRadius }}
-                >
-                  Explore catalog
-                </span>
               </div>
-            </div>
 
-            <div
-              className="overflow-hidden border"
-              style={{ background: portalCardBg, borderColor: portalBorder, borderRadius: cardRadius }}
-            >
-              {heroImgSrc ? (
-                <img
-                  src={heroImgSrc}
-                  alt={heroImage?.alt || `${brandName} visual`}
-                  className="w-full h-[220px] sm:h-[250px] object-cover"
-                />
-              ) : (
-                <div
-                  className="w-full h-[220px] sm:h-[250px] p-6 flex flex-col justify-between"
-                  style={{
-                    background: `linear-gradient(135deg, ${primaryHex}22 0%, ${secondaryHex}30 100%)`,
-                  }}
-                >
-                  <span
-                    className="self-start px-2.5 py-1 text-[11px] font-medium"
-                    style={{ background: primaryHex, color: textOnPrimary, borderRadius: controlRadius }}
+              <div className="p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-[1.08fr_1fr] gap-8 items-center">
+                <div className="space-y-4">
+                  <h3
+                    className="text-[28px] sm:text-[34px] leading-[1.12] font-semibold tracking-[-0.025em]"
+                    style={{ fontFamily: headingStack }}
                   >
-                    Featured
-                  </span>
-                  <div className="space-y-1">
-                    <div className="text-[18px] font-semibold" style={{ fontFamily: headingFont }}>
-                      {brandName} Showcase
-                    </div>
-                    <div className="text-[12px]" style={{ color: portalMuted }}>
-                      Rendered live with extracted brand tokens
-                    </div>
+                    {tagline}
+                  </h3>
+                  <p className="text-[14px] leading-[1.55] max-w-[420px]" style={{ color: portalMuted }}>
+                    {master.intent.targetAudience || `Designed for ${brandName} customers.`}
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <span
+                      className="inline-flex items-center justify-center px-5 h-10 text-[13px] font-medium"
+                      style={{ background: primaryHex, color: textOnPrimary, borderRadius: controlRadius }}
+                    >
+                      {ctaLabel}
+                    </span>
+                    <span
+                      className="inline-flex items-center justify-center px-4 h-10 text-[13px] font-medium border"
+                      style={{ borderColor: portalBorder, borderRadius: controlRadius }}
+                    >
+                      Learn more
+                    </span>
                   </div>
                 </div>
-              )}
-            </div>
-          </div>
 
-          {/* Feature strip */}
-          <div
-            className="px-6 sm:px-8 py-4 border-t grid grid-cols-3 gap-4"
-            style={{ borderColor: portalBorder, background: portalCardBg }}
-          >
-            {[
-              { label: 'All-inclusive', detail: 'Transparent monthly pricing' },
-              { label: 'Fast delivery', detail: 'Ready in days, not months' },
-              { label: 'Flexible terms', detail: 'Pause or switch anytime' },
-            ].map((item) => (
-              <div key={item.label} className="min-w-0">
-                <div className="text-[12px] font-semibold truncate">{item.label}</div>
-                <div className="text-[11px] truncate" style={{ color: portalMuted }}>
-                  {item.detail}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* 2. INTERNAL TOOLING (High-density Ops Console) */}
-      {surface === 'internal-tooling' && (
-        <div
-          className="rounded-[12px] overflow-hidden border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]"
-          style={{ fontFamily: bodyFont }}
-        >
-          {/* Compact header */}
-          <div className="px-4 h-11 border-b border-[var(--border)] flex items-center justify-between gap-3 bg-[var(--card)]">
-            <div className="flex items-center gap-3 min-w-0">
-              {onDarkLogo ? (
-                <img src={onDarkLogo.src} alt={brandName} className="h-4 max-w-[96px] object-contain" />
-              ) : (
-                <span className="text-[13px] font-semibold" style={{ fontFamily: headingFont }}>
-                  {brandName}
-                </span>
-              )}
-              <span className="text-[var(--muted-foreground)]">/</span>
-              <span className="text-[12px] text-[var(--ink-secondary)] truncate">Operations · Orders</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">
-                <Search className="w-3 h-3" strokeWidth={1.5} />
-                <span>Filter records…</span>
-              </div>
-              <span
-                className="inline-flex items-center h-7 px-3 text-[11px] font-medium rounded-[6px]"
-                style={{ background: primaryHex, color: textOnPrimary }}
-              >
-                + New entry
-              </span>
-            </div>
-          </div>
-
-          {/* Dense metrics + table */}
-          <div className="p-4 space-y-3">
-            <div className="grid grid-cols-3 gap-2.5">
-              {[
-                { k: 'Active', v: '1,284' },
-                { k: 'Pending review', v: '19' },
-                { k: 'SLA on-time', v: '99.4%' },
-              ].map((m) => (
                 <div
-                  key={m.k}
-                  className="rounded-[8px] bg-[var(--card)] border border-[var(--border)] px-3 py-2.5"
+                  className="overflow-hidden border"
+                  style={{ background: portalCardBg, borderColor: portalBorder, borderRadius: cardRadius }}
                 >
-                  <div className="text-[11px] text-[var(--muted-foreground)]">{m.k}</div>
-                  <div className="text-[18px] font-semibold tabular-nums mt-0.5">{m.v}</div>
-                </div>
-              ))}
-            </div>
-
-            <div className="rounded-[8px] border border-[var(--border)] overflow-hidden">
-              <div className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] text-[11px] text-[var(--muted-foreground)] font-medium">
-                <span>ID</span>
-                <span>Account</span>
-                <span>Status</span>
-                <span className="text-right">Monthly</span>
-              </div>
-              {[
-                { id: 'ORD-4821', acct: 'Nordic Mobility GmbH', status: 'Active', amount: '€649' },
-                { id: 'ORD-4822', acct: 'Vela Operations AG', status: 'Scheduled', amount: '€519' },
-                { id: 'ORD-4823', acct: 'Kora Logistics SE', status: 'Active', amount: '€789' },
-                { id: 'ORD-4824', acct: 'Alpen Fleet KG', status: 'Review', amount: '€459' },
-              ].map((row) => (
-                <div
-                  key={row.id}
-                  className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] items-center px-3 h-9 border-b last:border-b-0 border-[var(--border)] text-[12px]"
-                >
-                  <span className="font-mono-code text-[11px] text-[var(--ink-secondary)]">{row.id}</span>
-                  <span className="truncate text-[var(--foreground)]">{row.acct}</span>
-                  <span>
-                    <span
-                      className="inline-flex px-2 py-0.5 rounded-[4px] text-[10px] font-medium"
-                      style={
-                        row.status === 'Active'
-                          ? { background: `${primaryHex}26`, color: primaryHex }
-                          : { background: 'var(--secondary)', color: 'var(--muted-foreground)' }
-                      }
+                  {heroImgSrc ? (
+                    <img
+                      src={heroImgSrc}
+                      alt={activeImage?.alt || `${brandName} asset`}
+                      className="w-full h-[230px] sm:h-[260px] object-cover"
+                    />
+                  ) : (
+                    <div
+                      className="w-full h-[230px] sm:h-[260px] p-6 flex flex-col justify-between"
+                      style={{
+                        background: `linear-gradient(135deg, ${primaryHex}1E 0%, ${secondaryHex}28 100%)`,
+                      }}
                     >
-                      {row.status}
-                    </span>
-                  </span>
-                  <span className="text-right font-mono-code tabular-nums text-[var(--foreground)]">
-                    {row.amount}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 3. SOCIAL MEDIA (Instagram 4:5 Ad) */}
-      {surface === 'social-media' && (
-        <div className="rounded-[12px] bg-[var(--surface-subtle)] border border-[var(--border)] p-5 sm:p-8 flex justify-center">
-          <div
-            className="w-full max-w-[380px] rounded-[12px] overflow-hidden border border-[var(--input)] bg-[var(--card)] text-[var(--foreground)]"
-            style={{ fontFamily: bodyFont }}
-          >
-            {/* IG Post Header */}
-            <div className="px-3.5 h-12 flex items-center justify-between gap-2 border-b border-[var(--border)]">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
-                  style={{ background: primaryHex, color: textOnPrimary }}
-                >
-                  {brandName.slice(0, 1).toUpperCase()}
-                </div>
-                <div className="min-w-0 leading-tight">
-                  <div className="text-[12px] font-semibold truncate">{brandHandle}</div>
-                  <div className="text-[10px] text-[var(--muted-foreground)]">Sponsored</div>
+                      {portalLogo ? (
+                        <img
+                          src={portalLogo.src}
+                          alt={brandName}
+                          className="h-5 max-w-[110px] object-contain self-start"
+                        />
+                      ) : (
+                        <span
+                          className="self-start px-2.5 py-1 text-[11px] font-medium"
+                          style={{ background: primaryHex, color: textOnPrimary, borderRadius: controlRadius }}
+                        >
+                          {brandName}
+                        </span>
+                      )}
+                      <div className="space-y-1">
+                        <div className="text-[16px] font-semibold" style={{ fontFamily: headingStack }}>
+                          Upload a brand photo in Asset Library
+                        </div>
+                        <div className="text-[12px]" style={{ color: portalMuted }}>
+                          Hero &amp; product assets appear here automatically
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
-              <span className="text-[12px] text-[var(--muted-foreground)]">•••</span>
             </div>
+          )}
 
-            {/* 4:5 Ad Canvas */}
+          {/* 2. INTERNAL TOOLING */}
+          {surface === 'internal-tooling' && (
             <div
-              className="relative aspect-[4/5] w-full overflow-hidden flex flex-col justify-between p-5"
-              style={{
-                background: heroImgSrc
-                  ? '#0f0f10'
-                  : `linear-gradient(155deg, ${primaryHex} 0%, ${secondaryHex} 100%)`,
-              }}
+              className="rounded-[12px] overflow-hidden border border-[var(--border)] bg-[#111113] text-[#ededed]"
+              style={{ fontFamily: bodyStack }}
             >
-              {heroImgSrc && (
-                <>
-                  <img
-                    src={heroImgSrc}
-                    alt={heroImage?.alt || `${brandName} ad visual`}
-                    className="absolute inset-0 w-full h-full object-cover"
-                  />
+              <div className="px-4 h-11 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3 bg-[#161618]">
+                <div className="flex items-center gap-3 min-w-0">
+                  {onDarkLogo ? (
+                    <img src={onDarkLogo.src} alt={brandName} className="h-4 max-w-[96px] object-contain" />
+                  ) : (
+                    <span className="text-[13px] font-semibold" style={{ fontFamily: headingStack }}>
+                      {brandName}
+                    </span>
+                  )}
+                  <span className="text-[rgba(237,237,237,0.18)]">/</span>
+                  <span className="text-[12px] text-[#a1a1a6] truncate">Operations</span>
+                </div>
+                <div className="flex items-center gap-2">
                   <div
-                    className="absolute inset-0"
+                    className="hidden sm:flex items-center gap-1.5 px-2.5 bg-[#111113] border border-[rgba(237,237,237,0.10)] text-[11px] text-[#85858b]"
+                    style={{ height: internalControlHeight, borderRadius: internalRadius }}
+                  >
+                    <Search className="w-3 h-3" strokeWidth={1.5} />
+                    <span>Filter…</span>
+                  </div>
+                  <span
+                    className="inline-flex items-center px-3 text-[11px] font-medium"
                     style={{
-                      background:
-                        'linear-gradient(180deg, rgba(10,10,12,0.55) 0%, rgba(10,10,12,0.12) 45%, rgba(10,10,12,0.86) 100%)',
+                      background: primaryHex,
+                      color: textOnPrimary,
+                      height: internalControlHeight,
+                      borderRadius: internalRadius,
                     }}
-                  />
-                </>
-              )}
-
-              {/* Top safe-zone logo */}
-              <div className="relative z-10 flex items-center justify-between">
-                {onDarkLogo ? (
-                  <img
-                    src={onDarkLogo.src}
-                    alt={brandName}
-                    className="h-5 max-w-[112px] object-contain"
-                  />
-                ) : (
-                  <span className="text-[14px] font-semibold text-white" style={{ fontFamily: headingFont }}>
-                    {brandName}
+                  >
+                    + New
                   </span>
-                )}
+                </div>
               </div>
 
-              {/* Bottom campaign lockup */}
-              <div className="relative z-10 space-y-3">
+              <div className="p-4 space-y-3">
+                <div className="rounded-[8px] border border-[rgba(237,237,237,0.08)] overflow-hidden">
+                  <div className="grid grid-cols-[1fr_1.5fr_0.9fr_0.8fr] px-3 py-2 bg-[#161618] border-b border-[rgba(237,237,237,0.08)] text-[11px] text-[#85858b] font-medium">
+                    <span>ID</span>
+                    <span>Item</span>
+                    <span>Status</span>
+                    <span className="text-right">Value</span>
+                  </div>
+                  {[
+                    { id: 'OPS-4821', item: `${brandName} Core Order`, status: 'Active', val: '€649' },
+                    { id: 'OPS-4822', item: `${brandName} Enterprise`, status: 'Scheduled', val: '€1,290' },
+                    { id: 'OPS-4823', item: `${brandName} Renewal`, status: 'Active', val: '€519' },
+                    { id: 'OPS-4824', item: `${brandName} Fleet Batch`, status: 'Review', val: '€2,450' },
+                  ].map((row) => (
+                    <div
+                      key={row.id}
+                      className="grid grid-cols-[1fr_1.5fr_0.9fr_0.8fr] items-center px-3 h-9 border-b last:border-b-0 border-[rgba(237,237,237,0.06)] text-[12px]"
+                    >
+                      <span className="font-mono-code text-[11px] text-[#a1a1a6]">{row.id}</span>
+                      <span className="truncate text-[#ededed]">{row.item}</span>
+                      <span>
+                        <span
+                          className="inline-flex px-2 py-0.5 rounded-[4px] text-[10px] font-medium"
+                          style={
+                            row.status === 'Active'
+                              ? { background: `${primaryHex}26`, color: primaryHex }
+                              : { background: 'rgba(237,237,237,0.08)', color: '#a1a1a6' }
+                          }
+                        >
+                          {row.status}
+                        </span>
+                      </span>
+                      <span className="text-right font-mono-code tabular-nums text-[#ededed]">
+                        {row.val}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 3. SOCIAL MEDIA (Instagram 4:5 Ad) */}
+          {surface === 'social-media' && (
+            <div className="rounded-[12px] bg-[var(--surface-subtle)] border border-[var(--border)] p-5 sm:p-8 flex justify-center">
+              <div
+                className="w-full max-w-[380px] rounded-[12px] overflow-hidden border border-[rgba(237,237,237,0.12)] bg-[#18181b] text-[#ededed]"
+                style={{ fontFamily: bodyStack }}
+              >
+                <div className="px-3.5 h-12 flex items-center justify-between gap-2 border-b border-[rgba(237,237,237,0.08)]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
+                      style={{ background: primaryHex, color: textOnPrimary }}
+                    >
+                      {brandName.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0 leading-tight">
+                      <div className="text-[12px] font-semibold truncate">{brandHandle}</div>
+                      <div className="text-[10px] text-[#85858b]">Sponsored</div>
+                    </div>
+                  </div>
+                  <span className="text-[12px] text-[#85858b]">•••</span>
+                </div>
+
                 <div
-                  className="text-[24px] leading-[1.12] font-semibold tracking-[-0.02em] text-white"
-                  style={{ fontFamily: headingFont }}
+                  className="relative aspect-[4/5] w-full overflow-hidden flex flex-col justify-between p-5"
+                  style={{
+                    background: heroImgSrc
+                      ? '#0f0f10'
+                      : `linear-gradient(155deg, ${primaryHex} 0%, ${secondaryHex} 100%)`,
+                  }}
                 >
-                  {tagline}
-                </div>
-                <span
-                  className="inline-flex items-center px-4 h-9 text-[12px] font-semibold"
-                  style={{ background: primaryHex, color: textOnPrimary, borderRadius: controlRadius }}
-                >
-                  {ctaLabel}
-                </span>
-              </div>
-            </div>
+                  {heroImgSrc && (
+                    <>
+                      <img
+                        src={heroImgSrc}
+                        alt={activeImage?.alt || `${brandName} ad visual`}
+                        className="absolute inset-0 w-full h-full object-cover"
+                      />
+                      <div
+                        className="absolute inset-0"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, rgba(10,10,12,0.52) 0%, rgba(10,10,12,0.10) 45%, rgba(10,10,12,0.86) 100%)',
+                        }}
+                      />
+                    </>
+                  )}
 
-            {/* IG Action Bar + Caption */}
-            <div className="px-3.5 py-3 space-y-2">
-              <div className="flex items-center justify-between text-[var(--foreground)]">
-                <div className="flex items-center gap-3.5">
-                  <Heart className="w-4 h-4" strokeWidth={1.6} />
-                  <MessageCircle className="w-4 h-4" strokeWidth={1.6} />
-                  <Send className="w-4 h-4" strokeWidth={1.6} />
+                  <div className="relative z-10 flex items-center justify-between">
+                    {onDarkLogo ? (
+                      <img
+                        src={onDarkLogo.src}
+                        alt={brandName}
+                        className="h-5 max-w-[112px] object-contain"
+                      />
+                    ) : (
+                      <span className="text-[14px] font-semibold text-white" style={{ fontFamily: headingStack }}>
+                        {brandName}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="relative z-10 space-y-3">
+                    <div
+                      className="text-[24px] leading-[1.12] font-semibold tracking-[-0.02em] text-white"
+                      style={{ fontFamily: headingStack }}
+                    >
+                      {tagline}
+                    </div>
+                    <span
+                      className="inline-flex items-center px-4 h-9 text-[12px] font-semibold"
+                      style={{ background: primaryHex, color: textOnPrimary, borderRadius: controlRadius }}
+                    >
+                      {ctaLabel}
+                    </span>
+                  </div>
                 </div>
-                <Bookmark className="w-4 h-4" strokeWidth={1.6} />
+
+                <div className="px-3.5 py-3 space-y-2">
+                  <div className="flex items-center justify-between text-[#ededed]">
+                    <div className="flex items-center gap-3.5">
+                      <Heart className="w-4 h-4" strokeWidth={1.6} />
+                      <MessageCircle className="w-4 h-4" strokeWidth={1.6} />
+                      <Send className="w-4 h-4" strokeWidth={1.6} />
+                    </div>
+                    <Bookmark className="w-4 h-4" strokeWidth={1.6} />
+                  </div>
+                  <p className="text-[12px] leading-[1.45] text-[#d4d4d8]">
+                    <span className="font-semibold text-[#ededed] mr-1.5">{brandHandle}</span>
+                    {tagline}
+                  </p>
+                </div>
               </div>
-              <p className="text-[12px] leading-[1.45] text-[var(--prose-body)]">
-                <span className="font-semibold text-[var(--foreground)] mr-1.5">{brandHandle}</span>
-                {tagline}
-              </p>
             </div>
-          </div>
-        </div>
+          )}
+        </>
       )}
 
-      {/* Compact token readout */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-code text-[11px] text-[var(--muted-foreground)]">
-        <span>primary {primaryHex}</span>
-        <span>font {headingFont}</span>
-        <span>radius {controlRadius}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 font-mono-code text-[11px] text-[var(--muted-foreground)]">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <span>primary {primaryHex}</span>
+          <span>font {headingFamily}</span>
+          <span>radius {controlRadius}</span>
+          {approvedImages.length > 0 && <span>{approvedImages.length} brand assets</span>}
+        </div>
+        {activeGenerated && !showGenerated && (
+          <button
+            type="button"
+            onClick={() => setShowGenerated(true)}
+            className="text-[var(--foreground)] hover:underline cursor-pointer"
+          >
+            View MCP-generated output
+          </button>
+        )}
       </div>
     </section>
   );

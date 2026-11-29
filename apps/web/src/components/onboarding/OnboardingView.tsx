@@ -14,7 +14,6 @@ import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../li
 import { DEFAULT_FINN_SUMMARY } from '../../lib/brandCatalog';
 import { recolorMonochromeSvg, resolveLogoForSurface, svgToDataUri } from '../../lib/logoAsset';
 import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
-import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
 import type {
   BrandColorToken,
   BrandLogoAsset,
@@ -27,9 +26,7 @@ import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 const BrandArtifactsExplorer = lazy(() =>
   import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
 );
-const BrandVisualContextSection = lazy(() =>
-  import('./BrandVisualContextSection').then((m) => ({ default: m.BrandVisualContextSection }))
-);
+const AssetsView = lazy(() => import('../AssetsView'));
 const OnboardingIntake = lazy(() =>
   import('./OnboardingIntake').then((m) => ({ default: m.OnboardingIntake }))
 );
@@ -240,17 +237,6 @@ export default function OnboardingView({
       { ...profile, master: { ...profile.master, typography: nextTypo } },
       `Updated ${role} font to ${family}`
     );
-  };
-
-  const handleSetImageRefState = (imageId: string, nextState: PhotoRefState) => {
-    const next = applyPhotoRefState(profile, imageId, nextState);
-    const label =
-      nextState === 'product'
-        ? 'Locked as Product Ref'
-        : nextState === 'style'
-          ? 'Marked as Style Ref'
-          : 'Excluded reference photo';
-    void persistProfile(next, label);
   };
 
   const handleUploadLogo = (surface: 'dark' | 'light', asset: BrandLogoAsset) => {
@@ -544,7 +530,7 @@ export default function OnboardingView({
               </Suspense>
             ) : section === 'assets' ? (
               <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
-                <BrandVisualContextSection
+                <AssetsView
                   key={profile.id}
                   profile={profile}
                   onCopy={copyText}
@@ -552,7 +538,6 @@ export default function OnboardingView({
                     setProfile(next);
                     flashStatus(msg);
                   }}
-                  onSetImageRefState={handleSetImageRefState}
                 />
               </Suspense>
             ) : (

@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, RefreshCw, Search, Type } from 'lucide-react';
-import { SAMPLE_BRAND_PROFILES } from '../data/onboardingPresets';
+import {
+  Globe,
+  Image as ImageIcon,
+  Layers,
+  Plus,
+  RefreshCw,
+  Search,
+  Shapes,
+  Sparkles,
+  Stamp,
+  Type,
+} from 'lucide-react';
 import {
   extractBrandFavicons,
   filterBrandImages,
@@ -13,7 +23,6 @@ import {
 } from '../lib/assetLibrary';
 import {
   extractBrandFromUrl,
-  fetchBrandProfile,
   fetchBrandSources,
   saveBrandProfile,
 } from '../lib/brandApi';
@@ -23,49 +32,29 @@ import type {
   BrandSourceRecord,
   BrandSystemProfile,
 } from '../types/brandSystem';
-import { SplitHeader, SplitMain, SplitPane } from './PageShell';
 import { QButton } from './QButton';
 import { AssetFaviconsSection } from './assets/AssetFaviconsSection';
 import { AssetIconsSection } from './assets/AssetIconsSection';
 import { AssetImagesSection } from './assets/AssetImagesSection';
 import { AssetInspectorModal } from './assets/AssetInspectorModal';
 import { AssetLogosSection } from './assets/AssetLogosSection';
-import { AssetsSidebarRail, type AssetScope } from './assets/AssetsSidebarRail';
+import type { AssetScope } from './assets/AssetsSidebarRail';
 import { AssetUploadDrawer } from './assets/AssetUploadDrawer';
 
 interface AssetsViewProps {
-  workspaceId: string;
+  profile: BrandSystemProfile;
+  onCopy: (value: string, label: string) => void;
+  onProfileUpdated: (next: BrandSystemProfile, message: string) => void;
 }
 
-function AssetsSkeleton() {
-  return (
-    <div className="space-y-8 animate-pulse" aria-label="Loading brand assets">
-      <div className="space-y-3">
-        <div className="h-4 w-24 rounded bg-[var(--secondary)]" />
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-[172px] rounded-[10px] border border-[var(--border)] bg-[var(--card)]" />
-          ))}
-        </div>
-      </div>
-      <div className="space-y-3">
-        <div className="h-4 w-28 rounded bg-[var(--secondary)]" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="aspect-[16/11] rounded-[10px] border border-[var(--border)] bg-[var(--card)]" />
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export default function AssetsView({ workspaceId }: AssetsViewProps) {
-  const [profile, setProfile] = useState<BrandSystemProfile>(
-    SAMPLE_BRAND_PROFILES['existing-brand']
-  );
+export default function AssetsView({
+  profile,
+  onCopy,
+  onProfileUpdated,
+}: AssetsViewProps) {
+  const brandId = profile.id || 'finn';
   const [sources, setSources] = useState<BrandSourceRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [sourcesLoadedFor, setSourcesLoadedFor] = useState<string | null>(null);
   const [rescrapeBusy, setRescrapeBusy] = useState(false);
   const [scope, setScope] = useState<AssetScope>('all');
   const [activeCategory, setActiveCategory] = useState<ImageCategoryId | 'all' | 'excluded'>('all');
@@ -75,50 +64,27 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [uploadOpen, setUploadOpen] = useState(false);
   const [inspectedImageId, setInspectedImageId] = useState<string | null>(null);
-  const [statusText, setStatusText] = useState<string | null>(null);
 
+  // Lazily fetch brand sources when opening the upload drawer so tab switches stay instant.
   useEffect(() => {
+    if (!uploadOpen || sourcesLoadedFor === brandId) return;
     let active = true;
-    setLoading(true);
-    setActiveCategory('all');
-    setActiveClusterId('all');
-    setRefFilter('all');
-    setSearchQuery('');
-    setInspectedImageId(null);
-
-    void Promise.all([fetchBrandProfile(workspaceId), fetchBrandSources(workspaceId)]).then(
-      ([loaded, loadedSources]) => {
-        if (!active) return;
-        if (loaded) {
-          setProfile(loaded);
-        } else if (workspaceId === 'finn') {
-          setProfile(SAMPLE_BRAND_PROFILES['existing-brand']);
-        }
-        setSources(loadedSources);
-        setLoading(false);
-      }
-    );
-
+    void fetchBrandSources(brandId).then((loaded) => {
+      if (!active) return;
+      setSources(loaded);
+      setSourcesLoadedFor(brandId);
+    });
     return () => {
       active = false;
     };
-  }, [workspaceId]);
-
-  const flashStatus = (msg: string) => {
-    setStatusText(msg);
-    setTimeout(() => setStatusText((curr) => (curr === msg ? null : curr)), 2600);
-  };
+  }, [uploadOpen, brandId, sourcesLoadedFor]);
 
   const persistProfile = async (next: BrandSystemProfile, message: string) => {
-    setProfile(next);
+    onProfileUpdated(next, message);
     const saved = await saveBrandProfile(next);
-    if (saved?.profile) setProfile(saved.profile);
-    flashStatus(saved ? `${message} · saved` : message);
-  };
-
-  const handleCopy = (value: string, label: string) => {
-    navigator.clipboard?.writeText(value);
-    flashStatus(`Copied ${label}`);
+    if (saved?.profile) {
+      onProfileUpdated(saved.profile, `${message} · saved`);
+    }
   };
 
   const handleUploadLogo = (slot: LogoSlotKey, asset: BrandLogoAsset) => {
@@ -145,20 +111,22 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
   const handleRescrapeAssets = async () => {
     if (!profile.sourceUrl || rescrapeBusy) return;
     setRescrapeBusy(true);
-    flashStatus('Crawling pages for images, favicons & icons…');
+    onProfileUpdated(profile, 'Crawling pages for images, favicons & icons…');
     try {
       const res = await extractBrandFromUrl(profile.sourceUrl, {
         brandName: profile.master.brandName,
         maxPages: 4,
       });
       if (res?.profile) {
-        setProfile(res.profile);
         const imgCount = res.profile.images?.length ?? 0;
         const iconCount = res.profile.icons?.length ?? 0;
         const favCount = res.profile.favicons?.length ?? 0;
-        flashStatus(`Pulled ${imgCount} images · ${favCount} favicons · ${iconCount} icons`);
+        onProfileUpdated(
+          res.profile,
+          `Pulled ${imgCount} images · ${favCount} favicons · ${iconCount} icons`
+        );
       } else {
-        flashStatus('Could not re-scrape site');
+        onProfileUpdated(profile, 'Could not re-scrape site');
       }
     } finally {
       setRescrapeBusy(false);
@@ -206,53 +174,54 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
     setActiveCategory('all');
   };
 
-  const activeHeading =
-    scope === 'logos'
-      ? 'Logos'
-      : scope === 'favicons'
-        ? 'Favicons'
-        : scope === 'icons'
-          ? 'UI icons'
-          : activeCluster
-            ? activeCluster.name
-            : activeCategory === 'excluded'
-              ? 'Excluded images'
-              : activeCategory !== 'all'
-                ? getImageCategoryMeta(activeCategory).label
-                : scope === 'images'
-                  ? 'Images'
-                  : 'All assets';
+  const scopeTabs: { id: AssetScope; label: string; count: number; icon: typeof Layers }[] = [
+    { id: 'all', label: 'All', count: summary.totalCount, icon: Layers },
+    { id: 'logos', label: 'Logos', count: summary.logoCount, icon: Stamp },
+    ...(summary.faviconCount > 0
+      ? [{ id: 'favicons' as const, label: 'Favicons', count: summary.faviconCount, icon: Globe }]
+      : []),
+    ...(summary.iconCount > 0
+      ? [{ id: 'icons' as const, label: 'UI icons', count: summary.iconCount, icon: Shapes }]
+      : []),
+    { id: 'images', label: 'Images', count: summary.imageCount, icon: ImageIcon },
+  ];
 
   return (
-    <SplitPane>
-      <AssetsSidebarRail
-        summary={summary}
-        clusters={clusters}
-        scope={scope}
-        activeCategory={activeCategory}
-        activeClusterId={activeClusterId}
-        onSelectScope={selectScope}
-        onSelectCategory={selectCategory}
-        onSelectCluster={selectCluster}
-      />
-
-      <SplitMain>
-        <SplitHeader>
-          <div className="flex items-center gap-2 min-w-0">
-            <h1 className="text-[14px] font-medium text-[var(--foreground)] truncate text-balance">
-              {profile.master.brandName}
-            </h1>
-            <span className="text-[var(--muted-foreground)]">/</span>
-            <span className="text-[13px] text-[var(--ink-secondary)] truncate">{activeHeading}</span>
-            {statusText && (
-              <span className="hidden md:inline-flex px-2 py-0.5 rounded-[5px] bg-[var(--secondary)] font-mono-code text-[11px] text-[var(--foreground)]">
-                {statusText}
-              </span>
-            )}
+    <section id="asset-library" aria-label={`${profile.master.brandName} asset library`} className="space-y-6">
+      {/* Toolbar: Scope tabs + Search + Re-scrape + Add assets */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Asset type">
+            {scopeTabs.map((tab) => {
+              const Icon = tab.icon;
+              const active =
+                scope === tab.id &&
+                (tab.id !== 'images' || (activeCategory === 'all' && activeClusterId === 'all'));
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => selectScope(tab.id)}
+                  className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[12.5px] transition-colors cursor-pointer tabular-nums ${
+                    active
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
+                  }`}
+                >
+                  <Icon className="size-3.5 shrink-0" strokeWidth={1.5} />
+                  <span>{tab.label}</span>
+                  <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] bg-[var(--card)] border border-[var(--border)] w-[210px]">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] bg-[var(--card)] border border-[var(--border)] w-[190px] sm:w-[210px]">
               <Search className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
               <input
                 type="search"
@@ -289,152 +258,149 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
               <span>Add assets</span>
             </QButton>
           </div>
-        </SplitHeader>
-
-        {/* Compact mobile scope switcher */}
-        <div className="lg:hidden px-4 py-2 border-b border-[var(--border)] flex items-center gap-1.5 overflow-x-auto bg-[var(--surface-subtle)] shrink-0">
-          {(['all', 'logos', 'favicons', 'icons', 'images'] as const)
-            .filter((tab) =>
-              tab === 'favicons' ? summary.faviconCount > 0 : tab === 'icons' ? summary.iconCount > 0 : true
-            )
-            .map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => selectScope(tab)}
-                className={`px-2.5 py-1 rounded-[6px] text-[12px] capitalize whitespace-nowrap cursor-pointer ${
-                  scope === tab && activeCategory === 'all' && activeClusterId === 'all'
-                    ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
-                    : 'text-[var(--muted-foreground)]'
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
         </div>
 
-        <div className="flex-1 overflow-y-auto">
-          <div className="max-w-[1120px] mx-auto px-4 sm:px-8 py-6 space-y-10">
-            {loading ? (
-              <AssetsSkeleton />
-            ) : (
-              <>
-                {uploadOpen && (
-                  <AssetUploadDrawer
-                    brandId={profile.id || workspaceId}
-                    sources={sources}
-                    onSourcesUpdated={setSources}
-                    onProfileUpdated={(next, msg) => {
-                      setProfile(next);
-                      flashStatus(msg);
-                    }}
-                    onClose={() => setUploadOpen(false)}
-                  />
-                )}
-
-                {(scope === 'all' || scope === 'logos') && (
-                  <AssetLogosSection
-                    profile={profile}
-                    onCopy={handleCopy}
-                    onUploadLogo={handleUploadLogo}
-                  />
-                )}
-
-                {(scope === 'all' || scope === 'favicons') && (
-                  <AssetFaviconsSection favicons={favicons} onCopy={handleCopy} />
-                )}
-
-                {(scope === 'all' || scope === 'icons') && (
-                  <AssetIconsSection
-                    icons={icons}
-                    iconStyle={profile.iconStyle}
-                    onCopy={handleCopy}
-                  />
-                )}
-
-                {(scope === 'all' || scope === 'images') && (
-                  <AssetImagesSection
-                    brandName={profile.master.brandName}
-                    images={images}
-                    filteredImages={filteredImages}
-                    groupedImages={groupedImages}
-                    clusters={clusters}
-                    summary={summary}
-                    activeCategory={activeCategory}
-                    activeCluster={activeCluster}
-                    refFilter={refFilter}
-                    viewMode={viewMode}
-                    searchQuery={searchQuery}
-                    onSelectCategory={selectCategory}
-                    onClearCategoryAndCluster={() => {
-                      setActiveCategory('all');
-                      setActiveClusterId('all');
-                    }}
-                    onChangeRefFilter={setRefFilter}
-                    onChangeViewMode={setViewMode}
-                    onResetFilters={() => {
-                      setActiveCategory('all');
-                      setActiveClusterId('all');
-                      setRefFilter('all');
-                      setSearchQuery('');
-                    }}
-                    onOpenUpload={() => setUploadOpen(true)}
-                    onInspect={setInspectedImageId}
-                    onCopy={handleCopy}
-                  />
-                )}
-
-                {scope === 'all' && summary.fontCount > 0 && (
-                  <section aria-labelledby="assets-fonts-heading" className="space-y-3">
-                    <div className="flex items-baseline gap-2">
-                      <Type className="size-4 text-[var(--muted-foreground)] self-center" strokeWidth={1.5} />
-                      <h2 id="assets-fonts-heading" className="text-[14px] font-medium text-[var(--foreground)] text-balance">
-                        Brand fonts
-                      </h2>
-                      <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
-                        {summary.fontCount}
-                      </span>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {(profile.fontAssets ?? []).map((font) => (
-                        <span
-                          key={font.id}
-                          className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)] text-[12px]"
-                        >
-                          <span className="font-medium text-[var(--foreground)]">{font.family}</span>
-                          <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
-                            {font.weight} · {font.format}
-                          </span>
-                        </span>
-                      ))}
-                      {(profile.fontStylesheetUrls ?? []).map((url) => (
-                        <button
-                          key={url}
-                          type="button"
-                          onClick={() => handleCopy(url, 'font stylesheet URL')}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)] hover:border-[var(--input)] font-mono-code text-[11px] text-[var(--ink-secondary)] cursor-pointer max-w-[340px] truncate"
-                          title={url}
-                        >
-                          {url.replace(/^https?:\/\//i, '')}
-                        </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
-              </>
-            )}
+        {/* Style cluster quick-filters when clusters exist */}
+        {clusters.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11.5px] text-[var(--muted-foreground)] mr-1">Style clusters</span>
+            {clusters.map((cluster) => {
+              const active = scope === 'images' && activeClusterId === cluster.id;
+              return (
+                <button
+                  key={cluster.id}
+                  type="button"
+                  onClick={() =>
+                    active ? selectScope('all') : selectCluster(cluster.id)
+                  }
+                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] border text-[12px] transition-colors cursor-pointer tabular-nums ${
+                    active
+                      ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)] font-medium'
+                      : 'bg-[var(--card)] border-[var(--border)] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:border-[var(--input)]'
+                  }`}
+                >
+                  <Sparkles className="size-3 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+                  <span>{cluster.name}</span>
+                  <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">
+                    {summary.clusterCounts[cluster.id] ?? cluster.goldenReferenceIds.length}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
-      </SplitMain>
+        )}
+      </div>
+
+      {uploadOpen && (
+        <AssetUploadDrawer
+          brandId={brandId}
+          sources={sources}
+          onSourcesUpdated={setSources}
+          onProfileUpdated={(next, msg) => onProfileUpdated(next, msg)}
+          onClose={() => setUploadOpen(false)}
+        />
+      )}
+
+      <div className="space-y-10">
+        {(scope === 'all' || scope === 'logos') && (
+          <AssetLogosSection
+            profile={profile}
+            onCopy={onCopy}
+            onUploadLogo={handleUploadLogo}
+          />
+        )}
+
+        {(scope === 'all' || scope === 'favicons') && (
+          <AssetFaviconsSection favicons={favicons} onCopy={onCopy} />
+        )}
+
+        {(scope === 'all' || scope === 'icons') && (
+          <AssetIconsSection
+            icons={icons}
+            iconStyle={profile.iconStyle}
+            onCopy={onCopy}
+          />
+        )}
+
+        {(scope === 'all' || scope === 'images') && (
+          <AssetImagesSection
+            brandName={profile.master.brandName}
+            images={images}
+            filteredImages={filteredImages}
+            groupedImages={groupedImages}
+            clusters={clusters}
+            summary={summary}
+            activeCategory={activeCategory}
+            activeCluster={activeCluster}
+            refFilter={refFilter}
+            viewMode={viewMode}
+            searchQuery={searchQuery}
+            onSelectCategory={selectCategory}
+            onClearCategoryAndCluster={() => {
+              setActiveCategory('all');
+              setActiveClusterId('all');
+            }}
+            onChangeRefFilter={setRefFilter}
+            onChangeViewMode={setViewMode}
+            onResetFilters={() => {
+              setActiveCategory('all');
+              setActiveClusterId('all');
+              setRefFilter('all');
+              setSearchQuery('');
+            }}
+            onOpenUpload={() => setUploadOpen(true)}
+            onInspect={setInspectedImageId}
+            onCopy={onCopy}
+          />
+        )}
+
+        {scope === 'all' && summary.fontCount > 0 && (
+          <section aria-labelledby="assets-fonts-heading" className="space-y-3">
+            <div className="flex items-baseline gap-2">
+              <Type className="size-4 text-[var(--muted-foreground)] self-center" strokeWidth={1.5} />
+              <h2 id="assets-fonts-heading" className="text-[14px] font-medium text-[var(--foreground)] text-balance">
+                Brand fonts
+              </h2>
+              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
+                {summary.fontCount}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(profile.fontAssets ?? []).map((font) => (
+                <span
+                  key={font.id}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)] text-[12px]"
+                >
+                  <span className="font-medium text-[var(--foreground)]">{font.family}</span>
+                  <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                    {font.weight} · {font.format}
+                  </span>
+                </span>
+              ))}
+              {(profile.fontStylesheetUrls ?? []).map((url) => (
+                <button
+                  key={url}
+                  type="button"
+                  onClick={() => onCopy(url, 'font stylesheet URL')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)] hover:border-[var(--input)] font-mono-code text-[11px] text-[var(--ink-secondary)] cursor-pointer max-w-[340px] truncate"
+                  title={url}
+                >
+                  {url.replace(/^https?:\/\//i, '')}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+      </div>
 
       <AssetInspectorModal
         image={inspectedImage}
         clusters={clusters}
         onClose={() => setInspectedImageId(null)}
-        onCopy={handleCopy}
+        onCopy={onCopy}
         onChangeCategory={handleChangeCategory}
         onSetRefState={handleSetRefState}
       />
-    </SplitPane>
+    </section>
   );
 }

@@ -8,6 +8,11 @@ import {
 } from "./figmaConnector";
 import { runInstagramGraphExtraction } from "./socialConnector";
 import { parseTokensJsonToBrandData } from "./tokensConnector";
+import {
+  extractFontsFromPdfText,
+  extractHexColorsFromText,
+  pdfExtractionToBrandData,
+} from "./pdfExtract";
 
 describe("Figma File Connector", () => {
   it("parses Figma file/design URLs and raw file keys, rejecting invalid values", () => {
@@ -309,5 +314,67 @@ describe("Instagram Graph Connector", () => {
 
   it("rejects missing token before hitting network", async () => {
     await expect(runInstagramGraphExtraction({ platform: "instagram" }, "")).rejects.toThrow(/token is required/i);
+  });
+});
+
+describe("Universal PDF Brandbook Extractor", () => {
+  it("extracts HEX, RGB, CMYK colors, typography families, and compact cover logo candidates from PDFs", () => {
+    const sampleText = `
+      Nordic Craft Brand Guidelines 2026
+      Primary Color: #005186
+      Secondary RGB: rgb(255, 102, 30)
+      Print Accent: C: 0 M: 100 Y: 100 K: 0
+      Primary Font: Space Grotesk
+      Body Font: Inter
+    `;
+    const colors = extractHexColorsFromText(sampleText);
+    expect(colors).toContain("#005186");
+    expect(colors).toContain("#FF661E");
+    expect(colors).toContain("#FF0000");
+
+    const fonts = extractFontsFromPdfText(sampleText);
+    expect(fonts).toContain("Space Grotesk");
+    expect(fonts).toContain("Inter");
+
+    const brand = pdfExtractionToBrandData(
+      {
+        brandName: "Nordic Craft",
+        totalPages: 4,
+        text: sampleText,
+        colors,
+        fonts,
+        images: [
+          {
+            id: "pdf-p1-img-1",
+            page: 1,
+            width: 320,
+            height: 96,
+            channels: 4,
+            mimeType: "image/png",
+            dataUri: "data:image/png;base64,iVBORw0KGgo=",
+            byteLength: 2048,
+          },
+          {
+            id: "pdf-p2-img-2",
+            page: 2,
+            width: 1200,
+            height: 800,
+            channels: 3,
+            mimeType: "image/png",
+            dataUri: "data:image/png;base64,iVBORw0KGgo=",
+            byteLength: 40000,
+          },
+        ],
+        durationMs: 12,
+      },
+      { sourceName: "nordic-craft.pdf" }
+    );
+
+    expect(brand.colors.some((c) => c.hex === "#005186" && c.role === "primary")).toBe(true);
+    expect(brand.typography.some((t) => t.family === "Space Grotesk" && t.role === "heading")).toBe(true);
+    expect(brand.typography.some((t) => t.family === "Inter" && t.role === "body")).toBe(true);
+    expect(brand.logos.onLight?.dataUri).toBe("data:image/png;base64,iVBORw0KGgo=");
+    expect(brand.images.length).toBe(1);
+    expect(brand.designMd).toContain("Space Grotesk");
   });
 });

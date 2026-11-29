@@ -1,7 +1,7 @@
 import type { ExtractRequest, FigmaExtractRequest, SocialExtractRequest } from "@qontext/schema";
 import { runBrandExtraction } from "./crawler";
 import { runFigmaExtraction } from "./figmaConnector";
-import { extractBrandFromPdf } from "./pdfExtract";
+import { extractBrandFromPdf, pdfExtractionToBrandData } from "./pdfExtract";
 import { runInstagramGraphExtraction } from "./socialConnector";
 import { parseTokensJsonToBrandData } from "./tokensConnector";
 
@@ -113,13 +113,16 @@ const server = Bun.serve({
         let maxPages: number | undefined;
         let maxImages: number | undefined;
 
+        let sourceName: string | undefined;
         if (contentType.includes("application/pdf")) {
           pdfBytes = new Uint8Array(await req.arrayBuffer());
           brandName = url.searchParams.get("brandName") ?? undefined;
+          sourceName = url.searchParams.get("sourceName") ?? undefined;
         } else {
           const body = (await req.json()) as {
             pdfBase64?: string;
             brandName?: string;
+            sourceName?: string;
             maxPages?: number;
             maxImages?: number;
           };
@@ -132,6 +135,7 @@ const server = Bun.serve({
           }
           pdfBytes = new Uint8Array(Buffer.from(rawB64, "base64"));
           brandName = body.brandName;
+          sourceName = body.sourceName;
           maxPages = body.maxPages;
           maxImages = body.maxImages;
         }
@@ -143,7 +147,11 @@ const server = Bun.serve({
           );
         }
 
-        const data = await extractBrandFromPdf(pdfBytes, { brandName, maxPages, maxImages });
+        const pdfResult = await extractBrandFromPdf(pdfBytes, { brandName, maxPages, maxImages });
+        const data =
+          url.searchParams.get("format") === "raw"
+            ? pdfResult
+            : pdfExtractionToBrandData(pdfResult, { sourceName });
         return Response.json(data, { headers: HEADERS });
       } catch (err) {
         const message = err instanceof Error ? err.message : "PDF extraction failed";

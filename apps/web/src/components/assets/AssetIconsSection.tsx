@@ -38,6 +38,23 @@ export function AssetIconsSection({ icons, iconStyle, onCopy }: AssetIconsSectio
 
         {iconStyle && (
           <div className="flex items-center gap-2 font-mono-code text-[11px] text-[var(--muted-foreground)]">
+            {iconStyle.library && (
+              iconStyle.libraryUrl ? (
+                <a
+                  href={iconStyle.libraryUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--foreground)] hover:border-[var(--input)] transition-colors"
+                  title={iconStyle.libraryPackage ? `Reusable icon library (${iconStyle.libraryPackage})` : iconStyle.library}
+                >
+                  <span>{iconStyle.library}</span>
+                </a>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-[5px] border border-[var(--border)] bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[var(--foreground)]">
+                  {iconStyle.library}
+                </span>
+              )
+            )}
             <span className="capitalize">{iconStyle.style}</span>
             {iconStyle.dominantColorHex && (
               <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)]">

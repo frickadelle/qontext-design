@@ -189,6 +189,10 @@ export interface BrandIconStyleSummary {
   style: 'filled' | 'outlined' | 'mixed';
   dominantColorHex?: string;
   count: number;
+  library?: string;
+  libraryPackage?: string;
+  libraryUrl?: string;
+  recyclable?: boolean;
 }
 
 export interface BrandQuestion {

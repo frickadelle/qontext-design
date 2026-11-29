@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, Copy, FolderUp, Link2, Sparkles, Upload, X } from 'lucide-react';
+import { Copy, FolderUp, Link2, Sparkles, Upload } from 'lucide-react';
 import { fetchBrandSources, uploadBrandSources } from '../../lib/brandApi';
+import {
+  formatSourceStatusLabel,
+  resolvePhotoRefState,
+  type PhotoRefState,
+} from '../../lib/visualContextState';
 import type { BrandSourceRecord, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 
@@ -8,8 +13,14 @@ interface BrandVisualContextSectionProps {
   profile: BrandSystemProfile;
   onCopy: (value: string, label: string) => void;
   onProfileUpdated: (next: BrandSystemProfile, message: string) => void;
-  onToggleExcludeImage: (imageId: string) => void;
+  onSetImageRefState: (imageId: string, state: PhotoRefState) => void;
 }
+
+const REF_OPTIONS: { value: PhotoRefState; label: string }[] = [
+  { value: 'style', label: 'Style Ref' },
+  { value: 'product', label: 'Product Ref' },
+  { value: 'exclude', label: 'Exclude' },
+];
 
 function resolveThumbSrc(img: { dataUri?: string; url: string }): string {
   if (img.dataUri) return img.dataUri;
@@ -22,7 +33,7 @@ export function BrandVisualContextSection({
   profile,
   onCopy,
   onProfileUpdated,
-  onToggleExcludeImage,
+  onSetImageRefState,
 }: BrandVisualContextSectionProps) {
   const brandId = profile.id || 'finn';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -48,15 +59,21 @@ export function BrandVisualContextSection({
 
   const clusters = profile.photoClusters ?? [];
   const images = profile.images ?? [];
+  const guidelines = profile.visualGuidelines ?? [];
   const activeCluster = clusters.find((c) => c.id === activeClusterId) ?? null;
 
   const visibleImages = activeCluster
     ? images.filter(
         (img) =>
           img.clusterId === activeCluster.id ||
-          activeCluster.goldenReferenceIds.includes(img.id)
+          activeCluster.goldenReferenceIds.includes(img.id) ||
+          Boolean(activeCluster.productReferenceIds?.includes(img.id)) ||
+          Boolean(activeCluster.styleReferenceIds?.includes(img.id))
       )
     : images;
+
+  const activeStyleCount = images.filter((i) => resolvePhotoRefState(i, clusters) === 'style').length;
+  const activeProductCount = images.filter((i) => resolvePhotoRefState(i, clusters) === 'product').length;
 
   const ingestFilesOrUrls = async (files: File[], rawUrls?: string) => {
     const parsedUrls = (rawUrls ?? '')
@@ -76,6 +93,7 @@ export function BrandVisualContextSection({
         res.ingested > 0 ? `${res.ingested} stored` : null,
         res.deduped > 0 ? `${res.deduped} deduped` : null,
         res.addedImages > 0 ? `${res.addedImages} photos indexed` : null,
+        res.failed && res.failed > 0 ? `${res.failed} failed` : null,
       ]
         .filter(Boolean)
         .join(' · ');
@@ -87,6 +105,12 @@ export function BrandVisualContextSection({
       setIsUploading(false);
     }
   };
+
+  const clusterDonts = activeCluster
+    ? activeCluster.antiSlopDonts?.length
+      ? activeCluster.antiSlopDonts
+      : activeCluster.avoid
+    : [];
 
   return (
     <section
@@ -100,11 +124,11 @@ export function BrandVisualContextSection({
             Visual context &amp; brand sources
           </h2>
           <p className="text-[12px] text-[#85858b] mt-0.5">
-            Drop images, folders, ZIPs, PDFs, SVGs, or paste URLs — stored in GCS, deduplicated, clustered, and indexed in Brand RAG.
+            Drop images, folders, ZIPs, PDFs, SVGs, .md rules, or paste website / Drive URLs — distilled into Style &amp; Product refs for Nano Banana and MCP.
           </p>
         </div>
         <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-          {images.filter((i) => !i.excluded).length} active refs · {clusters.length} clusters
+          {activeStyleCount} style · {activeProductCount} product · {clusters.length} clusters
         </span>
       </div>
 
@@ -131,25 +155,17 @@ export function BrandVisualContextSection({
           <div className="flex items-center gap-2.5 min-w-0">
             <Upload className="w-4 h-4 text-[#a1a1a6] shrink-0" strokeWidth={1.5} />
             <span className="text-[13px] text-[#ededed]">
-              {isUploading ? 'Uploading to bucket & distilling clusters…' : 'Drop photos, a folder, ZIP, PDF, or SVG here'}
+              {isUploading
+                ? 'Harvesting assets, storing in bucket & distilling clusters…'
+                : 'Drop photos, a folder, ZIP, PDF, SVG, or .md/.txt guidelines'}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <QButton
-              variant="outline"
-              size="sm"
-              disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
-            >
+            <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => fileInputRef.current?.click()}>
               <Upload className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
-              <span>Files / ZIP</span>
+              <span>Files / ZIP / MD</span>
             </QButton>
-            <QButton
-              variant="outline"
-              size="sm"
-              disabled={isUploading}
-              onClick={() => folderInputRef.current?.click()}
-            >
+            <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => folderInputRef.current?.click()}>
               <FolderUp className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
               <span>Folder</span>
             </QButton>
@@ -160,7 +176,7 @@ export function BrandVisualContextSection({
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/png,image/jpeg,image/webp,image/svg+xml,.zip,.pdf"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,.zip,.pdf,.md,.txt"
           className="hidden"
           onChange={(e) => {
             const list = Array.from(e.target.files ?? []);
@@ -194,13 +210,13 @@ export function BrandVisualContextSection({
               type="text"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
-              placeholder="Paste website, Figma, or direct image URLs…"
+              placeholder="Paste website, Google Drive, or direct image URLs…"
               aria-label="Brand source URLs"
               className="w-full bg-transparent text-[12px] text-[#ededed] placeholder:text-[#6f6f76] outline-none"
             />
           </div>
           <QButton type="submit" variant="primary" size="sm" disabled={isUploading || !urlInput.trim()}>
-            <span>Add URL</span>
+            <span>Harvest URL</span>
           </QButton>
         </form>
 
@@ -211,18 +227,30 @@ export function BrandVisualContextSection({
         )}
 
         {sources.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {sources.slice(0, 8).map((s) => (
-              <span
-                key={`${s.id}-${s.status}`}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] font-mono-code text-[11px] text-[#a1a1a6]"
-              >
-                <span className="truncate max-w-[160px]">{s.name}</span>
-                <span className={s.status === 'deduped' ? 'text-[#85858b]' : 'text-[#34d399]'}>
-                  {s.status}
+          <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Ingested sources">
+            {sources.slice(0, 8).map((s) => {
+              const badge = formatSourceStatusLabel(s);
+              return (
+                <span
+                  key={`${s.id}-${s.status}`}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] font-mono-code text-[11px] text-[#a1a1a6]"
+                  title={s.error || s.sourceUrl || s.name}
+                >
+                  <span className="truncate max-w-[160px] text-[#ededed]">{s.name}</span>
+                  <span
+                    className={
+                      badge.tone === 'error'
+                        ? 'text-[#e5484d]'
+                        : badge.tone === 'muted'
+                          ? 'text-[#85858b]'
+                          : 'text-[#34d399]'
+                    }
+                  >
+                    {badge.text}
+                  </span>
                 </span>
-              </span>
-            ))}
+              );
+            })}
             {sources.length > 8 && (
               <span className="font-mono-code text-[11px] text-[#85858b] self-center">
                 +{sources.length - 8} more
@@ -230,9 +258,26 @@ export function BrandVisualContextSection({
             )}
           </div>
         )}
+
+        {guidelines.length > 0 && (
+          <div className="mt-2.5 pt-2.5 border-t border-[rgba(237,237,237,0.06)] flex flex-wrap items-center gap-1.5">
+            <span className="font-mono-code text-[10.5px] text-[#85858b] uppercase tracking-wide">
+              Active rules:
+            </span>
+            {guidelines.slice(0, 4).map((g, idx) => (
+              <span
+                key={idx}
+                className="px-2 py-0.5 rounded bg-[#19191b] border border-[rgba(237,237,237,0.08)] text-[11px] text-[#d4d4d8] truncate max-w-[280px]"
+                title={g}
+              >
+                {g}
+              </span>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Style Cluster selector + Nano Banana Prompt */}
+      {/* Style Cluster selector + Visual DNA Verification Card */}
       {clusters.length > 0 && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Visual style clusters">
@@ -268,10 +313,18 @@ export function BrandVisualContextSection({
           </div>
 
           {activeCluster && (
-            <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 space-y-2.5">
+            <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
-                  <div className="text-[13px] font-medium text-[#ededed]">{activeCluster.name}</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[13px] font-medium text-[#ededed]">{activeCluster.name}</span>
+                    <span className="font-mono-code text-[11px] text-[#34d399]">
+                      ★ {activeCluster.styleReferenceIds?.length ?? activeCluster.goldenReferenceIds.length} Style
+                    </span>
+                    <span className="font-mono-code text-[11px] text-[#f5b942]">
+                      ◆ {activeCluster.productReferenceIds?.length ?? 0} Product
+                    </span>
+                  </div>
                   <p className="text-[12px] text-[#a1a1a6] mt-0.5">{activeCluster.summary}</p>
                 </div>
                 {activeCluster.nanoBananaPrompt && (
@@ -285,12 +338,44 @@ export function BrandVisualContextSection({
                   </QButton>
                 )}
               </div>
+
+              {/* Visual DNA: Signature Palette Swatches + Optics + Lighting/Color + Anti-Slop Don'ts */}
+              {activeCluster.signaturePalette && activeCluster.signaturePalette.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5" aria-label="Cluster signature palette">
+                  <span className="font-mono-code text-[10.5px] text-[#85858b] mr-1">Palette:</span>
+                  {activeCluster.signaturePalette.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => onCopy(hex, hex)}
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[5px] bg-[#19191b] border border-[rgba(237,237,237,0.10)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[11px] text-[#ededed] transition-colors cursor-pointer"
+                      title={`Copy ${hex}`}
+                    >
+                      <span
+                        className="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0"
+                        style={{ backgroundColor: hex }}
+                      />
+                      <span>{hex}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-1.5 text-[11px] font-mono-code text-[#a1a1a6]">
-                {activeCluster.lighting && <span className="px-2 py-0.5 rounded bg-[#19191b]">Light: {activeCluster.lighting}</span>}
-                {activeCluster.color && <span className="px-2 py-0.5 rounded bg-[#19191b]">Color: {activeCluster.color}</span>}
-                {activeCluster.avoid.length > 0 && (
-                  <span className="px-2 py-0.5 rounded bg-[#19191b] text-[#e5484d]">
-                    Avoid: {activeCluster.avoid.slice(0, 3).join(' · ')}
+                {activeCluster.mediumAndOptics && (
+                  <span className="px-2 py-0.5 rounded bg-[#19191b] text-[#ededed]">
+                    Optics: {activeCluster.mediumAndOptics}
+                  </span>
+                )}
+                {activeCluster.lighting && (
+                  <span className="px-2 py-0.5 rounded bg-[#19191b]">Light: {activeCluster.lighting}</span>
+                )}
+                {activeCluster.color && (
+                  <span className="px-2 py-0.5 rounded bg-[#19191b]">Color: {activeCluster.color}</span>
+                )}
+                {clusterDonts.length > 0 && (
+                  <span className="px-2 py-0.5 rounded bg-[#2a1c1d] border border-[#e5484d]/25 text-[#f28b8d]">
+                    Anti-slop: {clusterDonts.slice(0, 4).join(' · ')}
                   </span>
                 )}
               </div>
@@ -322,19 +407,23 @@ export function BrandVisualContextSection({
         </div>
       )}
 
-      {/* Verification-first reference grid (Keep / Exclude toggle) */}
+      {/* Verification-first reference grid with 1-click Style Ref / Product Ref / Exclude curation */}
       {visibleImages.length > 0 ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           {visibleImages.slice(0, 12).map((img) => {
             const thumb = resolveThumbSrc(img);
-            const excluded = Boolean(img.excluded);
+            const refState = resolvePhotoRefState(img, clusters);
+            const excluded = refState === 'exclude';
+            const isProductRef = refState === 'product';
             return (
               <div
                 key={img.id}
                 className={`rounded-[10px] border overflow-hidden bg-[#141415] flex flex-col transition-opacity ${
                   excluded
                     ? 'border-[rgba(237,237,237,0.05)] opacity-55'
-                    : 'border-[rgba(237,237,237,0.10)]'
+                    : isProductRef
+                      ? 'border-[#f5b942]/30'
+                      : 'border-[rgba(237,237,237,0.10)]'
                 }`}
               >
                 <div className="relative h-[132px] bg-[#0f0f10]">
@@ -345,14 +434,19 @@ export function BrandVisualContextSection({
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute top-2 left-2 flex items-center gap-1">
-                    {img.goldenCandidate && !excluded && (
-                      <span className="px-1.5 py-0.5 rounded bg-black/75 text-[#34d399] font-mono-code text-[10px]">
-                        ★ Golden
+                    {excluded ? (
+                      <span className="px-1.5 py-0.5 rounded bg-black/80 text-[#f28b8d] font-mono-code text-[10px]">
+                        Excluded
+                      </span>
+                    ) : isProductRef ? (
+                      <span className="px-1.5 py-0.5 rounded bg-black/80 text-[#f5b942] font-mono-code text-[10px]">
+                        ◆ Locked Product Ref
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded bg-black/80 text-[#34d399] font-mono-code text-[10px]">
+                        {img.goldenCandidate ? '★ Golden Style Ref' : 'Style Ref'}
                       </span>
                     )}
-                    <span className="px-1.5 py-0.5 rounded bg-black/75 text-[#ededed] font-mono-code text-[10px]">
-                      {img.role ?? img.kind}
-                    </span>
                   </div>
                   {img.referenceScore !== undefined && (
                     <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded bg-black/75 text-[#a1a1a6] font-mono-code text-[10px] tabular-nums">
@@ -360,7 +454,7 @@ export function BrandVisualContextSection({
                     </span>
                   )}
                 </div>
-                <div className="p-3 flex-1 flex flex-col justify-between gap-2">
+                <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
                   <div>
                     <div className="text-[12.5px] font-medium text-[#ededed] line-clamp-2">
                       {img.subject || img.alt || img.id}
@@ -371,31 +465,35 @@ export function BrandVisualContextSection({
                       </div>
                     ) : null}
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-[rgba(237,237,237,0.06)]">
-                    <span className="font-mono-code text-[10.5px] text-[#85858b]">
-                      {excluded ? 'Excluded from MCP/RAG' : 'Active reference'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onToggleExcludeImage(img.id)}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer ${
-                        excluded
-                          ? 'bg-[#232325] text-[#ededed] hover:bg-[#323236]'
-                          : 'bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] border border-[rgba(237,237,237,0.10)]'
-                      }`}
-                    >
-                      {excluded ? (
-                        <>
-                          <Check className="w-3 h-3" strokeWidth={1.5} />
-                          <span>Keep</span>
-                        </>
-                      ) : (
-                        <>
-                          <X className="w-3 h-3" strokeWidth={1.5} />
-                          <span>Exclude</span>
-                        </>
-                      )}
-                    </button>
+                  <div
+                    role="group"
+                    aria-label={`Reference role for ${img.subject || img.alt || img.id}`}
+                    className="grid grid-cols-3 gap-1 pt-2 border-t border-[rgba(237,237,237,0.06)]"
+                  >
+                    {REF_OPTIONS.map((opt) => {
+                      const active = refState === opt.value;
+                      const activeClass =
+                        opt.value === 'style'
+                          ? 'bg-[#1b2e26] text-[#34d399] border-[#34d399]/35'
+                          : opt.value === 'product'
+                            ? 'bg-[#2c2419] text-[#f5b942] border-[#f5b942]/35'
+                            : 'bg-[#2a1c1d] text-[#f28b8d] border-[#e5484d]/35';
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          aria-pressed={active}
+                          onClick={() => onSetImageRefState(img.id, opt.value)}
+                          className={`px-1.5 py-1 rounded-[5px] border text-[10.5px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                            active
+                              ? activeClass
+                              : 'bg-[#19191b] text-[#85858b] border-[rgba(237,237,237,0.08)] hover:text-[#ededed]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -404,7 +502,7 @@ export function BrandVisualContextSection({
         </div>
       ) : (
         <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.06)] px-4 py-6 text-center text-[12.5px] text-[#85858b]">
-          No reference photos yet. Drop images, a folder, ZIP, or brand PDF above to build visual style clusters for Nano Banana, video, and coding agents.
+          No reference photos yet. Drop images, a folder, ZIP, PDF, .md rules, or paste a website URL above to build visual style clusters.
         </div>
       )}
     </section>

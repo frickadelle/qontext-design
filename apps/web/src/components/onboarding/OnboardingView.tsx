@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
+import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
 import { renderBrandBookHtml, resolveVoiceSignals } from '../../lib/brandExports';
 import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
 import {
@@ -163,15 +164,15 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     );
   };
 
-  const handleToggleExcludeImage = (imageId: string) => {
-    const images = (profile.images ?? []).map((img) =>
-      img.id === imageId ? { ...img, excluded: !img.excluded } : img
-    );
-    const toggled = images.find((i) => i.id === imageId);
-    void persistProfile(
-      { ...profile, images },
-      toggled?.excluded ? 'Excluded reference photo' : 'Restored reference photo'
-    );
+  const handleSetImageRefState = (imageId: string, nextState: PhotoRefState) => {
+    const next = applyPhotoRefState(profile, imageId, nextState);
+    const label =
+      nextState === 'product'
+        ? 'Locked as Product Ref'
+        : nextState === 'style'
+          ? 'Marked as Style Ref'
+          : 'Excluded reference photo';
+    void persistProfile(next, label);
   };
 
   const handleUpdateVoiceAxis = (axisId: string, value: number) => {
@@ -487,7 +488,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                   setProfile(next);
                   flashStatus(msg);
                 }}
-                onToggleExcludeImage={handleToggleExcludeImage}
+                onSetImageRefState={handleSetImageRefState}
                 onPublishFile={(filename, content) => {
                   onPublishToContext(filename, content);
                   flashStatus(`Saved /design-system/${filename} to Context`);
@@ -508,7 +509,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                   setProfile(next);
                   flashStatus(msg);
                 }}
-                onToggleExcludeImage={handleToggleExcludeImage}
+                onSetImageRefState={handleSetImageRefState}
                 onPublishFile={(filename, content) => {
                   onPublishToContext(filename, content);
                   flashStatus(`Saved /design-system/${filename} to Context`);

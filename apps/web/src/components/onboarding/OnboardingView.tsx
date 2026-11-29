@@ -536,10 +536,6 @@ export default function OnboardingView({
                   key={profile.id}
                   profile={profile}
                   onCopy={copyText}
-                  onPublishFile={(filename, content) => {
-                    onPublishToContext(filename, content);
-                    flashStatus(`Saved /design-system/${filename} to Context`);
-                  }}
                 />
               </Suspense>
             ) : section === 'assets' ? (

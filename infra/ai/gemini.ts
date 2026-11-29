@@ -7,6 +7,15 @@
  * `gemini-2.5-flash`) with automatic fallback to `gemini-flash-latest`.
  */
 
+import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import type { BrandPatchPayload } from "../brands/patch";
+import {
+  coerceBrandPatchArgs,
+  summarizeBrandProfileForChat,
+  UPDATE_BRAND_CONTEXT_DECLARATION,
+  UPDATE_BRAND_CONTEXT_TOOL_NAME,
+} from "./brandChatTool";
+
 export const GEMINI_DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
 export const GEMINI_DEFAULT_MODEL = "gemini-3.8-flash";
 export const GEMINI_FALLBACK_MODEL = "gemini-flash-latest";
@@ -40,12 +49,16 @@ export interface GeminiChatRequest {
   history?: GeminiHistoryMessageInput[];
   contextTree?: GeminiContextNodeInput[];
   activeBoard?: { name?: string; nodes?: unknown[] };
+  brandProfile?: BrandSystemProfile;
+  onApplyBrandPatch?: (patch: BrandPatchPayload) => Promise<{ appliedFields: string[] }>;
 }
 
 export interface GeminiChatResult {
   model: string;
   reply: string;
   generatedNode?: GeminiGeneratedNode;
+  brandUpdated?: boolean;
+  updatedFields?: string[];
   durationMs: number;
 }
 
@@ -77,8 +90,17 @@ export interface GeminiClientOptions {
   fetchImpl?: typeof fetch;
 }
 
+interface GeminiFunctionCallPart {
+  name?: string;
+  args?: Record<string, unknown>;
+}
+
 interface GenerateContentResponse {
-  candidates?: { content?: { parts?: { text?: string }[] } }[];
+  candidates?: {
+    content?: {
+      parts?: { text?: string; functionCall?: GeminiFunctionCallPart }[];
+    };
+  }[];
   error?: { code?: number; message?: string; status?: string };
 }
 
@@ -116,11 +138,18 @@ If the user asks to create, design, draft, or add a UI element, artboard, compon
 {"kind":"artboard"|"component"|"note"|"context-ref","title":"Short title","subtitle":"Short subtitle","tag":"Artboard|Component|Note|Context","width":340,"height":210,"content":"Concise UI description","bullets":["Point 1","Point 2"]}`;
   }
 
-  return `You are Qontext, an AI assistant for the FINN workspace context repository.
-Here are the available files in the repository:
-${contextSummary}
+  const brandSummary = request.brandProfile
+    ? `\n\nActive brand profile:\n${summarizeBrandProfileForChat(request.brandProfile)}`
+    : "";
+  const toolHint = request.onApplyBrandPatch
+    ? `\nYou have access to the "${UPDATE_BRAND_CONTEXT_TOOL_NAME}" tool. When the user asks to change, tweak, add, or update Tone of Voice (sliders/axes, keywords, CTA verbs, Do's/Don'ts, avoid list, copy examples, pronoun stance, heading case), Value Proposition/tagline, target audience, brand values, or visual guidelines, call "${UPDATE_BRAND_CONTEXT_TOOL_NAME}" to persist the change immediately, then concisely confirm what was updated.`
+    : "";
 
-Answer clearly and concisely in the user's language, referencing exact file paths when relevant.`;
+  return `You are Qontext Brand Assistant, an AI assistant for the active brand context repository.${brandSummary}
+Here are the available files in the repository:
+${contextSummary}${toolHint}
+
+Answer clearly and concisely in the user's language, referencing exact brand attributes or file paths when relevant.`;
 }
 
 export function parseGeminiReply(rawText: string): {
@@ -272,13 +301,16 @@ export class GeminiClient {
       { role: "user", parts: [{ text: prompt }] },
     ];
 
-    const payload = {
+    const payload: Record<string, unknown> = {
       systemInstruction: { parts: [{ text: systemPrompt }] },
       contents,
       generationConfig: {
         temperature: 0.5,
         maxOutputTokens: 700,
       },
+      ...(request.onApplyBrandPatch
+        ? { tools: [{ functionDeclarations: [UPDATE_BRAND_CONTEXT_DECLARATION] }] }
+        : {}),
     };
 
     const candidates = [this.model, this.fallbackModel].filter(
@@ -320,8 +352,75 @@ export class GeminiClient {
 
       const body = (await res.json().catch(() => null)) as GenerateContentResponse | null;
       if (res.ok) {
-        const rawText =
-          body?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+        const parts = body?.candidates?.[0]?.content?.parts ?? [];
+        const fnCall = parts.find(
+          (p) => p.functionCall?.name === UPDATE_BRAND_CONTEXT_TOOL_NAME
+        )?.functionCall;
+
+        if (fnCall && request.onApplyBrandPatch) {
+          const patch = coerceBrandPatchArgs(fnCall.args);
+          const { appliedFields } = await request.onApplyBrandPatch(patch);
+          const followUpContents = [
+            ...contents,
+            { role: "model", parts: [{ functionCall: fnCall }] },
+            {
+              role: "user",
+              parts: [
+                {
+                  functionResponse: {
+                    name: UPDATE_BRAND_CONTEXT_TOOL_NAME,
+                    response: { ok: true, appliedFields },
+                  },
+                },
+              ],
+            },
+          ];
+          let replyText = "";
+          try {
+            const followUpRes = await this.fetchImpl(
+              `${this.baseUrl}/models/${encodeURIComponent(modelId)}:generateContent`,
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Accept: "application/json",
+                  "x-goog-api-key": key,
+                },
+                body: JSON.stringify({
+                  systemInstruction: { parts: [{ text: systemPrompt }] },
+                  contents: followUpContents,
+                  generationConfig: { temperature: 0.4, maxOutputTokens: 400 },
+                }),
+                signal: AbortSignal.timeout(this.timeoutMs),
+              }
+            );
+            if (followUpRes.ok) {
+              const followUpBody = (await followUpRes.json().catch(() => null)) as
+                | GenerateContentResponse
+                | null;
+              replyText =
+                followUpBody?.candidates?.[0]?.content?.parts
+                  ?.map((p) => p.text ?? "")
+                  .join("")
+                  .trim() ?? "";
+            }
+          } catch {
+            // Fall back to deterministic confirmation below.
+          }
+          const fallbackReply =
+            appliedFields.length > 0
+              ? `Updated brand context (${appliedFields.join(", ")}) and saved to your workspace.`
+              : "No changes were needed for the brand context.";
+          return {
+            model: modelId,
+            reply: replyText || fallbackReply,
+            brandUpdated: appliedFields.length > 0,
+            updatedFields: appliedFields,
+            durationMs: Math.max(1, Date.now() - startedAt),
+          };
+        }
+
+        const rawText = parts.map((p) => p.text ?? "").join("");
         const parsed = parseGeminiReply(rawText);
         return {
           model: modelId,

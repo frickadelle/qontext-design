@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { Sidebar } from './components/Sidebar';
 import { ContextView } from './components/ContextView';
 import { ChangesView } from './components/ChangesView';
@@ -6,7 +7,6 @@ import { SourcesView } from './components/SourcesView';
 import { ClientsView } from './components/ClientsView';
 import { BillingView } from './components/BillingView';
 import { DesignView } from './components/DesignView';
-import { ChatPanel } from './components/ChatPanel';
 import { InsetPanel } from './components/PageShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { fetchBrandList, type BrandSummary } from './lib/brandApi';
@@ -17,6 +17,7 @@ import { lazyWithRetry } from './lib/lazyWithRetry';
 import { AuthGate } from './components/AuthGate';
 
 const AnalyticsView = lazyWithRetry(() => import('./components/AnalyticsView'), 'analytics');
+const ChatPanel = lazyWithRetry(() => import('./components/ChatPanel'), 'chat');
 import {
   INITIAL_API_KEYS,
   INITIAL_CONTEXT_TREE,
@@ -249,9 +250,8 @@ export function App() {
     });
   };
 
-  const showChat =
-    chatOpen &&
-    (activeSection === 'context' || activeSection === 'changes');
+  const showChat = chatOpen;
+  const activeBrandName = brands.find((b) => b.id === workspaceId)?.brandName;
 
   if (authLoading) {
     return (
@@ -356,18 +356,42 @@ export function App() {
           )}
         </InsetPanel>
 
-        {/* Secondary floating inset paper surface for Chat */}
+        {/* Secondary floating inset paper surface for Brand Assistant Chat */}
         {showChat && (
           <InsetPanel className="w-[356px] shrink-0">
-            <ChatPanel
-              mode="context"
-              workspaceId={workspaceId}
-              contextTree={contextTree}
-              onClose={() => setChatOpen(false)}
-            />
+            <ErrorBoundary resetKey={`chat:${workspaceId}`} label="Brand Assistant">
+              <Suspense
+                fallback={
+                  <div className="flex-1 h-full flex items-center justify-center bg-[var(--background)] text-[13px] text-[var(--muted-foreground)]">
+                    Loading Brand Assistant…
+                  </div>
+                }
+              >
+                <ChatPanel
+                  mode="context"
+                  workspaceId={workspaceId}
+                  brandName={activeBrandName}
+                  contextTree={contextTree}
+                  onClose={() => setChatOpen(false)}
+                  onBrandUpdated={() => void loadBrands()}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </InsetPanel>
         )}
       </main>
+
+      {!chatOpen && (
+        <button
+          type="button"
+          onClick={() => setChatOpen(true)}
+          aria-label="Open Brand Assistant"
+          className="fixed bottom-5 right-5 z-40 h-10 px-3.5 rounded-full bg-[#412bcf] hover:bg-[#4b35dc] text-white text-[13px] font-medium flex items-center gap-2 shadow-lg shadow-black/25 transition-colors cursor-pointer"
+        >
+          <Sparkles className="w-4 h-4 shrink-0" />
+          <span>Brand Assistant</span>
+        </button>
+      )}
     </div>
     </AuthContext.Provider>
   );

@@ -58,6 +58,29 @@ export async function saveBrandProfile(
   }
 }
 
+export async function patchBrandProfile(
+  brandId: string,
+  patch: Record<string, unknown>
+): Promise<{ profile: BrandSystemProfile; mode: 'firestore' | 'memory'; appliedFields: string[] } | null> {
+  try {
+    const res = await fetch(`/api/brands/${encodeURIComponent(brandId || 'finn')}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return null;
+    const saved = (await res.json()) as {
+      profile: BrandSystemProfile;
+      mode: 'firestore' | 'memory';
+      appliedFields: string[];
+    };
+    notifyBrandUpdated(saved.profile.id);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
 export function isFigmaUrl(raw: string): boolean {
   return /figma\.com\/(?:file|design|proto)\/[a-zA-Z0-9_-]{8,128}/i.test(raw.trim());
 }

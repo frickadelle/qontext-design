@@ -118,3 +118,20 @@ export function McpProtocolLogo({ className = 'w-7 h-7' }: LogoProps) {
     </svg>
   );
 }
+
+/** Higgsfield geometric H monogram mark. */
+export function HiggsfieldLogo({ className = 'w-7 h-7' }: LogoProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        fill="currentColor"
+        d="M4 3.5h4.2v6.7h7.6V3.5H20v17h-4.2v-6.7H8.2v6.7H4v-17Z"
+      />
+    </svg>
+  );
+}

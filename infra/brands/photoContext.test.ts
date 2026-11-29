@@ -278,4 +278,54 @@ describe("photo context", () => {
     expect(payload.styleRefs.map((p: { id: string }) => p.id)).toEqual(["r2"]);
     expect(payload.guidelines).toEqual(["Always use natural daylight, never studio flash."]);
   });
+
+  test("enforces canonical design-system tags, quarantines off-brand uploads, and supports skipReduce fast path", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const profile = (await store.getBrand("finn")) as BrandSystemProfile;
+    profile.images = [
+      { id: "existing-1", url: "https://x.example/old.jpg", kind: "hero", alt: "Existing hero", role: "lifestyle", tags: ["Hero"] },
+      { id: "new-party", url: "https://x.example/party.jpg", dataUri: JPEG, kind: "editorial", alt: "night-out.jpg" },
+      { id: "new-hero", url: "https://x.example/hero.jpg", dataUri: JPEG, kind: "hero", alt: "landing-banner.jpg" },
+    ];
+    const calls: { body?: Record<string, unknown> }[] = [];
+    const gemini = geminiReturning(
+      {
+        photos: [
+          {
+            index: 0,
+            role: "other",
+            offBrand: true,
+            referenceScore: 1,
+            goldenCandidate: false,
+            subject: "Friends at a nightclub",
+            description: "Personal night-out photo",
+            caution: "Personal party snapshot, not a brand design asset",
+            tags: ["Candid", "Team", "Celebration", "Flashy Photography", "Film Grain", "Night"],
+          },
+          {
+            index: 1,
+            role: "lifestyle",
+            offBrand: false,
+            referenceScore: 9,
+            goldenCandidate: true,
+            subject: "Electric SUV wide hero banner",
+            description: "Clean website hero",
+            tags: ["Hero", "Candid", "Film Grain"],
+          },
+        ],
+      },
+      calls
+    );
+
+    const out = await analyzeBrandPhotos(profile, gemini, undefined, { skipReduce: true });
+    // skipReduce prevents the slow second Reduce call when uploading to an already-labeled brand!
+    expect(calls).toHaveLength(1);
+    const party = out.images?.find((i) => i.id === "new-party");
+    const hero = out.images?.find((i) => i.id === "new-hero");
+    expect(party?.tags).toEqual(["Off-brand"]);
+    expect(party?.excluded).toBe(true);
+    expect(party?.goldenCandidate).toBe(false);
+    expect(hero?.tags).toEqual(["Hero"]);
+    expect(hero?.excluded).toBeUndefined();
+  });
 });

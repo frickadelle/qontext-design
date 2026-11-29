@@ -200,7 +200,10 @@ export interface BrandImageAsset {
   /** What is in the photo, e.g. "SUV parked on a forest road". */
   subject?: string;
   description?: string;
+  /** Canonical design-system placement tags (e.g. Hero, Product, Editorial, Icon, Favicon, UI, Button, Off-brand). */
   tags?: string[];
+  /** Optional user-created custom tags added manually in the Asset Library. */
+  customTags?: string[];
   /** Suitability score (1–10) as a visual reference for image/video generation. */
   referenceScore?: number;
   /** Whether this photo is selected as a Golden Reference for its visual style cluster. */

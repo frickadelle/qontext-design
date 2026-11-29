@@ -13,6 +13,7 @@ import type {
   BrandSourceRecord,
   BrandSystemProfile,
 } from "../../apps/web/src/types/brandSystem";
+import { inferCanonicalTagFromFilename } from "../../apps/web/src/lib/assetTaxonomy";
 import { extractBrandFromFigFile } from "../../services/extractor/src/figFileExtract";
 import {
   deriveRecoloredMonochromeSvg,
@@ -86,6 +87,7 @@ function inferMime(name: string, declared: string): string {
   const ext = extOf(name);
   if (RASTER_EXT_MIME[ext]) return RASTER_EXT_MIME[ext];
   if (ext === "svg") return "image/svg+xml";
+  if (ext === "ico") return "image/x-icon";
   if (ext === "pdf") return "application/pdf";
   if (ext === "zip") return "application/zip";
   if (ext === "md" || ext === "markdown") return "text/markdown";
@@ -105,6 +107,7 @@ function extForMime(mime: string, fallbackName: string): string {
   if (mime === "image/png") return "png";
   if (mime === "image/webp") return "webp";
   if (mime === "image/svg+xml") return "svg";
+  if (mime === "image/x-icon" || mime === "image/vnd.microsoft.icon") return "ico";
   if (mime === "application/pdf") return "pdf";
   if (mime === "text/markdown") return "md";
   if (mime === "text/plain") return "txt";
@@ -438,52 +441,123 @@ async function ingestSingleBinary(
     return true;
   }
 
+  if (mime === "image/x-icon" || mime === "image/vnd.microsoft.icon") {
+    const rec = await ctx.store.addSource({
+      id: assetId,
+      brandId: ctx.brandId,
+      name: file.name,
+      kind: "image",
+      mimeType: mime,
+      sizeBytes: file.bytes.byteLength,
+      sha256: hash,
+      gcsUri: stored.gcsUri,
+      mediaUrl,
+      status: "ready",
+    });
+    ctx.created.push(rec);
+    ctx.profile.favicons = [
+      ...(ctx.profile.favicons ?? []).filter((f) => f.id !== assetId),
+      { id: assetId, url: mediaUrl, rel: "icon", mimeType: mime },
+    ];
+    ctx.newImages.push({
+      id: assetId,
+      url: mediaUrl,
+      gcsUri: stored.gcsUri,
+      sha256: hash,
+      sourceId: rec.id,
+      kind: "product",
+      alt: cleanBaseName(file.name),
+      subject: cleanBaseName(file.name),
+      tags: ["Favicon"],
+    });
+    return true;
+  }
+
   if (mime === "image/svg+xml") {
     const svgText = new TextDecoder("utf-8").decode(file.bytes);
+    const svgTagHint = inferCanonicalTagFromFilename(file.name);
+    const isNonLogoSvgAsset =
+      svgTagHint === "Favicon" ||
+      svgTagHint === "Icon" ||
+      svgTagHint === "Button" ||
+      svgTagHint === "Illustration";
+
     if (svgText.includes("<svg")) {
       const safeSvg = ensureStandaloneSvg(svgText);
-      const lowerName = file.name.toLowerCase();
-      const inferred = inferSurfaceFromSvg(safeSvg);
-      const surface: "dark" | "light" =
-        inferred !== "unknown"
-          ? inferred
-          : /(?:white|light|inv|inverted|on[-_]?dark)/i.test(lowerName)
-            ? "dark"
-            : "light";
-      const uploadedLogo = {
-        surface,
-        svgMarkup: safeSvg,
-        dataUri: svgToDataUri(safeSvg),
-        imageUrl: mediaUrl,
-      };
-      ctx.profile.logos = ctx.profile.logos ?? {};
-      if (surface === "dark") {
-        ctx.profile.logos.onDark = uploadedLogo;
-        if (!ctx.profile.logos.onLight) {
-          const derivedLight = deriveRecoloredMonochromeSvg(safeSvg, "light");
-          if (derivedLight) {
-            ctx.profile.logos.onLight = {
-              surface: "light",
-              svgMarkup: derivedLight,
-              dataUri: svgToDataUri(derivedLight),
-            };
-          }
+      if (isNonLogoSvgAsset) {
+        if (svgTagHint === "Favicon") {
+          ctx.profile.favicons = [
+            ...(ctx.profile.favicons ?? []).filter((f) => f.id !== assetId),
+            { id: assetId, url: mediaUrl, rel: "icon", mimeType: mime, svgMarkup: safeSvg },
+          ];
+        } else if (svgTagHint === "Icon") {
+          ctx.profile.icons = [
+            ...(ctx.profile.icons ?? []).filter((i) => i.id !== assetId),
+            {
+              id: assetId,
+              name: cleanBaseName(file.name),
+              svgMarkup: safeSvg,
+              style: "mixed",
+              width: 24,
+              height: 24,
+            },
+          ];
         }
+        ctx.newImages.push({
+          id: assetId,
+          url: mediaUrl,
+          gcsUri: stored.gcsUri,
+          sha256: hash,
+          sourceId: assetId,
+          kind: "product",
+          alt: cleanBaseName(file.name),
+          subject: cleanBaseName(file.name),
+          tags: [svgTagHint],
+        });
       } else {
-        ctx.profile.logos.onLight = uploadedLogo;
-        if (!ctx.profile.logos.onDark) {
-          const derivedDark = deriveRecoloredMonochromeSvg(safeSvg, "dark");
-          if (derivedDark) {
-            ctx.profile.logos.onDark = {
-              surface: "dark",
-              svgMarkup: derivedDark,
-              dataUri: svgToDataUri(derivedDark),
-            };
+        const lowerName = file.name.toLowerCase();
+        const inferred = inferSurfaceFromSvg(safeSvg);
+        const surface: "dark" | "light" =
+          inferred !== "unknown"
+            ? inferred
+            : /(?:white|light|inv|inverted|on[-_]?dark)/i.test(lowerName)
+              ? "dark"
+              : "light";
+        const uploadedLogo = {
+          surface,
+          svgMarkup: safeSvg,
+          dataUri: svgToDataUri(safeSvg),
+          imageUrl: mediaUrl,
+        };
+        ctx.profile.logos = ctx.profile.logos ?? {};
+        if (surface === "dark") {
+          ctx.profile.logos.onDark = uploadedLogo;
+          if (!ctx.profile.logos.onLight) {
+            const derivedLight = deriveRecoloredMonochromeSvg(safeSvg, "light");
+            if (derivedLight) {
+              ctx.profile.logos.onLight = {
+                surface: "light",
+                svgMarkup: derivedLight,
+                dataUri: svgToDataUri(derivedLight),
+              };
+            }
+          }
+        } else {
+          ctx.profile.logos.onLight = uploadedLogo;
+          if (!ctx.profile.logos.onDark) {
+            const derivedDark = deriveRecoloredMonochromeSvg(safeSvg, "dark");
+            if (derivedDark) {
+              ctx.profile.logos.onDark = {
+                surface: "dark",
+                svgMarkup: derivedDark,
+                dataUri: svgToDataUri(derivedDark),
+              };
+            }
           }
         }
-      }
-      if (!ctx.profile.logos.mark) {
-        ctx.profile.logos.mark = uploadedLogo;
+        if (!ctx.profile.logos.mark) {
+          ctx.profile.logos.mark = uploadedLogo;
+        }
       }
     }
     const rec = await ctx.store.addSource({
@@ -915,11 +989,14 @@ export async function handleBrandSourcesRoute(
     }
 
     const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+    const isIncrementalQuickUpload =
+      !guidelinesChanged && newImages.length > 0 && newImages.length <= 6 && (working.photoClusters?.length ?? 0) > 0;
     const withPhotos = await analyzeBrandPhotos(working, deps.gemini, overrideKey, {
       assetStore,
       fetchImpl: deps.fetchImpl,
       guidelineHints: working.visualGuidelines,
       forceReduce: guidelinesChanged,
+      skipReduce: isIncrementalQuickUpload,
     });
     const saved = await deps.store.saveBrand(brandId, withPhotos);
     await deps.onIndexProfile(saved.profile, overrideKey);

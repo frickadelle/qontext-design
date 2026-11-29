@@ -16,6 +16,7 @@ import type {
   BrandSystemProfile,
   BrandVideoDirectives,
 } from "../../apps/web/src/types/brandSystem";
+import { CANONICAL_TAGS, normalizeVisionAssetTags } from "../../apps/web/src/lib/assetTaxonomy";
 import type { GeminiClient } from "../ai/gemini";
 import type { GcsAssetStore } from "../storage/gcs";
 
@@ -35,13 +36,20 @@ export interface AnalyzeBrandPhotosOptions {
   guidelineHints?: string[];
   /** Re-run cluster synthesis when guidelines changed even if photos are already labeled. */
   forceReduce?: boolean;
+  /** Skip the secondary cross-library cluster Reduce pass for fast incremental single-asset uploads. */
+  skipReduce?: boolean;
 }
 
+const CANONICAL_TAG_LIST = CANONICAL_TAGS.join("|");
+
 const MAP_SYSTEM_INSTRUCTION = [
-  "You are a senior brand art director. You get numbered brand photos from one company.",
-  'Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","referenceScore":8,"goldenCandidate":true,"duplicateOrSimilarTo":null,"subject":"...","description":"...","anchorObjects":["..."],"lighting":"...","colorMood":"...","composition":"...","peopleAndPose":"...","setting":"...","useFor":["..."],"caution":"","tags":["..."]}],',
+  "You are a senior design-system librarian and brand art director. You get numbered visual assets uploaded to one company's design system.",
+  `Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","offBrand":false,"referenceScore":8,"goldenCandidate":true,"duplicateOrSimilarTo":null,"subject":"...","description":"...","anchorObjects":["..."],"lighting":"...","colorMood":"...","composition":"...","peopleAndPose":"...","setting":"...","useFor":["..."],"caution":"","tags":["${CANONICAL_TAG_LIST}"]}],`,
   '"clusters":[{"id":"editorial-lifestyle","name":"Editorial Lifestyle","summary":"...","audience":"external|content|internal|global","channels":["web","instagram","slides"],"goldenReferenceIds":["img-1"],"productReferenceIds":["img-1"],"styleReferenceIds":["img-2"],"signaturePalette":["#112233","#F5F4F0"],"mediumAndOptics":"35mm natural daylight documentary photography, honest grain","antiSlopDonts":["no studio flash","no CGI glow"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
   '"style":{"summary":"...","lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"generationPrompt":"...","recurringSimilarities":[{"pattern":"...","evidence":"..."}],"anchorSubjects":["..."],"videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}}',
+  `- STRICT DESIGN-SYSTEM TAG VOCABULARY: For each asset's "tags", pick 1-2 tags ONLY from [${CANONICAL_TAGS.map((t) => `"${t}"`).join(", ")}]. NEVER invent freeform descriptive hashtags (no "candid", "night", "film grain", "celebration", "flashy photography", "team", "car", "lake", etc.).`,
+  '- Ask where this asset genuinely fits in the company website / design system: wide landing-page key visual -> "Hero"; physical product/vehicle/hardware reference -> "Product"; brand lifestyle/mood photography -> "Editorial"; social ad/post creative -> "Social"; brand wordmark/mark -> "Logo"; square browser/app icon -> "Favicon"; UI glyph/pictogram -> "Icon"; custom vector/3D graphic -> "Illustration"; surface texture/pattern/gradient -> "Background"; app/web screen capture -> "UI"; button/CTA/pill component specimen -> "Button".',
+  '- OFF-BRAND GATE: If an uploaded image clearly does NOT belong in a company design system (e.g. casual personal night-out photo, party snapshot, random selfie, unrelated meme, low-res snapshot), set "offBrand": true, "tags": ["Off-brand"], "referenceScore": 1, "goldenCandidate": false, and explain briefly in "caution".',
   "- Separate distinct visual worlds into distinct clusters (e.g. editorial lifestyle vs. studio product cutouts vs. B2B) so studio cutouts, UI screenshots, and low-res UGC selfies NEVER pollute lifestyle generation prompts.",
   "- Separate productReferenceIds (exact physical product/vehicle/hardware anchors — generators use max 1 to avoid blended Frankenstein geometry) from styleReferenceIds (2-3 lighting, framing, color-grading, and environment references).",
   "- Include 3-5 concrete #RRGGBB hex codes in signaturePalette, concise lens/lighting optics in mediumAndOptics, and concrete brand rules in antiSlopDonts.",
@@ -253,17 +261,33 @@ function parseClusters(raw: unknown, validIds: Set<string>, excludedIds: Set<str
 function applyPhotoRow(base: BrandImageAsset, row: Record<string, unknown>): BrandImageAsset {
   const scoreRaw = Number(row.referenceScore);
   const referenceScore = Number.isFinite(scoreRaw) ? Math.min(10, Math.max(1, Math.round(scoreRaw))) : base.referenceScore;
+  const role = pick(row.role, ROLES, "other");
   const anchorObjects = strList(row.anchorObjects, 8, 60);
   const useFor = strList(row.useFor, 6, 60);
   const dup = str(row.duplicateOrSimilarTo, 80);
+  const isOffBrand = row.offBrand === true;
+  const canonicalTags = normalizeVisionAssetTags({
+    rawTags: Array.isArray(row.tags) ? row.tags : [],
+    role,
+    kind: base.kind,
+    alt: base.alt,
+    offBrand: isOffBrand,
+    referenceScore,
+  });
+  const autoExcluded = canonicalTags.includes("Off-brand") && !base.refRole;
+
   return {
     ...base,
-    role: pick(row.role, ROLES, "other"),
+    role,
     subject: str(row.subject, 160),
     description: str(row.description),
-    tags: strList(row.tags, 8, 40),
+    tags: canonicalTags,
     ...(referenceScore !== undefined ? { referenceScore } : {}),
-    ...(typeof row.goldenCandidate === "boolean" ? { goldenCandidate: row.goldenCandidate } : {}),
+    ...(autoExcluded
+      ? { excluded: true, goldenCandidate: false }
+      : typeof row.goldenCandidate === "boolean"
+        ? { goldenCandidate: row.goldenCandidate }
+        : {}),
     ...(dup ? { duplicateOrSimilarTo: dup } : {}),
     ...(anchorObjects.length ? { anchorObjects } : {}),
     ...(str(row.lighting, 200) ? { lighting: str(row.lighting, 200) } : {}),
@@ -496,8 +520,10 @@ export async function analyzeBrandPhotos(
   if (!anyMapSucceeded && !(opts.forceReduce && alreadyLabeledCount > 0)) return profile;
 
   // Multi-batch or incremental update: synthesize cohesive clusters across ALL labeled photos in 1 text Reduce call.
-  // When a single first-time Map batch already ran, it received guidelineHints inline so no extra Reduce call is needed.
-  const needsReduce = batches.length > 1 || alreadyLabeledCount > 0 || (Boolean(opts.forceReduce) && batches.length === 0);
+  // Skip Reduce when `opts.skipReduce` is set (fast incremental single-asset uploads to an already clustered brand).
+  const needsReduce =
+    !opts.skipReduce &&
+    (batches.length > 1 || alreadyLabeledCount > 0 || (Boolean(opts.forceReduce) && batches.length === 0));
   if (needsReduce) {
     const labeled = nextImages.filter((img) => !img.excluded && !isSvgImage(img) && Boolean(img.role));
     const digest = labeled.map((img) => ({

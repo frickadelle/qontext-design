@@ -11,10 +11,9 @@ import {
   Send,
   SlidersHorizontal,
 } from 'lucide-react';
+import { isPhotoEligibleForShowcase, resolveAssetDisplayTags } from '../../lib/assetTaxonomy';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
-import { resolvePhotoRefState } from '../../lib/visualContextState';
 import type { BrandImageAsset, BrandSystemProfile } from '../../types/brandSystem';
-import { resolveAssetTags } from './BrandVisualContextSection';
 import { resolveBrandRadiusPx } from './CornerRadiusShowcase';
 import { normalizeHexInput, pickReadableTextHex } from './onboardingFlowUtils';
 
@@ -47,25 +46,21 @@ function imgSrcOf(img?: BrandImageAsset | null): string | null {
 
 /**
  * Selects only non-excluded, appropriately categorized photography from the Asset Library
- * (never icons, favicons, badges, or excluded assets).
+ * (never off-brand photos, icons, favicons, logos, UI screenshots, buttons, or excluded assets).
  */
 function pickCategorizedPhotos(
   profile: BrandSystemProfile,
   preferredTags: string[]
 ): BrandImageAsset[] {
-  const clusters = profile.photoClusters ?? [];
   const imgs = (profile.images ?? []).filter((img) => {
     if (!imgSrcOf(img)) return false;
-    if (resolvePhotoRefState(img, clusters) === 'exclude') return false;
-    const tags = resolveAssetTags(img, profile).map((t) => t.toLowerCase());
-    if (tags.some((t) => /^(icon|favicon|logo|button)$/.test(t))) return false;
-    return true;
+    return isPhotoEligibleForShowcase(img, profile);
   });
 
   const prefLower = preferredTags.map((t) => t.toLowerCase());
   return [...imgs].sort((a, b) => {
     const score = (img: BrandImageAsset) => {
-      const tags = resolveAssetTags(img, profile).map((t) => t.toLowerCase());
+      const tags = resolveAssetDisplayTags(img, profile).map((t) => t.toLowerCase());
       const tagHit = prefLower.reduce((acc, pref, idx) => {
         if (tags.includes(pref)) return acc + (30 - idx * 5);
         return acc;
@@ -134,9 +129,9 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
   const portalLogo = portalIsLight ? lightLogo ?? darkLogo : darkLogo ?? lightLogo;
   const onDarkLogo = darkLogo ?? lightLogo;
 
-  const portalPhotos = pickCategorizedPhotos(profile, ['Hero', 'Product', 'Style']);
-  const productPhotos = pickCategorizedPhotos(profile, ['Product', 'Hero', 'Style']);
-  const socialPhotos = pickCategorizedPhotos(profile, ['Hero', 'Style', 'Product']);
+  const portalPhotos = pickCategorizedPhotos(profile, ['Hero', 'Product', 'Editorial']);
+  const productPhotos = pickCategorizedPhotos(profile, ['Product', 'Hero', 'Editorial']);
+  const socialPhotos = pickCategorizedPhotos(profile, ['Social', 'Hero', 'Editorial', 'Product']);
 
   const activePool =
     surface === 'social-media'

@@ -67,9 +67,14 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
   }
 
   // 2. Master Typography & Fonts chunk (families, scale, CSS vars & loadable tokens.css path)
-  if (profile.master.typography.length > 0) {
-    const families = Array.from(new Set(profile.master.typography.map((t) => t.family).filter(Boolean)));
-    const headingFont = profile.master.typography[0]?.family;
+  if (profile.master.typography.length > 0 || profile.fontAssets?.length || profile.fontStylesheetUrls?.length) {
+    const families = Array.from(
+      new Set([
+        ...(profile.fontAssets ?? []).map((f) => f.family),
+        ...profile.master.typography.map((t) => t.family),
+      ].filter(Boolean))
+    );
+    const headingFont = profile.fontAssets?.[0]?.family ?? profile.master.typography[0]?.family;
     const bodyFont =
       profile.master.typography.find((t) => t.role.toLowerCase().includes("body"))?.family ?? headingFont;
     out.push({
@@ -93,10 +98,19 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
         profile.master.typography
           .map((t) => `${t.role}: ${t.family} ${t.weight} ${t.size}/${t.lineHeight}`)
           .join("; "),
+        profile.fontAssets?.length
+          ? `Self-hosted fonts: ${profile.fontAssets.map((f) => `${f.family} ${f.weight} (${f.format})`).join(", ")}.`
+          : "",
+        profile.fontStylesheetUrls?.length
+          ? `Webfont stylesheets: ${profile.fontStylesheetUrls.join(", ")}.`
+          : "",
         `Load exact brand fonts and tokens via /api/brands/${slug}/tokens.css.`,
-      ].join(" "),
+      ]
+        .filter(Boolean)
+        .join(" "),
       specCode: [
         `/* Load fonts & brand variables: <link rel="stylesheet" href="/api/brands/${slug}/tokens.css"> */`,
+        ...(profile.fontStylesheetUrls ?? []).map((href) => `@import url("${href}");`),
         `:root {`,
         ...(headingFont ? [`  --brand-font-heading: "${headingFont}", sans-serif;`] : []),
         ...(bodyFont ? [`  --brand-font-body: "${bodyFont}", sans-serif;`] : []),

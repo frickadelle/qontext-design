@@ -176,7 +176,7 @@ export function BrandVisualContextSection({
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/png,image/jpeg,image/webp,image/svg+xml,.zip,.pdf,.md,.txt"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,.zip,.pdf,.md,.txt,.woff2,.woff,.ttf,.otf"
           className="hidden"
           onChange={(e) => {
             const list = Array.from(e.target.files ?? []);

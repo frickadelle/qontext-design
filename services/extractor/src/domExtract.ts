@@ -93,6 +93,7 @@ export interface RawPageExtraction {
   components?: RawComponentSample[];
   cardRadii?: string[];
   cssVariables?: Record<string, string>;
+  fontStylesheetUrls?: string[];
 }
 
 /**
@@ -869,6 +870,27 @@ export function evaluatePageDom(): RawPageExtraction {
     document.querySelector("meta[property='og:description']")?.getAttribute("content") ||
     "";
 
+  const allowedFontHosts = new Set([
+    "fonts.googleapis.com",
+    "fonts.bunny.net",
+    "api.fontshare.com",
+    "use.typekit.net",
+    "rsms.me",
+  ]);
+  const fontStylesheetUrls: string[] = [];
+  for (const link of Array.from(document.querySelectorAll("link[rel~='stylesheet'][href]"))) {
+    const href = link.getAttribute("href") || "";
+    try {
+      const u = new URL(href, location.href);
+      if (u.protocol === "https:" && allowedFontHosts.has(u.hostname.toLowerCase())) {
+        const s = u.toString();
+        if (!fontStylesheetUrls.includes(s) && fontStylesheetUrls.length < 6) fontStylesheetUrls.push(s);
+      }
+    } catch {
+      // Ignore invalid link URLs.
+    }
+  }
+
   return {
     url: location.href,
     title: document.title || "",
@@ -884,5 +906,6 @@ export function evaluatePageDom(): RawPageExtraction {
     components,
     cardRadii,
     cssVariables,
+    fontStylesheetUrls,
   };
 }

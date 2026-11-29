@@ -226,8 +226,18 @@ export interface BrandPhotoCluster {
   videoDirectives?: BrandVideoDirectives;
 }
 
-export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note';
+export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note' | 'font';
 export type BrandSourceStatus = 'queued' | 'processing' | 'ready' | 'deduped' | 'failed' | 'error';
+
+export interface BrandFontAsset {
+  id: string;
+  family: string;
+  weight: string;
+  style: 'normal' | 'italic';
+  format: 'woff2' | 'woff' | 'ttf' | 'otf';
+  mediaUrl: string;
+  gcsUri?: string;
+}
 
 export interface BrandSourceRecord {
   id: string;
@@ -336,6 +346,10 @@ export interface BrandSystemProfile {
   photoClusters?: BrandPhotoCluster[];
   /** Concise visual art-direction guidelines distilled from ingested notes and markdown files. */
   visualGuidelines?: string[];
+  /** Allowlisted public HTTPS font stylesheet URLs (Google Fonts, Bunny, Fontshare, Typekit). */
+  fontStylesheetUrls?: string[];
+  /** User-uploaded font binaries stored in GCS and served via /api/brands/:id/media/:assetId. */
+  fontAssets?: BrandFontAsset[];
   questions?: BrandQuestion[];
   constraints?: BrandConstraints;
   designMd?: string;

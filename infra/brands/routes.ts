@@ -15,6 +15,7 @@ import { runBrandPlayground } from "./playground";
 import { indexBrandProfileInRag } from "./ragIndexer";
 import { handleBrandSourcesRoute, resolvePublicOrigin } from "./sources";
 import type { BrandStore } from "./store";
+import { renderBrandTokensCss } from "./tokensCss";
 
 export interface BrandRouteDeps {
   store: BrandStore;
@@ -150,6 +151,23 @@ export async function handleBrandRoute(
     });
   }
 
+  if (sub === "tokens.css" && req.method === "GET") {
+    const profile = await store.getBrand(brandId);
+    if (!profile) {
+      return new Response(`/* Brand "${brandId}" not found. */\n`, { status: 404, headers: securityHeaders });
+    }
+    const css = renderBrandTokensCss(profile, { origin: resolvePublicOrigin(req, url) });
+    return new Response(css, {
+      headers: {
+        ...securityHeaders,
+        "Content-Type": "text/css; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Access-Control-Allow-Origin": "*",
+        "Cross-Origin-Resource-Policy": "cross-origin",
+      },
+    });
+  }
+
   if (sub === "logos" && subId && req.method === "GET") {
     const profile = await store.getBrand(brandId);
     if (!profile) {
@@ -237,7 +255,8 @@ export async function handleBrandRoute(
         ...securityHeaders,
         "Content-Security-Policy": [
           "default-src 'none'",
-          "style-src 'unsafe-inline'",
+          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://fonts.bunny.net https://api.fontshare.com https://use.typekit.net https://rsms.me",
+          "font-src 'self' data: https:",
           "script-src 'unsafe-inline'",
           "img-src 'self' data: blob: https:",
           "base-uri 'none'",

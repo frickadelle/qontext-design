@@ -12,7 +12,7 @@ All runtime, storage, AI, and delivery components run on Google Cloud Platform (
 | Firestore Native | `(default)` | `eur3` | `brands`, `brand_sources`, `brand_reviews`, and `brand_assets` (768-dim Cosine Vector RAG index) |
 | Cloud Storage | `${GCP_PROJECT_ID}-design-assets` | `europe-west3`, uniform access | Uploaded raw images, fonts (`.woff2`/`.ttf`), PDFs, SVGs, and ZIP sources (zero base64 bloat in Firestore) |
 | Vertex AI / Gemini | Tier 3 models | `global` | Flash-Lite (hook classifier), Gemini 3.1 Pro (extraction & redesigns) |
-| Secret Manager | `gemini-api-key`, `espresso-api-key`, `clickhouse-*` | automatic | Optional AI Studio key, F13 Espresso 48h vector key & ClickHouse telemetry credentials |
+| Secret Manager | `gemini-api-key`, `clickhouse-*` | automatic | Optional AI Studio key & ClickHouse telemetry credentials |
 | ClickHouse Cloud (opt.) | `qontext_events` (`MergeTree`) | Managed SaaS (`europe-west4`) | Sub-30ms agent hook, MCP call & design-drift analytics (falls back to memory buffer when unset) |
 | Artifact Registry + WIF | `qontext` / `github-pool` | `europe-west3` / `global` | Keyless GitHub Actions Docker cache & Cloud Run deployment |
 
@@ -66,16 +66,7 @@ printf '%s' '<CLICKHOUSE_PASSWORD>' | \
 
 Then redeploy (`./infra/deploy.sh core --via-cloud-build` or merge to `main`); Cloud Build binds every enabled secret automatically.
 
-## 5. Connect F13 Espresso SVG Model (Optional Server Secret)
-
-`qontext-core` proxies F13 Espresso (`POST /api/f13/draw`, `GET /api/f13/status`, `--timeout=300`) so `ESPRESSO_API_KEY` stays off the browser. Add or rotate the 48-hour hackathon key in Secret Manager:
-
-```bash
-printf '%s' '<ESPRESSO_API_KEY>' | \
-  CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack gcloud secrets versions add espresso-api-key --data-file=- --project=berlinhack26ber-4372
-```
-
-## 6. Aikido Security Advisor (Code, Supply Chain, Cloud & Live App)
+## 5. Aikido Security Advisor (Code, Supply Chain, Cloud & Live App)
 
 - **Supply chain (active):** `.github/workflows/ci.yml` wraps `bun install` with tokenless **Aikido Safe Chain** (`v1.5.30`, SHA256-verified).
 - **Agent MCP (active):** `.mcp.json` registers `@aikidosec/mcp` and `.claude/skills/aikido-scan/SKILL.md` guides coding agents to scan modified files via `aikido_scan_paths`.

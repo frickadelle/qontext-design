@@ -156,8 +156,8 @@ else
   echo "Cloud Tasks queue '${CLOUD_TASKS_QUEUE}' already exists."
 fi
 
-log "Ensuring Secret Manager placeholders (Gemini, F13 Espresso, optional ClickHouse telemetry)"
-for secret_name in gemini-api-key espresso-api-key clickhouse-url clickhouse-user clickhouse-password; do
+log "Ensuring Secret Manager placeholders (Gemini, optional ClickHouse telemetry)"
+for secret_name in gemini-api-key clickhouse-url clickhouse-user clickhouse-password; do
   if ! gcloud secrets describe "${secret_name}" --project="${GCP_PROJECT_ID}" >/dev/null 2>&1; then
     gcloud secrets create "${secret_name}" \
       --replication-policy="automatic" \
@@ -274,7 +274,7 @@ gh variable set GCP_ARTIFACT_REPO  --repo "${GITHUB_REPO}" --body "${ARTIFACT_RE
 EOF
 else
   log "Hackathon sandbox detected (no projectIamAdmin) — using pre-authorized Compute SA (${COMPUTE_SA})"
-  for secret_name in gemini-api-key espresso-api-key clickhouse-url clickhouse-user clickhouse-password; do
+  for secret_name in gemini-api-key clickhouse-url clickhouse-user clickhouse-password; do
     gcloud secrets add-iam-policy-binding "${secret_name}" \
       --member="serviceAccount:${COMPUTE_SA}" \
       --role="roles/secretmanager.secretAccessor" \

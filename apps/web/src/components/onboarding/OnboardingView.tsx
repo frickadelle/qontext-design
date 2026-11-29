@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   BookOpen,
   Check,
-  Download,
   Folder,
   FolderOpen,
   Plus,
@@ -12,7 +11,7 @@ import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../lib/brandApi';
 import { DEFAULT_FINN_SUMMARY } from '../../lib/brandCatalog';
 import { renderBrandBookHtml } from '../../lib/brandExports';
-import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
+import { recolorMonochromeSvg, resolveLogoForSurface, svgToDataUri } from '../../lib/logoAsset';
 import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
 import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
@@ -258,6 +257,7 @@ export default function OnboardingView({
 
   const brandSlug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
   const countLabel = brandsLoading && visibleBrands.length <= 1 ? '…' : String(visibleBrands.length);
+  const headerLogo = resolveLogoForSurface(profile.logos, logoMode);
 
   return (
     <div className="flex-1 flex min-w-0 h-full bg-[var(--background)]">
@@ -285,7 +285,6 @@ export default function OnboardingView({
 
         <nav className="flex-1 min-h-0 overflow-y-auto space-y-1" aria-label="Brands">
           {visibleBrands.map((brand) => {
-            const active = workspaceId === brand.id && section === 'brandbook';
             const isSelectedBrand = workspaceId === brand.id;
             const Icon = isSelectedBrand ? FolderOpen : Folder;
             return (
@@ -294,13 +293,11 @@ export default function OnboardingView({
                 type="button"
                 onClick={() => handleSelectBrand(brand.id)}
                 title={brand.sourceSummary ? `${brand.brandName} · ${brand.sourceSummary}` : brand.brandName}
-                aria-current={active ? 'page' : undefined}
+                aria-current={isSelectedBrand ? 'page' : undefined}
                 className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
-                  active
+                  isSelectedBrand
                     ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                    : isSelectedBrand
-                      ? 'text-[var(--foreground)] hover:bg-[var(--secondary)]/60'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
                 }`}
               >
                 <Icon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
@@ -308,45 +305,13 @@ export default function OnboardingView({
               </button>
             );
           })}
-
-          <div className="pt-4 mt-4 border-t border-[var(--border)] space-y-1">
-            <button
-              type="button"
-              onClick={() => setSection('setup')}
-              className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
-                section === 'setup'
-                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                  : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
-              }`}
-            >
-              <Terminal className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
-              <span className="text-[14px] truncate">Setup Instructions</span>
-            </button>
-          </div>
         </nav>
 
-        <div className="pt-4 border-t border-[var(--border)] space-y-1">
+        <div className="pt-4 border-t border-[var(--border)]">
           <QButton variant="outline" className="w-full justify-center" onClick={() => setMode('import')}>
             <Plus className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
             <span>Import brand</span>
           </QButton>
-          <button
-            type="button"
-            onClick={handleOpenBrandBook}
-            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <BookOpen className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-            <span>Open Brand Book</span>
-          </button>
-          <a
-            href={`/api/brands/${encodeURIComponent(brandSlug)}/design.md`}
-            target="_blank"
-            rel="noreferrer"
-            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 flex items-center justify-center gap-2 transition-colors"
-          >
-            <Download className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-            <span>Open DESIGN.md</span>
-          </a>
         </div>
       </aside>
 
@@ -354,7 +319,7 @@ export default function OnboardingView({
         <div className="lg:hidden border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 flex items-center gap-2 shrink-0">
           <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
             {visibleBrands.map((brand) => {
-              const active = workspaceId === brand.id && section === 'brandbook';
+              const active = workspaceId === brand.id;
               return (
                 <button
                   key={brand.id}
@@ -370,18 +335,6 @@ export default function OnboardingView({
                 </button>
               );
             })}
-            <span className="w-px h-4 bg-[var(--border)] mx-1 shrink-0" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => setSection('setup')}
-              className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                section === 'setup'
-                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
-                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-              }`}
-            >
-              Setup
-            </button>
           </div>
           <QButton variant="outline" size="sm" className="shrink-0" onClick={() => setMode('import')}>
             <Plus className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
@@ -395,25 +348,71 @@ export default function OnboardingView({
               isLoadingBrand ? 'opacity-60' : 'opacity-100'
             }`}
           >
-            <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[var(--border)]">
-              <div className="flex items-baseline gap-3 flex-wrap">
-                <h1 className="text-[24px] leading-[28px] font-medium text-[var(--foreground)]">
-                  {section === 'setup' ? 'Setup Instructions' : master.brandName}
-                </h1>
-                <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
-                  {statusText ?? (section === 'setup' ? `${brandSlug} · agent setup` : `/api/brands/${brandSlug}`)}
-                </span>
+            <header className="pb-5 mb-8 border-b border-[var(--border)] space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex items-center gap-3 flex-wrap min-w-0">
+                  {headerLogo ? (
+                    <span
+                      className={`inline-flex items-center justify-center h-8 px-2.5 rounded-[6px] border border-[var(--border)] shrink-0 ${
+                        logoMode === 'dark' ? 'bg-[#0f0f10]' : 'bg-[#fafafa]'
+                      }`}
+                    >
+                      <img
+                        src={headerLogo.src}
+                        alt={master.brandName}
+                        className="h-4 max-w-[96px] object-contain"
+                      />
+                    </span>
+                  ) : null}
+                  <h1 className="text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-[var(--foreground)] truncate">
+                    {master.brandName}
+                  </h1>
+                  <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
+                    {statusText ?? `/api/brands/${brandSlug}`}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
+                    <BookOpen className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
+                    <span>Brand book</span>
+                  </QButton>
+                  <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
+                    {statusText?.startsWith('Synced') && <Check className="w-4 h-4" strokeWidth={1.5} />}
+                    <span>Save and sync</span>
+                  </QButton>
+                </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
-                  <BookOpen className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
-                  <span>Brand book</span>
-                </QButton>
-                <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
-                  {statusText?.startsWith('Synced') && <Check className="w-4 h-4" strokeWidth={1.5} />}
-                  <span>Save and sync</span>
-                </QButton>
+              <div
+                className="inline-flex bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[8px] p-[3px] gap-[3px]"
+                role="tablist"
+                aria-label={`${master.brandName} sections`}
+              >
+                {([
+                  { id: 'brandbook' as const, label: 'Brandbook', icon: BookOpen },
+                  { id: 'setup' as const, label: 'Setup Instructions', icon: Terminal },
+                ]).map((tab) => {
+                  const active = section === tab.id;
+                  const TabIcon = tab.icon;
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setSection(tab.id)}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12.5px] leading-[16px] transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--card)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-[var(--border)]'
+                          : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] border border-transparent'
+                      }`}
+                    >
+                      <TabIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <span>{tab.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </header>
 

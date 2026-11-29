@@ -1,16 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, Download, Pencil, X } from 'lucide-react';
 import {
-  buildAgentKitInstallCommand,
-  buildCursorRulesMdc,
   buildDesignMd,
   buildDtcgTokensJson,
-  buildMcpConfigJson,
   buildTailwindV4Css,
   buildVariablesCss,
 } from '../../lib/brandArtifacts';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { McpConnectCard } from './McpConnectCard';
 
 interface BrandArtifactsExplorerProps {
   profile: BrandSystemProfile;
@@ -18,8 +16,6 @@ interface BrandArtifactsExplorerProps {
   onCopy: (value: string, label: string) => void;
   onPublishFile?: (filename: string, content: string) => void;
 }
-
-type AgentClientId = 'mcp' | 'cli' | 'cursor' | 'mcp-json';
 
 interface ExportFileItem {
   id: string;
@@ -45,22 +41,10 @@ export function BrandArtifactsExplorer({
   onCopy,
   onPublishFile,
 }: BrandArtifactsExplorerProps) {
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'https://qontext-core.run.app';
-
-  const [agentClient, setAgentClient] = useState<AgentClientId>('mcp');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [customContent, setCustomContent] = useState<Record<string, string>>({});
   const [draftText, setDraftText] = useState('');
-
-  const brandSlug =
-    profile.id || profile.master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
-  const mcpUrl = `${origin}/mcp/${encodeURIComponent(brandSlug)}`;
-  const claudeMcpCmd = `claude mcp add --transport http qontext-${brandSlug} ${mcpUrl}`;
-  const cliCmd = useMemo(() => buildAgentKitInstallCommand(profile, origin), [profile, origin]);
-  const cursorRules = useMemo(() => buildCursorRulesMdc(profile), [profile]);
-  const mcpJson = useMemo(() => buildMcpConfigJson(profile, origin), [profile, origin]);
 
   const files = useMemo<ExportFileItem[]>(
     () => [
@@ -127,165 +111,9 @@ export function BrandArtifactsExplorer({
       aria-labelledby="agent-connect-heading"
       className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] divide-y divide-[rgba(237,237,237,0.08)]"
     >
-      {/* 1. Connect coding agents — direct action */}
-      <div className="p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2
-              id="agent-connect-heading"
-              className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]"
-            >
-              Use in your coding agent
-            </h2>
-            <p className="text-[12px] leading-[16px] text-[var(--muted-foreground)] mt-1">
-              Connect {profile.master.brandName} live via MCP or drop rules into your repo
-            </p>
-          </div>
-
-          <div
-            className="inline-flex flex-wrap bg-[var(--background)] border border-[var(--border)] rounded-[8px] p-1 gap-1"
-            role="tablist"
-            aria-label="Coding agent target"
-          >
-            {(
-              [
-                ['mcp', 'Hosted MCP'],
-                ['cli', 'CLI & Hooks'],
-                ['cursor', 'Cursor .mdc'],
-                ['mcp-json', 'MCP JSON'],
-              ] as const
-            ).map(([id, label]) => {
-              const selected = agentClient === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  onClick={() => setAgentClient(id)}
-                  className={`h-7 px-3 rounded-[6px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
-                    selected
-                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
-                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                  }`}
-                >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        {agentClient === 'mcp' && (
-          <div className="space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
-              <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--foreground)] overflow-x-auto whitespace-nowrap">
-                {claudeMcpCmd}
-              </code>
-              <QButton
-                variant="primary"
-                size="sm"
-                className="shrink-0"
-                onClick={() => triggerCopy('mcp-cmd', claudeMcpCmd, 'Claude MCP command')}
-              >
-                {copiedId === 'mcp-cmd' ? (
-                  <Check className="w-4 h-4" strokeWidth={1.5} />
-                ) : (
-                  <Copy className="w-4 h-4" strokeWidth={1.5} />
-                )}
-                <span>{copiedId === 'mcp-cmd' ? 'Copied' : 'Copy command'}</span>
-              </QButton>
-            </div>
-            <div className="flex items-center justify-between gap-2 px-1 font-mono-code text-[11px] text-[var(--muted-foreground)]">
-              <span className="truncate">Endpoint: {mcpUrl}</span>
-              <button
-                type="button"
-                onClick={() => triggerCopy('mcp-url', mcpUrl, 'MCP endpoint URL')}
-                className="text-[var(--foreground)] hover:underline shrink-0 cursor-pointer"
-              >
-                {copiedId === 'mcp-url' ? 'Copied' : 'Copy URL'}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {agentClient === 'cli' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
-            <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--foreground)] overflow-x-auto whitespace-nowrap">
-              {cliCmd}
-            </code>
-            <QButton
-              variant="primary"
-              size="sm"
-              className="shrink-0"
-              onClick={() => triggerCopy('cli-cmd', cliCmd, 'Agent Kit install command')}
-            >
-              {copiedId === 'cli-cmd' ? (
-                <Check className="w-4 h-4" strokeWidth={1.5} />
-              ) : (
-                <Copy className="w-4 h-4" strokeWidth={1.5} />
-              )}
-              <span>{copiedId === 'cli-cmd' ? 'Copied' : 'Copy command'}</span>
-            </QButton>
-          </div>
-        )}
-
-        {agentClient === 'cursor' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[8px] bg-[var(--background)] border border-[var(--border)] px-4 py-3">
-            <div className="min-w-0">
-              <div className="font-mono-code text-[13px] text-[var(--foreground)] truncate">
-                .cursor/rules/brand-design.mdc
-              </div>
-              <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
-                Place in your repository to enforce colors, fonts, and copy automatically
-              </p>
-            </div>
-            <div className="flex items-center gap-2 shrink-0">
-              <QButton
-                variant="outline"
-                size="sm"
-                onClick={() => triggerCopy('cursor-rules', cursorRules, 'Cursor rules')}
-              >
-                {copiedId === 'cursor-rules' ? (
-                  <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
-                ) : (
-                  <Copy className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
-                )}
-                <span>{copiedId === 'cursor-rules' ? 'Copied' : 'Copy'}</span>
-              </QButton>
-              <QButton
-                variant="primary"
-                size="sm"
-                onClick={() => downloadTextFile('brand-design.mdc', cursorRules, 'text/markdown')}
-              >
-                <Download className="w-4 h-4" strokeWidth={1.5} />
-                <span>Download .mdc</span>
-              </QButton>
-            </div>
-          </div>
-        )}
-
-        {agentClient === 'mcp-json' && (
-          <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3 space-y-3">
-            <pre className="font-mono-code text-[12px] leading-[18px] text-[var(--ink-secondary)] overflow-x-auto">
-              {mcpJson}
-            </pre>
-            <div className="flex items-center justify-end gap-2">
-              <QButton
-                variant="primary"
-                size="sm"
-                onClick={() => triggerCopy('mcp-json', mcpJson, 'mcp.json')}
-              >
-                {copiedId === 'mcp-json' ? (
-                  <Check className="w-4 h-4" strokeWidth={1.5} />
-                ) : (
-                  <Copy className="w-4 h-4" strokeWidth={1.5} />
-                )}
-                <span>{copiedId === 'mcp-json' ? 'Copied' : 'Copy config'}</span>
-              </QButton>
-            </div>
-          </div>
-        )}
+      {/* 1. Shared MCP & CLI connect card (same component as Onboarding flow) */}
+      <div className="p-5">
+        <McpConnectCard profile={profile} onCopy={onCopy} />
       </div>
 
       {/* 2. Actionable export & edit file rows */}

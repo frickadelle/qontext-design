@@ -14,11 +14,12 @@ import {
   AntigravityLogo,
   ClaudeLogo,
   CursorLogo,
+  HiggsfieldLogo,
   McpProtocolLogo,
   OpenAiLogo,
 } from '../McpClientLogos';
 
-type McpClientOptionId = 'cursor' | 'claude' | 'codex' | 'antigravity' | 'mcp-json';
+type McpClientOptionId = 'cursor' | 'claude' | 'codex' | 'antigravity' | 'higgsfield' | 'mcp-json';
 
 interface McpConnectCardProps {
   profile: BrandSystemProfile;
@@ -144,6 +145,15 @@ export function McpConnectCard({
       copyLabel: 'Antigravity mcp_config.json',
     },
     {
+      id: 'higgsfield',
+      label: 'Higgsfield',
+      hint: compact ? 'Generative media MCP' : 'Connect brand colors, logos, and assets to Higgsfield generative media.',
+      actionLabel: 'Copy config',
+      icon: <HiggsfieldLogo className={iconClass} />,
+      value: mcpJson,
+      copyLabel: 'Higgsfield MCP config',
+    },
+    {
       id: 'mcp-json',
       label: 'MCP JSON',
       hint: compact ? 'Universal mcp.json' : 'Universal config for Windsurf, VS Code, Claude Desktop, and more.',
@@ -240,12 +250,12 @@ export function McpConnectCard({
               Select your AI tool below for 1-click setup.
             </p>
 
-            {/* Qontext-native 5-column option-card-grid */}
+            {/* Qontext-native 6-column option-card-grid */}
             <div
               role="radiogroup"
               aria-label="MCP client"
               data-slot="option-card-grid"
-              className={`grid grid-cols-2 sm:grid-cols-5 ${compact ? 'gap-2' : 'gap-2.5'}`}
+              className={`grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 ${compact ? 'gap-2' : 'gap-2.5'}`}
             >
               {clients.map((client) => {
                 const isSelected = selectedClient === client.id;

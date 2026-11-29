@@ -4,7 +4,7 @@
  * to any MCP-capable agent (Cursor, Claude Desktop, Codex, Windsurf).
  */
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
-import { serializeProfileToDesignMd } from "../brands/bridge";
+import { serializeProfileToDesignMd, slugifyBrandId } from "../brands/bridge";
 import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandStore } from "../brands/store";
 import type { BrandRagService } from "../rag/service";
@@ -180,10 +180,27 @@ function formatScopedBrief(profile: BrandSystemProfile, treePath: string, origin
 
 export async function handleMcpRequest(
   reqBody: JsonRpcRequest,
-  deps: { store: BrandStore; rag: BrandRagService; defaultBrandId?: string; origin?: string }
+  deps: {
+    store: BrandStore;
+    rag: BrandRagService;
+    defaultBrandId?: string;
+    allowedBrandId?: string;
+    origin?: string;
+    assetSig?: (brandId: string) => string;
+  }
 ): Promise<Record<string, unknown> | null> {
   const { id, method, params = {} } = reqBody;
-  const fallbackBrand = (deps.defaultBrandId || "finn").trim() || "finn";
+  const scopedBrand = deps.allowedBrandId && deps.allowedBrandId !== "*" ? slugifyBrandId(deps.allowedBrandId) : undefined;
+  const effectiveDefaultBrand = scopedBrand || deps.defaultBrandId;
+  const fallbackBrand = (effectiveDefaultBrand || "finn").trim() || "finn";
+
+  const checkAllowedBrand = (requested: string): string | null => {
+    if (!scopedBrand) return null;
+    if (slugifyBrandId(requested) !== scopedBrand) {
+      return `Access denied: this Vonage-verified MCP token is scoped to brand "${scopedBrand}".`;
+    }
+    return null;
+  };
 
   // Per MCP Streamable HTTP spec, JSON-RPC notifications (no id) must receive HTTP 202 with no body.
   if (isMcpNotification(reqBody)) {
@@ -195,7 +212,7 @@ export async function handleMcpRequest(
     const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requestedVersion)
       ? requestedVersion
       : "2025-03-26";
-    const bound = deps.defaultBrandId?.trim();
+    const bound = effectiveDefaultBrand?.trim();
     return ok(id, {
       protocolVersion,
       capabilities: { tools: {} },
@@ -219,7 +236,7 @@ export async function handleMcpRequest(
   }
 
   if (method === "tools/list") {
-    return ok(id, { tools: buildToolsForBrand(deps.defaultBrandId) });
+    return ok(id, { tools: buildToolsForBrand(effectiveDefaultBrand) });
   }
 
   if (method === "tools/call") {
@@ -230,6 +247,8 @@ export async function handleMcpRequest(
 
     if (name === "get_brand_brief") {
       const brandId = String(args.brandId || fallbackBrand);
+      const denied = checkAllowedBrand(brandId);
+      if (denied) return fail(id, -32003, denied);
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
       if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
@@ -238,6 +257,8 @@ export async function handleMcpRequest(
 
     if (name === "retrieve_brand_assets") {
       const brandId = String(args.brandId || fallbackBrand);
+      const denied = checkAllowedBrand(brandId);
+      if (denied) return fail(id, -32003, denied);
       const profile = await deps.store.getBrand(brandId);
       if (profile && !deps.rag.hasIndexedCompany(profile.id)) {
         await indexBrandProfileInRag(deps.rag, profile);
@@ -255,6 +276,8 @@ export async function handleMcpRequest(
 
     if (name === "get_brand_photos") {
       const brandId = String(args.brandId || fallbackBrand);
+      const denied = checkAllowedBrand(brandId);
+      if (denied) return fail(id, -32003, denied);
       const profile = await deps.store.getBrand(brandId);
       if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
       const query = typeof args.query === "string" ? args.query.trim() : "";
@@ -319,10 +342,17 @@ export async function handleMcpRequest(
 
       const origin = (deps.origin || "").replace(/\/+$/, "");
       const slug = encodeURIComponent(profile.id);
+      const sigSuffix = deps.assetSig ? `?sig=${encodeURIComponent(deps.assetSig(profile.id))}` : "";
       const logoUrls = {
-        ...(profile.logos?.onDark ? { onDark: profile.logos.onDark.imageUrl || `${origin}/api/brands/${slug}/logos/dark.svg` } : {}),
-        ...(profile.logos?.onLight ? { onLight: profile.logos.onLight.imageUrl || `${origin}/api/brands/${slug}/logos/light.svg` } : {}),
-        ...(profile.logos?.mark ? { mark: profile.logos.mark.imageUrl || `${origin}/api/brands/${slug}/logos/mark.svg` } : {}),
+        ...(profile.logos?.onDark
+          ? { onDark: profile.logos.onDark.imageUrl || `${origin}/api/brands/${slug}/logos/dark.svg${sigSuffix}` }
+          : {}),
+        ...(profile.logos?.onLight
+          ? { onLight: profile.logos.onLight.imageUrl || `${origin}/api/brands/${slug}/logos/light.svg${sigSuffix}` }
+          : {}),
+        ...(profile.logos?.mark
+          ? { mark: profile.logos.mark.imageUrl || `${origin}/api/brands/${slug}/logos/mark.svg${sigSuffix}` }
+          : {}),
       };
 
       const photos = pool.slice(0, limit).map((img) => ({
@@ -396,6 +426,8 @@ export async function handleMcpRequest(
 
     if (name === "check_brand_compliance") {
       const brandId = String(args.brandId || fallbackBrand);
+      const denied = checkAllowedBrand(brandId);
+      if (denied) return fail(id, -32003, denied);
       const content = String(args.content || "");
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
@@ -406,6 +438,8 @@ export async function handleMcpRequest(
 
     if (name === "propose_brand_update") {
       const brandId = String(args.brandId || fallbackBrand);
+      const denied = checkAllowedBrand(brandId);
+      if (denied) return fail(id, -32003, denied);
       const title = String(args.title || "").trim();
       const summary = String(args.summary || "").trim();
       if (!title || !summary) {

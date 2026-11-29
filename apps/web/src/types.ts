@@ -43,10 +43,9 @@ export type CanvasNodeKind =
   | 'component'
   | 'token-set'
   | 'note'
-  | 'context-ref'
-  | 'vector';
+  | 'context-ref';
 
-export type ChatModelId = 'f13-espresso' | 'gemini-3.8-flash';
+export type ChatModelId = 'gemini-3.8-flash';
 
 export interface DesignCanvasNode {
   id: string;
@@ -63,8 +62,6 @@ export interface DesignCanvasNode {
   content?: string;
   swatches?: { name: string; hex: string }[];
   bullets?: string[];
-  svg?: string;
-  photoDataUrl?: string;
   model?: string;
   prompt?: string;
 }
@@ -84,8 +81,5 @@ export interface ChatMessage {
   text: string;
   timestamp: string;
   model?: ChatModelId;
-  referenceImage?: string;
-  svg?: string;
-  photoDataUrl?: string;
   durationMs?: number;
 }

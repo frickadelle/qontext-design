@@ -104,7 +104,6 @@ secret_flag_if_ready() {
   local pairs=()
   local mappings=(
     "GEMINI_API_KEY:gemini-api-key"
-    "ESPRESSO_API_KEY:espresso-api-key"
     "CLICKHOUSE_URL:clickhouse-url"
     "CLICKHOUSE_USER:clickhouse-user"
     "CLICKHOUSE_PASSWORD:clickhouse-password"

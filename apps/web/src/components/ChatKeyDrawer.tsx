@@ -105,7 +105,7 @@ export function ChatKeyDrawer({
             value={espressoDraft}
             onChange={(e) => setEspressoDraft(e.target.value)}
             placeholder="ESPRESSO_API_KEY (proxied via server)"
-            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[var(--background)] border border-[var(--input)] text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-white/30"
+            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[var(--background)] border border-[var(--input)] text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--primary)]"
           />
           <QButton
             variant="outline"
@@ -119,7 +119,7 @@ export function ChatKeyDrawer({
         {verifyNotice && <div className="text-[11px] text-[var(--muted-foreground)]">{verifyNotice}</div>}
       </div>
 
-      <div className="h-px bg-white/[0.08]" />
+      <div className="h-px bg-[var(--border)]" />
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[12px]">
@@ -140,7 +140,7 @@ export function ChatKeyDrawer({
             value={geminiDraft}
             onChange={(e) => setGeminiDraft(e.target.value)}
             placeholder="AIza... (optional override)"
-            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[var(--background)] border border-[var(--input)] text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-white/30"
+            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[var(--background)] border border-[var(--input)] text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--primary)]"
           />
           <QButton
             variant="outline"

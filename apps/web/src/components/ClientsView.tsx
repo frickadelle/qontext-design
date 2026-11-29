@@ -190,7 +190,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             </SectionCard>
 
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-[260px] h-8 rounded-[8px] bg-white/[0.03] border border-[var(--input)] px-3 flex items-center gap-2 focus-within:border-white/30">
+              <div className="w-[260px] h-8 rounded-[8px] bg-[var(--surface-subtle)] border border-[var(--input)] px-3 flex items-center gap-2 focus-within:border-[var(--primary)]">
                 <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
                 <input
                   type="text"
@@ -217,9 +217,9 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                     <th className="py-3 px-4 w-10 font-normal" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.07]">
+                <tbody className="divide-y divide-[var(--border)]">
                   {filteredKeys.map((row) => (
-                    <tr key={row.id} className="hover:bg-white/[0.02] text-[13.5px]">
+                    <tr key={row.id} className="hover:bg-[var(--secondary)]/50 text-[13.5px]">
                       <td className="py-3.5 px-4">
                         <div className="font-medium text-[var(--foreground)]">{row.name}</div>
                         <div className="text-[12px] text-[var(--muted-foreground)]">{row.subtitle}</div>
@@ -323,7 +323,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             </SectionCard>
 
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-[260px] h-8 rounded-[8px] bg-white/[0.03] border border-[var(--input)] px-3 flex items-center gap-2 focus-within:border-white/30">
+              <div className="w-[260px] h-8 rounded-[8px] bg-[var(--surface-subtle)] border border-[var(--input)] px-3 flex items-center gap-2 focus-within:border-[var(--primary)]">
                 <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
                 <input
                   type="text"
@@ -349,9 +349,9 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                     <th className="py-3 px-4 w-10 font-normal" />
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/[0.07]">
+                <tbody className="divide-y divide-[var(--border)]">
                   {filteredMcp.map((row) => (
-                    <tr key={row.id} className="hover:bg-white/[0.02] text-[13.5px]">
+                    <tr key={row.id} className="hover:bg-[var(--secondary)]/50 text-[13.5px]">
                       <td className="py-3.5 px-4 font-medium text-[var(--foreground)]">
                         {row.name}
                       </td>
@@ -426,7 +426,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 value={tagInstructions}
                 onChange={(e) => setTagInstructions(e.target.value.slice(0, 4000))}
                 placeholder="Answer in English. Keep answers short."
-                className="w-full h-24 rounded-[10px] bg-[var(--sidebar)] border border-[var(--input)] p-3 text-[13.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-white/30 resize-y"
+                className="w-full h-24 rounded-[10px] bg-[var(--sidebar)] border border-[var(--input)] p-3 text-[13.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--primary)] resize-y"
               />
               <div className="flex items-center justify-end gap-3 mt-3">
                 <span className="text-[12px] text-[var(--muted-foreground)] tabular-nums">

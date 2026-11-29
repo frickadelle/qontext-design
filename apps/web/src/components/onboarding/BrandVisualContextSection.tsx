@@ -355,7 +355,7 @@ export function BrandVisualContextSection({
                       title={`Copy ${hex}`}
                     >
                       <span
-                        className="w-2.5 h-2.5 rounded-full border border-white/20 shrink-0"
+                        className="w-2.5 h-2.5 rounded-full border border-[var(--border)] shrink-0"
                         style={{ backgroundColor: hex }}
                       />
                       <span>{hex}</span>
@@ -454,7 +454,7 @@ export function BrandVisualContextSection({
                     )}
                   </div>
                   {img.referenceScore !== undefined && (
-                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-[4px] bg-black/75 text-[var(--ink-secondary)] font-mono-code text-[11px] tabular-nums">
+                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-[4px] bg-black/75 text-white/90 font-mono-code text-[11px] tabular-nums">
                       {img.referenceScore}/10
                     </span>
                   )}
@@ -473,16 +473,16 @@ export function BrandVisualContextSection({
                   <div
                     role="group"
                     aria-label={`Reference role for ${img.subject || img.alt || img.id}`}
-                    className="grid grid-cols-3 gap-1 pt-2 border-t border-[rgba(237,237,237,0.06)]"
+                    className="grid grid-cols-3 gap-1 pt-2 border-t border-[var(--border)]"
                   >
                     {REF_OPTIONS.map((opt) => {
                       const active = refState === opt.value;
                       const activeClass =
                         opt.value === 'style'
-                          ? 'bg-[#1b2e26] text-[#4cc38a] border-[#4cc38a]/35'
+                          ? 'bg-[var(--success)]/12 text-[var(--success)] border-[var(--success)]/35'
                           : opt.value === 'product'
-                            ? 'bg-[#2c2419] text-[#e5a93c] border-[#e5a93c]/35'
-                            : 'bg-[#2a1c1d] text-[#f28b8d] border-[#e5484d]/35';
+                            ? 'bg-[var(--warning)]/12 text-[var(--warning)] border-[var(--warning)]/35'
+                            : 'bg-[var(--destructive)]/12 text-[var(--destructive)] border-[var(--destructive)]/35';
                       return (
                         <button
                           key={opt.value}
@@ -506,7 +506,7 @@ export function BrandVisualContextSection({
           })}
         </div>
       ) : (
-        <div className="rounded-[10px] bg-[var(--background)] border border-[rgba(237,237,237,0.06)] px-4 py-6 text-center text-[13px] text-[var(--muted-foreground)]">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] px-4 py-6 text-center text-[13px] text-[var(--muted-foreground)]">
           No reference photos yet. Drop images, a folder, ZIP, PDF, .md rules, or paste a website URL above to build visual style clusters.
         </div>
       )}

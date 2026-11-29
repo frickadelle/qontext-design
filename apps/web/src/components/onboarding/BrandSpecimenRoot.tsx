@@ -310,7 +310,7 @@ export function BrandSpecimenRoot({
                       className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
                     >
                       <span
-                        className="w-6 h-6 rounded-[6px] shrink-0 border border-white/15"
+                        className="w-6 h-6 rounded-[6px] shrink-0 border border-[var(--border)]"
                         style={{ backgroundColor: activeHex }}
                       />
                       <span className="min-w-0 flex-1">

@@ -9,6 +9,7 @@ interface DesignViewProps {
   workspaceId: string;
   brands: BrandSummary[];
   brandsLoading: boolean;
+  resetSignal?: number;
   onSelectWorkspace: (workspaceId: string) => void;
   onPublishBrandToContext: (fileName: string, content: string) => void;
 }
@@ -17,6 +18,7 @@ export function DesignView({
   workspaceId,
   brands,
   brandsLoading,
+  resetSignal,
   onSelectWorkspace,
   onPublishBrandToContext,
 }: DesignViewProps) {
@@ -33,6 +35,7 @@ export function DesignView({
           workspaceId={workspaceId}
           brands={brands}
           brandsLoading={brandsLoading}
+          resetSignal={resetSignal}
           onSelectWorkspace={onSelectWorkspace}
           onPublishToContext={onPublishBrandToContext}
         />

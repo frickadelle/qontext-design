@@ -127,6 +127,9 @@ export default function AssetsView({
       } else {
         onProfileUpdated(profile, 'Could not re-scrape site');
       }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Could not re-scrape site';
+      onProfileUpdated(profile, msg);
     } finally {
       setRescrapeBusy(false);
     }

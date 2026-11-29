@@ -24,6 +24,29 @@ import {
 } from './data/mockWorkspace';
 import type { ContextNode, NavSection } from './types';
 
+const VALID_NAV_SECTIONS: readonly NavSection[] = [
+  'design',
+  'changes',
+  'context',
+  'analytics',
+  'clients',
+  'sources',
+  'billing',
+];
+
+function readInitialSection(): NavSection {
+  if (typeof window === 'undefined') return 'design';
+  try {
+    const param = new URLSearchParams(window.location.search).get('section')?.trim() as
+      | NavSection
+      | undefined;
+    if (param && VALID_NAV_SECTIONS.includes(param)) return param;
+  } catch {
+    // Ignore URL errors in restricted frames.
+  }
+  return 'design';
+}
+
 function readInitialWorkspaceId(): string {
   if (typeof window === 'undefined') return 'finn';
   try {
@@ -35,7 +58,8 @@ function readInitialWorkspaceId(): string {
 }
 
 export function App() {
-  const [activeSection, setActiveSection] = useState<NavSection>('design');
+  const [activeSection, setActiveSection] = useState<NavSection>(readInitialSection);
+  const [designResetKey, setDesignResetKey] = useState(0);
   const [workspaceId, setWorkspaceId] = useState<string>(readInitialWorkspaceId);
   const [brands, setBrands] = useState<BrandSummary[]>([DEFAULT_FINN_SUMMARY]);
   const [brandsLoading, setBrandsLoading] = useState(true);
@@ -88,6 +112,29 @@ export function App() {
     await refreshAuth();
   }, [refreshAuth]);
 
+  const handleSelectSection = useCallback((nextSection: NavSection) => {
+    setActiveSection((prev) => {
+      if (prev === 'design' && nextSection === 'design') {
+        setDesignResetKey((k) => k + 1);
+      }
+      return nextSection;
+    });
+    if (typeof window !== 'undefined') {
+      try {
+        const url = new URL(window.location.href);
+        if (nextSection === 'design') {
+          url.searchParams.delete('section');
+        } else {
+          url.searchParams.set('section', nextSection);
+          url.searchParams.delete('tab');
+        }
+        window.history.replaceState({}, '', `${url.pathname}${url.search}`);
+      } catch {
+        // Ignore history errors in restricted frames.
+      }
+    }
+  }, []);
+
   const handleSelectWorkspace = useCallback((nextId: string) => {
     const cleanId = nextId.trim() || 'finn';
     setWorkspaceId(cleanId);
@@ -99,7 +146,7 @@ export function App() {
         } else {
           url.searchParams.set('brand', cleanId);
         }
-        window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        window.history.replaceState({}, '', `${url.pathname}${url.search}`);
       } catch {
         // Ignore history errors in restricted frames.
       }
@@ -238,7 +285,7 @@ export function App() {
       <div className="h-screen w-screen overflow-hidden bg-[var(--sidebar)] text-[var(--foreground)] flex">
         <Sidebar
           activeSection={activeSection}
-          onSelectSection={setActiveSection}
+          onSelectSection={handleSelectSection}
           workspaceId={workspaceId}
           onSelectWorkspace={handleSelectWorkspace}
           collapsed={sidebarCollapsed}
@@ -302,6 +349,7 @@ export function App() {
               workspaceId={workspaceId}
               brands={brands}
               brandsLoading={brandsLoading}
+              resetSignal={designResetKey}
               onSelectWorkspace={handleSelectWorkspace}
               onPublishBrandToContext={handlePublishBrandToContext}
             />

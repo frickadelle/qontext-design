@@ -25,11 +25,11 @@ export function resolveBrandRadiusPx(profile: BrandSystemProfile): number {
     const match = radiusToken.value.match(/\d+(?:\.\d+)?/);
     if (match) {
       const parsed = Math.round(Number(match[0]));
-      if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+      if (Number.isFinite(parsed) && parsed >= 0) return Math.min(MAX_INPUT_RADIUS_PX, parsed);
     }
   }
   if (typeof profile.constraints?.controlRadius?.min === 'number') {
-    return Math.max(0, Math.round(profile.constraints.controlRadius.min));
+    return clampRadius(profile.constraints.controlRadius.min, MAX_INPUT_RADIUS_PX);
   }
   return 0;
 }

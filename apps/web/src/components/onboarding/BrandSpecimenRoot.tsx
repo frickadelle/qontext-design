@@ -1,5 +1,38 @@
-import { lazy, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, Check, ChevronDown, Download, Pencil, Plus, Upload, X } from 'lucide-react';
+
+const SYSTEM_FONTS = new Set([
+  'inter',
+  'geist',
+  'arial',
+  'helvetica',
+  'helvetica neue',
+  'georgia',
+  'times new roman',
+  'courier new',
+  'system-ui',
+  'sans-serif',
+  'serif',
+  'monospace',
+  'ui-sans-serif',
+  'ui-serif',
+  'ui-monospace',
+  '-apple-system',
+  'blinkmacsystemfont',
+]);
+
+function loadGoogleFontPreview(family: string) {
+  if (typeof document === 'undefined') return;
+  const clean = family.replace(/['"]/g, '').split(',')[0]?.trim();
+  if (!clean || SYSTEM_FONTS.has(clean.toLowerCase())) return;
+  const key = clean.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  if (document.querySelector(`link[data-qontext-font="${key}"]`)) return;
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.dataset.qontextFont = key;
+  link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(clean)}:wght@400;500;600;700&display=swap`;
+  document.head.appendChild(link);
+}
 import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type {
   BrandColorToken,
@@ -78,6 +111,11 @@ export function BrandSpecimenRoot({
   const primaryDisplayFont = master.typography[0]?.family ?? 'Geist';
   const primaryBodyFont =
     master.typography.find((t) => t.role.toLowerCase().includes('body'))?.family ?? 'Inter';
+
+  useEffect(() => {
+    loadGoogleFontPreview(primaryDisplayFont);
+    loadGoogleFontPreview(primaryBodyFont);
+  }, [primaryDisplayFont, primaryBodyFont]);
   const typeScaleSizes = Array.from(
     new Set(
       master.typography

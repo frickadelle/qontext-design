@@ -29,7 +29,9 @@ function describeImage(img) {
   } else if (img.kind === 'hero') {
     geom = ' (wide hero banner — render full-width; do NOT crop into a narrow vertical column or wash out with heavy white gradients)';
   }
-  return `- [${img.kind}] ${img.alt || 'Brand visual'}${geom}: ${img.url}`;
+  const tags = [...new Set([...(img.tags || []), ...(img.customTags || [])].filter(Boolean))];
+  const tagBadge = tags.length ? tags.join(', ') : img.kind || 'editorial';
+  return `- [${tagBadge}] ${img.subject || img.alt || 'Brand visual'}${geom}: ${img.url}`;
 }
 
 export function renderBrief(profile, treePath = '/') {
@@ -50,6 +52,13 @@ export function renderBrief(profile, treePath = '/') {
     ...(signals?.pronoun ? [`Pronoun: ${signals.pronoun}${signals.headingCase ? ` · Headings: ${signals.headingCase}` : ''}`] : []),
     ...(signals?.ctaVerbs?.length ? [`CTA verbs: ${signals.ctaVerbs.join(' · ')}`] : []),
     ...(signals?.avoid?.length ? [`Avoid: ${signals.avoid.join(' · ')}`] : []),
+    ...(signals?.channelVoice && Object.keys(signals.channelVoice).length > 0
+      ? [
+          `Channel voice: ${Object.entries(signals.channelVoice)
+            .map(([ch, v]) => `${ch} (${v.tone})`)
+            .join(' · ')}`,
+        ]
+      : []),
     '',
     '## Brand Palette (anchor primary actions & identity here; whites, blacks, neutral grays, opacity variants, and soft surface tints are always allowed for hierarchy and contrast)',
     ...master.colors.map((c) => `- ${c.hex} ${c.name}: ${c.usage}`),

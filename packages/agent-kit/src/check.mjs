@@ -94,6 +94,29 @@ function fontViolations(line, lineNo, families) {
 }
 
 const EMOJI = /\p{Extended_Pictographic}/u;
+const AI_SLOP_HYPE_RE = /\b(supercharge|revolutionize|game-changing|unlock the power|elevate your)\b/i;
+const META_AVOID_RE = /\b(no |zero |avoid |never |generic |unrelated |placeholder|exclamation|emoji|foreign|color|colour|palette|slop|jargon|hype)\b/i;
+
+function extractBannedTerms(avoidList = []) {
+  const terms = [];
+  for (const raw of avoidList) {
+    const entry = String(raw || '').trim();
+    if (!entry) continue;
+    // Quoted banned words/phrases like 'avoid "cheap" or "discount"'
+    for (const m of entry.matchAll(/["'“”]([^"'“”]{2,32})["'“”]/g)) {
+      if (m[1]?.trim()) terms.push(m[1].trim());
+    }
+    // Concise literal banned terms (1-2 words) that aren't meta-instructions
+    if (!META_AVOID_RE.test(entry) && entry.length >= 3 && entry.length <= 24 && entry.split(/\s+/).length <= 2) {
+      terms.push(entry);
+    }
+  }
+  return [...new Set(terms)];
+}
+
+function escapeRegExp(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 function voiceViolations(line, lineNo, voiceRules = [], signals = undefined) {
   const out = [];
@@ -111,6 +134,28 @@ function voiceViolations(line, lineNo, voiceRules = [], signals = undefined) {
     const emojiMatch = line.match(EMOJI);
     if (emojiMatch) {
       out.push({ line: lineNo, kind: 'voice', value: emojiMatch[0], fix: 'remove emoji per brand voice rules' });
+    }
+  }
+  if (visibleText) {
+    const hypeMatch = visibleText.match(AI_SLOP_HYPE_RE);
+    if (hypeMatch) {
+      out.push({
+        line: lineNo,
+        kind: 'voice',
+        value: `"${hypeMatch[1]}"`,
+        fix: 'replace generic AI hype word with concrete brand language',
+      });
+    }
+    for (const term of extractBannedTerms(avoidList)) {
+      const re = new RegExp(`\\b${escapeRegExp(term)}\\b`, 'i');
+      if (re.test(visibleText)) {
+        out.push({
+          line: lineNo,
+          kind: 'voice',
+          value: `"${term}"`,
+          fix: `avoid "${term}" per brand voice rules`,
+        });
+      }
     }
   }
   if (visibleText && signals?.pronoun) {

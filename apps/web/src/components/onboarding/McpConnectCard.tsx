@@ -232,7 +232,7 @@ export function McpConnectCard({
               {(
                 [
                   ['mcp', 'Hosted MCP'],
-                  ['cli', 'CLI & Hooks'],
+                  ['cli', 'CLI'],
                 ] as const
               ).map(([id, label]) => (
                 <button
@@ -414,8 +414,8 @@ export function McpConnectCard({
         <div className="rounded-[8px] border border-[var(--border)] bg-[var(--sidebar)] p-3 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-[12px] text-[var(--muted-foreground)]">
-              Writes <code className="font-mono-code text-[var(--foreground)]">DESIGN.md</code>,{' '}
-              <code className="font-mono-code text-[var(--foreground)]">AGENTS.md</code>, and local compliance hooks.
+              Same live tokens, voice, assets, deliverables, RAG &amp; compliance checks via CLI +{' '}
+              <code className="font-mono-code text-[var(--foreground)]">AGENTS.md</code>.
             </span>
             <button
               type="button"

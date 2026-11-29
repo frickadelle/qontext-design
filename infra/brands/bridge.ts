@@ -1,4 +1,5 @@
 import type { ExtractedBrandData } from "../../packages/schema/src/index";
+import { resolveAssetDisplayTags } from "../../apps/web/src/lib/assetTaxonomy";
 import type {
   BrandSystemProfile,
   BrandTreeNode,
@@ -629,12 +630,13 @@ export function serializeProfileToDesignMd(
           `## Brand Imagery`,
           ...photoStyleLines(profile.photoStyle, profile.photoClusters, profile.visualGuidelines),
           ...(profile.images ?? [])
-            .filter((img) => !img.excluded)
-            .slice(0, 8)
-            .map(
-              (img) =>
-                `- **${img.role ?? img.kind}**${img.refRole ? ` [${img.refRole} ref]` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
-            ),
+            .filter((img) => !img.excluded && !resolveAssetDisplayTags(img, profile).includes("Off-brand"))
+            .slice(0, 12)
+            .map((img) => {
+              const tags = resolveAssetDisplayTags(img, profile);
+              const tagLabel = tags.length ? `[${tags.join(", ")}]` : `[${img.role ?? img.kind}]`;
+              return `- **${tagLabel}**${img.refRole ? ` (${img.refRole} ref)` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : img.alt ? ` — ${img.alt}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`;
+            }),
         ]
       : []),
     ``,
@@ -646,6 +648,16 @@ export function serializeProfileToDesignMd(
     ...(signals?.ctaVerbs?.length ? [`- **Top CTA verbs:** ${signals.ctaVerbs.join(" · ")}`] : []),
     ...(signals?.avoid?.length ? [`- **Avoid:** ${signals.avoid.join(" · ")}`] : []),
     ...master.intent.voiceRules.map((r) => `- ${r}`),
+    ...(signals?.channelVoice && Object.keys(signals.channelVoice).length > 0
+      ? [
+          ``,
+          `### Channel Voice Adaptations`,
+          ...Object.entries(signals.channelVoice).map(
+            ([ch, v]) =>
+              `- **${ch}:** ${v.tone}${v.wording?.length ? ` · Wording: ${v.wording.join("; ")}` : ""}${v.avoid?.length ? ` · Avoid: ${v.avoid.join("; ")}` : ""}`
+          ),
+        ]
+      : []),
     ...(signals?.examples?.length
       ? [
           ``,

@@ -6,6 +6,7 @@
  * Vector Search.
  */
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import { resolveAssetCategory, resolveAssetDisplayTags } from "../../apps/web/src/lib/assetTaxonomy";
 import type { BrandRagService } from "../rag/service";
 import type { RagAssetInput, RagChannel } from "../rag/taxonomy";
 
@@ -177,7 +178,10 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
         intent.voiceRules.length ? `Rules: ${intent.voiceRules.join(" | ")}.` : "",
         sig?.channelVoice && Object.keys(sig.channelVoice).length > 0
           ? `Channel wording: ${Object.entries(sig.channelVoice)
-              .map(([ch, v]) => `${ch}: ${v.tone}`)
+              .map(
+                ([ch, v]) =>
+                  `${ch}: ${v.tone}${v.wording?.length ? ` (${v.wording.join("; ")})` : ""}${v.avoid?.length ? ` [avoid: ${v.avoid.join(", ")}]` : ""}`
+              )
               .join(" | ")}.`
           : "",
       ]
@@ -307,27 +311,37 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
   for (const img of profile.images ?? []) {
     if (img.excluded) continue;
     if (!img.subject && !img.description && !img.role && !img.alt) continue;
+    const displayTags = resolveAssetDisplayTags(img, profile);
+    if (displayTags.includes("Off-brand")) continue;
+    const assetCategory = resolveAssetCategory(img, profile);
     const cluster = img.clusterId ? clustersById.get(img.clusterId) : undefined;
-    const tags = [
-      img.role ?? img.kind,
-      ...(img.refRole ? [`${img.refRole}-ref`] : []),
-      ...(img.goldenCandidate ? ["golden-reference"] : []),
-      ...(img.clusterId ? [img.clusterId] : []),
-      ...(img.tags ?? []),
-      ...(img.anchorObjects ?? []),
-    ].filter(Boolean);
+    const tags = Array.from(
+      new Set(
+        [
+          assetCategory,
+          img.role ?? img.kind,
+          ...(img.refRole ? [`${img.refRole}-ref`] : []),
+          ...(img.goldenCandidate ? ["golden-reference"] : []),
+          ...(img.clusterId ? [img.clusterId] : []),
+          ...displayTags,
+          ...displayTags.map((t) => t.toLowerCase()),
+          ...(img.anchorObjects ?? []),
+        ].filter(Boolean)
+      )
+    );
 
     out.push({
       id: `photo-${img.id}`,
       title: img.subject || img.alt || `Brand photo ${img.id}`,
       category: "imagery",
       treePath: "/",
-      contextLabel: cluster ? `Reference photo (${cluster.name})` : `Reference photo (${img.role ?? img.kind})`,
+      contextLabel: cluster ? `Reference photo (${cluster.name})` : `Asset (${displayTags.join(", ") || img.role || img.kind})`,
       audience: cluster?.audience ?? "content",
       channel: pickChannel(cluster?.channels),
       tags,
       description: [
         img.description || img.subject || img.alt,
+        displayTags.length ? `Design-system placement tags: ${displayTags.join(", ")}.` : "",
         img.anchorObjects?.length ? `Anchor objects: ${img.anchorObjects.join(", ")}.` : "",
         img.lighting ? `Lighting: ${img.lighting}.` : "",
         img.colorMood ? `Color mood: ${img.colorMood}.` : "",

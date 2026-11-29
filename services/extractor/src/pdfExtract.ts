@@ -81,7 +81,7 @@ function makePngChunk(type: string, data: Uint8Array): Uint8Array {
 /**
  * Encodes raw 8-bit grayscale (1ch), RGB (3ch), or RGBA (4ch) pixel buffers into a
  * valid PNG Uint8Array using built-in zlib so embedded PDF images become reusable
- * reference assets (for F13 Espresso, Gemini Vision, or Brand RAG) with zero native deps.
+ * reference assets (for Gemini Vision or Brand RAG) with zero native deps.
  */
 export function encodeRawPixelsToPng(
   pixels: Uint8Array | Uint8ClampedArray,

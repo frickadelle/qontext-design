@@ -90,7 +90,7 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Source:** `t3/add-akidio-security-advisor` PR
 
 ## ADR-010 · F13 Espresso Vector Model Integration via Server Proxy (2026-11-28)
-- **Status:** Accepted
+- **Status:** Superseded by ADR-023
 - **Decision:** Integrate F13's `espresso` OpenAI-compatible SVG model (`https://ls-espresso-openai-yezmxbhcwq-ew.a.run.app/v1`) server-side in `qontext-core` (`infra/ai/f13.ts`, `POST /api/f13/draw`, `GET /api/f13/status`), supporting both text prompts and reference images (`PNG`/`JPEG`/`WebP` ≤ 5 MB base64 data URLs → SVG), render returned SVGs via `data:image/svg+xml` on the Design Canvas, and raise `qontext-core` Cloud Run `--timeout=300`.
 - **Why:** F13 Espresso disallows direct browser calls, keeps `ESPRESSO_API_KEY` off the client, and vector drawings can take up to 300s (exceeding the previous 30s Cloud Run timeout and Bun's default 10s `idleTimeout`).
 - **Consequence / Exit:** Bind `ESPRESSO_API_KEY` via GCP Secret Manager (`espresso-api-key`) or supply a 48h hackathon key per session in the Design Chat key drawer; migrate the route into `services/api/` once Track C replaces `infra/server.core.ts`.
@@ -186,3 +186,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** Teams frequently hold local `.fig` exports, saved HTML pages, PowerPoint brand decks (`.pptx`), or Word guidelines (`.docx`) without live URLs or Figma PATs; `kiwi-schema` (by Figma's co-founder) decodes the self-describing schema embedded in `.fig` archives cleanly with zero native binaries, while Office Open XML and HTML parsing reuse existing ZIP/CSS/font-stylesheet extractors.
 - **Consequence / Exit:** All new formats flow into GCS asset storage, BrandSystemProfile tokens/typography/guidelines, Gemini Vision photo clustering, and Brand RAG automatically; `apps/web` bundle size is unaffected because all parsers run server-side in `qontext-core`.
 - **Source:** [`services/extractor/src/figFileExtract.ts`](../services/extractor/src/figFileExtract.ts), [`infra/brands/officeHtmlExtract.ts`](../infra/brands/officeHtmlExtract.ts), [`infra/brands/sources.ts`](../infra/brands/sources.ts)
+
+## ADR-023 · Remove F13 Espresso Across Backend, Web UI & Infra (2026-11-29)
+- **Status:** Accepted (Supersedes ADR-010)
+- **Decision:** Remove all remaining F13 Espresso endpoints (`GET /api/f13/status`, `POST /api/f13/draw`), server client (`infra/ai/f13.ts`), secret bindings (`espresso-api-key` in `infra/cloudbuild.yaml`, `infra/deploy.sh`, `infra/bootstrap.sh`), and web chat UI (`apps/web/src/lib/f13.ts`, `VectorPreview.tsx`, model switcher in `ChatPanel.tsx` / `ChatKeyDrawer.tsx`).
+- **Why:** F13 vectorization was already retired from onboarding (ADR-021) and is no longer part of the product scope; keeping unused proxies, secrets, and chat controls added surface area and confusion.
+- **Consequence / Exit:** `ChatPanel` runs cleanly on `gemini-3.8-flash` only, `qontext-core` drops an external dependency and secret binding, and the web bundle shrinks further under the 150 KiB Brotli budget.
+- **Source:** `chore/remove-f13-espresso` PR

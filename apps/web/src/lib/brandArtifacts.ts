@@ -251,6 +251,20 @@ export function buildDtcgTokensJson(profile: BrandSystemProfile): string {
   );
 }
 
+export function buildAntigravityMcpConfigJson(mcpUrl: string, serverName = 'qontext-design'): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        [serverName]: {
+          url: mcpUrl,
+        },
+      },
+    },
+    null,
+    2
+  );
+}
+
 export function buildMcpConfigJson(profile: BrandSystemProfile, origin: string): string {
   const mcpUrl = buildMcpEndpointUrl(profile, origin);
   return JSON.stringify(

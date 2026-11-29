@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import type { ApiKeyRow } from '../types';
 import {
+  AntigravityLogo,
   ClaudeLogo,
   CursorLogo,
   GeminiLogo,
@@ -71,7 +72,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [tagInstructions, setTagInstructions] = useState('');
   const [connectModalOpen, setConnectModalOpen] = useState(false);
-  const [modalClient, setModalClient] = useState<'cursor' | 'claude' | 'codex' | 'mcp-json'>('claude');
+  const [modalClient, setModalClient] = useState<'cursor' | 'claude' | 'codex' | 'antigravity' | 'mcp-json'>('claude');
 
   const filteredKeys = apiKeys.filter((k) =>
     k.name.toLowerCase().includes(search.toLowerCase())
@@ -396,13 +397,14 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                     <p className="text-[12.5px] text-[var(--muted-foreground)]">
                       Select your AI tool below for 1-click setup.
                     </p>
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="radiogroup" aria-label="MCP client">
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2" role="radiogroup" aria-label="MCP client">
                       {(
                         [
-                          { id: 'cursor', label: 'Cursor', icon: <CursorLogo className="w-7 h-7" />, cmd: JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2) },
-                          { id: 'claude', label: 'Claude Code', icon: <ClaudeLogo className="w-7 h-7" />, cmd: `claude mcp add --transport http qontext ${MCP_URL}` },
-                          { id: 'codex', label: 'Codex', icon: <OpenAiLogo className="w-7 h-7" />, cmd: `codex mcp add qontext --url ${MCP_URL}` },
-                          { id: 'mcp-json', label: 'MCP JSON', icon: <McpProtocolLogo className="w-7 h-7" />, cmd: JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2) },
+                          { id: 'cursor', label: 'Cursor', icon: <CursorLogo className="w-6 h-6" />, cmd: JSON.stringify({ mcpServers: { qontext: { url: MCP_URL } } }, null, 2) },
+                          { id: 'claude', label: 'Claude Code', icon: <ClaudeLogo className="w-6 h-6" />, cmd: `claude mcp add --transport http qontext ${MCP_URL}` },
+                          { id: 'codex', label: 'Codex', icon: <OpenAiLogo className="w-6 h-6" />, cmd: `codex mcp add qontext --url ${MCP_URL}` },
+                          { id: 'antigravity', label: 'Antigravity', icon: <AntigravityLogo className="w-6 h-6" />, cmd: JSON.stringify({ mcpServers: { qontext: { url: MCP_URL } } }, null, 2) },
+                          { id: 'mcp-json', label: 'MCP JSON', icon: <McpProtocolLogo className="w-6 h-6" />, cmd: JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2) },
                         ] as const
                       ).map((opt) => {
                         const active = modalClient === opt.id;
@@ -416,16 +418,16 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                               setModalClient(opt.id);
                               if (opt.id !== 'cursor') handleCopy(`modal-${opt.id}`, opt.cmd);
                             }}
-                            className={`flex flex-col items-center justify-center gap-2 rounded-[8px] border p-3.5 text-center transition cursor-pointer ${
+                            className={`flex flex-col items-center justify-center gap-1.5 rounded-[8px] border p-3 text-center transition cursor-pointer ${
                               active
                                 ? 'border-[var(--primary)] bg-[var(--primary)]/[0.06] shadow-sm'
                                 : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04]'
                             }`}
                           >
-                            <span className="w-10 h-10 flex items-center justify-center text-[var(--foreground)]">
+                            <span className="w-8 h-8 flex items-center justify-center text-[var(--foreground)]">
                               {opt.icon}
                             </span>
-                            <span className="text-[12px] font-medium text-[var(--foreground)]">
+                            <span className="text-[11.5px] font-medium text-[var(--foreground)]">
                               {copiedId === `modal-${opt.id}` ? 'Copied' : opt.label}
                             </span>
                           </button>
@@ -442,7 +444,9 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                               ? 'Claude Code · Run in terminal'
                               : modalClient === 'codex'
                                 ? 'Codex · CLI & desktop app'
-                                : 'Universal mcp.json'}
+                                : modalClient === 'antigravity'
+                                  ? 'Antigravity · ~/.gemini/config/mcp_config.json'
+                                  : 'Universal mcp.json'}
                         </span>
                         {modalClient === 'cursor' ? (
                           <a
@@ -462,7 +466,9 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                                   ? `claude mcp add --transport http qontext ${MCP_URL}`
                                   : modalClient === 'codex'
                                     ? `codex mcp add qontext --url ${MCP_URL}`
-                                    : JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2)
+                                    : modalClient === 'antigravity'
+                                      ? JSON.stringify({ mcpServers: { qontext: { url: MCP_URL } } }, null, 2)
+                                      : JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2)
                               )
                             }
                             className="q-btn-primary inline-flex items-center gap-1.5 h-7 px-2.5 text-[11.5px] font-medium cursor-pointer"
@@ -477,7 +483,9 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                           ? `claude mcp add --transport http qontext ${MCP_URL}`
                           : modalClient === 'codex'
                             ? `codex mcp add qontext --url ${MCP_URL}`
-                            : JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2)}
+                            : modalClient === 'antigravity'
+                              ? JSON.stringify({ mcpServers: { qontext: { url: MCP_URL } } }, null, 2)
+                              : JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2)}
                       </pre>
                     </div>
                   </div>

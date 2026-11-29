@@ -77,6 +77,31 @@ export function GeminiLogo({ className = 'w-7 h-7' }: LogoProps) {
   );
 }
 
+/** Official Google Antigravity arch mark (Material Symbols path with Google brand gradient). */
+export function AntigravityLogo({ className = 'w-7 h-7' }: LogoProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <defs>
+        <linearGradient id="q-antigravity-grad" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#3186FF" />
+          <stop offset="35%" stopColor="#00B95C" />
+          <stop offset="70%" stopColor="#FBBC04" />
+          <stop offset="100%" stopColor="#FC413D" />
+        </linearGradient>
+      </defs>
+      <path
+        fill="url(#q-antigravity-grad)"
+        d="M12.025 2q2.025 0 3.163 1.525T17.125 7q.65 1.575 1.25 3.5t1.275 3.875q.65 1.875 1.425 3.525t1.8 2.825q.2.225.175.525t-.225.525t-.475.25t-.55-.175q-1.975-1.55-3.25-3.463t-2.575-3.337q-.85-.95-1.812-1.5T12.025 13t-2.137.55t-1.813 1.5q-1.3 1.425-2.575 3.338T2.25 21.85q-.275.2-.55.175t-.475-.25T1 21.25t.175-.525Q2.2 19.55 2.975 17.9T4.4 14.375q.675-1.95 1.275-3.875T6.925 7q.8-1.95 1.938-3.475T12.025 2"
+      />
+    </svg>
+  );
+}
+
 /** Official Model Context Protocol mark (Simple Icons). */
 export function McpProtocolLogo({ className = 'w-7 h-7' }: LogoProps) {
   return (

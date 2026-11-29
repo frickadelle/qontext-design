@@ -1,6 +1,7 @@
 import type {
   ExtractedBrandData,
   ExtractedColor,
+  ExtractedFavicon,
   ExtractedIconSample,
   ExtractedImage,
   ExtractedLogo,
@@ -518,17 +519,33 @@ export function aggregateExtractions(
   const components = aggregateComponents(rawPages, colorHelpers);
   const cssVariables = aggregateCssVariables(rawPages);
 
-  // 6. Deduplicate & Rank Brand Images
+  // 6. Deduplicate & Rank Brand Images (canonical stem dedup, up to 48 high-signal assets)
   const images: ExtractedImage[] = [];
-  const seenImgUrl = new Set<string>();
+  const seenImgKey = new Set<string>();
+  const canonicalImgKey = (rawUrl: string): string => {
+    try {
+      const u = new URL(rawUrl);
+      const inner = u.searchParams.get("url") || u.searchParams.get("src");
+      const target = inner && u.pathname.includes("/_next/image") ? new URL(inner, u.origin) : u;
+      return `${target.hostname}${target.pathname}`
+        .toLowerCase()
+        .replace(/\/w_\d+[^/]*/g, "")
+        .replace(/\/(?:fit-in|\d+x\d+)\//g, "/")
+        .replace(/\.(?:jpe?g|png|webp|avif)$/i, "")
+        .replace(/(?:[-_.]?(?:\d{2,4}x\d{2,4}|\d{3,4}w|@\dx))+$/i, "");
+    } catch {
+      return rawUrl.toLowerCase();
+    }
+  };
   const rawImgAll = rawPages
     .flatMap((p) => p.images.map((img) => ({ ...img, pageUrl: p.url })))
     .sort((a, b) => (Number(b.aboveFold) - Number(a.aboveFold)) * 1_000_000 + (b.area - a.area));
 
   let imgIdx = 1;
   for (const img of rawImgAll) {
-    if (seenImgUrl.has(img.url)) continue;
-    seenImgUrl.add(img.url);
+    const key = canonicalImgKey(img.url);
+    if (seenImgKey.has(key)) continue;
+    seenImgKey.add(key);
     images.push({
       id: `img-${imgIdx++}`,
       url: img.url,
@@ -539,7 +556,27 @@ export function aggregateExtractions(
       height: img.height,
       aboveFold: img.aboveFold,
     });
-    if (images.length >= 8) break;
+    if (images.length >= 48) break;
+  }
+
+  // 6a. Deduplicate Favicons & App Icons (up to 12 unique assets)
+  const favicons: ExtractedFavicon[] = [];
+  const seenFavUrl = new Set<string>();
+  let favIdx = 1;
+  for (const page of rawPages) {
+    for (const fav of page.favicons ?? []) {
+      if (!fav.url || seenFavUrl.has(fav.url)) continue;
+      seenFavUrl.add(fav.url);
+      favicons.push({
+        id: `favicon-${favIdx++}`,
+        url: fav.url,
+        rel: fav.rel || "icon",
+        ...(fav.sizes ? { sizes: fav.sizes } : {}),
+        ...(fav.mimeType ? { mimeType: fav.mimeType } : {}),
+      });
+      if (favicons.length >= 12) break;
+    }
+    if (favicons.length >= 12) break;
   }
 
   // 7. Confidence & Adaptive Onboarding Questions (only ask when needed!)
@@ -617,11 +654,11 @@ export function aggregateExtractions(
       const colorHex = rgb ? rgbToHex(rgb) : undefined;
       styleCounts[ic.style] += 1;
       if (colorHex) iconColorCounts.set(colorHex, (iconColorCounts.get(colorHex) ?? 0) + 1);
-      if (icons.length < 6) {
+      if (icons.length < 32) {
         icons.push({
           id: `icon-${iconIdx++}`,
           name: ic.name,
-          svgMarkup: ic.svgMarkup,
+          svgMarkup: ensureStandaloneSvg(ic.svgMarkup),
           style: ic.style,
           colorHex,
           width: ic.width,
@@ -671,6 +708,7 @@ export function aggregateExtractions(
       borderRadii: borderRadii.length ? borderRadii : ["8px"],
     },
     images,
+    ...(favicons.length > 0 ? { favicons } : {}),
     icons: icons.length > 0 ? icons : undefined,
     iconStyle,
     componentRadii,

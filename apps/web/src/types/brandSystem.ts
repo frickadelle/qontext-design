@@ -148,6 +148,32 @@ export interface BrandLogoAsset {
   sourceUrl?: string;
 }
 
+export interface BrandFaviconAsset {
+  id: string;
+  url: string;
+  rel: string;
+  sizes?: string;
+  mimeType?: string;
+  dataUri?: string;
+  svgMarkup?: string;
+}
+
+export interface BrandIconAsset {
+  id: string;
+  name: string;
+  svgMarkup: string;
+  style: 'filled' | 'outlined' | 'mixed';
+  colorHex?: string;
+  width: number;
+  height: number;
+}
+
+export interface BrandIconStyleSummary {
+  style: 'filled' | 'outlined' | 'mixed';
+  dominantColorHex?: string;
+  count: number;
+}
+
 export interface BrandQuestion {
   id: string;
   field: 'dark_logo' | 'light_logo' | 'internal_tooling_theme' | 'primary_accent' | 'brand_images';
@@ -351,6 +377,9 @@ export interface BrandSystemProfile {
     verification?: BrandLogoVerification;
   };
   images?: BrandImageAsset[];
+  favicons?: BrandFaviconAsset[];
+  icons?: BrandIconAsset[];
+  iconStyle?: BrandIconStyleSummary;
   photoStyle?: BrandPhotoStyle;
   photoClusters?: BrandPhotoCluster[];
   /** Concise visual art-direction guidelines distilled from ingested notes and markdown files. */

@@ -78,6 +78,13 @@ export interface RawIconSample {
   height: number;
 }
 
+export interface RawFaviconSample {
+  url: string;
+  rel: string;
+  sizes?: string;
+  mimeType?: string;
+}
+
 export interface RawPageExtraction {
   url: string;
   title: string;
@@ -90,6 +97,7 @@ export interface RawPageExtraction {
   buttons: RawButtonSample[];
   radii: string[];
   images: RawImageSample[];
+  favicons?: RawFaviconSample[];
   icons?: RawIconSample[];
   components?: RawComponentSample[];
   cardRadii?: string[];
@@ -625,7 +633,49 @@ export function evaluatePageDom(): RawPageExtraction {
     }
   }
 
-  // Favicon fallback
+  // Favicons & app icons (collect ALL icon/touch/mask/tile links + favicon fallback for logo mark)
+  const favicons: RawFaviconSample[] = [];
+  const seenFaviconUrl = new Set<string>();
+  const addFavicon = (rawHref: string | null | undefined, rel: string, sizes?: string, mimeType?: string) => {
+    const trimmed = (rawHref || "").trim();
+    if (!trimmed || trimmed.startsWith("data:image/gif")) return;
+    let resolved = trimmed;
+    if (!trimmed.startsWith("data:")) {
+      try {
+        const u = new URL(trimmed, location.href);
+        if (u.protocol !== "http:" && u.protocol !== "https:") return;
+        resolved = u.toString();
+      } catch {
+        return;
+      }
+    }
+    if (seenFaviconUrl.has(resolved) || favicons.length >= 12) return;
+    seenFaviconUrl.add(resolved);
+    favicons.push({
+      url: resolved,
+      rel: rel || "icon",
+      ...(sizes ? { sizes } : {}),
+      ...(mimeType ? { mimeType } : {}),
+    });
+  };
+
+  for (const link of document.querySelectorAll(
+    "link[rel~='icon'][href], link[rel='apple-touch-icon'][href], link[rel='apple-touch-icon-precomposed'][href], link[rel='mask-icon'][href]"
+  )) {
+    const el = link as HTMLLinkElement;
+    addFavicon(
+      el.getAttribute("href"),
+      (el.getAttribute("rel") || "icon").trim().toLowerCase(),
+      (el.getAttribute("sizes") || "").trim() || undefined,
+      (el.getAttribute("type") || "").trim() || undefined
+    );
+  }
+  const tileMeta = document.querySelector("meta[name='msapplication-TileImage']")?.getAttribute("content");
+  if (tileMeta) addFavicon(tileMeta, "msapplication-tile", "144x144");
+  if (favicons.length === 0) {
+    addFavicon("/favicon.ico", "icon");
+  }
+
   const iconEl =
     document.querySelector("link[rel='icon'][type='image/svg+xml']") ||
     document.querySelector("link[rel='apple-touch-icon']") ||
@@ -781,78 +831,143 @@ export function evaluatePageDom(): RawPageExtraction {
     });
   }
 
-  // 6. Brand Images & Backgrounds
+  // 6. Brand Images & Backgrounds (full-page: <img>, <picture><source srcset>, lazy attrs, video posters, CSS backgrounds, OG cards)
   const images: RawImageSample[] = [];
   const seenImg = new Set<string>();
-  const skipImgPattern = /logo|icon|avatar|flag|badge|sprite|pixel|tracking|cookie|trustpilot|visa|mastercard|paypal/i;
+  const skipImgPattern =
+    /(?:^|[^a-z])(?:logo|favicon|sprite|pixel|spacer|tracking|cookie|trustpilot|visa|mastercard|paypal|flag|avatar|gravatar)(?:[^a-z]|$)/i;
+
+  function pickHighestSrcsetUrl(rawSrcset: string | null | undefined): string {
+    if (!rawSrcset) return "";
+    let bestUrl = "";
+    let bestWeight = -1;
+    for (const part of rawSrcset.split(",")) {
+      const trimmed = part.trim();
+      if (!trimmed) continue;
+      const tokens = trimmed.split(/\s+/);
+      const url = tokens[0] || "";
+      if (!url || url.startsWith("data:")) continue;
+      const desc = tokens[1] || "";
+      let weight = 1;
+      if (/^\d+w$/i.test(desc)) weight = parseInt(desc, 10);
+      else if (/^\d+(?:\.\d+)?x$/i.test(desc)) weight = Math.round(parseFloat(desc) * 1000);
+      if (weight > bestWeight) {
+        bestWeight = weight;
+        bestUrl = url;
+      }
+    }
+    return bestUrl;
+  }
+
+  function resolveImgUrl(raw: string): string {
+    const trimmed = (raw || "").trim();
+    if (!trimmed || trimmed.startsWith("data:") || trimmed.startsWith("blob:")) return "";
+    try {
+      const u = new URL(trimmed, location.href);
+      if (u.protocol !== "http:" && u.protocol !== "https:") return "";
+      return u.toString();
+    } catch {
+      return "";
+    }
+  }
 
   for (const img of document.querySelectorAll("img")) {
-    if (!isVisible(img)) continue;
-    const src = img.currentSrc || img.src || img.getAttribute("data-src") || img.getAttribute("data-lazy-src") || "";
-    if (!src || src.startsWith("data:") || seenImg.has(src)) continue;
+    const picture = img.closest("picture");
+    let pictureSrc = "";
+    if (picture) {
+      for (const source of picture.querySelectorAll("source[srcset], source[data-srcset]")) {
+        const candidate = pickHighestSrcsetUrl(source.getAttribute("srcset") || source.getAttribute("data-srcset"));
+        if (candidate) {
+          pictureSrc = candidate;
+          break;
+        }
+      }
+    }
+    const srcsetBest = pickHighestSrcsetUrl(img.getAttribute("srcset") || img.getAttribute("data-srcset"));
+    const rawSrc =
+      pictureSrc ||
+      srcsetBest ||
+      img.currentSrc ||
+      img.src ||
+      img.getAttribute("data-src") ||
+      img.getAttribute("data-lazy-src") ||
+      img.getAttribute("data-original") ||
+      "";
+    const src = resolveImgUrl(rawSrc);
+    if (!src || seenImg.has(src)) continue;
+    if (/\.svg(?:[?#]|$)/i.test(src)) continue;
+
+    const style = getComputedStyle(img);
+    if (style.display === "none" || style.visibility === "hidden") continue;
     const rect = img.getBoundingClientRect();
-    const natW = img.naturalWidth || rect.width;
-    const natH = img.naturalHeight || rect.height;
-    if (natW < 260 || rect.width < 180 || rect.height < 100) continue;
+    const attrW = Number(img.getAttribute("width") || 0);
+    const attrH = Number(img.getAttribute("height") || 0);
+    const natW = img.naturalWidth || attrW || rect.width;
+    const natH = img.naturalHeight || attrH || rect.height;
+    const effW = Math.max(natW, rect.width);
+    const effH = Math.max(natH, rect.height);
+    if (effW < 160 || effH < 90) continue;
+
     const metaBlob = `${img.alt || ""} ${img.className || ""} ${src}`;
     if (skipImgPattern.test(metaBlob)) continue;
     seenImg.add(src);
-    const aboveFold = rect.top < vh * 1.1;
+    const aboveFold = rect.width > 0 && rect.height > 0 && rect.top >= -120 && rect.top < vh * 1.1;
     const kind: RawImageSample["kind"] =
-      aboveFold && rect.width >= vw * 0.45 ? "hero" : rect.width >= 260 ? "product" : "editorial";
+      aboveFold && Math.max(rect.width, effW) >= vw * 0.45
+        ? "hero"
+        : effW >= 240 && effH >= 150
+          ? "product"
+          : "editorial";
     images.push({
       url: src,
       kind,
-      alt: (img.alt || "").trim().slice(0, 100),
-      width: Math.round(natW),
-      height: Math.round(natH),
-      area: Math.round(rect.width * rect.height),
+      alt: (img.alt || "").trim().slice(0, 120),
+      width: Math.round(effW),
+      height: Math.round(effH),
+      area: Math.round((rect.width > 0 ? rect.width : effW) * (rect.height > 0 ? rect.height : effH)),
       aboveFold,
     });
   }
 
   // Video hero posters
   for (const vid of document.querySelectorAll("video[poster]")) {
-    if (!isVisible(vid)) continue;
     const rawPoster = vid.getAttribute("poster") || "";
-    if (!rawPoster || rawPoster.startsWith("data:")) continue;
-    let src = rawPoster;
-    try {
-      src = new URL(rawPoster, location.href).toString();
-    } catch {
-      continue;
-    }
-    if (seenImg.has(src) || skipImgPattern.test(src)) continue;
+    const src = resolveImgUrl(rawPoster);
+    if (!src || seenImg.has(src) || skipImgPattern.test(src)) continue;
     const rect = vid.getBoundingClientRect();
-    if (rect.width < 260 || rect.height < 140) continue;
+    const w = Math.max(rect.width, 640);
+    const h = Math.max(rect.height, 360);
+    if (rect.width > 0 && (rect.width < 220 || rect.height < 120)) continue;
     seenImg.add(src);
     images.push({
       url: src,
       kind: "hero",
       alt: "Hero video poster",
-      width: Math.round(rect.width),
-      height: Math.round(rect.height),
-      area: Math.round(rect.width * rect.height),
+      width: Math.round(w),
+      height: Math.round(h),
+      area: Math.round(w * h),
       aboveFold: rect.top < vh,
     });
   }
 
-  // CSS background images in hero/sections/banners
-  for (const el of document.querySelectorAll("section, header, main > div, [class*='hero' i], [class*='banner' i], [class*='stage' i], [style*='background-image']")) {
+  // CSS background images in hero/sections/cards/banners
+  for (const el of document.querySelectorAll(
+    "section, header, main div, article, figure, [class*='hero' i], [class*='banner' i], [class*='stage' i], [class*='card' i], [class*='media' i], [style*='background-image']"
+  )) {
     if (!isVisible(el)) continue;
     const bgImg = getComputedStyle(el).backgroundImage;
     if (!bgImg || !bgImg.includes("url(")) continue;
     const match = bgImg.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
     if (!match) continue;
     const src = match[1];
-    if (seenImg.has(src) || skipImgPattern.test(src)) continue;
+    if (seenImg.has(src) || skipImgPattern.test(src) || /\.svg(?:[?#]|$)/i.test(src)) continue;
     const rect = el.getBoundingClientRect();
-    if (rect.width < 320 || rect.height < 160) continue;
+    if (rect.width < 220 || rect.height < 120) continue;
     seenImg.add(src);
     images.push({
       url: src,
       kind: "background",
-      alt: "Section background image",
+      alt: (el.getAttribute("aria-label") || "Section background image").slice(0, 120),
       width: Math.round(rect.width),
       height: Math.round(rect.height),
       area: Math.round(rect.width * rect.height),
@@ -860,53 +975,46 @@ export function evaluatePageDom(): RawPageExtraction {
     });
   }
 
-  // Fallback to og:image / twitter:image when DOM yielded fewer than 2 editorial visuals
-  if (images.length < 2) {
-    for (const sel of ["meta[property='og:image']", "meta[property='og:image:secure_url']", "meta[name='twitter:image']"]) {
-      const content = document.querySelector(sel)?.getAttribute("content") || "";
-      if (!content || content.startsWith("data:")) continue;
-      try {
-        const resolved = new URL(content.trim(), location.href).toString();
-        if (seenImg.has(resolved) || skipImgPattern.test(resolved) || /\.svg(?:[?#]|$)/i.test(resolved)) continue;
-        seenImg.add(resolved);
-        images.push({
-          url: resolved,
-          kind: "hero",
-          alt: "Open Graph hero visual",
-          width: 1200,
-          height: 630,
-          area: 1200 * 630,
-          aboveFold: true,
-        });
-      } catch {
-        // ignore invalid meta URL
-      }
-    }
+  // Always capture og:image / twitter:image social share cards
+  for (const sel of [
+    "meta[property='og:image']",
+    "meta[property='og:image:secure_url']",
+    "meta[name='twitter:image']",
+    "meta[name='twitter:image:src']",
+  ]) {
+    const content = document.querySelector(sel)?.getAttribute("content") || "";
+    const resolved = resolveImgUrl(content);
+    if (!resolved || seenImg.has(resolved) || skipImgPattern.test(resolved) || /\.svg(?:[?#]|$)/i.test(resolved)) continue;
+    seenImg.add(resolved);
+    images.push({
+      url: resolved,
+      kind: "editorial",
+      alt: "Open Graph social image",
+      width: 1200,
+      height: 630,
+      area: 1200 * 630,
+      aboveFold: true,
+    });
   }
 
-  // 7. UI Icons (header, nav, buttons, main) — detect filled vs outlined style & sample SVGs
+  // 7. UI Icons (header, nav, buttons, links, main, footer) — sample standalone SVGs with resolved fills/strokes
   const icons: RawIconSample[] = [];
   const seenIconKey = new Set<string>();
-  for (const svg of document.querySelectorAll("header svg, nav svg, button svg, a svg, main svg")) {
-    if (icons.length >= 12) break;
+  for (const svg of document.querySelectorAll("header svg, nav svg, button svg, a svg, main svg, footer svg, [role='button'] svg")) {
+    if (icons.length >= 36) break;
     if (!isVisible(svg)) continue;
     const rect = svg.getBoundingClientRect();
-    if (rect.width < 14 || rect.height < 14 || rect.width > 56 || rect.height > 56) continue;
+    if (rect.width < 12 || rect.height < 12 || rect.width > 64 || rect.height > 64) continue;
     // Skip very wide aspect ratios (likely wordmark logos, not square-ish UI icons)
     if (rect.width / rect.height > 1.8 || rect.height / rect.width > 1.8) continue;
 
-    const clone = svg.cloneNode(true) as SVGSVGElement;
-    const computedColor = getComputedStyle(svg).color || "";
-    if (!clone.getAttribute("viewBox")) {
-      clone.setAttribute("viewBox", `0 0 ${Math.round(rect.width)} ${Math.round(rect.height)}`);
-    }
-    clone.removeAttribute("class");
-    const markup = clone.outerHTML;
-    if (markup.length < 40 || markup.length > 6000) continue;
-    const key = markup.slice(0, 120);
+    const markup = cloneStandaloneSvg(svg, rect);
+    if (!markup || markup.length < 40 || markup.length > 8000) continue;
+    const key = markup.slice(0, 160);
     if (seenIconKey.has(key)) continue;
     seenIconKey.add(key);
 
+    const computedColor = getComputedStyle(svg).color || "";
     const shapes = [...svg.querySelectorAll("path, circle, rect, polygon, line, polyline")];
     let filledCount = 0;
     let strokedCount = 0;
@@ -934,6 +1042,7 @@ export function evaluatePageDom(): RawPageExtraction {
             : "mixed";
     const name =
       svg.getAttribute("aria-label") ||
+      svg.querySelector("title")?.textContent?.trim().slice(0, 32) ||
       svg.closest("a, button")?.getAttribute("aria-label") ||
       (svg.closest("a, button")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 28) ||
       `icon-${icons.length + 1}`;
@@ -1075,6 +1184,7 @@ export function evaluatePageDom(): RawPageExtraction {
     buttons,
     radii,
     images,
+    favicons,
     icons,
     components,
     cardRadii,

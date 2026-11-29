@@ -89,6 +89,16 @@ export interface ExtractedIconSample {
   height: number;
 }
 
+export interface ExtractedFavicon {
+  id: string;
+  url: string;
+  rel: string;
+  sizes?: string;
+  mimeType?: string;
+  dataUri?: string;
+  svgMarkup?: string;
+}
+
 export interface IconStyleSummary {
   style: "filled" | "outlined" | "mixed";
   dominantColorHex?: string;
@@ -242,6 +252,7 @@ export interface ExtractedBrandData {
     borderRadii: string[];
   };
   images: ExtractedImage[];
+  favicons?: ExtractedFavicon[];
   confidence: number;
   questions: OnboardingQuestion[];
   extractorEngine?: "dembrandt+playwright" | "playwright" | "figma" | "tokens-json" | "instagram-graph";

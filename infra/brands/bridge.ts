@@ -431,7 +431,7 @@ export function extractedToBrandProfile(
       mark: extracted.logos.mark,
       verification: extracted.logos.verification,
     },
-    images: extracted.images.slice(0, 8).map((img) => ({
+    images: extracted.images.slice(0, 48).map((img) => ({
       id: img.id,
       url: img.url,
       dataUri: img.dataUri,
@@ -440,6 +440,33 @@ export function extractedToBrandProfile(
       width: img.width,
       height: img.height,
     })),
+    ...(extracted.favicons?.length
+      ? {
+          favicons: extracted.favicons.slice(0, 12).map((fav) => ({
+            id: fav.id,
+            url: fav.url,
+            rel: fav.rel,
+            ...(fav.sizes ? { sizes: fav.sizes } : {}),
+            ...(fav.mimeType ? { mimeType: fav.mimeType } : {}),
+            ...(fav.dataUri ? { dataUri: fav.dataUri } : {}),
+            ...(fav.svgMarkup ? { svgMarkup: fav.svgMarkup } : {}),
+          })),
+        }
+      : {}),
+    ...(extracted.icons?.length
+      ? {
+          icons: extracted.icons.slice(0, 32).map((ic) => ({
+            id: ic.id,
+            name: ic.name,
+            svgMarkup: ic.svgMarkup,
+            style: ic.style,
+            ...(ic.colorHex ? { colorHex: ic.colorHex } : {}),
+            width: ic.width,
+            height: ic.height,
+          })),
+        }
+      : {}),
+    ...(extracted.iconStyle ? { iconStyle: extracted.iconStyle } : {}),
     questions: extracted.questions.map((q) => ({ ...q })),
     constraints: extracted.constraints,
     ...(extracted.fontStylesheetUrls?.length ? { fontStylesheetUrls: extracted.fontStylesheetUrls } : {}),

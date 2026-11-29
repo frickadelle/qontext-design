@@ -41,7 +41,10 @@ const MCP_TOOLS = [
         query: { type: "string" },
         treePath: { type: "string" },
         audience: { type: "string", enum: ["global", "external", "internal", "content"] },
-        channel: { type: "string", enum: ["all", "web", "app", "social", "video", "print"] },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+        },
         limit: { type: "number" },
       },
       required: ["brandId", "query"],
@@ -107,6 +110,18 @@ function textResult(text: string, isError = false) {
   return { content: [{ type: "text", text }], isError };
 }
 
+function normalizeMcpChannel(raw: unknown): RagChannel | undefined {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  const clean = raw.trim().toLowerCase();
+  const aliases: Record<string, RagChannel> = {
+    app: "internal-app",
+    social: "instagram",
+    video: "tv",
+    print: "slides",
+  };
+  return (aliases[clean] ?? clean) as RagChannel;
+}
+
 function formatScopedBrief(profile: BrandSystemProfile, treePath: string, origin?: string): string {
   const sub = profile.subLayers.find(
     (s) => s.treePath === treePath || treePath.startsWith(`${s.treePath}/`)
@@ -162,15 +177,15 @@ export async function handleMcpRequest(
     if (name === "retrieve_brand_assets") {
       const brandId = String(args.brandId || fallbackBrand);
       const profile = await deps.store.getBrand(brandId);
-      if (profile && deps.rag.getStatus().memoryIndexedCount === 0) {
+      if (profile && !deps.rag.hasIndexedCompany(profile.id)) {
         await indexBrandProfileInRag(deps.rag, profile);
       }
       const res = await deps.rag.retrieve({
-        companyId: brandId,
+        companyId: profile?.id ?? brandId,
         query: String(args.query || ""),
         treePath: typeof args.treePath === "string" ? args.treePath : "/",
         audience: typeof args.audience === "string" ? (args.audience as RagAudience) : undefined,
-        channel: typeof args.channel === "string" ? (args.channel as RagChannel) : undefined,
+        channel: normalizeMcpChannel(args.channel),
         limit: typeof args.limit === "number" ? args.limit : 6,
       });
       return ok(id, textResult(JSON.stringify(res, null, 2)));
@@ -195,7 +210,7 @@ export async function handleMcpRequest(
 
       let rankedIds: string[] | null = null;
       if (query) {
-        if (deps.rag.getStatus().memoryIndexedCount === 0) {
+        if (!deps.rag.hasIndexedCompany(profile.id)) {
           await indexBrandProfileInRag(deps.rag, profile);
         }
         const ragRes = await deps.rag.retrieve({

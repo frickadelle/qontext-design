@@ -258,6 +258,15 @@ export class FirestoreRagStore {
     return this.memoryStore.size;
   }
 
+  getCompanyMemoryCount(companyId: string): number {
+    const clean = companyId.trim().toLowerCase();
+    let count = 0;
+    for (const entry of this.memoryStore.values()) {
+      if (entry.asset.companyId === clean) count += 1;
+    }
+    return count;
+  }
+
   async resolveAccessToken(): Promise<string | null> {
     if (this.staticToken) return this.staticToken;
     if (!this.projectId) return null;

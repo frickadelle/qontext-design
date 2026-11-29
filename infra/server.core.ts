@@ -9,6 +9,7 @@ import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
 import { handleBrandRoute } from "./brands/routes";
 import { indexBrandProfileInRag } from "./brands/ragIndexer";
+import { resolvePublicOrigin } from "./brands/sources";
 import { getBrandStore } from "./brands/store";
 import { runFigmaExtraction } from "../services/extractor/src/figmaConnector";
 import { extractBrandFromPdf, pdfExtractionToBrandData } from "../services/extractor/src/pdfExtract";
@@ -253,7 +254,7 @@ const server = Bun.serve({
           store: brandStore,
           rag,
           defaultBrandId: headerBrand,
-          origin: url.origin,
+          origin: resolvePublicOrigin(req, url),
         });
         if (body.method === "tools/call") {
           const params = (

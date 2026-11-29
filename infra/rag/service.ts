@@ -94,6 +94,10 @@ export class BrandRagService {
     };
   }
 
+  hasIndexedCompany(companyId: string): boolean {
+    return this.store.getCompanyMemoryCount(companyId) > 0;
+  }
+
   async index(request: RagIndexRequest, overrideGeminiKey?: string): Promise<RagIndexResult> {
     const startedAt = Date.now();
     const companyId = (request.companyId ?? "").trim().toLowerCase();

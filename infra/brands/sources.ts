@@ -130,7 +130,7 @@ function cleanBaseName(name: string): string {
   return name.split("/").pop()?.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim() || "Brand asset";
 }
 
-function resolvePublicOrigin(req: Request, url: URL): string {
+export function resolvePublicOrigin(req: Request, url: URL): string {
   const fwdProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
   const fwdHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   if (fwdProto && fwdHost) return `${fwdProto}://${fwdHost}`;

@@ -229,7 +229,17 @@ export class BrandStore {
           : serializeProfileToDesignMd(base),
     };
     this.brands.set(id, normalized);
-    const mode = await this.writeJsonDoc("brands", id, normalized);
+    // Guard Firestore's 1 MiB document ceiling: strip inline image dataUris when URL/GCS refs exist and payload nears limit.
+    let firestorePayload = normalized;
+    if (JSON.stringify(normalized).length > 820_000 && normalized.images?.some((i) => i.dataUri && (i.url || i.gcsUri))) {
+      firestorePayload = {
+        ...normalized,
+        images: normalized.images.map((img) =>
+          img.dataUri && (img.url || img.gcsUri) ? { ...img, dataUri: undefined } : img
+        ),
+      };
+    }
+    const mode = await this.writeJsonDoc("brands", id, firestorePayload);
     return { profile: normalized, mode };
   }
 

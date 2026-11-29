@@ -13,7 +13,7 @@ import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
 import { analyzeBrandPhotos } from "./photoContext";
 import { runBrandPlayground } from "./playground";
 import { indexBrandProfileInRag } from "./ragIndexer";
-import { handleBrandSourcesRoute } from "./sources";
+import { handleBrandSourcesRoute, resolvePublicOrigin } from "./sources";
 import type { BrandStore } from "./store";
 
 export interface BrandRouteDeps {
@@ -140,7 +140,7 @@ export async function handleBrandRoute(
     if (!profile) {
       return new Response(`Brand "${brandId}" not found.\n`, { status: 404, headers: securityHeaders });
     }
-    const md = serializeProfileToDesignMd(profile, { origin: url.origin });
+    const md = serializeProfileToDesignMd(profile, { origin: resolvePublicOrigin(req, url) });
     return new Response(md, {
       headers: {
         ...securityHeaders,

@@ -120,5 +120,22 @@ describe("Reusable Brand Fonts & tokens.css", () => {
       fontAssets: [{ ...body.profile.fontAssets![0], family: 'Evil"}; body{display:none}' }],
     });
     expect(sanitized).not.toContain('Evil"};');
+
+    // Auto-maps self-hosted OSS fonts (e.g. InterVariable, Adamina, Inter Tight) to Google Fonts CSS2
+    const ossCss = renderBrandTokensCss({
+      ...body.profile,
+      fontAssets: [],
+      fontStylesheetUrls: [],
+      master: {
+        ...body.profile.master,
+        typography: [
+          { role: "Heading", family: "InterVariable", weight: "700", size: "40px", lineHeight: "1.1", sample: "Hi" },
+          { role: "Body", family: "Inter Tight", weight: "400", size: "16px", lineHeight: "1.5", sample: "Body" },
+        ],
+      },
+    });
+    expect(ossCss).toContain(
+      '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600;700&display=swap");'
+    );
   });
 });

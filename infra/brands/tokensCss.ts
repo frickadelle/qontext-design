@@ -14,6 +14,79 @@ export const ALLOWED_FONT_STYLESHEET_HOSTS = new Set([
   "rsms.me",
 ]);
 
+/** Verified free/OSS Google Fonts families so self-hosted next/font sites still render their real font via tokens.css. */
+const OSS_GOOGLE_FONTS: Record<string, string> = {
+  inter: "Inter",
+  intervariable: "Inter",
+  "inter variable": "Inter",
+  "inter tight": "Inter Tight",
+  geist: "Geist",
+  "geist sans": "Geist",
+  "geist mono": "Geist Mono",
+  "plus jakarta sans": "Plus Jakarta Sans",
+  "space grotesk": "Space Grotesk",
+  "dm sans": "DM Sans",
+  montserrat: "Montserrat",
+  lato: "Lato",
+  roboto: "Roboto",
+  poppins: "Poppins",
+  fraunces: "Fraunces",
+  "ibm plex sans": "IBM Plex Sans",
+  "ibm plex mono": "IBM Plex Mono",
+  manrope: "Manrope",
+  outfit: "Outfit",
+  "work sans": "Work Sans",
+  "source sans 3": "Source Sans 3",
+  "source sans pro": "Source Sans 3",
+  "open sans": "Open Sans",
+  nunito: "Nunito",
+  "playfair display": "Playfair Display",
+  merriweather: "Merriweather",
+  oswald: "Oswald",
+  raleway: "Raleway",
+  rubik: "Rubik",
+  barlow: "Barlow",
+  sora: "Sora",
+  figtree: "Figtree",
+  "bricolage grotesque": "Bricolage Grotesque",
+  "jetbrains mono": "JetBrains Mono",
+  "instrument sans": "Instrument Sans",
+  adamina: "Adamina",
+  syne: "Syne",
+  archivo: "Archivo",
+  lora: "Lora",
+  "pt sans": "PT Sans",
+  "fira sans": "Fira Sans",
+  "fira code": "Fira Code",
+  "noto sans": "Noto Sans",
+};
+
+/** Derives a Google Fonts CSS2 stylesheet URL for detected free OSS fonts not already covered by uploaded assets or explicit sheets. */
+export function inferOpenSourceFontStylesheetUrl(profile: BrandSystemProfile): string | null {
+  const uploadedFamilies = new Set((profile.fontAssets ?? []).map((f) => f.family.toLowerCase()));
+  const existingSheets = (profile.fontStylesheetUrls ?? []).join(" ").toLowerCase();
+  const matched: string[] = [];
+  const seen = new Set<string>();
+  for (const t of profile.master.typography ?? []) {
+    const clean = (t.family || "").split(",")[0]?.replace(/["']/g, "").trim().toLowerCase() || "";
+    const canonical = OSS_GOOGLE_FONTS[clean];
+    if (!canonical) continue;
+    const key = canonical.toLowerCase();
+    if (seen.has(key) || uploadedFamilies.has(key)) continue;
+    if (existingSheets.includes(encodeURIComponent(canonical).toLowerCase()) || existingSheets.includes(canonical.replace(/\s+/g, "+").toLowerCase())) {
+      continue;
+    }
+    seen.add(key);
+    matched.push(canonical);
+    if (matched.length >= 3) break;
+  }
+  if (matched.length === 0) return null;
+  const query = matched
+    .map((fam) => `family=${fam.replace(/\s+/g, "+")}:wght@400;500;600;700`)
+    .join("&");
+  return `https://fonts.googleapis.com/css2?${query}&display=swap`;
+}
+
 /** Validates that a font stylesheet URL is strictly HTTPS on an allowlisted webfont host. */
 export function isAllowedFontStylesheetUrl(rawUrl: string): boolean {
   try {
@@ -114,8 +187,12 @@ export function renderBrandTokensCss(
     `/* ${sanitizeCssString(profile.master.brandName || profile.id)} — Brand Tokens & Fonts (Qontext Design) */`,
   ];
 
-  // 1. Allowlisted external font stylesheets
+  // 1. Allowlisted external font stylesheets (+ auto-resolved Google Fonts for self-hosted OSS families)
   const sheets = (profile.fontStylesheetUrls ?? []).filter(isAllowedFontStylesheetUrl).slice(0, 6);
+  const inferredOssSheet = inferOpenSourceFontStylesheetUrl(profile);
+  if (inferredOssSheet && !sheets.includes(inferredOssSheet)) {
+    sheets.push(inferredOssSheet);
+  }
   for (const href of sheets) {
     lines.push(`@import url("${href}");`);
   }

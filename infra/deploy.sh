@@ -143,10 +143,10 @@ deploy_extractor() {
     --no-allow-unauthenticated \
     --cpu=2 \
     --memory=2Gi \
-    --concurrency=2 \
+    --concurrency=1 \
     --timeout=120 \
     --min-instances=0 \
-    --max-instances=4 \
+    --max-instances=8 \
     --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCS_ASSETS_BUCKET},GEMINI_LOCATION=${GEMINI_LOCATION}" \
     "${extra_flags[@]}"
 

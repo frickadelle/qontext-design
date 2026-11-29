@@ -412,12 +412,14 @@ const server = Bun.serve({
         const mcpDeps = {
           store: brandStore,
           rag,
+          assetStore,
           defaultBrandId,
           allowedBrandId:
             authEnforced && mcpPrincipal && mcpPrincipal.brandId !== "*"
               ? mcpPrincipal.brandId
               : undefined,
           origin: resolvePublicOrigin(req, url),
+          geminiApiKey: req.headers.get("x-gemini-api-key")?.trim() || undefined,
           assetSig: (bid: string) => authStore.signAssetToken(bid),
         };
 

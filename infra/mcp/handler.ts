@@ -10,12 +10,14 @@ import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandStore } from "../brands/store";
 import type { BrandRagService } from "../rag/service";
 import type { RagAudience, RagChannel } from "../rag/taxonomy";
+import type { GcsAssetStore } from "../storage/gcs";
 import {
   fetchBrandAssets,
   fetchBrandComponents,
   fetchBrandTokens,
   fetchBrandVoice,
 } from "./fetchers";
+import { handleGenerateBrandImage, handleGenerateBrandVideo } from "./mediaTools";
 import { fetchBrandPhotos } from "./photoFetcher";
 import { listMcpResources, MCP_RESOURCE_TEMPLATES, readMcpResource } from "./resources";
 import { buildMcpInstructions, buildToolsForBrand } from "./tools";
@@ -97,9 +99,12 @@ export async function handleMcpRequest(
   deps: {
     store: BrandStore;
     rag: BrandRagService;
+    assetStore?: GcsAssetStore;
     defaultBrandId?: string;
     allowedBrandId?: string;
     origin?: string;
+    geminiApiKey?: string;
+    mediaFetch?: typeof fetch;
     assetSig?: (brandId: string) => string;
   }
 ): Promise<Record<string, unknown> | null> {
@@ -224,6 +229,36 @@ export async function handleMcpRequest(
         normalizeChannel: normalizeMcpChannel,
       });
       return ok(id, jsonResult(payload));
+    }
+
+    if (name === "generate_brand_image") {
+      const profile = await deps.store.getBrand(brandId);
+      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      const res = await handleGenerateBrandImage(profile, args, {
+        store: deps.store,
+        rag: deps.rag,
+        assetStore: deps.assetStore,
+        origin: deps.origin,
+        geminiApiKey: deps.geminiApiKey,
+        fetchImpl: deps.mediaFetch,
+        normalizeChannel: normalizeMcpChannel,
+      });
+      return ok(id, res);
+    }
+
+    if (name === "generate_brand_video") {
+      const profile = await deps.store.getBrand(brandId);
+      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      const res = await handleGenerateBrandVideo(profile, args, {
+        store: deps.store,
+        rag: deps.rag,
+        assetStore: deps.assetStore,
+        origin: deps.origin,
+        geminiApiKey: deps.geminiApiKey,
+        fetchImpl: deps.mediaFetch,
+        normalizeChannel: normalizeMcpChannel,
+      });
+      return ok(id, res);
     }
 
     if (name === "retrieve_brand_assets") {

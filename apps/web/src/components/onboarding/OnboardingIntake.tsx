@@ -8,6 +8,7 @@ import {
   extractBrandFromUrl,
   isFigmaUrl,
   saveBrandProfile,
+  uploadBrandSources,
 } from '../../lib/brandApi';
 import {
   fetchGeminiStatus,
@@ -15,18 +16,13 @@ import {
   hasEnvGeminiKey,
   setStoredGeminiApiKey,
 } from '../../lib/gemini';
-import { readFileAsOnboardingAsset, runOnboardingExtraction } from '../../lib/onboardingAgent';
-import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
-import type {
-  BrandSystemProfile,
-  UploadedOnboardingAsset,
-} from '../../types/brandSystem';
+import { runOnboardingExtraction } from '../../lib/onboardingAgent';
+import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { ColorPaletteStepCard } from './ColorPaletteStepCard';
 import { LivePreviewReadyCard } from './LivePreviewReadyCard';
 import { LogoSvgStepCard } from './LogoSvgStepCard';
-import { CrawlProgressCard, UrlEntryCard } from './OnboardingStepCards';
-import { SourcesDumpStepCard } from './SourcesDumpStepCard';
+import { CrawlProgressCard, type OnboardingDumpFile, UrlEntryCard } from './OnboardingStepCards';
 import {
   buildCrawledStagesFromPages,
   buildPendingCrawlStages,
@@ -35,16 +31,53 @@ import {
   normalizeWebsiteUrl,
 } from './onboardingFlowUtils';
 
-type FlowStep = 1 | 2 | 3 | 4 | 5 | 6;
+type FlowStep = 1 | 2 | 3 | 4 | 5;
 
 const STEP_LABELS: { id: FlowStep; label: string }[] = [
-  { id: 1, label: '1. URL' },
-  { id: 2, label: '2. Crawl' },
+  { id: 1, label: '1. Import' },
+  { id: 2, label: '2. Extract' },
   { id: 3, label: '3. Colors' },
   { id: 4, label: '4. Logo' },
-  { id: 5, label: '5. Sources' },
-  { id: 6, label: '6. Preview' },
+  { id: 5, label: '5. Preview' },
 ];
+
+function deriveBrandNameFromFiles(files: File[], intentBrief: string): string {
+  const first = files[0];
+  if (first) {
+    const rel = (first as File & { webkitRelativePath?: string }).webkitRelativePath || '';
+    const folder = rel.includes('/') ? rel.split('/')[0] : '';
+    const raw = folder || first.name.replace(/\.[a-z0-9]+$/i, '');
+    const cleaned = raw.replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (cleaned.length >= 2) return cleaned.slice(0, 36);
+  }
+  if (intentBrief.trim()) return intentBrief.trim().slice(0, 32);
+  return 'Brand Dump';
+}
+
+function buildBlankDumpProfile(brandName: string, files: File[]): BrandSystemProfile {
+  const base = SAMPLE_BRAND_PROFILES['intent-starter'];
+  const slug =
+    brandName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || `brand-${Date.now()}`;
+  return {
+    ...structuredClone(base),
+    id: `${slug}-${Date.now().toString(36).slice(-4)}`,
+    sourceSummary: files.slice(0, 3).map((f) => f.name).join(' · ') || 'Brand dump',
+    master: {
+      ...structuredClone(base.master),
+      brandName,
+      tagline: `Brand system extracted from ${files.length} uploaded ${files.length === 1 ? 'file' : 'files'}.`,
+      colors: [],
+      typography: [],
+    },
+    logos: {},
+    images: [],
+    fontStylesheetUrls: [],
+    visualGuidelines: [],
+  };
+}
 
 interface OnboardingIntakeProps {
   initialUrl?: string;
@@ -70,8 +103,7 @@ export function OnboardingIntake({
   const [urlInput, setUrlInput] = useState(initialUrl);
   const [figmaToken, setFigmaToken] = useState('');
   const [intentBrief, setIntentBrief] = useState('');
-  const [uploads, setUploads] = useState<UploadedOnboardingAsset[]>([]);
-  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [dumpFiles, setDumpFiles] = useState<OnboardingDumpFile[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   const [showKeyInput, setShowKeyInput] = useState(false);
@@ -84,30 +116,6 @@ export function OnboardingIntake({
   const [crawlComplete, setCrawlComplete] = useState(false);
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
-  const syncedProfileRef = useRef<BrandSystemProfile | null>(null);
-
-  const ensureProfileSaved = async (): Promise<BrandSystemProfile | null> => {
-    if (!profile) return null;
-    if (syncedProfileRef.current === profile) return profile;
-    const saved = await saveBrandProfile(profile);
-    if (saved?.profile) {
-      syncedProfileRef.current = saved.profile;
-      setProfile(saved.profile);
-      return saved.profile;
-    }
-    return profile;
-  };
-
-  const handleSetImageRefState = (imageId: string, nextState: PhotoRefState) => {
-    setProfile((prev) => {
-      if (!prev) return prev;
-      const next = applyPhotoRefState(prev, imageId, nextState);
-      void saveBrandProfile(next).then((saved) => {
-        if (saved?.profile) syncedProfileRef.current = saved.profile;
-      });
-      return next;
-    });
-  };
 
   useEffect(() => {
     let active = true;
@@ -151,20 +159,18 @@ export function OnboardingIntake({
 
   const envKeyPresent = hasEnvGeminiKey() || serverGeminiReady;
   const hasAnyKey = envKeyPresent || Boolean(getGeminiApiKey());
-  const domain = extractDisplayDomain(urlInput || profile?.master.brandName || 'brand');
+  const domain = extractDisplayDomain(
+    urlInput || profile?.master.brandName || (dumpFiles[0]?.file.name.replace(/\.[a-z0-9]+$/i, '') ?? 'brand')
+  );
 
-  const handleFiles = async (fileList: FileList | null) => {
-    if (!fileList || fileList.length === 0) return;
-    setUploadError(null);
-    const added: UploadedOnboardingAsset[] = [];
-    for (const file of Array.from(fileList)) {
-      try {
-        added.push(await readFileAsOnboardingAsset(file));
-      } catch (err) {
-        setUploadError(err instanceof Error ? err.message : `Could not read ${file.name}`);
-      }
-    }
-    if (added.length > 0) setUploads((prev) => [...prev, ...added]);
+  const handleAddFiles = (incoming: File[]) => {
+    if (incoming.length === 0) return;
+    setError(null);
+    const items: OnboardingDumpFile[] = incoming.map((file) => ({
+      id: `dump-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      file,
+    }));
+    setDumpFiles((prev) => [...prev, ...items].slice(0, 100));
   };
 
   const handleStartIntentPreset = (vibe: 'minimal' | 'warm' | 'bold') => {
@@ -199,7 +205,6 @@ export function OnboardingIntake({
       },
     };
     setError(null);
-    syncedProfileRef.current = null;
     setProfile(starter);
     setCrawlComplete(true);
     setStep(3);
@@ -209,9 +214,10 @@ export function OnboardingIntake({
     const activeRawUrl = (overrideUrl ?? urlInput).trim();
     if (overrideUrl !== undefined) setUrlInput(overrideUrl);
 
+    const rawFiles = dumpFiles.map((d) => d.file);
     const normalized = normalizeWebsiteUrl(activeRawUrl);
-    if (!normalized && uploads.length === 0 && !intentBrief.trim()) {
-      setError('Enter a website URL (e.g. finn.com), attach brand files, or start from a brief.');
+    if (!normalized && rawFiles.length === 0 && !intentBrief.trim()) {
+      setError('Enter a website or Figma URL, drop brand files below, or start from a brief.');
       return;
     }
 
@@ -219,11 +225,30 @@ export function OnboardingIntake({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    const activeDomain = extractDisplayDomain(activeRawUrl || 'brand');
+    const activeDomain = extractDisplayDomain(
+      activeRawUrl || (rawFiles.length > 0 ? deriveBrandNameFromFiles(rawFiles, intentBrief) : 'brand')
+    );
 
     setError(null);
     setProfile(null);
-    setStages(buildPendingCrawlStages(activeDomain));
+    setStages(
+      rawFiles.length > 0 && !normalized
+        ? [
+            {
+              id: 'ingest-dump',
+              runningLabel: `Extracting ${rawFiles.length} ${rawFiles.length === 1 ? 'file' : 'files'} (${activeDomain})`,
+              doneLabel: `Processed ${rawFiles.length} brand ${rawFiles.length === 1 ? 'file' : 'files'}`,
+              phase: 'running',
+            },
+            {
+              id: 'index-rag',
+              runningLabel: 'Building tokens, visual clusters & Brand RAG',
+              doneLabel: 'Brand system ready',
+              phase: 'running',
+            },
+          ]
+        : buildPendingCrawlStages(activeDomain)
+    );
     setStageIdx(0);
     setStagePhase('running');
     setCrawlComplete(false);
@@ -232,33 +257,32 @@ export function OnboardingIntake({
     try {
       let resultProfile: BrandSystemProfile | null = null;
       let crawledPages: Array<{ url?: string; status?: string }> | undefined;
-      let alreadyTriedUrlExtract = false;
+      let filesAlreadyIngested = false;
 
       if (isFigmaUrl(activeRawUrl)) {
         resultProfile = await extractBrandFromFigma(activeRawUrl, figmaToken, { signal: controller.signal });
-      } else if (!normalized && uploads.length === 1 && uploads[0].name.toLowerCase().endsWith('.json') && uploads[0].textContent) {
-        const parsedTokens = JSON.parse(uploads[0].textContent) as Record<string, unknown>;
+      } else if (!normalized && rawFiles.length === 1 && rawFiles[0].name.toLowerCase().endsWith('.json')) {
+        const parsedTokens = JSON.parse(await rawFiles[0].text()) as Record<string, unknown>;
         resultProfile = await extractBrandFromTokensJson(parsedTokens, {
-          brandName: uploads[0].name.replace(/\.json$/i, ''),
-          sourceName: uploads[0].name,
+          brandName: rawFiles[0].name.replace(/\.json$/i, ''),
+          sourceName: rawFiles[0].name,
           signal: controller.signal,
         });
+        filesAlreadyIngested = true;
       } else if (
         !normalized &&
-        uploads.length === 1 &&
-        (uploads[0].mimeType.includes('pdf') || uploads[0].name.toLowerCase().endsWith('.pdf')) &&
-        (uploads[0].base64Data || uploads[0].rawFile)
+        rawFiles.length === 1 &&
+        (rawFiles[0].type.includes('pdf') || rawFiles[0].name.toLowerCase().endsWith('.pdf')) &&
+        rawFiles[0].size <= 15 * 1024 * 1024
       ) {
-        const pdfUpload = uploads[0];
         resultProfile = await extractBrandFromPdf({
-          pdfBase64: pdfUpload.base64Data,
-          file: pdfUpload.rawFile,
-          brandName: pdfUpload.name.replace(/\.pdf$/i, ''),
-          sourceName: pdfUpload.name,
+          file: rawFiles[0],
+          brandName: rawFiles[0].name.replace(/\.pdf$/i, ''),
+          sourceName: rawFiles[0].name,
           signal: controller.signal,
         });
-      } else if (normalized && uploads.length === 0 && !intentBrief.trim()) {
-        alreadyTriedUrlExtract = true;
+        filesAlreadyIngested = true;
+      } else if (normalized) {
         const extracted = await extractBrandFromUrl(normalized, { signal: controller.signal });
         if (runIdRef.current !== currentRun) return;
         if (extracted) {
@@ -267,6 +291,41 @@ export function OnboardingIntake({
           }
           resultProfile = extracted.profile ?? null;
         }
+      }
+
+      // Universal Brand Dump ingestion: runs for file-only dumps (.fig, ZIP, folder, HTML, PPTX/DOCX,
+      // photos, fonts, SVGs, multi-file) AND enriches URL/Figma extracts with attached files in one flow.
+      if (rawFiles.length > 0 && !filesAlreadyIngested) {
+        let baseProfile = resultProfile;
+        if (!baseProfile) {
+          const brandName = deriveBrandNameFromFiles(rawFiles, intentBrief);
+          const blank = buildBlankDumpProfile(brandName, rawFiles);
+          const savedBlank = await saveBrandProfile(blank);
+          baseProfile = savedBlank?.profile ?? blank;
+        }
+        if (runIdRef.current !== currentRun) return;
+
+        setStages((prev) => [
+          ...prev.slice(0, -1),
+          {
+            id: 'dump-sources',
+            runningLabel: `Ingesting ${rawFiles.length} ${rawFiles.length === 1 ? 'file' : 'files'} into brand dump`,
+            doneLabel: `Ingested ${rawFiles.length} brand ${rawFiles.length === 1 ? 'file' : 'files'}`,
+            phase: 'running',
+          },
+        ]);
+
+        const dumpRes = await uploadBrandSources(baseProfile.id, {
+          files: rawFiles,
+          notes: intentBrief.trim() || undefined,
+        });
+        if (runIdRef.current !== currentRun) return;
+
+        const nextProfile = dumpRes.profile;
+        if (nextProfile.master.colors.length === 0) {
+          nextProfile.master.colors = structuredClone(SAMPLE_BRAND_PROFILES['intent-starter'].master.colors);
+        }
+        resultProfile = nextProfile;
       }
 
       if (!resultProfile) {
@@ -280,13 +339,13 @@ export function OnboardingIntake({
           },
         ]);
         resultProfile = await runOnboardingExtraction({
-          track: uploads.length > 0 ? 'scattered-assets' : normalized ? 'existing-brand' : 'intent-starter',
+          track: normalized ? 'existing-brand' : 'intent-starter',
           brandName: '',
           urls: normalized ?? '',
           intentNotes: intentBrief,
           discovery: { touchpoints: [], missingSurfaces: '' },
-          uploads,
-          skipUrlExtract: alreadyTriedUrlExtract,
+          uploads: [],
+          skipUrlExtract: Boolean(normalized),
           signal: controller.signal,
         });
       }
@@ -299,14 +358,13 @@ export function OnboardingIntake({
         setStageIdx((prev) => Math.min(prev, realStages.length - 1));
       }
 
-      // Keep the backend's canonical extracted logo (native SVG or original crisp raster) untouched.
       setProfile(resultProfile);
     } catch (err) {
       if (runIdRef.current !== currentRun || controller.signal.aborted) return;
       const msg = err instanceof Error ? err.message : 'Extraction failed.';
       setError(
         msg === 'NO_API_KEY'
-          ? `Could not extract ${activeDomain} (site may block crawlers or timed out) and no Gemini API key is configured. Add a key above, attach a PDF/screenshot, or try a starter direction.`
+          ? `Could not extract ${activeDomain} (site may block crawlers or timed out) and no Gemini API key is configured. Drop brand files below or try a starter direction.`
           : msg
       );
       setStep(1);
@@ -370,11 +428,7 @@ export function OnboardingIntake({
                   key={item.id}
                   type="button"
                   disabled={!reachable}
-                  onClick={() => {
-                    if (!reachable) return;
-                    if (item.id === 5) void ensureProfileSaved();
-                    setStep(item.id);
-                  }}
+                  onClick={() => reachable && setStep(item.id)}
                   className={`h-6 px-2 rounded-[6px] font-mono-code text-[11px] whitespace-nowrap shrink-0 transition-colors ${
                     step === item.id
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)]'
@@ -402,24 +456,16 @@ export function OnboardingIntake({
         </div>
       </header>
 
-      <div
-        className={`q-onboarding-dither flex-1 overflow-y-auto flex justify-center px-4 sm:px-6 py-6 sm:py-10 ${
-          step === 5 ? 'items-start' : 'items-start sm:items-center'
-        }`}
-      >
+      <div className="q-onboarding-dither flex-1 overflow-y-auto flex items-start sm:items-center justify-center px-4 sm:px-6 py-6 sm:py-10">
         <div className="q-onboarding-halo" aria-hidden="true" />
-        <div
-          className={`relative z-10 w-full space-y-4 transition-[max-width] duration-200 ${
-            step === 5 ? 'max-w-[820px]' : 'max-w-[540px]'
-          }`}
-        >
+        <div className="relative z-10 w-full max-w-[580px] space-y-4">
           {showKeyInput && !envKeyPresent && (
             <div className="flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-2.5">
               <input
                 type="password"
                 value={keyDraft}
                 onChange={(e) => setKeyDraft(e.target.value)}
-                placeholder="Optional Gemini API key (for PDFs)"
+                placeholder="Optional Gemini API key (for Vision clusters)"
                 className="flex-1 h-8 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
               />
               <QButton
@@ -443,10 +489,11 @@ export function OnboardingIntake({
               onChangeFigmaToken={setFigmaToken}
               intentBrief={intentBrief}
               onChangeIntentBrief={setIntentBrief}
-              uploads={uploads}
-              onSelectFiles={(files) => void handleFiles(files)}
-              onRemoveUpload={(id) => setUploads((prev) => prev.filter((u) => u.id !== id))}
-              error={uploadError || error}
+              files={dumpFiles}
+              onAddFiles={handleAddFiles}
+              onRemoveFile={(id) => setDumpFiles((prev) => prev.filter((f) => f.id !== id))}
+              onClearFiles={() => setDumpFiles([])}
+              error={error}
               onSubmit={(override) => void handleStartExtraction(override)}
               onStartIntentPreset={handleStartIntentPreset}
             />
@@ -496,35 +543,17 @@ export function OnboardingIntake({
                 });
               }}
               onBack={() => setStep(3)}
-              onContinue={() => {
-                void ensureProfileSaved();
-                setStep(5);
-              }}
+              onContinue={() => setStep(5)}
             />
           )}
 
           {step === 5 && profile && (
-            <SourcesDumpStepCard
-              profile={profile}
-              onBeforeUpload={ensureProfileSaved}
-              onProfileUpdated={(next) => {
-                syncedProfileRef.current = next;
-                setProfile(next);
-              }}
-              onSetImageRefState={handleSetImageRefState}
-              onBack={() => setStep(4)}
-              onSkip={() => setStep(6)}
-              onContinue={() => setStep(6)}
-            />
-          )}
-
-          {step === 6 && profile && (
             <LivePreviewReadyCard
               profile={profile}
               domain={domain}
               mcpUrl={mcpUrl}
               initCommand={initCommand}
-              onBack={() => setStep(5)}
+              onBack={() => setStep(4)}
               onOpenHub={() => void handleComplete()}
             />
           )}

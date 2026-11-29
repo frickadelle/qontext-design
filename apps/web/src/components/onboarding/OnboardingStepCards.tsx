@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { FileCode2, FileImage, FileText, Upload, X } from 'lucide-react';
-import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
+import { FileCode2, FileImage, FileText, FolderUp, Upload, X } from 'lucide-react';
+import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { LiveCrawlPill } from './LiveCrawlPill';
 
 const DEMO_DOMAINS = ['finn.com', 'linear.app', 'stripe.com'];
+const DUMP_ACCEPT =
+  'image/png,image/jpeg,image/webp,image/svg+xml,.zip,.pdf,.fig,.html,.htm,.pptx,.docx,.json,.css,.md,.txt,.woff2,.woff,.ttf,.otf';
+const DUMP_FORMATS = ['.fig', 'PDF', 'ZIP', 'HTML', 'PPTX/DOCX', 'SVG', 'PNG/JPG', 'Fonts', 'JSON/CSS', 'MD'];
+
+export interface OnboardingDumpFile {
+  id: string;
+  file: File;
+}
 
 interface UrlEntryCardProps {
   urlInput: string;
@@ -13,9 +21,10 @@ interface UrlEntryCardProps {
   onChangeFigmaToken: (val: string) => void;
   intentBrief: string;
   onChangeIntentBrief: (val: string) => void;
-  uploads: UploadedOnboardingAsset[];
-  onSelectFiles: (files: FileList | null) => void;
-  onRemoveUpload: (id: string) => void;
+  files: OnboardingDumpFile[];
+  onAddFiles: (files: File[]) => void;
+  onRemoveFile: (id: string) => void;
+  onClearFiles: () => void;
   error: string | null;
   onSubmit: (overrideUrl?: string) => void;
   onStartIntentPreset: (vibe: 'minimal' | 'warm' | 'bold') => void;
@@ -28,15 +37,18 @@ export function UrlEntryCard({
   onChangeFigmaToken,
   intentBrief,
   onChangeIntentBrief,
-  uploads,
-  onSelectFiles,
-  onRemoveUpload,
+  files,
+  onAddFiles,
+  onRemoveFile,
+  onClearFiles,
   error,
   onSubmit,
   onStartIntentPreset,
 }: UrlEntryCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const folderInputRef = useRef<HTMLInputElement | null>(null);
   const [showBrief, setShowBrief] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const looksLikeFigma = /figma\.com/i.test(urlInput);
 
   return (
@@ -46,7 +58,7 @@ export function UrlEntryCard({
           Import brand context
         </h1>
         <p className="text-[13px] text-[var(--ink-secondary)]">
-          Enter a website or Figma file URL, or upload a brand PDF or Tokens Studio / W3C DTCG JSON.
+          Enter a website or Figma URL, or dump any brand files &amp; folders below — we extract tokens, logos, fonts, and visual clusters automatically.
         </p>
       </div>
 
@@ -72,7 +84,7 @@ export function UrlEntryCard({
             variant="primary"
             className="h-9 px-3 sm:px-3.5 shrink-0"
             shortcut={['↵']}
-            disabled={!urlInput.trim() && uploads.length === 0 && !intentBrief.trim()}
+            disabled={!urlInput.trim() && files.length === 0 && !intentBrief.trim()}
           >
             <span>Extract</span>
           </QButton>
@@ -102,55 +114,147 @@ export function UrlEntryCard({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="w-full flex items-center justify-between gap-2 sm:gap-3 px-3 py-2.5 rounded-[8px] border border-dashed border-[var(--input)] bg-[var(--background)] text-[12px] text-[var(--muted-foreground)] hover:border-[rgba(237,237,237,0.22)] hover:text-[var(--ink-secondary)] transition-colors cursor-pointer"
-        >
-          <span className="inline-flex items-center gap-2 min-w-0">
-            <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-            <span className="truncate">Optional: attach tokens.json, brand PDF, logos, or screenshots</span>
-          </span>
-          <span className="font-mono-code text-[11px] shrink-0">Add file</span>
-        </button>
-
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            onSelectFiles(e.target.files);
-            e.target.value = '';
+        {/* Prominent Drop-Everything Brand Dump directly on Page 1 */}
+        <div
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
           }}
-        />
-
-        {uploads.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {uploads.map((item) => (
-              <span
-                key={item.id}
-                className="h-7 inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2 text-[12px] text-[var(--foreground)]"
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+            const dropped = Array.from(e.dataTransfer.files ?? []);
+            if (dropped.length > 0) onAddFiles(dropped);
+          }}
+          className={`rounded-[10px] border border-dashed p-3.5 space-y-3 transition-colors ${
+            isDragging
+              ? 'border-[var(--foreground)]/40 bg-[var(--secondary)]/60'
+              : 'border-[var(--input)] bg-[var(--background)]'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-start gap-2.5 min-w-0">
+              <Upload className="w-4 h-4 text-[var(--ink-secondary)] shrink-0 mt-0.5" strokeWidth={1.5} />
+              <div className="min-w-0">
+                <div className="text-[13px] font-medium text-[var(--foreground)]">
+                  Drop anything into your brand dump
+                </div>
+                <div className="text-[11.5px] text-[var(--muted-foreground)]">
+                  Drag &amp; drop files or upload a folder — works with or without a URL
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <QButton
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
               >
-                {item.mimeType.includes('pdf') ? (
-                  <FileText className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-                ) : item.kind === 'text' ? (
-                  <FileCode2 className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-                ) : (
-                  <FileImage className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-                )}
-                <span className="max-w-[160px] truncate">{item.name}</span>
-                <button
-                  type="button"
-                  onClick={() => onRemoveUpload(item.id)}
-                  className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" strokeWidth={1.5} />
-                </button>
+                <Upload className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
+                <span>Files / ZIP / .fig</span>
+              </QButton>
+              <QButton
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => folderInputRef.current?.click()}
+              >
+                <FolderUp className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
+                <span>Folder</span>
+              </QButton>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap gap-1" aria-label="Supported file formats">
+            {DUMP_FORMATS.map((fmt) => (
+              <span
+                key={fmt}
+                className="px-1.5 py-0.5 rounded-[4px] bg-[var(--card)] border border-[var(--border)] font-mono-code text-[10.5px] text-[var(--muted-foreground)]"
+              >
+                {fmt}
               </span>
             ))}
           </div>
-        )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            multiple
+            accept={DUMP_ACCEPT}
+            className="hidden"
+            onChange={(e) => {
+              const list = Array.from(e.target.files ?? []);
+              if (list.length > 0) onAddFiles(list);
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={folderInputRef}
+            type="file"
+            multiple
+            {...({ webkitdirectory: '' } as Record<string, string>)}
+            className="hidden"
+            onChange={(e) => {
+              const list = Array.from(e.target.files ?? []);
+              if (list.length > 0) onAddFiles(list);
+              e.target.value = '';
+            }}
+          />
+
+          {files.length > 0 && (
+            <div className="pt-2.5 border-t border-[var(--border)] space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[11.5px] font-mono-code text-[var(--muted-foreground)]">
+                <span>
+                  {files.length} {files.length === 1 ? 'file' : 'files'} queued for extraction
+                </span>
+                <button
+                  type="button"
+                  onClick={onClearFiles}
+                  className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                >
+                  Clear all
+                </button>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {files.slice(0, 6).map(({ id, file }) => {
+                  const lower = file.name.toLowerCase();
+                  const isDoc = /\.(pdf|pptx|docx|md|txt)$/.test(lower);
+                  const isCode = /\.(json|css|html|htm|fig)$/.test(lower);
+                  return (
+                    <span
+                      key={id}
+                      className="h-7 inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--card)] px-2 text-[12px] text-[var(--foreground)]"
+                    >
+                      {isDoc ? (
+                        <FileText className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+                      ) : isCode ? (
+                        <FileCode2 className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+                      ) : (
+                        <FileImage className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+                      )}
+                      <span className="max-w-[150px] truncate">{file.name}</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${file.name}`}
+                        onClick={() => onRemoveFile(id)}
+                        className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      </button>
+                    </span>
+                  );
+                })}
+                {files.length > 6 && (
+                  <span className="h-7 inline-flex items-center px-2 rounded-[6px] bg-[var(--card)] border border-[var(--border)] font-mono-code text-[11px] text-[var(--muted-foreground)]">
+                    +{files.length - 6} more
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
 
         {showBrief && (
           <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3 space-y-2.5">

@@ -1172,7 +1172,16 @@ const server = Bun.serve({
           signal: AbortSignal.timeout(115_000),
         });
         const text = await upstream.text();
-        if (upstream.ok && cacheKey) {
+        let parsedExtracted: ExtractedBrandData | null = null;
+        if (upstream.ok) {
+          try {
+            parsedExtracted = JSON.parse(text) as ExtractedBrandData;
+          } catch {
+            parsedExtracted = null;
+          }
+        }
+        const isBotBlocked = Boolean(parsedExtracted?.blockedByBotProtection?.detected);
+        if (upstream.ok && cacheKey && !isBotBlocked) {
           setExtractCache(cacheKey, text);
         }
         let upstreamErrorMsg = "";
@@ -1186,21 +1195,28 @@ const server = Bun.serve({
           } catch {
             upstreamErrorMsg = `Extractor HTTP ${upstream.status}: ${text.slice(0, 180)}`;
           }
+        } else if (isBotBlocked) {
+          upstreamErrorMsg = parsedExtracted?.blockedByBotProtection?.reason || "Blocked by bot protection";
         }
         telemetry.track({
           company_id: companyId,
           event_type: "extract_job",
           agent_client: "qontext-web",
-          decision: upstream.ok ? "ok" : "error",
+          decision: !upstream.ok || isBotBlocked ? "error" : "ok",
           tool_name: "extract_web",
-          rule_key: upstream.ok ? "" : `http_${upstream.status}`,
+          rule_key: !upstream.ok ? `http_${upstream.status}` : isBotBlocked ? "bot_protection_blocked" : "",
           file_path: targetUrl,
           error_message: upstreamErrorMsg,
           latency_ms: Math.max(1, Date.now() - startedAt),
         });
-        if (upstream.ok && shouldSave) {
-          const extracted = JSON.parse(text) as ExtractedBrandData;
-          const payload = await attachSavedProfile(req, extracted, { brandId, brandName });
+        if (upstream.ok && isBotBlocked && parsedExtracted) {
+          return Response.json(parsedExtracted, {
+            status: 200,
+            headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }),
+          });
+        }
+        if (upstream.ok && shouldSave && parsedExtracted) {
+          const payload = await attachSavedProfile(req, parsedExtracted, { brandId, brandName });
           return Response.json(payload, { headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }) });
         }
         return new Response(text, {

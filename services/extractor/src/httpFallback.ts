@@ -1,3 +1,4 @@
+import type { BotProtectionInfo } from "@qontext/schema";
 import type { RawColorSample, RawLogoSample, RawPageExtraction, RawTypographySample } from "./domExtract";
 import {
   extractJsonLdLogoCandidates,
@@ -55,6 +56,42 @@ export function isBlockedOrInterstitialPage(page: RawPageExtraction): boolean {
     return true;
   }
   return false;
+}
+
+/**
+ * Classifies why all crawled pages were rejected as bot-protection / WAF interstitials
+ * so the API and UI can show a clear, helpful recovery flow instead of an empty brand.
+ */
+export function detectBotProtectionInfo(
+  crawledPages: RawPageExtraction[],
+  fallbackUrl: string
+): BotProtectionInfo | null {
+  if (crawledPages.length === 0) return null;
+  const blocked = crawledPages.find((p) => isBlockedOrInterstitialPage(p));
+  if (!blocked) return null;
+  const title = (blocked.title || "").trim();
+  const haystack = `${title} ${blocked.description || ""}`.toLowerCase();
+  let provider: BotProtectionInfo["provider"] = "bot-protection";
+  let providerLabel = "Bot protection";
+  if (/just a moment|cloudflare|attention required|checking your browser/i.test(haystack)) {
+    provider = "cloudflare";
+    providerLabel = "Cloudflare";
+  } else if (/vercel security checkpoint/i.test(haystack)) {
+    provider = "vercel";
+    providerLabel = "Vercel Security";
+  } else if (/access denied|access blocked|pardon our interruption/i.test(haystack)) {
+    provider = "akamai";
+    providerLabel = "Akamai / WAF";
+  }
+  return {
+    detected: true,
+    provider,
+    ...(title ? { title } : {}),
+    url: blocked.url || fallbackUrl,
+    reason: title
+      ? `${providerLabel} served a challenge page ("${title}") to our cloud crawler.`
+      : `${providerLabel} blocked automated extraction from our cloud crawler.`,
+  };
 }
 
 const REGIONAL_TLD_RE = /\.(de|at|ch|fr|it|es|nl|be|pl|se|dk|no|fi|co\.uk|uk|eu)$/i;
@@ -552,14 +589,17 @@ export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction
   ]);
   const fontStylesheetUrls: string[] = [];
   for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
-    const href = m[0].match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+    const attrs = parseTagAttrs(m[0]);
+    const rel = (attrs.rel || "").toLowerCase();
+    if (rel && !rel.includes("stylesheet")) continue;
+    const href = attrs.href;
     if (!href) continue;
     try {
-      const u = new URL(href.replace(/&amp;/gi, "&"), pageUrl);
-      if (u.protocol === "https:" && allowedFontHosts.has(u.hostname.toLowerCase())) {
-        const s = u.toString();
-        if (!fontStylesheetUrls.includes(s) && fontStylesheetUrls.length < 6) fontStylesheetUrls.push(s);
-      }
+      const u = new URL(href, pageUrl);
+      if (u.protocol !== "https:" || !allowedFontHosts.has(u.hostname.toLowerCase())) continue;
+      if (u.pathname === "/" && !u.search) continue;
+      const s = u.toString();
+      if (!fontStylesheetUrls.includes(s) && fontStylesheetUrls.length < 6) fontStylesheetUrls.push(s);
     } catch {
       // Ignore invalid href.
     }

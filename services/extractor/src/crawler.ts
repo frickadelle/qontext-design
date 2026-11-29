@@ -12,6 +12,7 @@ import {
   BROWSER_ACCEPT_LANGUAGE,
   BROWSER_USER_AGENT,
   buildRegionalComFallbackUrl,
+  detectBotProtectionInfo,
   extractFastHttpHtmlFallback,
   isBlockedOrInterstitialPage,
   parseHtmlFallback,
@@ -372,6 +373,8 @@ async function crawlSitePages(
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     userAgent: BROWSER_USER_AGENT,
+    locale: "de-DE",
+    timezoneId: "Europe/Berlin",
   });
   const originAuthHeaders = buildOriginAuthHeaders(auth);
 
@@ -597,8 +600,12 @@ export async function runBrandExtraction(
       }
     }
 
+    const blockedByBotProtection =
+      rawPages.length === 0 ? detectBotProtectionInfo(crawledPages, rootUrl.toString()) : null;
+
     return {
       ...canonical,
+      ...(blockedByBotProtection ? { blockedByBotProtection } : {}),
       logos: {
         ...canonical.logos,
         verification: canonical.logos.verification ?? { verifiedBy: "heuristic" },

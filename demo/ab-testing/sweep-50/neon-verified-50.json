@@ -1,0 +1,688 @@
+[
+  {
+    "slug": "kaercher",
+    "name": "Kärcher",
+    "cat": "Industrial",
+    "score": 100,
+    "verdict": "pass",
+    "primaryExtracted": "#FFED00",
+    "expectedPrimary": "#FFED00 Yellow",
+    "bugTags": [],
+    "diagnosis": "Accurately extracted signature Kärcher Yellow (#FFED00), light canvas (#FFFFFF), custom Klean typography, official logos, and imagery."
+  },
+  {
+    "slug": "bosch",
+    "name": "Bosch",
+    "cat": "Industrial",
+    "score": 98,
+    "verdict": "pass",
+    "primaryExtracted": "#007BC0",
+    "expectedPrimary": "#007BC0 Blue / #E20015 Red",
+    "bugTags": [],
+    "diagnosis": "Cleanly extracted Bosch's digital primary blue (#007BC0), turquoise accent (#18837E), light canvas, custom boschsans font, logos, and imagery across 5 pages."
+  },
+  {
+    "slug": "celonis",
+    "name": "Celonis",
+    "cat": "EU-Tech",
+    "score": 98,
+    "verdict": "pass",
+    "primaryExtracted": "#5CFE50",
+    "expectedPrimary": "#5CFE50 Celonis Neon Green",
+    "bugTags": [],
+    "diagnosis": "Near-flawless extraction capturing Celonis's exact #5CFE50 neon green primary, #FFFFFF canvas, Poppins typeface, official SVG logos, and 5-page imagery."
+  },
+  {
+    "slug": "deepl",
+    "name": "DeepL",
+    "cat": "EU-Tech",
+    "score": 98,
+    "verdict": "pass",
+    "primaryExtracted": "#0F2B46",
+    "expectedPrimary": "#0F2B46 DeepL Navy",
+    "bugTags": [],
+    "diagnosis": "Spot-on extraction of DeepL's iconic #0F2B46 navy primary, #6FD4FF sky accent, #FFFFFF canvas, robotoLatin webfont, and light/dark logos."
+  },
+  {
+    "slug": "traderepublic",
+    "name": "Trade Republic",
+    "cat": "EU-Tech",
+    "score": 98,
+    "verdict": "pass",
+    "primaryExtracted": "#202020",
+    "expectedPrimary": "#000000 Trade Republic Black",
+    "bugTags": [],
+    "diagnosis": "Accurate monochrome extraction matching Trade Republic's #202020/#000000 primary, #FFFFFF canvas, bespoke Trade Republic Sans Display font, logos, and imagery."
+  },
+  {
+    "slug": "flix",
+    "name": "FlixBus",
+    "cat": "EU-Tech",
+    "score": 98,
+    "verdict": "pass",
+    "primaryExtracted": "#91D106",
+    "expectedPrimary": "#73D700 Flix Green",
+    "bugTags": [],
+    "diagnosis": "Clean full extraction capturing FlixBus lime green (#91D106), light canvas, Roboto typography, official logo, and 5 images across 5 pages."
+  },
+  {
+    "slug": "vercel",
+    "name": "Vercel",
+    "cat": "SaaS",
+    "score": 98,
+    "verdict": "pass",
+    "primaryExtracted": "#171717",
+    "expectedPrimary": "#000000 / #171717 Vercel Black",
+    "bugTags": [],
+    "diagnosis": "Strong extraction accurately capturing Vercel's monochrome #171717 primary, #FAFAFA light canvas, GeistSans typography, dual-polarity logos, and imagery."
+  },
+  {
+    "slug": "n26",
+    "name": "N26",
+    "cat": "EU-Tech",
+    "score": 96,
+    "verdict": "pass",
+    "primaryExtracted": "#003B39",
+    "expectedPrimary": "#003B39 N26 Deep Teal",
+    "bugTags": [],
+    "diagnosis": "Excellent extraction capturing N26's #003B39 deep teal primary, bespoke N26/N26-Extended fonts, light #F2F2F2 page background, logos, and 5-page imagery."
+  },
+  {
+    "slug": "sennheiser",
+    "name": "Sennheiser",
+    "cat": "Hardware",
+    "score": 92,
+    "verdict": "pass",
+    "primaryExtracted": "#003746",
+    "expectedPrimary": "#037CC2 Blue",
+    "bugTags": [],
+    "diagnosis": "Clean extraction of light canvas, custom sennheiserFont, logos, and imagery; dark petrol #003746 was chosen as primary while signature Sennheiser blue #037CC2 landed in accent."
+  },
+  {
+    "slug": "resend",
+    "name": "Resend",
+    "cat": "SaaS",
+    "score": 92,
+    "verdict": "pass",
+    "primaryExtracted": "#D6EBFD",
+    "expectedPrimary": "#FFFFFF White / #00A3FF Cyan Accent",
+    "bugTags": [],
+    "diagnosis": "Strong dark-mode extraction capturing pure #000000 canvas, exact Domaine/ABC Favorit/Inter typography, logos, imagery, and Resend's subtle ice-blue accent (#D6EBFD)."
+  },
+  {
+    "slug": "airbnb",
+    "name": "Airbnb",
+    "cat": "Consumer",
+    "score": 87,
+    "verdict": "pass",
+    "primaryExtracted": "#FF385C",
+    "expectedPrimary": "#FF385C Rausch Coral",
+    "bugTags": [
+      "no_imagery"
+    ],
+    "diagnosis": "Exact primary (#FF385C), white canvas (#FFFFFF), and Airbnb Cereal VF typeface extracted with logos present, though zero imagery was captured on the single crawled page."
+  },
+  {
+    "slug": "fritz-kola",
+    "name": "fritz-kola",
+    "cat": "Consumer",
+    "score": 86,
+    "verdict": "pass",
+    "primaryExtracted": "#8D8D8D",
+    "expectedPrimary": "#000000 Stark Black (Monochrome)",
+    "bugTags": [],
+    "diagnosis": "Strong extraction of fritz-kola's custom Fritz/NunitoSans typography, monochrome logos, and white canvas, with a minor miss selecting mid-grey #8D8D8D instead of stark black #000000 as primary."
+  },
+  {
+    "slug": "finn",
+    "name": "FINN",
+    "cat": "Consumer",
+    "score": 80,
+    "verdict": "warn",
+    "primaryExtracted": "#0072EA",
+    "expectedPrimary": "#0072EA Blue",
+    "bugTags": [
+      "inverted_bg_polarity"
+    ],
+    "diagnosis": "Exact FINN blue #0072EA, Suisse Intl/Inter fonts, official SVG logo, and imagery, but a dark hero skewed the light site into a 0%-coverage #1A1A1A background."
+  },
+  {
+    "slug": "jungheinrich",
+    "name": "Jungheinrich",
+    "cat": "Industrial",
+    "score": 78,
+    "verdict": "warn",
+    "primaryExtracted": "#3C464B",
+    "expectedPrimary": "#FFCC00 Yellow",
+    "bugTags": [
+      "neutral_primary_over_brand_hue"
+    ],
+    "diagnosis": "Strong typography (JHNeueDIN), light canvas, logos, and imagery, but dark neutral slate #3C464B from CTA buttons overrode Jungheinrich's signature #FFCC00 yellow."
+  },
+  {
+    "slug": "framer",
+    "name": "Framer",
+    "cat": "SaaS",
+    "score": 78,
+    "verdict": "warn",
+    "primaryExtracted": "#1E2159",
+    "expectedPrimary": "#0099FF Framer Blue",
+    "bugTags": [
+      "photo_shadow_primary"
+    ],
+    "diagnosis": "Nailed Framer's dark #111111 canvas, GT Walsheim/Inter fonts, logos, and imagery, but extracted a dark hero-gradient navy (#1E2159) instead of Framer's bright signature #0099FF blue."
+  },
+  {
+    "slug": "databricks",
+    "name": "Databricks",
+    "cat": "SaaS",
+    "score": 78,
+    "verdict": "warn",
+    "primaryExtracted": "#FF5F46",
+    "expectedPrimary": "#FF3621 Lava Red",
+    "bugTags": [
+      "inverted_bg_polarity"
+    ],
+    "diagnosis": "Accurately extracted Databricks' lava-coral primary (#FF5F46), DM Sans typography, logos, and imagery, but inverted canvas polarity by assigning 0%-coverage dark navy (#1B3139) instead of the 72.4%-coverage white background."
+  },
+  {
+    "slug": "festool",
+    "name": "Festool",
+    "cat": "Industrial",
+    "score": 76,
+    "verdict": "warn",
+    "primaryExtracted": "#536877",
+    "expectedPrimary": "#00A859 Green",
+    "bugTags": [
+      "neutral_primary_over_brand_hue"
+    ],
+    "diagnosis": "Missed signature Festool Green (#00A859) and selected muted slate grey-blue (#536877) as primary, though DINWebPro font, SVG logo, light bg, and imagery are accurate."
+  },
+  {
+    "slug": "anthropic",
+    "name": "Anthropic",
+    "cat": "SaaS",
+    "score": 76,
+    "verdict": "warn",
+    "primaryExtracted": "#426F8C",
+    "expectedPrimary": "#D97757 Terracotta",
+    "bugTags": [
+      "wrong_primary_hue"
+    ],
+    "diagnosis": "Captured exact warm cream canvas (#FAF9F5), custom Anthropic Serif/Sans fonts, logos, and imagery, but picked a hero-graphic slate blue (#426F8C) as primary instead of Anthropic's signature terracotta (#D97757)."
+  },
+  {
+    "slug": "vorwerk",
+    "name": "Vorwerk",
+    "cat": "Hardware",
+    "score": 74,
+    "verdict": "warn",
+    "primaryExtracted": "#23282A",
+    "expectedPrimary": "#00AC46 Vorwerk Green",
+    "bugTags": [
+      "neutral_primary_over_brand_hue"
+    ],
+    "diagnosis": "Neutral charcoal #23282A overrode Vorwerk's signature green #00AC46 (demoted to accent), though VorwerkFont, logos, and light canvas extracted cleanly."
+  },
+  {
+    "slug": "linear",
+    "name": "Linear",
+    "cat": "SaaS",
+    "score": 73,
+    "verdict": "warn",
+    "primaryExtracted": "#E4F222",
+    "expectedPrimary": "#5E6AD2 Linear Indigo",
+    "bugTags": [
+      "wrong_primary_hue"
+    ],
+    "diagnosis": "Accurate dark canvas (#08090A), Inter Variable typography, and logos, but misidentified a 0%-coverage neon yellow (#E4F222) as primary instead of Linear Indigo (#5E6AD2)."
+  },
+  {
+    "slug": "notion",
+    "name": "Notion",
+    "cat": "SaaS",
+    "score": 73,
+    "verdict": "warn",
+    "primaryExtracted": "#46704A",
+    "expectedPrimary": "#000000 Notion Black / #0075DE CTA Blue",
+    "bugTags": [
+      "photo_shadow_primary",
+      "wrong_primary_hue"
+    ],
+    "diagnosis": "Good light canvas, Die Grotesk typography, logos, and imagery, but promoted an illustration/photo green (#46704A) to primary instead of Notion's #000000 brand or #0075DE CTA blue."
+  },
+  {
+    "slug": "ritter-sport",
+    "name": "Ritter Sport",
+    "cat": "Consumer",
+    "score": 72,
+    "verdict": "warn",
+    "primaryExtracted": "#676A3D",
+    "expectedPrimary": "#015186 Ritter Sport Blue",
+    "bugTags": [
+      "photo_shadow_primary",
+      "wrong_primary_hue"
+    ],
+    "diagnosis": "Muddy olive #676A3D from hero photography overrode Ritter Sport's signature corporate blue (#015186 seen on primary CTA), while custom FuturaRS font and SVG logo succeeded."
+  },
+  {
+    "slug": "trumpf",
+    "name": "TRUMPF",
+    "cat": "Industrial",
+    "score": 70,
+    "verdict": "warn",
+    "primaryExtracted": "#BBD03A",
+    "expectedPrimary": "#0033AB Blue",
+    "bugTags": [
+      "wrong_primary_hue",
+      "no_logo"
+    ],
+    "diagnosis": "Picked secondary lime-green CTA accent (#BBD03A) over signature TRUMPF Blue (#0033AB) and only captured an apple-touch-icon instead of an official logo."
+  },
+  {
+    "slug": "liebherr",
+    "name": "Liebherr",
+    "cat": "Industrial",
+    "score": 70,
+    "verdict": "warn",
+    "primaryExtracted": null,
+    "expectedPrimary": "#FFD000 Yellow",
+    "bugTags": [
+      "missing_primary"
+    ],
+    "diagnosis": "Left primary color null despite capturing Liebherr Yellow (#FFD000) on the primary button, while light canvas, LiebherrHead-Black font, logos, and imagery succeeded."
+  },
+  {
+    "slug": "viessmann",
+    "name": "Viessmann",
+    "cat": "Industrial",
+    "score": 70,
+    "verdict": "warn",
+    "primaryExtracted": "#CC2C08",
+    "expectedPrimary": "#CC2C08 Red-Orange",
+    "bugTags": [
+      "inverted_bg_polarity",
+      "no_imagery"
+    ],
+    "diagnosis": "Extracted exact Viessmann Red-Orange (#CC2C08) and Viessmann Web font, but inverted the light site to a 0%-coverage dark background (#191E21) and missed all imagery."
+  },
+  {
+    "slug": "sixt",
+    "name": "SIXT",
+    "cat": "Consumer",
+    "score": 59,
+    "verdict": "warn",
+    "primaryExtracted": null,
+    "expectedPrimary": "#FF5000 Orange",
+    "bugTags": [
+      "missing_primary"
+    ],
+    "diagnosis": "Extracted real HelveticaNow font, light canvas, and imagery, but dropped primary to null despite primaryBtn capturing SIXT's exact #FF5000 orange."
+  },
+  {
+    "slug": "meiller",
+    "name": "MEILLER Kipper",
+    "cat": "Industrial",
+    "score": 58,
+    "verdict": "warn",
+    "primaryExtracted": "#8C8138",
+    "expectedPrimary": "#FEE54B Yellow",
+    "bugTags": [
+      "photo_shadow_primary",
+      "inverted_bg_polarity"
+    ],
+    "diagnosis": "Extracted muddy photo-shadow olive (#8C8138) instead of signature yellow (#FEE54B) and assigned 0%-coverage white background to a 65%-dark site."
+  },
+  {
+    "slug": "porsche",
+    "name": "Porsche",
+    "cat": "Automotive",
+    "score": 57,
+    "verdict": "warn",
+    "primaryExtracted": "#9E9EFF",
+    "expectedPrimary": "#010205 Black / #D5001C Red",
+    "bugTags": [
+      "wrong_primary_hue"
+    ],
+    "diagnosis": "Captured official Porsche Next typography and imagery, but selected a 0%-coverage lavender #9E9EFF (likely a focus ring) as primary and sampled a country flag as logo."
+  },
+  {
+    "slug": "vaillant",
+    "name": "Vaillant",
+    "cat": "Industrial",
+    "score": 55,
+    "verdict": "warn",
+    "primaryExtracted": "#FCFCFC",
+    "expectedPrimary": "#00826F Teal Green",
+    "bugTags": [
+      "neutral_primary_over_brand_hue",
+      "inverted_bg_polarity"
+    ],
+    "diagnosis": "Promoted off-white (#FCFCFC) to primary while demoting signature Vaillant Teal (#00826F) to accent, and inverted the 93%-light canvas to 0%-coverage dark navy (#1D2A39)."
+  },
+  {
+    "slug": "leica",
+    "name": "Leica",
+    "cat": "Hardware",
+    "score": 36,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#E20613 Red",
+    "bugTags": [
+      "missing_primary",
+      "no_imagery"
+    ],
+    "diagnosis": "Extracted Outfit font and official Leica SVG logo, but returned empty allColors (missing Leica red #E20613), null background, and zero images."
+  },
+  {
+    "slug": "rittal",
+    "name": "Rittal",
+    "cat": "Industrial",
+    "score": 34,
+    "verdict": "fail",
+    "primaryExtracted": "#4C090F",
+    "expectedPrimary": "#E50043 Magenta",
+    "bugTags": [
+      "photo_shadow_primary",
+      "inverted_bg_polarity",
+      "missing_or_generic_font",
+      "no_imagery"
+    ],
+    "diagnosis": "Picked muddy dark-maroon photo shadow #4C090F over real Rittal magenta #E50043 (present in primaryBtn), inverted the light site to #000000, fell back to Arial, and extracted zero images."
+  },
+  {
+    "slug": "stripe",
+    "name": "Stripe",
+    "cat": "SaaS",
+    "score": 33,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#635BFF Stripe Blurple",
+    "bugTags": [
+      "missing_primary",
+      "no_imagery"
+    ],
+    "diagnosis": "Captured Stripe's Sohne font and official logo asset, but extracted zero colors, no background, and no imagery (missing #635BFF Blurple)."
+  },
+  {
+    "slug": "posthog",
+    "name": "PostHog",
+    "cat": "SaaS",
+    "score": 33,
+    "verdict": "fail",
+    "primaryExtracted": "#374151",
+    "expectedPrimary": "#F54E00 Orange / #F9BD2B Yellow",
+    "bugTags": [
+      "neutral_primary_over_brand_hue",
+      "inverted_bg_polarity",
+      "no_imagery"
+    ],
+    "diagnosis": "Missed PostHog's light cream canvas and orange/yellow brand palette, falling back to dark neutral grays (#1F2937/#374151) with zero imagery and an icon font (squeak) as heading."
+  },
+  {
+    "slug": "miele",
+    "name": "Miele",
+    "cat": "Hardware",
+    "score": 32,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#CC0000 Red",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "inverted_bg_polarity",
+      "missing_or_generic_font"
+    ],
+    "diagnosis": "Served Miele's /failover/ static page (dark #343434 canvas, Helvetica Neue, 1 image), missing Miele red #CC0000 and inverting the light storefront polarity."
+  },
+  {
+    "slug": "spotify",
+    "name": "Spotify",
+    "cat": "EU-Tech",
+    "score": 15,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#1DB954 Spotify Green",
+    "bugTags": [
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_imagery"
+    ],
+    "diagnosis": "SPA shell extraction missed Spotify Green (#1DB954), background token, typography, and imagery, capturing only a 32px favicon and foreground grey."
+  },
+  {
+    "slug": "klarna",
+    "name": "Klarna",
+    "cat": "EU-Tech",
+    "score": 5,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#FFB3C7 Klarna Pink",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Empty extraction despite ok=true (likely bot-block or unhydrated shell): missing Klarna Pink primary, background, fonts, logo, and imagery."
+  },
+  {
+    "slug": "mercedes",
+    "name": "Mercedes-Benz",
+    "cat": "Automotive",
+    "score": 2,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#000000 Black / #00ADEF Blue",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Hit a blank bot-block/error page (99% white, Times New Roman 32px) yielding null primary/background, zero logos, and zero images."
+  },
+  {
+    "slug": "stihl",
+    "name": "STIHL",
+    "cat": "Industrial",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#F37A1F Orange",
+    "bugTags": [
+      "timeout_or_bot_block"
+    ],
+    "diagnosis": "Crawl failed completely with timeout_or_http_error, yielding zero brand tokens or assets."
+  },
+  {
+    "slug": "wuerth",
+    "name": "Würth",
+    "cat": "Industrial",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#CC0000 Red",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Hit a WAF 'Access Denied' block page, resulting in null colors, Times New Roman fallback font, zero logos, and zero imagery."
+  },
+  {
+    "slug": "bmw",
+    "name": "BMW",
+    "cat": "Automotive",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#1C69D4 Blue",
+    "bugTags": [
+      "timeout_or_bot_block"
+    ],
+    "diagnosis": "Complete crawl failure (timeout_or_http_error) with zero tokens, fonts, logos, or imagery extracted."
+  },
+  {
+    "slug": "rimowa",
+    "name": "RIMOWA",
+    "cat": "Consumer",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#1C1C1C Charcoal / Monochrome Luxury",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Blocked by WAF ('Access Blocked' page), yielding no primary color, no background, generic Arial font, no imagery, and only a favicon."
+  },
+  {
+    "slug": "haribo",
+    "name": "HARIBO",
+    "cat": "Consumer",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#E30613 HARIBO Red",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Complete extraction failure due to timeout_or_http_error on haribo.com/de-de."
+  },
+  {
+    "slug": "personio",
+    "name": "Personio",
+    "cat": "EU-Tech",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#00B1EB Personio Blue / #1F1F1F Charcoal",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Blocked by Vercel Security Checkpoint, producing no primary color, generic -apple-system font, empty data-URI logos, and zero imagery."
+  },
+  {
+    "slug": "mistral",
+    "name": "Mistral AI",
+    "cat": "EU-Tech",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#FA520F Mistral Orange",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Extraction failed completely with timeout_or_http_error, yielding no colors, typography, logos, or imagery."
+  },
+  {
+    "slug": "lovable",
+    "name": "Lovable",
+    "cat": "EU-Tech",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#FF5C35 / #F2358B Lovable Coral-Pink",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Blocked by Cloudflare challenge page (brandName 'Just a moment...'), extracting only system-ui fallback fonts and no brand tokens or assets."
+  },
+  {
+    "slug": "figma",
+    "name": "Figma",
+    "cat": "SaaS",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#0D99FF Figma Blue / #A259FF Purple",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary",
+      "missing_or_generic_font",
+      "no_logo",
+      "no_imagery"
+    ],
+    "diagnosis": "Extraction failed completely with timeout_or_http_error, yielding no colors, typography, logos, or imagery."
+  },
+  {
+    "slug": "supabase",
+    "name": "Supabase",
+    "cat": "SaaS",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#3ECF8E Emerald Green",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary"
+    ],
+    "diagnosis": "Extraction failed due to timeout or HTTP/bot error, yielding no colors, typography, logos, or imagery."
+  },
+  {
+    "slug": "raycast",
+    "name": "Raycast",
+    "cat": "SaaS",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#FF6363 Coral Red",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary"
+    ],
+    "diagnosis": "Extraction timed out or was blocked, returning no brand tokens, fonts, logos, or imagery."
+  },
+  {
+    "slug": "webflow",
+    "name": "Webflow",
+    "cat": "SaaS",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#146EF5 Webflow Blue",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary"
+    ],
+    "diagnosis": "Extraction failed due to timeout or HTTP/bot error, returning no brand tokens or assets."
+  },
+  {
+    "slug": "cloudflare",
+    "name": "Cloudflare",
+    "cat": "SaaS",
+    "score": 0,
+    "verdict": "fail",
+    "primaryExtracted": null,
+    "expectedPrimary": "#F38020 Cloudflare Orange",
+    "bugTags": [
+      "timeout_or_bot_block",
+      "missing_primary"
+    ],
+    "diagnosis": "Extraction failed due to timeout or bot protection, yielding zero brand tokens, fonts, logos, or imagery."
+  }
+]

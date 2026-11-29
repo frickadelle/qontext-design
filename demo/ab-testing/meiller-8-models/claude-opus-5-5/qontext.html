@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEILLER Kipper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;500;600&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --primary: #8C8138;
+    --primary-dark: #434248;
+    --bg: #FFFFFF;
+    --fg: #000000;
+    --secondary: #343338;
+    --muted: #818085;
+    --accent: #FEE54B;
+    --u: 8px;
+    --control-radius: 0px;
+    --card-radius: 8px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 400 18px/27px Barlow, sans-serif; }
+  a { color: inherit; }
+  h1, h2, h3 { font-family: Teko, sans-serif; margin: 0; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 calc(var(--u) * 3); }
+
+  /* Buttons: 0px radius per brand spec */
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 48px; padding: 0 calc(var(--u) * 3);
+    font: 600 14px/16.8px Teko, sans-serif; font-size: 20px; letter-spacing: .02em;
+    text-decoration: none; border-radius: var(--control-radius); border: 2px solid transparent;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .btn:focus-visible, .nav a:focus-visible, .card a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: #756C2F; }
+  .btn-secondary { background: transparent; color: #fff; border-color: #fff; }
+  .btn-secondary:hover { background: #fff; color: var(--secondary); }
+
+  /* Header: dark brand bar so the on-dark logo sits directly on it */
+  header { background: var(--secondary); color: #fff; }
+  .bar { display: flex; align-items: center; gap: calc(var(--u) * 4); min-height: 80px; }
+  .logo img { display: block; height: 36px; width: auto; }
+  .nav { display: flex; gap: calc(var(--u) * 4); margin-left: auto; list-style: none; padding: 0; }
+  .nav a { font: 500 22px/1 Teko, sans-serif; text-decoration: none; padding: var(--u) 0; border-bottom: 2px solid transparent; }
+  .nav a:hover { border-bottom-color: var(--primary); }
+  .bar .btn { min-height: 40px; }
+
+  /* Hero: full-width panoramic key visual */
+  .hero {
+    position: relative; color: #fff; min-height: 560px; display: flex; align-items: flex-end;
+    background: var(--secondary) url("https://www.meiller.com/media/_processed_/2/d/csm_keyvisual-tectris-tectrum-trigenius-2560x1440_5df81cea46.png") center / cover no-repeat;
+  }
+  .hero::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(52,51,56,.88) 0%, rgba(52,51,56,.55) 50%, rgba(52,51,56,0) 80%); }
+  .hero .wrap { position: relative; width: 100%; padding-top: calc(var(--u) * 10); padding-bottom: calc(var(--u) * 10); }
+  .hero-copy { max-width: 620px; }
+  .hero h1 { font-weight: 500; font-size: 50px; line-height: 50px; }
+  .hero p { margin: calc(var(--u) * 2) 0 calc(var(--u) * 4); }
+  .actions { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 2); }
+
+  /* Products */
+  .products { padding: calc(var(--u) * 10) 0; }
+  .products h2 { font-weight: 400; font-size: 34px; line-height: 34px; margin-bottom: calc(var(--u) * 5); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 3); }
+  .card { border: 1px solid #DCDCDE; border-radius: var(--card-radius); padding: calc(var(--u) * 4); display: flex; flex-direction: column; border-top: 4px solid var(--primary); }
+  .card .type { font: 500 20px/1 Teko, sans-serif; color: var(--muted); }
+  .card h3 { font-weight: 500; font-size: 34px; line-height: 34px; margin: var(--u) 0 calc(var(--u) * 2); }
+  .card ul { margin: 0 0 calc(var(--u) * 3); padding-left: 20px; }
+  .card li { margin-bottom: var(--u); }
+  .card a { margin-top: auto; font: 600 20px/1 Teko, sans-serif; color: var(--primary); text-decoration: none; }
+  .card a:hover { text-decoration: underline; }
+
+  footer { background: var(--secondary); color: #fff; font-size: 16px; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 4) calc(var(--u) * 3); }
+  .foot img { height: 28px; width: auto; display: block; }
+  .foot nav { display: flex; gap: calc(var(--u) * 3); margin-left: auto; }
+  .foot a { text-decoration: none; color: #C9C8CC; }
+  .foot a:hover { color: #fff; }
+  .foot small { width: 100%; color: var(--muted); }
+
+  @media (max-width: 900px) {
+    .grid { grid-template-columns: 1fr; }
+    .nav { display: none; }
+    .bar .btn { margin-left: auto; }
+  }
+  @media (max-width: 560px) {
+    .wrap { padding: 0 16px; }
+    .hero { min-height: 480px; }
+    .hero h1 { font-size: 40px; line-height: 40px; }
+    .hero::before { background: rgba(52,51,56,.75); }
+    .foot { padding: calc(var(--u) * 4) 16px; }
+    .foot nav { margin-left: 0; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a class="logo" href="#" aria-label="MEILLER Startseite">
+      <img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER">
+    </a>
+    <nav aria-label="Hauptnavigation">
+      <ul class="nav">
+        <li><a href="#produkte">Produkte</a></li>
+        <li><a href="#">Service</a></li>
+        <li><a href="#">Unternehmen</a></li>
+        <li><a href="#kontakt">Kontakt</a></li>
+      </ul>
+    </nav>
+    <a class="btn btn-primary" href="#kontakt">Händler finden</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="hero-copy">
+        <h1>Innovation aus Tradition — Kippaufbauten seit 1850</h1>
+        <p>Seit dem Jahr 1850 steht der Name MEILLER für qualitativ hochwertige Kippaufbauten und Kippanhänger.</p>
+        <div class="actions">
+          <a class="btn btn-primary" href="#produkte">Mehr erfahren</a>
+          <a class="btn btn-secondary" href="#produkte">Zum Produktfinder</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="products" id="produkte">
+    <div class="wrap">
+      <h2>Unsere Kippaufbauten für Ihren Einsatz</h2>
+      <div class="grid">
+        <article class="card">
+          <span class="type">Dreiseitenkipper</span>
+          <h3>TRIGENIUS</h3>
+          <ul>
+            <li>Kippt nach hinten, links und rechts</li>
+            <li>Für Baustelle, Kommune und Handel</li>
+            <li>Auf Zwei-, Drei- und Vierachs-Fahrgestellen</li>
+          </ul>
+          <a href="#">Zum TRIGENIUS →</a>
+        </article>
+        <article class="card">
+          <span class="type">Abrollkipper</span>
+          <h3>TECTRIS</h3>
+          <ul>
+            <li>Hakengerät für Abrollbehälter</li>
+            <li>Schneller Wechsel zwischen Containern</li>
+            <li>Für Entsorgung, Recycling und Bau</li>
+          </ul>
+          <a href="#">Zum TECTRIS →</a>
+        </article>
+        <article class="card">
+          <span class="type">Absetzkipper</span>
+          <h3>TECTRUM</h3>
+          <ul>
+            <li>Teleskop-Absetzarme für Mulden</li>
+            <li>Ein Fahrzeug, viele Behältergrößen</li>
+            <li>Für Entsorgung und Containerdienst</li>
+          </ul>
+          <a href="#">Zum TECTRUM →</a>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="kontakt">
+  <div class="wrap foot">
+    <img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER">
+    <nav aria-label="Footer">
+      <a href="#">Impressum</a>
+      <a href="#">Datenschutz</a>
+      <a href="#kontakt">Kontakt</a>
+    </nav>
+    <small>© F. X. MEILLER Fahrzeug- und Maschinenfabrik-GmbH &amp; Co KG</small>
+  </div>
+</footer>
+</body>
+</html>

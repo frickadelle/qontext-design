@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="de" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <title>MEILLER Insider #42 · Stahl, Hydraulik &amp; Leidenschaft</title>
+  <!-- Google Fonts: Teko (400, 500, 600) & Barlow (400, 600) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,600;1,400&family=Teko:wght@400;500;600&display=swap" rel="stylesheet">
+  <style type="text/css">
+    /* Base Resets */
+    body, table, td, a { -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+    table, td { mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+    img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; display: block; }
+    
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100% !important;
+      min-width: 100%;
+      background-color: #ECEBED;
+      font-family: 'Barlow', Arial, Helvetica, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    
+    .email-wrapper {
+      width: 100%;
+      table-layout: fixed;
+      background-color: #ECEBED;
+      padding: 24px 0 40px 0;
+    }
+    
+    .email-container {
+      width: 600px;
+      margin: 0 auto;
+      background-color: #FFFFFF;
+      border: 1px solid #DCDCE0;
+    }
+    
+    /* Preheader */
+    .preheader {
+      background-color: #F5F4F6;
+      border-bottom: 1px solid #E6E5E8;
+      padding: 10px 24px;
+      font-family: 'Barlow', Arial, sans-serif;
+      font-size: 13px;
+      line-height: 18px;
+      color: #818085;
+      text-align: center;
+    }
+    .preheader a {
+      color: #818085;
+      text-decoration: underline;
+    }
+    
+    /* Brand Header */
+    .brand-header {
+      background-color: #343338;
+      padding: 22px 32px;
+      text-align: left;
+      border-bottom: 3px solid #8C8138;
+    }
+    .brand-logo {
+      height: 34px;
+      width: auto;
+      display: block;
+    }
+    
+    /* Hero Section */
+    .hero-banner {
+      width: 600px;
+      height: auto;
+      display: block;
+      background-color: #343338;
+    }
+    .hero-content {
+      padding: 32px 32px 28px 32px;
+      background-color: #FFFFFF;
+    }
+    .hero-title {
+      font-family: 'Teko', sans-serif;
+      font-size: 42px;
+      line-height: 42px;
+      font-weight: 500;
+      color: #343338;
+      margin: 0 0 14px 0;
+      letter-spacing: 0.5px;
+    }
+    .hero-lead {
+      font-family: 'Barlow', Arial, sans-serif;
+      font-size: 17px;
+      line-height: 26px;
+      color: #000000;
+      margin: 0 0 24px 0;
+    }
+    
+    /* Buttons: strict 0px border-radius */
+    .btn-cta-primary {
+      display: inline-block;
+      font-family: 'Teko', sans-serif;
+      font-size: 18px;
+      line-height: 18px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #000000;
+      background-color: #FEE54B;
+      padding: 13px 28px 11px 28px;
+      text-decoration: none;
+      border-radius: 0px !important;
+      border: 1px solid #ECD441;
+    }
+    .btn-cta-secondary {
+      display: inline-block;
+      font-family: 'Teko', sans-serif;
+      font-size: 16px;
+      line-height: 16px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #FFFFFF;
+      background-color: #8C8138;
+      padding: 12px 24px 10px 24px;
+      text-decoration: none;
+      border-radius: 0px !important;
+    }
+    
+    /* Modules Section */
+    .modules-container {
+      padding: 0 32px 28px 32px;
+      background-color: #FFFFFF;
+    }
+    .module-card {
+      border: 1px solid #E1E0E4;
+      border-radius: 8px;
+      background-color: #FAF9FA;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .module-badge {
+      display: inline-block;
+      font-family: 'Teko', sans-serif;
+      font-size: 14px;
+      line-height: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #8C8138;
+      background-color: #ECE9D9;
+      padding: 4px 8px 3px 8px;
+      margin-bottom: 10px;
+      border-radius: 0px;
+    }
+    .module-title {
+      font-family: 'Teko', sans-serif;
+      font-size: 28px;
+      line-height: 30px;
+      font-weight: 500;
+      color: #343338;
+      margin: 0 0 10px 0;
+    }
+    .module-text {
+      font-family: 'Barlow', Arial, sans-serif;
+      font-size: 16px;
+      line-height: 24px;
+      color: #434248;
+      margin: 0 0 18px 0;
+    }
+    .promo-code {
+      display: inline-block;
+      font-family: 'Barlow', monospace;
+      font-weight: 600;
+      font-size: 15px;
+      color: #343338;
+      background-color: #FFFFFF;
+      border: 1px dashed #818085;
+      padding: 2px 8px;
+      border-radius: 0px;
+    }
+    
+    /* Footer */
+    .brand-footer {
+      background-color: #343338;
+      padding: 28px 32px;
+      text-align: center;
+      border-top: 3px solid #8C8138;
+    }
+    .footer-company {
+      font-family: 'Barlow', Arial, sans-serif;
+      font-size: 14px;
+      line-height: 22px;
+      color: #BEBDC2;
+      margin: 0 0 10px 0;
+    }
+    .footer-links {
+      font-family: 'Barlow', Arial, sans-serif;
+      font-size: 13px;
+      line-height: 20px;
+      color: #818085;
+      margin: 0;
+    }
+    .footer-links a {
+      color: #FFFFFF;
+      text-decoration: underline;
+      margin: 0 6px;
+    }
+  </style>
+</head>
+<body>
+  <center class="email-wrapper">
+    <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" width="600" class="email-container">
+      <!-- Preheader -->
+      <tr>
+        <td class="preheader">
+          MEILLER Insider #42 · <a href="#">Im Browser ansehen</a>
+        </td>
+      </tr>
+
+      <!-- Brand Header with Real SVG Logo on Dark #343338 Background -->
+      <tr>
+        <td class="brand-header">
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%">
+            <tr>
+              <td>
+                <img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER Kipper" class="brand-logo" width="148" height="34">
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Hero Visual -->
+      <tr>
+        <td>
+          <img src="https://www.meiller.com/media/_processed_/2/d/csm_keyvisual-tectris-tectrum-trigenius-2560x1440_5df81cea46.png" alt="MEILLER TRIGENIUS Kipper" class="hero-banner" width="600">
+        </td>
+      </tr>
+
+      <!-- Hero Intro Content -->
+      <tr>
+        <td class="hero-content">
+          <h1 class="hero-title">Stahl, Hydraulik &amp; Leidenschaft seit 1850</h1>
+          <p class="hero-lead">
+            Für alle, die keine Kompromisse auf der Baustelle eingehen: Wenn Tonnen von Gestein und Kies bewegt werden, zählt verlässliche Kippkraft, kompromisslose Standfestigkeit und Präzision bis ins letzte Ventil. Erlebe die MEILLER DNA hautnah in unserem exklusiven Insider-Programm.
+          </p>
+          <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+            <tr>
+              <td>
+                <a href="#" class="btn-cta-primary">Werksbesuch sichern</a>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Content Modules -->
+      <tr>
+        <td class="modules-container">
+          <!-- Module 1: Exklusiver Werksbesuch in München -->
+          <div class="module-card">
+            <div class="module-badge">Exklusives Event</div>
+            <h2 class="module-title">Exklusiver Werksbesuch in München</h2>
+            <p class="module-text">
+              Streng limitiert auf <strong>30 Plätze</strong>: Erlebe die Fertigung unserer innovativen TRIGENIUS-Kippsättel und Dreiseitenkipper live vor Ort in München-Moosach. Wirf einen Blick hinter die Kulissen von Schweißrobotern, KTL-Beschichtung und Endmontage mit persönlicher Führung durch unsere Chefingenieure.
+            </p>
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+              <tr>
+                <td>
+                  <a href="#" class="btn-cta-secondary">Platz reservieren</a>
+                </td>
+              </tr>
+            </table>
+          </div>
+
+          <!-- Module 2: Fan-Shop & Black Friday Bonus -->
+          <div class="module-card">
+            <div class="module-badge">Aktion &amp; Ausrüstung</div>
+            <h2 class="module-title">Fan-Shop &amp; Black Friday Bonus</h2>
+            <p class="module-text">
+              Hol dir die robuste, winddichte MEILLER Werkstatt-Jacke in limitierter Auflage – gefertigt für härteste Baustelleneinsätze. Zusätzlich profitierst du jetzt von <strong>25 % Rabatt</strong> auf sämtliche MEILLER Original-Ersatzteile und Verschleißkomponenten mit dem exklusiven Fan-Code: <span class="promo-code">MEILLER25</span>
+            </p>
+            <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+              <tr>
+                <td>
+                  <a href="#" class="btn-cta-secondary">Zum Fan-Shop</a>
+                </td>
+              </tr>
+            </table>
+          </div>
+        </td>
+      </tr>
+
+      <!-- Compact Footer -->
+      <tr>
+        <td class="brand-footer">
+          <p class="footer-company">
+            F. X. MEILLER Fahrzeug- und Maschinenfabrik GmbH &amp; Co KG · München
+          </p>
+          <p class="footer-links">
+            <a href="#">Abmelden</a> · <a href="#">Impressum</a>
+          </p>
+        </td>
+      </tr>
+    </table>
+  </center>
+</body>
+</html>

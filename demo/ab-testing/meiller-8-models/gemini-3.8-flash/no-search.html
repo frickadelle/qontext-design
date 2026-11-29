@@ -1,0 +1,667 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEILLER Kipper — Innovation aus Tradition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --meiller-blue: #003087;
+      --meiller-blue-dark: #002263;
+      --meiller-blue-light: #0d47a1;
+      --meiller-yellow: #fdb913;
+      --meiller-yellow-hover: #e5a408;
+      --dark-bg: #11141a;
+      --dark-surface: #1b2029;
+      --dark-card: #222834;
+      --text-main: #1d2129;
+      --text-muted: #5e6777;
+      --text-light: #f4f6f8;
+      --text-dim: #9aa5b5;
+      --border-color: #e2e6eb;
+      --border-dark: #2f3747;
+      --font-headline: 'Barlow', sans-serif;
+      --font-body: 'Inter', sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-body);
+      color: var(--text-main);
+      background-color: #f8fafc;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      text-decoration: none;
+      color: inherit;
+    }
+
+    /* Container */
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Navigation */
+    .navbar {
+      background-color: #ffffff;
+      border-bottom: 3px solid var(--meiller-yellow);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 80px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+    }
+
+    .logo-badge {
+      background-color: var(--meiller-blue);
+      color: #ffffff;
+      font-family: var(--font-headline);
+      font-weight: 900;
+      font-size: 24px;
+      letter-spacing: 1.5px;
+      padding: 6px 14px;
+      border-radius: 2px;
+      display: inline-block;
+      border-bottom: 3px solid var(--meiller-yellow);
+    }
+
+    .logo-sub {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 18px;
+      color: var(--meiller-blue);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      list-style: none;
+      gap: 32px;
+    }
+
+    .nav-links a {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 16px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-main);
+      transition: color 0.2s ease;
+      position: relative;
+      padding: 6px 0;
+    }
+
+    .nav-links a:hover {
+      color: var(--meiller-blue);
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background-color: var(--meiller-blue);
+      transition: width 0.2s ease;
+    }
+
+    .nav-links a:hover::after {
+      width: 100%;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 24px;
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      border-radius: 3px;
+      transition: all 0.2s ease;
+      cursor: pointer;
+      border: 2px solid transparent;
+    }
+
+    .btn-primary {
+      background-color: var(--meiller-yellow);
+      color: #11141a;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--meiller-yellow-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background-color: transparent;
+      color: #ffffff;
+      border-color: rgba(255, 255, 255, 0.6);
+    }
+
+    .btn-secondary:hover {
+      background-color: rgba(255, 255, 255, 0.1);
+      border-color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    /* Hero Section */
+    .hero {
+      position: relative;
+      background: linear-gradient(135deg, #001f5c 0%, #003087 60%, #0b3d91 100%);
+      color: #ffffff;
+      padding: 100px 0 120px;
+      overflow: hidden;
+    }
+
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      background: radial-gradient(circle at 85% 30%, rgba(253, 185, 19, 0.15) 0%, transparent 60%);
+      pointer-events: none;
+    }
+
+    .hero-stripes {
+      position: absolute;
+      right: -100px;
+      bottom: -80px;
+      width: 500px;
+      height: 500px;
+      border: 40px solid rgba(255, 255, 255, 0.03);
+      transform: rotate(45deg);
+      pointer-events: none;
+    }
+
+    .hero-content {
+      max-width: 760px;
+      position: relative;
+      z-index: 2;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: rgba(253, 185, 19, 0.15);
+      border-left: 3px solid var(--meiller-yellow);
+      padding: 6px 14px;
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--meiller-yellow);
+      margin-bottom: 24px;
+    }
+
+    .hero-title {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: 48px;
+      line-height: 1.15;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+      letter-spacing: -0.5px;
+    }
+
+    .hero-subcopy {
+      font-size: 19px;
+      line-height: 1.6;
+      color: rgba(255, 255, 255, 0.9);
+      margin-bottom: 40px;
+      font-weight: 400;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    /* Products Section */
+    .products-section {
+      padding: 96px 0;
+      background-color: #f4f6f8;
+    }
+
+    .section-header {
+      text-align: center;
+      margin-bottom: 56px;
+    }
+
+    .section-tag {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--meiller-blue);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      display: block;
+    }
+
+    .section-title {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: 36px;
+      color: var(--text-main);
+      text-transform: uppercase;
+      letter-spacing: -0.5px;
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 32px;
+    }
+
+    .product-card {
+      background: #ffffff;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      position: relative;
+    }
+
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 12px 28px rgba(0, 48, 135, 0.09);
+      border-color: #c9d2de;
+    }
+
+    .card-accent-bar {
+      height: 4px;
+      background-color: var(--meiller-blue);
+      width: 100%;
+    }
+
+    .product-card:hover .card-accent-bar {
+      background-color: var(--meiller-yellow);
+    }
+
+    .card-body {
+      padding: 32px;
+      display: flex;
+      flex-direction: column;
+      flex-grow: 1;
+    }
+
+    .product-category {
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--meiller-blue);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .product-name {
+      font-family: var(--font-headline);
+      font-weight: 800;
+      font-size: 24px;
+      color: var(--text-main);
+      text-transform: uppercase;
+      margin-bottom: 14px;
+      line-height: 1.2;
+    }
+
+    .product-desc {
+      font-size: 15px;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+      flex-grow: 1;
+    }
+
+    .specs-list {
+      list-style: none;
+      border-top: 1px solid #edf0f4;
+      border-bottom: 1px solid #edf0f4;
+      padding: 16px 0;
+      margin-bottom: 24px;
+    }
+
+    .specs-item {
+      display: flex;
+      justify-content: space-between;
+      font-size: 13.5px;
+      padding: 4px 0;
+    }
+
+    .specs-label {
+      color: var(--text-muted);
+    }
+
+    .specs-value {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .card-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-headline);
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--meiller-blue);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      transition: gap 0.2s ease, color 0.2s ease;
+    }
+
+    .card-action:hover {
+      color: var(--meiller-blue-dark);
+      gap: 12px;
+    }
+
+    /* Footer */
+    .footer {
+      background-color: var(--dark-bg);
+      color: var(--text-dim);
+      border-top: 4px solid var(--meiller-blue);
+      padding: 56px 0 32px;
+    }
+
+    .footer-content {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr;
+      gap: 48px;
+      margin-bottom: 48px;
+    }
+
+    .footer-brand h4 {
+      font-family: var(--font-headline);
+      color: #ffffff;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    .footer-brand p {
+      font-size: 14px;
+      line-height: 1.6;
+      max-width: 420px;
+    }
+
+    .footer-links-group h5 {
+      font-family: var(--font-headline);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      margin-bottom: 16px;
+      text-transform: uppercase;
+    }
+
+    .footer-links-group ul {
+      list-style: none;
+    }
+
+    .footer-links-group li {
+      margin-bottom: 10px;
+    }
+
+    .footer-links-group a {
+      font-size: 14px;
+      color: var(--text-dim);
+      transition: color 0.2s ease;
+    }
+
+    .footer-links-group a:hover {
+      color: var(--meiller-yellow);
+    }
+
+    .footer-bottom {
+      border-top: 1px solid var(--border-dark);
+      padding-top: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .footer-bottom a {
+      margin-left: 20px;
+      color: var(--text-dim);
+      transition: color 0.2s ease;
+    }
+
+    .footer-bottom a:hover {
+      color: #ffffff;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .nav-links {
+        display: none;
+      }
+      .hero-title {
+        font-size: 32px;
+      }
+      .hero-subcopy {
+        font-size: 16px;
+      }
+      .footer-content {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+      .footer-bottom {
+        flex-direction: column;
+        gap: 16px;
+        text-align: center;
+      }
+      .footer-bottom a {
+        margin: 0 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navigation -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#" class="brand-logo" aria-label="MEILLER Kipper Home">
+        <span class="logo-badge">MEILLER</span>
+        <span class="logo-sub">KIPPER</span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="#produkte">Produkte</a></li>
+        <li><a href="#service">Service</a></li>
+        <li><a href="#unternehmen">Unternehmen</a></li>
+        <li><a href="#kontakt">Kontakt</a></li>
+      </ul>
+      <a href="#kontakt" class="btn btn-primary">Anfrage senden</a>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-stripes"></div>
+    <div class="container">
+      <div class="hero-content">
+        <div class="hero-badge">Pioniergeist &amp; Premiumqualität</div>
+        <h1 class="hero-title">Innovation aus Tradition — Kippaufbauten seit 1850</h1>
+        <p class="hero-subcopy">Seit dem Jahr 1850 steht der Name MEILLER für qualitativ hochwertige Kippaufbauten und Kippanhänger.</p>
+        <div class="hero-actions">
+          <a href="#produkte" class="btn btn-primary">Mehr erfahren</a>
+          <a href="#produktfinder" class="btn btn-secondary">Zum Produktfinder</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Product Highlights Section -->
+  <section id="produkte" class="products-section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Technologieführer am Bau</span>
+        <h2 class="section-title">Unsere Produkt-Highlights</h2>
+      </div>
+
+      <div class="product-grid">
+        <!-- Card 1 -->
+        <article class="product-card">
+          <div class="card-accent-bar"></div>
+          <div class="card-body">
+            <span class="product-category">Dreiseitenkipper</span>
+            <h3 class="product-name">TRIGENIUS</h3>
+            <p class="product-desc">
+              Die neue Generation Dreiseitenkipper: Maximale Nutzlast, optimierte Bordwandmechanik und höchste Torsionssteifigkeit für schwerste Einsätze auf der Baustelle.
+            </p>
+            <ul class="specs-list">
+              <li class="specs-item">
+                <span class="specs-label">Zul. Gesamtgewicht</span>
+                <span class="specs-value">Bis zu 41 Tonnen</span>
+              </li>
+              <li class="specs-item">
+                <span class="specs-label">Bordwand-Ausführung</span>
+                <span class="specs-value">BORDMATIC® optional</span>
+              </li>
+              <li class="specs-item">
+                <span class="specs-label">Hydrauliksystem</span>
+                <span class="specs-value">MEILLER Hochdruckhydraulik</span>
+              </li>
+            </ul>
+            <a href="#trigenius" class="card-action">Details ansehen &rarr;</a>
+          </div>
+        </article>
+
+        <!-- Card 2 -->
+        <article class="product-card">
+          <div class="card-accent-bar"></div>
+          <div class="card-body">
+            <span class="product-category">Abrollkipper</span>
+            <h3 class="product-name">TECTRIS</h3>
+            <p class="product-desc">
+              Hocheffizienter Behältertransport mit geringem Eigengewicht. Schnelle Taktzeiten und wegweisende MEILLER Steuerungselektronik für maximale Produktivität.
+            </p>
+            <ul class="specs-list">
+              <li class="specs-item">
+                <span class="specs-label">Hubkraft</span>
+                <span class="specs-value">20 bis 30 Tonnen</span>
+              </li>
+              <li class="specs-item">
+                <span class="specs-label">Steuerung</span>
+                <span class="specs-value">i.s.a.r.-control 3</span>
+              </li>
+              <li class="specs-item">
+                <span class="specs-label">Sicherheit</span>
+                <span class="specs-value">Hydraulische Verriegelung</span>
+              </li>
+            </ul>
+            <a href="#tectris" class="card-action">Details ansehen &rarr;</a>
+          </div>
+        </article>
+
+        <!-- Card 3 -->
+        <article class="product-card">
+          <div class="card-accent-bar"></div>
+          <div class="card-body">
+            <span class="product-category">Absetzkipper</span>
+            <h3 class="product-name">TECTRUM</h3>
+            <p class="product-desc">
+              Robust, wendig und zuverlässig im kommunalen sowie gewerblichen Entsorgungseinsatz. Mit synchronisierter Teleskoparm-Technologie und feinfühliger Bedienung.
+            </p>
+            <ul class="specs-list">
+              <li class="specs-item">
+                <span class="specs-label">Tragfähigkeit</span>
+                <span class="specs-value">Bis zu 18 Tonnen</span>
+              </li>
+              <li class="specs-item">
+                <span class="specs-label">Armausführung</span>
+                <span class="specs-value">Teleskopierbare Hubarme</span>
+              </li>
+              <li class="specs-item">
+                <span class="specs-label">Unterstützung</span>
+                <span class="specs-value">Dreifach-Kipphaken</span>
+              </li>
+            </ul>
+            <a href="#tectrum" class="card-action">Details ansehen &rarr;</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Compact Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <div class="footer-brand">
+          <h4>F. X. MEILLER Fahrzeug- und Maschinenfabrik</h4>
+          <p>Weltweiter Partner der Bau- und Entsorgungswirtschaft. Qualität, Zuverlässigkeit und Innovation aus München seit 1850.</p>
+        </div>
+        <div class="footer-links-group">
+          <h5>Produktbereiche</h5>
+          <ul>
+            <li><a href="#trigenius">Dreiseitenkipper TRIGENIUS</a></li>
+            <li><a href="#tectris">Abrollkipper TECTRIS</a></li>
+            <li><a href="#tectrum">Absetzkipper TECTRUM</a></li>
+            <li><a href="#produktfinder">Produktfinder</a></li>
+          </ul>
+        </div>
+        <div class="footer-links-group">
+          <h5>Service &amp; Kontakt</h5>
+          <ul>
+            <li><a href="#service">Ersatzteilservice</a></li>
+            <li><a href="#service">Werkstattsuche</a></li>
+            <li><a href="#unternehmen">Über MEILLER</a></li>
+            <li><a href="#kontakt">Kontakt &amp; Anfahrt</a></li>
+          </ul>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <div>&copy; 2026 F. X. MEILLER Fahrzeug- und Maschinenfabrik — Alle Rechte vorbehalten.</div>
+        <div>
+          <a href="#impressum">Impressum</a>
+          <a href="#datenschutz">Datenschutz</a>
+          <a href="#agb">AGB</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+</body>
+</html>

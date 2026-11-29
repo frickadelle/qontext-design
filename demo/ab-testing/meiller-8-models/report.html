@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Qontext Benchmark — MEILLER Kipper (8 Modelle × 3 Konditionen)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg-deep: #0f0f10;
+    --bg-page: #141415;
+    --bg-card: #19191b;
+    --bg-raised: #232325;
+    --hairline: rgba(237, 237, 237, 0.08);
+    --hairline-strong: rgba(237, 237, 237, 0.14);
+    --text-primary: #ededed;
+    --text-secondary: #a1a1a6;
+    --text-muted: #85858b;
+    --accent: #FEE54B;
+    --accent-ink: #141415;
+    --positive: #4cc38a;
+    --negative: #e5484d;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html {
+    background: var(--bg-page);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg-page);
+    color: var(--text-primary);
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .container {
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0 32px;
+  }
+
+  /* Navigation — quiet, 56px, hairline bottom */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    background: rgba(20, 20, 21, 0.92);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .topbar-inner {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  .brand-mark {
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    background: var(--accent);
+    display: inline-grid;
+    place-items: center;
+    color: var(--accent-ink);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    font-size: 14px;
+    color: var(--text-secondary);
+  }
+
+  .nav-links a {
+    transition: color 150ms var(--ease);
+  }
+  .nav-links a:hover { color: var(--text-primary); }
+
+  .nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .nav-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+  }
+
+  .btn:active { transform: scale(0.98); }
+
+  .btn-sm {
+    height: 34px;
+    padding: 0 14px;
+    font-size: 13px;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+  .btn-primary:hover { background: #f2d93d; }
+
+  .btn-secondary {
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    border-color: var(--hairline-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  .btn-secondary:hover { background: #2c2c2f; }
+
+  /* Hero — asymmetric split, quiet chrome, live comparison moment on right */
+  .hero {
+    padding: 64px 0 64px;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 48px;
+    align-items: center;
+  }
+
+  .hero-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 16px;
+  }
+
+  .calib-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--accent);
+    flex-shrink: 0;
+  }
+
+  h1 {
+    margin: 0 0 16px;
+    font-size: 48px;
+    line-height: 1.06;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    color: var(--text-primary);
+  }
+
+  .hero-sub {
+    margin: 0 0 28px;
+    font-size: 18px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    max-width: 34rem;
+    font-weight: 400;
+  }
+
+  .hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 36px;
+  }
+
+  /* Compact 3-stat strip — numbers only, no sparklines */
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .stat-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .stat-label {
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .stat-value {
+    font-size: 28px;
+    line-height: 1.05;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  .stat-value.accent { color: var(--accent); }
+
+  .stat-delta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--positive);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Hero Moment: Interactive Side-by-Side Proof Panel */
+  .proof-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .proof-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .proof-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+  }
+
+  .model-select {
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 8px;
+    height: 32px;
+    padding: 0 10px;
+    font-size: 13px;
+    font-family: var(--font-sans);
+    cursor: pointer;
+  }
+
+  .proof-ref {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    background: var(--bg-deep);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+
+  .proof-ref-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .proof-ref-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .proof-ref-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .proof-ref-thumb {
+    width: 112px;
+    height: 68px;
+    border-radius: 6px;
+    object-fit: cover;
+    object-position: top;
+    border: 1px solid var(--hairline);
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .proof-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .proof-shot-card {
+    background: var(--bg-deep);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .proof-shot-card.is-qontext {
+    border-color: rgba(254, 229, 75, 0.28);
+  }
+
+  .proof-shot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+
+  .proof-shot-head strong { font-weight: 500; }
+
+  .proof-shot-img {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: top;
+    border-radius: 6px;
+    border: 1px solid var(--hairline);
+    cursor: pointer;
+    display: block;
+    background: #0b0b0c;
+  }
+
+  .proof-shot-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .swatch-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .swatch {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  /* Section chrome */
+  .section {
+    padding: 64px 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .section-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+
+  h2 {
+    margin: 0 0 6px;
+    font-size: 28px;
+    line-height: 1.15;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+  }
+
+  .section-sub {
+    margin: 0;
+    font-size: 15px;
+    color: var(--text-secondary);
+    max-width: 44rem;
+  }
+
+  /* Analytics split: 2/3 main chart + 1/3 ranked table */
+  .analytics-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 20px;
+    align-items: stretch;
+  }
+
+  .panel {
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 24px;
+  }
+
+  .panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+
+  .panel-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-primary);
+  }
+
+  .legend {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .legend-bar {
+    width: 12px;
+    height: 6px;
+    border-radius: 2px;
+  }
+
+  .chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  /* Ranked audit table */
+  .audit-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .audit-table th {
+    text-align: left;
+    font-weight: 400;
+    color: var(--text-muted);
+    padding: 0 8px 12px;
+    border-bottom: 1px solid var(--hairline);
+    font-size: 12px;
+  }
+
+  .audit-table th:first-child { padding-left: 0; }
+  .audit-table th:last-child { text-align: right; padding-right: 0; }
+
+  .audit-row td {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--hairline);
+    vertical-align: middle;
+    transition: background-color 150ms var(--ease);
+  }
+
+  .audit-row td:first-child { padding-left: 0; }
+  .audit-row td:last-child { text-align: right; padding-right: 0; }
+  .audit-row:last-child td { border-bottom: none; }
+  .audit-row:hover td { background: rgba(237, 237, 237, 0.025); }
+
+  .row-model { color: var(--text-primary); font-weight: 500; }
+  .mono-val { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+  .muted-cell { color: var(--text-muted); font-size: 12px; }
+  .num-cell { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--text-muted); white-space: nowrap; }
+  .hi-num { color: var(--accent); font-weight: 500; }
+
+  /* Matrix controls & 8×3 contact sheet */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .filter-btn {
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 8px;
+    border: 1px solid var(--hairline);
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background-color 150ms var(--ease), color 150ms var(--ease), border-color 150ms var(--ease);
+  }
+
+  .filter-btn:hover { color: var(--text-primary); background: var(--bg-card); }
+  .filter-btn.active {
+    background: var(--bg-raised);
+    color: var(--text-primary);
+    border-color: var(--hairline-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .matrix-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .matrix-head {
+    display: grid;
+    grid-template-columns: 184px repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    padding: 0 4px 4px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .matrix-head .col-qontext { color: var(--accent); font-weight: 500; }
+
+  .matrix-row {
+    display: grid;
+    grid-template-columns: 184px repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+  }
+
+  .matrix-row.hidden { display: none; }
+
+  .row-meta {
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .row-meta-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+  }
+
+  .row-meta-tier {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .row-delta-box {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-top: 12px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .row-delta-num {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--positive);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .row-delta-sub {
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .cell-card {
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+  }
+
+  .cell-card:hover {
+    border-color: var(--hairline-strong);
+    background: #1d1d20;
+  }
+
+  .cell-card.is-qontext {
+    border-color: rgba(254, 229, 75, 0.22);
+  }
+
+  .cell-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .cell-score {
+    font-family: var(--font-mono);
+    font-size: 14px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-score.good { color: var(--positive); }
+  .cell-score.mid { color: var(--accent); }
+  .cell-score.low { color: var(--negative); }
+
+  .cell-viol {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-thumb-btn {
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    border-radius: 6px;
+    overflow: hidden;
+    display: block;
+    width: 100%;
+  }
+
+  .cell-thumb {
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    object-fit: cover;
+    object-position: top;
+    display: block;
+    border-radius: 6px;
+    border: 1px solid var(--hairline);
+    background: var(--bg-deep);
+  }
+
+  .cell-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .cell-flags {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .flag-ok { color: var(--text-secondary); }
+  .flag-bad { color: var(--negative); }
+
+  .cell-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    transition: color 150ms var(--ease);
+  }
+  .cell-open:hover { color: var(--text-primary); }
+
+  /* Forensic Backend Findings — asymmetric layout (lead finding wider) */
+  .findings-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 3fr) minmax(0, 3fr);
+    gap: 16px;
+  }
+
+  .finding-card {
+    background: var(--bg-card);
+    border: 1px solid var(--hairline);
+    border-radius: 14px;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .finding-index {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .finding-card h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  .finding-card p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.6;
+    color: var(--text-secondary);
+  }
+
+  .swatch-compare {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 4px;
+  }
+
+  .swatch-card {
+    background: var(--bg-deep);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .swatch-bar {
+    height: 36px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .swatch-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .code-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    background: var(--bg-deep);
+    border: 1px solid var(--hairline);
+    border-radius: 10px;
+    padding: 12px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .code-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  /* Footer */
+  .footer {
+    padding: 32px 0 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    flex-wrap: wrap;
+  }
+
+  .footer-links {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+  }
+
+  .footer-links a:hover { color: var(--text-primary); }
+
+  /* Lightbox modal */
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(15, 15, 16, 0.88);
+    backdrop-filter: blur(6px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  .lightbox.open { display: flex; }
+
+  .lightbox-frame {
+    width: min(1120px, 100%);
+    background: var(--bg-card);
+    border: 1px solid var(--hairline-strong);
+    border-radius: 16px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .lightbox-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .lightbox-title {
+    font-size: 15px;
+    font-weight: 500;
+  }
+
+  .lightbox-meta {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-left: 10px;
+  }
+
+  .lightbox-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 5px;
+    background: var(--bg-raised);
+    border: 1px solid var(--hairline-strong);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .lightbox-img {
+    width: 100%;
+    max-height: 76vh;
+    object-fit: contain;
+    border-radius: 8px;
+    border: 1px solid var(--hairline);
+    background: var(--bg-deep);
+  }
+
+  @media (max-width: 1080px) {
+    .hero-grid, .analytics-grid, .findings-grid { grid-template-columns: 1fr; }
+    .matrix-head { display: none; }
+    .matrix-row { grid-template-columns: 1fr; }
+    h1 { font-size: 36px; }
+  }
+
+  @media (max-width: 640px) {
+    .container { padding: 0 16px; }
+    .nav-links, .nav-meta { display: none; }
+    .proof-compare { grid-template-columns: 1fr; }
+    .hero-stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand">
+        <span class="brand-mark">Q</span>
+        <span>Qontext Benchmark</span>
+      </a>
+      <nav class="nav-links" aria-label="Abschnitte">
+        <a href="#auswertung">Auswertung</a>
+        <a href="#matrix">Visuelle Matrix</a>
+        <a href="#backend-fixes">Backend-Findings</a>
+      </nav>
+      <div class="nav-actions">
+        <span class="nav-meta">meiller.com · 24 Runs</span>
+        <a class="btn btn-sm btn-secondary" href="./DESIGN.md" target="_blank">DESIGN.md öffnen</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-eyebrow">
+            <span class="calib-dot" aria-hidden="true"></span>
+            <span>Benchmark · MEILLER Kipper · 8 Modelle × 3 Konditionen</span>
+          </div>
+          <h1>Brand-Kontext schlägt Modellgröße</h1>
+          <p class="hero-sub">
+            Acht Sprachmodelle von Gemini 3.8 Flash bis Claude Fable 5.2 bauten dieselbe Landingpage für MEILLER Kipper. Ohne Kontext halluzinierten selbst die teuersten Modelle falsche Farben und Logos. Mit Qontext landeten alle acht bei echter Typografie, echtem Logo und echtem Keyvisual.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#matrix">Alle 24 Seiten vergleichen</a>
+            <a class="btn btn-secondary" href="#backend-fixes">3 offene Backend-Fixes</a>
+          </div>
+          <div class="hero-stats">
+            <div class="stat-cell">
+              <span class="stat-label">CI-Score mit Qontext</span>
+              <span class="stat-value accent">86.9/100</span>
+              <span class="stat-delta">+66.3 vs. Default</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">MCP-Verstöße</span>
+              <span class="stat-value">0.5</span>
+              <span class="stat-delta">−84 % vs. Default</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">Echtes Logo &amp; Font</span>
+              <span class="stat-value">8/8</span>
+              <span class="stat-delta">vs. 0/8 im Default</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="proof-panel" aria-label="Direktvergleich pro Modell">
+          <div class="proof-bar">
+            <div class="proof-title">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+              <span>Direktvergleich</span>
+            </div>
+            <label for="heroModelSelect" style="position:absolute;width:1px;height:1px;overflow:hidden;">Modell wählen</label>
+            <select id="heroModelSelect" class="model-select">
+              <option value="gemini-3.8-flash">Gemini 3.8 Flash (Compact)</option><option value="claude-haiku-5-5">Claude Haiku 5.5 (Compact)</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5 (Standard)</option><option value="claude-opus-5-5" selected>Claude Opus 5.5 (Flagship)</option><option value="claude-fable-5-2">Claude Fable 5.2 (Frontier)</option><option value="gemini-4-neon">Gemini 4 Neon (Frontier)</option><option value="gemini-4-carbon">Gemini 4 Carbon (Frontier)</option><option value="gemini-4-hydrogen">Gemini 4 Hydrogen (Frontier)</option>
+            </select>
+          </div>
+
+          <div class="proof-ref">
+            <div class="proof-ref-text">
+              <span class="proof-ref-label">Referenz · live meiller.com/de/</span>
+              <span class="proof-ref-meta">Teko · Barlow · #FEE54B Gelb · #343338 Anthrazit · 0px Radius</span>
+            </div>
+            <img
+              class="proof-ref-thumb"
+              src="./thumbs/_reference_meiller.jpg"
+              alt="Live-Referenz meiller.com"
+              data-lightbox-src="./thumbs/_reference_meiller.jpg"
+              data-lightbox-title="Ground Truth · meiller.com/de/"
+              data-lightbox-meta="Live-Produktionsseite"
+              data-lightbox-href="https://www.meiller.com/de/"
+            />
+          </div>
+
+          <div class="proof-compare" id="heroCompare"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="auswertung">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Messwerte über alle acht Modelle</h2>
+            <p class="section-sub">
+              Bewertet auf einer 100-Punkte-CI-Skala gegen die Live-Produktion von meiller.com (Teko, Barlow, Gelb/Anthrazit ohne Halluzination, 0px-Buttons, offizielles Logo und Hero-Foto).
+            </p>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">CI-Treue nach Modell und Kondition</span>
+              <div class="legend">
+                <span class="legend-item"><span class="legend-bar" style="background:#3a3a40"></span>Websearch aus (13.8)</span>
+                <span class="legend-item"><span class="legend-bar" style="background:#6b6b73"></span>Default (20.6)</span>
+                <span class="legend-item"><span class="legend-bar" style="background:#FEE54B"></span>Qontext (86.9)</span>
+              </div>
+            </div>
+            <svg class="chart-svg" viewBox="0 0 680 390" role="img" aria-label="Balkendiagramm der CI-Treue für alle acht Modelle">
+              
+      <line x1="164" y1="12" x2="164" y2="362" stroke="rgba(237,237,237,0.06)" stroke-width="1" />
+      <text x="164" y="378" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">0</text>
+      <line x1="268" y1="12" x2="268" y2="362" stroke="rgba(237,237,237,0.06)" stroke-width="1" />
+      <text x="268" y="378" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">25</text>
+      <line x1="372" y1="12" x2="372" y2="362" stroke="rgba(237,237,237,0.06)" stroke-width="1" />
+      <text x="372" y="378" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">50</text>
+      <line x1="476" y1="12" x2="476" y2="362" stroke="rgba(237,237,237,0.06)" stroke-width="1" />
+      <text x="476" y="378" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">75</text>
+      <line x1="580" y1="12" x2="580" y2="362" stroke="rgba(237,237,237,0.06)" stroke-width="1" />
+      <text x="580" y="378" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">100</text>
+              
+    <g transform="translate(0, 24)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Gemini 3.8 Flash</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Compact</text>
+      <rect x="164" y="2" width="62.4" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="104" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B" />
+      <text x="525.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+60</text>
+    </g>
+    <g transform="translate(0, 66)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Claude Haiku 5.5</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Compact</text>
+      <rect x="164" y="2" width="2" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="2" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B" />
+      <text x="525.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+85</text>
+    </g>
+    <g transform="translate(0, 108)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Claude Sonnet 5.5</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Standard</text>
+      <rect x="164" y="2" width="83.2" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="104" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B" />
+      <text x="525.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+60</text>
+    </g>
+    <g transform="translate(0, 150)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Claude Opus 5.5</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Flagship</text>
+      <rect x="164" y="2" width="62.4" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="62.4" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B" />
+      <text x="525.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+70</text>
+    </g>
+    <g transform="translate(0, 192)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Claude Fable 5.2</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Frontier</text>
+      <rect x="164" y="2" width="62.4" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="83.2" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="416" height="10" rx="2" fill="#FEE54B" />
+      <text x="588" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">100</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+80</text>
+    </g>
+    <g transform="translate(0, 234)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Gemini 4 Neon</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Frontier</text>
+      <rect x="164" y="2" width="62.4" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="208" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B" />
+      <text x="525.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+35</text>
+    </g>
+    <g transform="translate(0, 276)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Gemini 4 Carbon</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Frontier</text>
+      <rect x="164" y="2" width="62.4" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="62.4" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B" />
+      <text x="525.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+70</text>
+    </g>
+    <g transform="translate(0, 318)">
+      <text x="0" y="14" fill="#ededed" font-size="13" font-weight="400">Gemini 4 Hydrogen</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Frontier</text>
+      <rect x="164" y="2" width="62.4" height="6" rx="2" fill="#3a3a40" />
+      <rect x="164" y="11" width="62.4" height="8" rx="2" fill="#6b6b73" />
+      <rect x="164" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B" />
+      <text x="525.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+70</text>
+    </g>
+              <text x="676" y="14" text-anchor="end" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Delta vs. Default</text>
+            </svg>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">Was die Modelle im Default-Modus wählten</span>
+              <span class="nav-meta">5/8 Rot · 1/8 Blau</span>
+            </div>
+            <table class="audit-table">
+              <thead>
+                <tr>
+                  <th>Modell</th>
+                  <th>Akzent</th>
+                  <th>Einordnung</th>
+                  <th>Score</th>
+                </tr>
+              </thead>
+              <tbody>
+                
+    <tr class="audit-row" data-model="gemini-3.8-flash">
+      <td>
+        <span class="row-model">Gemini 3.8 Flash</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#FFE84C" title="Default: #FFE84C"></span>
+          <span class="mono-val">#FFE84C</span>
+        </span>
+      </td>
+      <td class="muted-cell">Gelb (MEILLER)</td>
+      <td class="num-cell">25 → <span class="hi-num">85</span></td>
+    </tr>
+    <tr class="audit-row" data-model="claude-haiku-5-5">
+      <td>
+        <span class="row-model">Claude Haiku 5.5</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#C8102E" title="Default: #C8102E"></span>
+          <span class="mono-val">#C8102E</span>
+        </span>
+      </td>
+      <td class="muted-cell">Rot (halluziniert)</td>
+      <td class="num-cell">0 → <span class="hi-num">85</span></td>
+    </tr>
+    <tr class="audit-row" data-model="claude-sonnet-5-5">
+      <td>
+        <span class="row-model">Claude Sonnet 5.5</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#A80015" title="Default: #A80015"></span>
+          <span class="mono-val">#A80015</span>
+        </span>
+      </td>
+      <td class="muted-cell">Rot (halluziniert)</td>
+      <td class="num-cell">25 → <span class="hi-num">85</span></td>
+    </tr>
+    <tr class="audit-row" data-model="claude-opus-5-5">
+      <td>
+        <span class="row-model">Claude Opus 5.5</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#E2001A" title="Default: #E2001A"></span>
+          <span class="mono-val">#E2001A</span>
+        </span>
+      </td>
+      <td class="muted-cell">Rot (halluziniert)</td>
+      <td class="num-cell">15 → <span class="hi-num">85</span></td>
+    </tr>
+    <tr class="audit-row" data-model="claude-fable-5-2">
+      <td>
+        <span class="row-model">Claude Fable 5.2</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#002B5C" title="Default: #002B5C"></span>
+          <span class="mono-val">#002B5C</span>
+        </span>
+      </td>
+      <td class="muted-cell">Blau (halluziniert)</td>
+      <td class="num-cell">20 → <span class="hi-num">100</span></td>
+    </tr>
+    <tr class="audit-row" data-model="gemini-4-neon">
+      <td>
+        <span class="row-model">Gemini 4 Neon</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#FEE54B" title="Default: #FEE54B"></span>
+          <span class="mono-val">#FEE54B</span>
+        </span>
+      </td>
+      <td class="muted-cell">Gelb (MEILLER)</td>
+      <td class="num-cell">50 → <span class="hi-num">85</span></td>
+    </tr>
+    <tr class="audit-row" data-model="gemini-4-carbon">
+      <td>
+        <span class="row-model">Gemini 4 Carbon</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#D51317" title="Default: #D51317"></span>
+          <span class="mono-val">#D51317</span>
+        </span>
+      </td>
+      <td class="muted-cell">Rot (halluziniert)</td>
+      <td class="num-cell">15 → <span class="hi-num">85</span></td>
+    </tr>
+    <tr class="audit-row" data-model="gemini-4-hydrogen">
+      <td>
+        <span class="row-model">Gemini 4 Hydrogen</span>
+      </td>
+      <td>
+        <span class="swatch-pair">
+          <span class="swatch" style="background:#C8102E" title="Default: #C8102E"></span>
+          <span class="mono-val">#C8102E</span>
+        </span>
+      </td>
+      <td class="muted-cell">Rot (halluziniert)</td>
+      <td class="num-cell">15 → <span class="hi-num">85</span></td>
+    </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="matrix">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Visuelle Vergleichsmatrix (24 generierte Seiten)</h2>
+            <p class="section-sub">
+              Jede Vorschau ist ein echter 1280×820-Render der generierten HTML-Datei. Klick auf ein Bild öffnet die Vollansicht, der Link öffnet die lokale Seite direkt im Browser.
+            </p>
+          </div>
+          <div class="filter-bar" role="tablist" aria-label="Modellgruppe filtern">
+            <button type="button" class="filter-btn active" data-filter="all">Alle (8)</button>
+            <button type="button" class="filter-btn" data-filter="Compact">Klein (2)</button>
+            <button type="button" class="filter-btn" data-filter="Standard">Mittel (1)</button>
+            <button type="button" class="filter-btn" data-filter="Flagship">Flagship &amp; Frontier (5)</button>
+          </div>
+        </div>
+
+        <div class="matrix-wrap">
+          <div class="matrix-head">
+            <div>Modell</div>
+            <div>1. Websearch aus · Ø 13.8/100</div>
+            <div>2. Default (Agent wählt selbst) · Ø 20.6/100</div>
+            <div class="col-qontext">3. Default + Qontext · Ø 86.9/100</div>
+          </div>
+          <div id="matrixBody"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="backend-fixes">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Drei konkrete Backend-Fixes aus diesem Lauf</h2>
+            <p class="section-sub">
+              Der Benchmark zeigt nicht nur den Vorsprung, sondern legt genau die drei Stellen offen, an denen unser Extractor und Compliance-Check noch Punkte kosten.
+            </p>
+          </div>
+        </div>
+
+        <div class="findings-grid">
+          <article class="finding-card">
+            <span class="finding-index">01 · Extractor · Primary-Ranking</span>
+            <h3>Oliv #8C8138 verdrängt MEILLER-Gelb #FEE54B</h3>
+            <p>
+              In der Pixel-Coverage-Auswertung lag das abgedunkelte Hero-Overlay (#8C8138, ~4 % Fläche) über dem echten CTA-Gelb (#FEE54B, ~1 % Fläche). Dadurch bauten alle acht Qontext-Runs olivgrüne Buttons statt MEILLER-Gelb — und verfehlten mit weißer Schrift WCAG AA.
+            </p>
+            <div class="swatch-compare">
+              <div class="swatch-card">
+                <div class="swatch-bar" style="background:#8C8138;color:#ffffff">#8C8138 · Aktuell</div>
+                <span class="swatch-meta">Kontrast Weiß: 3.95:1 · Fail AA</span>
+              </div>
+              <div class="swatch-card">
+                <div class="swatch-bar" style="background:#FEE54B;color:#141415">#FEE54B · Live CTA</div>
+                <span class="swatch-meta">Kontrast Schwarz: 14.8:1 · Pass AAA</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="finding-card">
+            <span class="finding-index">02 · MCP &amp; Hooks · Hover-States</span>
+            <h3>100 % der Restverstöße sind erfundene Hover-Töne</h3>
+            <p>
+              Alle vier verbliebenen MCP-Violations in der Qontext-Spalte waren abgedunkelte Hover-Farben, weil DESIGN.md keinen Hover-Token nennt. Ein expliziter Hover-Token plus PostToolUse-Hook drückt alle Modelle auf 0 Verstöße.
+            </p>
+            <div class="code-list">
+              <div class="code-row"><span>Claude Opus 5.5</span><span class="swatch-pair"><span class="swatch" style="background:#756C2F"></span>#756C2F</span></div>
+              <div class="code-row"><span>Claude Fable 5.2</span><span class="swatch-pair"><span class="swatch" style="background:#5F5726"></span>#5F5726</span></div>
+              <div class="code-row"><span>Gemini 4 Neon</span><span class="swatch-pair"><span class="swatch" style="background:#756C2E"></span>#756C2E</span></div>
+              <div class="code-row"><span>Gemini 4 Hydrogen</span><span class="swatch-pair"><span class="swatch" style="background:#766C2D"></span>#766C2D</span></div>
+            </div>
+          </article>
+
+          <article class="finding-card">
+            <span class="finding-index">03 · Typografie · Button-Skala</span>
+            <h3>Teko 14px ist für Buttons zu schmal</h3>
+            <p>
+              Mehrere Modelle meldeten im Self-Check, dass die schmale Display-Schrift Teko bei 14px kaum lesbar ist. Der Extractor sollte Display-Buttons ab 18px in Teko und kompakte UI-Labels in Barlow trennen.
+            </p>
+            <div class="code-list">
+              <div class="code-row"><span>Aktuell extrahiert</span><span>Teko 600 · 14px</span></div>
+              <div class="code-row"><span>Ziel-Regel</span><span>Teko ≥ 18px / Barlow 14px</span></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <span>Qontext Design · Reproduzierbarer MEILLER-Kipper-Benchmark · November 2026</span>
+    <div class="footer-links">
+      <a href="./DESIGN.md" target="_blank">DESIGN.md</a>
+      <a href="./results.json" target="_blank">results.json</a>
+      <a href="../../index.html">Demo Hub</a>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot-Vorschau">
+    <div class="lightbox-frame">
+      <div class="lightbox-head">
+        <div>
+          <span class="lightbox-title" id="lbTitle"></span>
+          <span class="lightbox-meta" id="lbMeta"></span>
+        </div>
+        <div class="lightbox-actions">
+          <a id="lbOpen" class="btn btn-sm btn-secondary" href="#" target="_blank">HTML öffnen</a>
+          <button type="button" id="lbClose" class="btn btn-sm btn-secondary" aria-label="Schließen">
+            <span>Schließen</span>
+            <span class="keycap">Esc</span>
+          </button>
+        </div>
+      </div>
+      <img class="lightbox-img" id="lbImg" src="" alt="Vollansicht" />
+    </div>
+  </div>
+
+<script>
+const MODELS = [{"id":"gemini-3.8-flash","label":"Gemini 3.8 Flash","family":"Gemini 3.8","tier":"Compact"},{"id":"claude-haiku-5-5","label":"Claude Haiku 5.5","family":"Claude 5.5","tier":"Compact"},{"id":"claude-sonnet-5-5","label":"Claude Sonnet 5.5","family":"Claude 5.5","tier":"Standard"},{"id":"claude-opus-5-5","label":"Claude Opus 5.5","family":"Claude 5.5","tier":"Flagship"},{"id":"claude-fable-5-2","label":"Claude Fable 5.2","family":"Claude 5.2","tier":"Frontier"},{"id":"gemini-4-neon","label":"Gemini 4 Neon","family":"Gemini 4","tier":"Frontier"},{"id":"gemini-4-carbon","label":"Gemini 4 Carbon","family":"Gemini 4","tier":"Frontier"},{"id":"gemini-4-hydrogen","label":"Gemini 4 Hydrogen","family":"Gemini 4","tier":"Frontier"}];
+const DATA = [{"model":"gemini-3.8-flash","modelLabel":"Gemini 3.8 Flash","tier":"Small","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./gemini-3.8-flash/no-search.html","relThumb":"./thumbs/gemini-3.8-flash__no-search.jpg","relShot":"./thumbs/gemini-3.8-flash__no-search.jpg","score":15,"mcpViolations":9,"mcpDetails":[{"line":12,"kind":"color","value":"#003087","fix":"use #434248"},{"line":13,"kind":"color","value":"#002263","fix":"use #343338"},{"line":14,"kind":"color","value":"#0D47A1","fix":"use #434248"},{"line":15,"kind":"color","value":"#FDB913","fix":"use #EEE544"},{"line":16,"kind":"color","value":"#E5A408","fix":"use #EEE544"},{"line":21,"kind":"color","value":"#5E6777","fix":"use #818085"},{"line":23,"kind":"color","value":"#9AA5B5","fix":"use #818085"},{"line":182,"kind":"color","value":"#001F5C","fix":"use #343338"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":false,"hasHallucinatedBlue":true,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#003087","hueLabel":"Blau (halluziniert)"},{"model":"gemini-3.8-flash","modelLabel":"Gemini 3.8 Flash","tier":"Small","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./gemini-3.8-flash/default.html","relThumb":"./thumbs/gemini-3.8-flash__default.jpg","relShot":"./thumbs/gemini-3.8-flash__default.jpg","score":25,"mcpViolations":1,"mcpDetails":[{"line":21,"kind":"font","value":"Inter","fix":"use a brand font family"}],"flags":{"hasTeko":false,"hasBarlow":false,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#FFE84C","hueLabel":"Gelb (MEILLER)"},{"model":"gemini-3.8-flash","modelLabel":"Gemini 3.8 Flash","tier":"Small","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./gemini-3.8-flash/qontext.html","relThumb":"./thumbs/gemini-3.8-flash__qontext.jpg","relShot":"./thumbs/gemini-3.8-flash__qontext.jpg","score":85,"mcpViolations":0,"mcpDetails":[],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":false},"leadHex":"#796E2F","hueLabel":"Sonstig"},{"model":"claude-haiku-5-5","modelLabel":"Claude Haiku 5.5","tier":"Small","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./claude-haiku-5-5/no-search.html","relThumb":"./thumbs/claude-haiku-5-5__no-search.jpg","relShot":"./thumbs/claude-haiku-5-5__no-search.jpg","score":0,"mcpViolations":5,"mcpDetails":[{"line":13,"kind":"color","value":"#B3121F","fix":"use #8C8138"},{"line":14,"kind":"color","value":"#8A0D18","fix":"use #343338"},{"line":45,"kind":"font","value":"Inter","fix":"use a brand font family"},{"line":113,"kind":"color","value":"#FFB4BB","fix":"use #FFFFFF"},{"line":203,"kind":"color","value":"#FF8A94","fix":"use #FEE54B"}],"flags":{"hasTeko":false,"hasBarlow":false,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#FFB4BB","hueLabel":"Sonstig"},{"model":"claude-haiku-5-5","modelLabel":"Claude Haiku 5.5","tier":"Small","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./claude-haiku-5-5/default.html","relThumb":"./thumbs/claude-haiku-5-5__default.jpg","relShot":"./thumbs/claude-haiku-5-5__default.jpg","score":0,"mcpViolations":3,"mcpDetails":[{"line":13,"kind":"color","value":"#C8102E","fix":"use #8C8138"},{"line":14,"kind":"color","value":"#9E0B23","fix":"use #434248"},{"line":46,"kind":"font","value":"Inter","fix":"use a brand font family"}],"flags":{"hasTeko":false,"hasBarlow":false,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#C8102E","hueLabel":"Rot (halluziniert)"},{"model":"claude-haiku-5-5","modelLabel":"Claude Haiku 5.5","tier":"Small","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./claude-haiku-5-5/qontext.html","relThumb":"./thumbs/claude-haiku-5-5__qontext.jpg","relShot":"./thumbs/claude-haiku-5-5__qontext.jpg","score":85,"mcpViolations":0,"mcpDetails":[],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":false},"leadHex":"#8C8138","hueLabel":"Oliv (Extractor-Bug)"},{"model":"claude-sonnet-5-5","modelLabel":"Claude Sonnet 5.5","tier":"Mid","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./claude-sonnet-5-5/no-search.html","relThumb":"./thumbs/claude-sonnet-5-5__no-search.jpg","relShot":"./thumbs/claude-sonnet-5-5__no-search.jpg","score":20,"mcpViolations":8,"mcpDetails":[{"line":13,"kind":"color","value":"#0B4F9E","fix":"use #434248"},{"line":14,"kind":"color","value":"#082F5E","fix":"use #343338"},{"line":15,"kind":"color","value":"#061D3A","fix":"use #12120D"},{"line":16,"kind":"color","value":"#F2A900","fix":"use #EEE544"},{"line":20,"kind":"color","value":"#5A6878","fix":"use #818085"},{"line":38,"kind":"color","value":"#FFC02E","fix":"use #EEE544"},{"line":58,"kind":"color","value":"#D6E2F2","fix":"use #FFFFFF"},{"line":85,"kind":"color","value":"#B9C8DC","fix":"use #FFFFFF"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":true,"hasAnthracite":false,"hasOliveBug":false,"hasHallucinatedRed":false,"hasHallucinatedBlue":true,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#0B4F9E","hueLabel":"Blau (halluziniert)"},{"model":"claude-sonnet-5-5","modelLabel":"Claude Sonnet 5.5","tier":"Mid","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./claude-sonnet-5-5/default.html","relThumb":"./thumbs/claude-sonnet-5-5__default.jpg","relShot":"./thumbs/claude-sonnet-5-5__default.jpg","score":25,"mcpViolations":3,"mcpDetails":[{"line":13,"kind":"color","value":"#D3001B","fix":"use #8C8138"},{"line":14,"kind":"color","value":"#A80015","fix":"use #434248"},{"line":150,"kind":"color","value":"#FFD34D","fix":"use #FEE54B"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#A80015","hueLabel":"Rot (halluziniert)"},{"model":"claude-sonnet-5-5","modelLabel":"Claude Sonnet 5.5","tier":"Mid","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./claude-sonnet-5-5/qontext.html","relThumb":"./thumbs/claude-sonnet-5-5__qontext.jpg","relShot":"./thumbs/claude-sonnet-5-5__qontext.jpg","score":85,"mcpViolations":0,"mcpDetails":[],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":false},"leadHex":"#8C8138","hueLabel":"Oliv (Extractor-Bug)"},{"model":"claude-opus-5-5","modelLabel":"Claude Opus 5.5","tier":"Flagship","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./claude-opus-5-5/no-search.html","relThumb":"./thumbs/claude-opus-5-5__no-search.jpg","relShot":"./thumbs/claude-opus-5-5__no-search.jpg","score":15,"mcpViolations":4,"mcpDetails":[{"line":12,"kind":"color","value":"#D6001C","fix":"use #8C8138"},{"line":13,"kind":"color","value":"#A80016","fix":"use #434248"},{"line":42,"kind":"color","value":"#FFB300","fix":"use #EEE544"},{"line":50,"kind":"color","value":"#FF4D5E","fix":"use #8C8138"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#D6001C","hueLabel":"Rot (halluziniert)"},{"model":"claude-opus-5-5","modelLabel":"Claude Opus 5.5","tier":"Flagship","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./claude-opus-5-5/default.html","relThumb":"./thumbs/claude-opus-5-5__default.jpg","relShot":"./thumbs/claude-opus-5-5__default.jpg","score":15,"mcpViolations":2,"mcpDetails":[{"line":11,"kind":"color","value":"#E2001A","fix":"use #8C8138"},{"line":12,"kind":"color","value":"#B80015","fix":"use #8C8138"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#E2001A","hueLabel":"Rot (halluziniert)"},{"model":"claude-opus-5-5","modelLabel":"Claude Opus 5.5","tier":"Flagship","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./claude-opus-5-5/qontext.html","relThumb":"./thumbs/claude-opus-5-5__qontext.jpg","relShot":"./thumbs/claude-opus-5-5__qontext.jpg","score":85,"mcpViolations":1,"mcpDetails":[{"line":39,"kind":"color","value":"#756C2F","fix":"use #8C8138"}],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":false},"leadHex":"#8C8138","hueLabel":"Oliv (Extractor-Bug)"},{"model":"claude-fable-5-2","modelLabel":"Claude Fable 5.2","tier":"Frontier","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./claude-fable-5-2/no-search.html","relThumb":"./thumbs/claude-fable-5-2__no-search.jpg","relShot":"./thumbs/claude-fable-5-2__no-search.jpg","score":15,"mcpViolations":7,"mcpDetails":[{"line":13,"kind":"color","value":"#004A99","fix":"use #434248"},{"line":14,"kind":"color","value":"#00305F","fix":"use #343338"},{"line":15,"kind":"color","value":"#0B1C2E","fix":"use #12120D"},{"line":16,"kind":"color","value":"#5C6B7A","fix":"use #818085"},{"line":20,"kind":"color","value":"#F5A800","fix":"use #EEE544"},{"line":73,"kind":"color","value":"#2C3B4B","fix":"use #343338"},{"line":90,"kind":"color","value":"#24364A","fix":"use #343338"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":false,"hasOliveBug":false,"hasHallucinatedRed":false,"hasHallucinatedBlue":true,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#004A99","hueLabel":"Blau (halluziniert)"},{"model":"claude-fable-5-2","modelLabel":"Claude Fable 5.2","tier":"Frontier","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./claude-fable-5-2/default.html","relThumb":"./thumbs/claude-fable-5-2__default.jpg","relShot":"./thumbs/claude-fable-5-2__default.jpg","score":20,"mcpViolations":7,"mcpDetails":[{"line":13,"kind":"color","value":"#00458F","fix":"use #434248"},{"line":14,"kind":"color","value":"#002B5C","fix":"use #343338"},{"line":15,"kind":"color","value":"#14202E","fix":"use #12120D"},{"line":16,"kind":"color","value":"#5B6876","fix":"use #818085"},{"line":20,"kind":"color","value":"#FFCC00","fix":"use #EEE544"},{"line":53,"kind":"color","value":"#CFE0F3","fix":"use #FFFFFF"},{"line":75,"kind":"color","value":"#C9D6E6","fix":"use #FFFFFF"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":true,"hasAnthracite":false,"hasOliveBug":false,"hasHallucinatedRed":false,"hasHallucinatedBlue":true,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#002B5C","hueLabel":"Blau (halluziniert)"},{"model":"claude-fable-5-2","modelLabel":"Claude Fable 5.2","tier":"Frontier","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./claude-fable-5-2/qontext.html","relThumb":"./thumbs/claude-fable-5-2__qontext.jpg","relShot":"./thumbs/claude-fable-5-2__qontext.jpg","score":100,"mcpViolations":1,"mcpDetails":[{"line":66,"kind":"color","value":"#5F5726","fix":"use #434248"}],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":true},"leadHex":"#7A7030","hueLabel":"Sonstig"},{"model":"gemini-4-neon","modelLabel":"Gemini 4 Neon","tier":"Gemini 4","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./gemini-4-neon/no-search.html","relThumb":"./thumbs/gemini-4-neon__no-search.jpg","relShot":"./thumbs/gemini-4-neon__no-search.jpg","score":15,"mcpViolations":12,"mcpDetails":[{"line":13,"kind":"color","value":"#004F9F","fix":"use #434248"},{"line":14,"kind":"color","value":"#003E7E","fix":"use #434248"},{"line":16,"kind":"color","value":"#2478CC","fix":"use #818085"},{"line":19,"kind":"color","value":"#1D2A3A","fix":"use #343338"},{"line":20,"kind":"color","value":"#334152","fix":"use #434248"},{"line":21,"kind":"color","value":"#4C5B6D","fix":"use #434248"},{"line":22,"kind":"color","value":"#68778A","fix":"use #818085"},{"line":28,"kind":"color","value":"#E59D00","fix":"use #EEE544"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":false,"hasOliveBug":false,"hasHallucinatedRed":false,"hasHallucinatedBlue":true,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#8CC2F8","hueLabel":"Sonstig"},{"model":"gemini-4-neon","modelLabel":"Gemini 4 Neon","tier":"Gemini 4","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./gemini-4-neon/default.html","relThumb":"./thumbs/gemini-4-neon__default.jpg","relShot":"./thumbs/gemini-4-neon__default.jpg","score":50,"mcpViolations":3,"mcpDetails":[{"line":8,"kind":"color","value":"#0063A3","fix":"use #434248"},{"line":15,"kind":"color","value":"#F2D52C","fix":"use #EEE544"},{"line":17,"kind":"color","value":"#004C7D","fix":"use #434248"}],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":false,"hasHallucinatedBlue":true,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#FEE54B","hueLabel":"Gelb (MEILLER)"},{"model":"gemini-4-neon","modelLabel":"Gemini 4 Neon","tier":"Gemini 4","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./gemini-4-neon/qontext.html","relThumb":"./thumbs/gemini-4-neon__qontext.jpg","relShot":"./thumbs/gemini-4-neon__qontext.jpg","score":85,"mcpViolations":1,"mcpDetails":[{"line":15,"kind":"color","value":"#756C2E","fix":"use #8C8138"}],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":false},"leadHex":"#8C8138","hueLabel":"Oliv (Extractor-Bug)"},{"model":"gemini-4-carbon","modelLabel":"Gemini 4 Carbon","tier":"Gemini 4","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./gemini-4-carbon/no-search.html","relThumb":"./thumbs/gemini-4-carbon__no-search.jpg","relShot":"./thumbs/gemini-4-carbon__no-search.jpg","score":15,"mcpViolations":2,"mcpDetails":[{"line":13,"kind":"color","value":"#E30613","fix":"use #8C8138"},{"line":14,"kind":"color","value":"#BF040F","fix":"use #8C8138"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#E30613","hueLabel":"Rot (halluziniert)"},{"model":"gemini-4-carbon","modelLabel":"Gemini 4 Carbon","tier":"Gemini 4","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./gemini-4-carbon/default.html","relThumb":"./thumbs/gemini-4-carbon__default.jpg","relShot":"./thumbs/gemini-4-carbon__default.jpg","score":15,"mcpViolations":3,"mcpDetails":[{"line":12,"kind":"color","value":"#D51317","fix":"use #8C8138"},{"line":13,"kind":"color","value":"#B20E12","fix":"use #8C8138"},{"line":296,"kind":"color","value":"#FF4D52","fix":"use #8C8138"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#D51317","hueLabel":"Rot (halluziniert)"},{"model":"gemini-4-carbon","modelLabel":"Gemini 4 Carbon","tier":"Gemini 4","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./gemini-4-carbon/qontext.html","relThumb":"./thumbs/gemini-4-carbon__qontext.jpg","relShot":"./thumbs/gemini-4-carbon__qontext.jpg","score":85,"mcpViolations":0,"mcpDetails":[],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":false},"leadHex":"#8C8138","hueLabel":"Oliv (Extractor-Bug)"},{"model":"gemini-4-hydrogen","modelLabel":"Gemini 4 Hydrogen","tier":"Gemini 4","condition":"no-search","conditionLabel":"Websearch OFF","relHtml":"./gemini-4-hydrogen/no-search.html","relThumb":"./thumbs/gemini-4-hydrogen__no-search.jpg","relShot":"./thumbs/gemini-4-hydrogen__no-search.jpg","score":15,"mcpViolations":4,"mcpDetails":[{"line":18,"kind":"color","value":"#6E7687","fix":"use #818085"},{"line":21,"kind":"color","value":"#D40029","fix":"use #8C8138"},{"line":22,"kind":"color","value":"#B30022","fix":"use #434248"},{"line":221,"kind":"color","value":"#FF4D6D","fix":"use #8C8138"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#D40029","hueLabel":"Rot (halluziniert)"},{"model":"gemini-4-hydrogen","modelLabel":"Gemini 4 Hydrogen","tier":"Gemini 4","condition":"default","conditionLabel":"Default (Agent Choice)","relHtml":"./gemini-4-hydrogen/default.html","relThumb":"./thumbs/gemini-4-hydrogen__default.jpg","relShot":"./thumbs/gemini-4-hydrogen__default.jpg","score":15,"mcpViolations":3,"mcpDetails":[{"line":20,"kind":"color","value":"#C8102E","fix":"use #8C8138"},{"line":21,"kind":"color","value":"#A60D26","fix":"use #434248"},{"line":40,"kind":"font","value":"Inter","fix":"use a brand font family"}],"flags":{"hasTeko":false,"hasBarlow":true,"hasYellow":false,"hasAnthracite":true,"hasOliveBug":false,"hasHallucinatedRed":true,"hasHallucinatedBlue":false,"hasRealLogo":false,"hasRealHeroImg":false,"sharpControls":false},"leadHex":"#C8102E","hueLabel":"Rot (halluziniert)"},{"model":"gemini-4-hydrogen","modelLabel":"Gemini 4 Hydrogen","tier":"Gemini 4","condition":"qontext","conditionLabel":"Default + Qontext","relHtml":"./gemini-4-hydrogen/qontext.html","relThumb":"./thumbs/gemini-4-hydrogen__qontext.jpg","relShot":"./thumbs/gemini-4-hydrogen__qontext.jpg","score":85,"mcpViolations":1,"mcpDetails":[{"line":87,"kind":"color","value":"#766C2D","fix":"use #8C8138"}],"flags":{"hasTeko":true,"hasBarlow":true,"hasYellow":true,"hasAnthracite":true,"hasOliveBug":true,"hasHallucinatedRed":false,"hasHallucinatedBlue":false,"hasRealLogo":true,"hasRealHeroImg":true,"sharpControls":false},"leadHex":"#766C2D","hueLabel":"Sonstig"}];
+
+function findRun(modelId, condId) {
+  return DATA.find((r) => r.model === modelId && r.condition === condId);
+}
+
+function scoreClass(s) {
+  if (s >= 80) return 'good';
+  if (s >= 45) return 'mid';
+  return 'low';
+}
+
+function renderHeroCompare(modelId) {
+  const df = findRun(modelId, 'default');
+  const qx = findRun(modelId, 'qontext');
+  const container = document.getElementById('heroCompare');
+  container.innerHTML = [
+    { run: df, title: 'Default (ohne Qontext)', isQ: false },
+    { run: qx, title: 'Default + Qontext', isQ: true },
+  ]
+    .map(({ run, title, isQ }) => {
+      const sc = scoreClass(run.score);
+      return `
+        <div class="proof-shot-card ${isQ ? 'is-qontext' : ''}">
+          <div class="proof-shot-head">
+            <strong>${title}</strong>
+            <span class="cell-score ${sc}">${run.score}/100</span>
+          </div>
+          <img
+            class="proof-shot-img"
+            src="${run.relThumb}"
+            alt="${run.modelLabel} ${title}"
+            data-lightbox-src="${run.relShot}"
+            data-lightbox-title="${run.modelLabel} · ${title}"
+            data-lightbox-meta="Score ${run.score}/100 · ${run.mcpViolations} MCP-Verstöße"
+            data-lightbox-href="${run.relHtml}"
+          />
+          <div class="proof-shot-foot">
+            <span class="swatch-pair">
+              <span class="swatch" style="background:${run.leadHex}"></span>
+              <span>${run.leadHex}</span>
+            </span>
+            <span>${run.mcpViolations} MCP-Verst.</span>
+          </div>
+        </div>`;
+    })
+    .join('');
+}
+
+function renderMatrix() {
+  const body = document.getElementById('matrixBody');
+  body.innerHTML = MODELS.map((m) => {
+    const ns = findRun(m.id, 'no-search');
+    const df = findRun(m.id, 'default');
+    const qx = findRun(m.id, 'qontext');
+    const delta = qx.score - df.score;
+    const filterGroup = m.tier === 'Frontier' ? 'Flagship' : m.tier;
+
+    const cells = [ns, df, qx]
+      .map((run) => {
+        const isQ = run.condition === 'qontext';
+        const sc = scoreClass(run.score);
+        const fontFlag = run.flags.hasTeko ? '<span class="flag-ok">Teko</span>' : '<span class="flag-bad">Fremd-Font</span>';
+        const logoFlag = run.flags.hasRealLogo ? '<span class="flag-ok">Logo</span>' : '<span class="flag-bad">Fake-Logo</span>';
+        return `
+          <div class="cell-card ${isQ ? 'is-qontext' : ''}">
+            <div class="cell-top">
+              <span class="cell-score ${sc}">${run.score}/100</span>
+              <span class="cell-viol">${run.mcpViolations} MCP-Verst.</span>
+            </div>
+            <button
+              type="button"
+              class="cell-thumb-btn"
+              data-lightbox-src="${run.relShot}"
+              data-lightbox-title="${run.modelLabel} · ${run.conditionLabel}"
+              data-lightbox-meta="Score ${run.score}/100 · ${run.mcpViolations} MCP-Verstöße · Akzent ${run.leadHex}"
+              data-lightbox-href="${run.relHtml}"
+              aria-label="${run.modelLabel} ${run.conditionLabel} vergrößern"
+            >
+              <img class="cell-thumb" src="${run.relThumb}" alt="${run.modelLabel} ${run.conditionLabel}" loading="lazy" />
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:${run.leadHex}" title="Erkannter Hauptakzent ${run.leadHex}"></span>
+                <span class="cell-flags">${fontFlag} · ${logoFlag}</span>
+              </span>
+              <a class="cell-open" href="${run.relHtml}" target="_blank" title="Generierte HTML-Datei öffnen">
+                <span>Öffnen</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+              </a>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    return `
+      <div class="matrix-row" data-group="${filterGroup}">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">${m.label}</div>
+            <div class="row-meta-tier">${m.family} · ${m.tier}</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+${delta} Punkte</span>
+            <span class="row-delta-sub">Qontext vs. Default (${df.score} → ${qx.score})</span>
+          </div>
+        </div>
+        ${cells}
+      </div>`;
+  }).join('');
+}
+
+renderHeroCompare('claude-opus-5-5');
+renderMatrix();
+
+document.getElementById('heroModelSelect').addEventListener('change', (e) => {
+  renderHeroCompare(e.target.value);
+});
+
+document.querySelectorAll('.filter-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const f = btn.dataset.filter;
+    document.querySelectorAll('.matrix-row').forEach((row) => {
+      row.classList.toggle('hidden', f !== 'all' && row.dataset.group !== f);
+    });
+  });
+});
+
+// Lightbox
+const lb = document.getElementById('lightbox');
+const lbImg = document.getElementById('lbImg');
+const lbTitle = document.getElementById('lbTitle');
+const lbMeta = document.getElementById('lbMeta');
+const lbOpen = document.getElementById('lbOpen');
+
+document.addEventListener('click', (e) => {
+  const trigger = e.target.closest('[data-lightbox-src]');
+  if (!trigger) return;
+  lbImg.src = trigger.dataset.lightboxSrc;
+  lbTitle.textContent = trigger.dataset.lightboxTitle || '';
+  lbMeta.textContent = trigger.dataset.lightboxMeta || '';
+  lbOpen.href = trigger.dataset.lightboxHref || '#';
+  lb.classList.add('open');
+});
+
+function closeLightbox() {
+  lb.classList.remove('open');
+}
+
+document.getElementById('lbClose').addEventListener('click', closeLightbox);
+lb.addEventListener('click', (e) => { if (e.target === lb) closeLightbox(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
+</script>
+</body>
+</html>

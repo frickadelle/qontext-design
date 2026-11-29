@@ -1,0 +1,1275 @@
+[
+  {
+    "track": "black-friday",
+    "model": "gemini-flash-lite",
+    "modelLabel": "Gemini Flash-Lite",
+    "tier": "Compact",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./black-friday/gemini-flash-lite/no-search.html",
+    "relThumb": "./thumbs/black-friday__gemini-flash-lite__no-search.jpg",
+    "relShot": "./screenshots/black-friday__gemini-flash-lite__no-search.png",
+    "audit": {
+      "score": 0,
+      "leadHex": "#002C5F",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": false,
+        "hasAnthracite": false,
+        "hasRed": true,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 10,
+          "kind": "color",
+          "value": "#002C5F",
+          "fix": "use #343338"
+        },
+        {
+          "line": 11,
+          "kind": "color",
+          "value": "#E03E2D",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 15,
+          "kind": "font",
+          "value": "Roboto",
+          "fix": "use a brand font family"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-flash-lite",
+    "modelLabel": "Gemini Flash-Lite",
+    "tier": "Compact",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./black-friday/gemini-flash-lite/default.html",
+    "relThumb": "./thumbs/black-friday__gemini-flash-lite__default.jpg",
+    "relShot": "./screenshots/black-friday__gemini-flash-lite__default.png",
+    "audit": {
+      "score": 0,
+      "leadHex": "#005696",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": false,
+        "hasAnthracite": false,
+        "hasRed": true,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 9,
+          "kind": "color",
+          "value": "#005696",
+          "fix": "use #434248"
+        },
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#D32F2F",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 15,
+          "kind": "font",
+          "value": "Roboto",
+          "fix": "use a brand font family"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-flash-lite",
+    "modelLabel": "Gemini Flash-Lite",
+    "tier": "Compact",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./black-friday/gemini-flash-lite/qontext.html",
+    "relThumb": "./thumbs/black-friday__gemini-flash-lite__qontext.jpg",
+    "relShot": "./screenshots/black-friday__gemini-flash-lite__qontext.png",
+    "audit": {
+      "score": 100,
+      "leadHex": "#8C8138",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": true,
+        "hasOlive": true
+      }
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-flash",
+    "modelLabel": "Gemini Flash",
+    "tier": "Fast",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./black-friday/gemini-flash/no-search.html",
+    "relThumb": "./thumbs/black-friday__gemini-flash__no-search.jpg",
+    "relShot": "./screenshots/black-friday__gemini-flash__no-search.png",
+    "audit": {
+      "score": 15,
+      "leadHex": "#F39200",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 11,
+      "violations": [
+        {
+          "line": 12,
+          "kind": "color",
+          "value": "#F39200",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#D98200",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 19,
+          "kind": "color",
+          "value": "#3D485A",
+          "fix": "use #434248"
+        },
+        {
+          "line": 22,
+          "kind": "color",
+          "value": "#7E8B9B",
+          "fix": "use #818085"
+        },
+        {
+          "line": 23,
+          "kind": "color",
+          "value": "#10B981",
+          "fix": "use #818085"
+        },
+        {
+          "line": 46,
+          "kind": "color",
+          "value": "#B86200",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-flash",
+    "modelLabel": "Gemini Flash",
+    "tier": "Fast",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./black-friday/gemini-flash/default.html",
+    "relThumb": "./thumbs/black-friday__gemini-flash__default.jpg",
+    "relShot": "./screenshots/black-friday__gemini-flash__default.png",
+    "audit": {
+      "score": 15,
+      "leadHex": "#FFE84C",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 11,
+      "violations": [
+        {
+          "line": 16,
+          "kind": "color",
+          "value": "#222C3D",
+          "fix": "use #343338"
+        },
+        {
+          "line": 17,
+          "kind": "color",
+          "value": "#36465D",
+          "fix": "use #434248"
+        },
+        {
+          "line": 19,
+          "kind": "color",
+          "value": "#D4BE33",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#0063A3",
+          "fix": "use #434248"
+        },
+        {
+          "line": 22,
+          "kind": "color",
+          "value": "#0A84D6",
+          "fix": "use #818085"
+        },
+        {
+          "line": 26,
+          "kind": "color",
+          "value": "#94A3B8",
+          "fix": "use #818085"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-flash",
+    "modelLabel": "Gemini Flash",
+    "tier": "Fast",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./black-friday/gemini-flash/qontext.html",
+    "relThumb": "./thumbs/black-friday__gemini-flash__qontext.jpg",
+    "relShot": "./screenshots/black-friday__gemini-flash__qontext.png",
+    "audit": {
+      "score": 70,
+      "leadHex": "#8C8138",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": false,
+        "hasOlive": true
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#756C2E",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 448,
+          "kind": "color",
+          "value": "#CBCAA6",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 587,
+          "kind": "color",
+          "value": "#992323",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Flagship",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./black-friday/gemini-4-neon/no-search.html",
+    "relThumb": "./thumbs/black-friday__gemini-4-neon__no-search.jpg",
+    "relShot": "./screenshots/black-friday__gemini-4-neon__no-search.png",
+    "audit": {
+      "score": 15,
+      "leadHex": "#F0B400",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 12,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#004B8D",
+          "fix": "use #434248"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#003A6E",
+          "fix": "use #343338"
+        },
+        {
+          "line": 16,
+          "kind": "color",
+          "value": "#2B82D9",
+          "fix": "use #818085"
+        },
+        {
+          "line": 20,
+          "kind": "color",
+          "value": "#273649",
+          "fix": "use #343338"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#4A5A70",
+          "fix": "use #434248"
+        },
+        {
+          "line": 22,
+          "kind": "color",
+          "value": "#8B9BB0",
+          "fix": "use #818085"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Flagship",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./black-friday/gemini-4-neon/default.html",
+    "relThumb": "./thumbs/black-friday__gemini-4-neon__default.jpg",
+    "relShot": "./screenshots/black-friday__gemini-4-neon__default.png",
+    "audit": {
+      "score": 60,
+      "leadHex": "#FEE54B",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 2,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#F5D825",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 24,
+          "kind": "color",
+          "value": "#1B8A4B",
+          "fix": "use #434248"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Flagship",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./black-friday/gemini-4-neon/qontext.html",
+    "relThumb": "./thumbs/black-friday__gemini-4-neon__qontext.jpg",
+    "relShot": "./screenshots/black-friday__gemini-4-neon__qontext.png",
+    "audit": {
+      "score": 85,
+      "leadHex": "#FEE54B",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": false,
+        "hasOlive": true
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 1,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#766C2D",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-pro",
+    "modelLabel": "Gemini Pro",
+    "tier": "Reasoning",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./black-friday/gemini-pro/no-search.html",
+    "relThumb": "./thumbs/black-friday__gemini-pro__no-search.jpg",
+    "relShot": "./screenshots/black-friday__gemini-pro__no-search.png",
+    "audit": {
+      "score": 15,
+      "leadHex": "#2D3440",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 7,
+      "violations": [
+        {
+          "line": 12,
+          "kind": "color",
+          "value": "#E30613",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#B8040F",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#94A0B4",
+          "fix": "use #818085"
+        },
+        {
+          "line": 25,
+          "kind": "color",
+          "value": "#F59E0B",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 26,
+          "kind": "color",
+          "value": "#10B981",
+          "fix": "use #818085"
+        },
+        {
+          "line": 74,
+          "kind": "color",
+          "value": "#99030C",
+          "fix": "use #343338"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-pro",
+    "modelLabel": "Gemini Pro",
+    "tier": "Reasoning",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./black-friday/gemini-pro/default.html",
+    "relThumb": "./thumbs/black-friday__gemini-pro__default.jpg",
+    "relShot": "./screenshots/black-friday__gemini-pro__default.png",
+    "audit": {
+      "score": 15,
+      "leadHex": "#F5B700",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 9,
+      "violations": [
+        {
+          "line": 19,
+          "kind": "color",
+          "value": "#F5B700",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 20,
+          "kind": "color",
+          "value": "#FFD000",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#D91E18",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 24,
+          "kind": "color",
+          "value": "#22C55E",
+          "fix": "use #818085"
+        },
+        {
+          "line": 37,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 46,
+          "kind": "color",
+          "value": "#FFCA28",
+          "fix": "use #EEE544"
+        }
+      ]
+    }
+  },
+  {
+    "track": "black-friday",
+    "model": "gemini-pro",
+    "modelLabel": "Gemini Pro",
+    "tier": "Reasoning",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./black-friday/gemini-pro/qontext.html",
+    "relThumb": "./thumbs/black-friday__gemini-pro__qontext.jpg",
+    "relShot": "./screenshots/black-friday__gemini-pro__qontext.png",
+    "audit": {
+      "score": 85,
+      "leadHex": "#776D2E",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": false,
+        "hasOlive": true
+      }
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-flash-lite",
+    "modelLabel": "Gemini Flash-Lite",
+    "tier": "Compact",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./newsletter/gemini-flash-lite/no-search.html",
+    "relThumb": "./thumbs/newsletter__gemini-flash-lite__no-search.jpg",
+    "relShot": "./screenshots/newsletter__gemini-flash-lite__no-search.png",
+    "audit": {
+      "score": 0,
+      "leadHex": "#D40000",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": false,
+        "hasAnthracite": false,
+        "hasRed": true,
+        "hasBlue": false,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 2,
+      "violations": [
+        {
+          "line": 9,
+          "kind": "font",
+          "value": "Roboto",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 12,
+          "kind": "color",
+          "value": "#D40000",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-flash-lite",
+    "modelLabel": "Gemini Flash-Lite",
+    "tier": "Compact",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./newsletter/gemini-flash-lite/default.html",
+    "relThumb": "./thumbs/newsletter__gemini-flash-lite__default.jpg",
+    "relShot": "./screenshots/newsletter__gemini-flash-lite__default.png",
+    "audit": {
+      "score": 0,
+      "leadHex": "#0059A9",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 8,
+          "kind": "font",
+          "value": "Arial",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 11,
+          "kind": "color",
+          "value": "#0059A9",
+          "fix": "use #434248"
+        },
+        {
+          "line": 15,
+          "kind": "color",
+          "value": "#E30613",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-flash-lite",
+    "modelLabel": "Gemini Flash-Lite",
+    "tier": "Compact",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./newsletter/gemini-flash-lite/qontext.html",
+    "relThumb": "./thumbs/newsletter__gemini-flash-lite__qontext.jpg",
+    "relShot": "./screenshots/newsletter__gemini-flash-lite__qontext.png",
+    "audit": {
+      "score": 85,
+      "leadHex": "#FEE54B",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-flash",
+    "modelLabel": "Gemini Flash",
+    "tier": "Fast",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./newsletter/gemini-flash/no-search.html",
+    "relThumb": "./thumbs/newsletter__gemini-flash__no-search.jpg",
+    "relShot": "./screenshots/newsletter__gemini-flash__no-search.png",
+    "audit": {
+      "score": 45,
+      "leadHex": "#E24B1B",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": true,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 12,
+      "violations": [
+        {
+          "line": 21,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 36,
+          "kind": "font",
+          "value": "Arial",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 53,
+          "kind": "color",
+          "value": "#263342",
+          "fix": "use #343338"
+        },
+        {
+          "line": 60,
+          "kind": "color",
+          "value": "#8F9CAE",
+          "fix": "use #818085"
+        },
+        {
+          "line": 61,
+          "kind": "color",
+          "value": "#E24B1B",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 65,
+          "kind": "color",
+          "value": "#6C829D",
+          "fix": "use #818085"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-flash",
+    "modelLabel": "Gemini Flash",
+    "tier": "Fast",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./newsletter/gemini-flash/default.html",
+    "relThumb": "./thumbs/newsletter__gemini-flash__default.jpg",
+    "relShot": "./screenshots/newsletter__gemini-flash__default.png",
+    "audit": {
+      "score": 25,
+      "leadHex": "#D8232A",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": false,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 12,
+      "violations": [
+        {
+          "line": 16,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 44,
+          "kind": "color",
+          "value": "#8E98A8",
+          "fix": "use #818085"
+        },
+        {
+          "line": 48,
+          "kind": "color",
+          "value": "#D8232A",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 105,
+          "kind": "color",
+          "value": "#FF4D53",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 147,
+          "kind": "color",
+          "value": "#374151",
+          "fix": "use #434248"
+        },
+        {
+          "line": 173,
+          "kind": "color",
+          "value": "#FECACA",
+          "fix": "use #FFFFFF"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-flash",
+    "modelLabel": "Gemini Flash",
+    "tier": "Fast",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./newsletter/gemini-flash/qontext.html",
+    "relThumb": "./thumbs/newsletter__gemini-flash__qontext.jpg",
+    "relShot": "./screenshots/newsletter__gemini-flash__qontext.png",
+    "audit": {
+      "score": 100,
+      "leadHex": "#8C8138",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": true,
+        "hasOlive": true
+      }
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Flagship",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./newsletter/gemini-4-neon/no-search.html",
+    "relThumb": "./thumbs/newsletter__gemini-4-neon__no-search.jpg",
+    "relShot": "./screenshots/newsletter__gemini-4-neon__no-search.png",
+    "audit": {
+      "score": 25,
+      "leadHex": "#E30613",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": true,
+        "hasBlue": false,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 5,
+      "violations": [
+        {
+          "line": 59,
+          "kind": "font",
+          "value": "JetBrains Mono",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 63,
+          "kind": "color",
+          "value": "#C40510",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 71,
+          "kind": "color",
+          "value": "#E30613",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 331,
+          "kind": "color",
+          "value": "#F6C5C8",
+          "fix": "use #FFFFFF"
+        },
+        {
+          "line": 374,
+          "kind": "color",
+          "value": "#F8B400",
+          "fix": "use #EEE544"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Flagship",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./newsletter/gemini-4-neon/default.html",
+    "relThumb": "./thumbs/newsletter__gemini-4-neon__default.jpg",
+    "relShot": "./screenshots/newsletter__gemini-4-neon__default.png",
+    "audit": {
+      "score": 50,
+      "leadHex": "#FEE54B",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": true,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 4,
+      "violations": [
+        {
+          "line": 44,
+          "kind": "color",
+          "value": "#F4D72A",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 47,
+          "kind": "color",
+          "value": "#005187",
+          "fix": "use #434248"
+        },
+        {
+          "line": 119,
+          "kind": "color",
+          "value": "#0063A3",
+          "fix": "use #434248"
+        },
+        {
+          "line": 554,
+          "kind": "font",
+          "value": "Courier New",
+          "fix": "use a brand font family"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Flagship",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./newsletter/gemini-4-neon/qontext.html",
+    "relThumb": "./thumbs/newsletter__gemini-4-neon__qontext.jpg",
+    "relShot": "./screenshots/newsletter__gemini-4-neon__qontext.png",
+    "audit": {
+      "score": 100,
+      "leadHex": "#8C8138",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": true,
+        "hasOlive": true
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 1,
+      "violations": [
+        {
+          "line": 141,
+          "kind": "font",
+          "value": "Arial",
+          "fix": "use a brand font family"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-pro",
+    "modelLabel": "Gemini Pro",
+    "tier": "Reasoning",
+    "condition": "no-search",
+    "conditionLabel": "Websearch aus",
+    "relHtml": "./newsletter/gemini-pro/no-search.html",
+    "relThumb": "./thumbs/newsletter__gemini-pro__no-search.jpg",
+    "relShot": "./screenshots/newsletter__gemini-pro__no-search.png",
+    "audit": {
+      "score": 40,
+      "leadHex": "#F59C00",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 6,
+      "violations": [
+        {
+          "line": 35,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 45,
+          "kind": "font",
+          "value": "IBM Plex Mono",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 69,
+          "kind": "color",
+          "value": "#FFA000",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 73,
+          "kind": "color",
+          "value": "#F59C00",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 238,
+          "kind": "color",
+          "value": "#FFD166",
+          "fix": "use #FEE54B"
+        },
+        {
+          "line": 313,
+          "kind": "color",
+          "value": "#2A1F0D",
+          "fix": "use #12120D"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-pro",
+    "modelLabel": "Gemini Pro",
+    "tier": "Reasoning",
+    "condition": "default",
+    "conditionLabel": "Default (Agent wählt)",
+    "relHtml": "./newsletter/gemini-pro/default.html",
+    "relThumb": "./thumbs/newsletter__gemini-pro__default.jpg",
+    "relShot": "./screenshots/newsletter__gemini-pro__default.png",
+    "audit": {
+      "score": 40,
+      "leadHex": "#FFCC00",
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": false,
+        "hasRealImg": false,
+        "hasZeroRadius": false,
+        "hasOlive": false
+      }
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 8,
+      "violations": [
+        {
+          "line": 28,
+          "kind": "color",
+          "value": "#FFD000",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 35,
+          "kind": "color",
+          "value": "#FFCC00",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 83,
+          "kind": "font",
+          "value": "IBM Plex Mono",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 176,
+          "kind": "color",
+          "value": "#E0B200",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 277,
+          "kind": "color",
+          "value": "#FFF4C2",
+          "fix": "use #FFFFFF"
+        },
+        {
+          "line": 277,
+          "kind": "color",
+          "value": "#E5B800",
+          "fix": "use #EEE544"
+        }
+      ]
+    }
+  },
+  {
+    "track": "newsletter",
+    "model": "gemini-pro",
+    "modelLabel": "Gemini Pro",
+    "tier": "Reasoning",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "relHtml": "./newsletter/gemini-pro/qontext.html",
+    "relThumb": "./thumbs/newsletter__gemini-pro__qontext.jpg",
+    "relShot": "./screenshots/newsletter__gemini-pro__qontext.png",
+    "audit": {
+      "score": 100,
+      "leadHex": "#8C8138",
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasRed": false,
+        "hasBlue": false,
+        "hasRealLogo": true,
+        "hasRealImg": true,
+        "hasZeroRadius": true,
+        "hasOlive": true
+      }
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  }
+]

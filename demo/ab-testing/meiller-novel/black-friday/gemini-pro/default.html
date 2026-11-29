@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MEILLER Kipper Black Friday Week – 25 % auf Original-Ersatzteile &amp; Zubehör</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-dark: #0f1115;
+      --bg-panel: #171a20;
+      --bg-card: #1d2129;
+      --bg-surface-light: #f4f5f7;
+      --text-primary: #ffffff;
+      --text-secondary: #a7b0be;
+      --text-muted: #6c7585;
+      --meiller-yellow: #f5b700;
+      --meiller-yellow-hover: #ffd000;
+      --meiller-red: #d91e18;
+      --border-subtle: #2b313c;
+      --border-highlight: rgba(245, 183, 0, 0.45);
+      --success: #22c55e;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --max-w: 1240px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 1. Top Promo Bar */
+    .promo-bar {
+      background: linear-gradient(90deg, #1a1505 0%, var(--meiller-yellow) 12%, #ffca28 88%, #1a1505 100%);
+      color: #0f1115;
+      font-size: 0.875rem;
+      font-weight: 700;
+      text-align: center;
+      padding: 0.6rem 1rem;
+      letter-spacing: 0.01em;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.15);
+    }
+
+    .promo-bar-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+
+    .promo-tag {
+      background: #0f1115;
+      color: var(--meiller-yellow);
+      font-family: 'Barlow Condensed', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.15rem 0.55rem;
+      border-radius: 2px;
+      font-size: 0.8rem;
+    }
+
+    .promo-code-pill {
+      font-family: 'JetBrains Mono', monospace;
+      background: rgba(15, 17, 21, 0.12);
+      padding: 0.1rem 0.45rem;
+      border-radius: 3px;
+      border: 1px dashed #0f1115;
+    }
+
+    /* Compact Brand Header */
+    .site-header {
+      background: rgba(15, 17, 21, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-subtle);
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .header-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 0.9rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5rem;
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      text-decoration: none;
+      color: var(--text-primary);
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      background: var(--meiller-yellow);
+      color: #0f1115;
+      clip-path: polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 1.15rem;
+    }
+
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1;
+    }
+
+    .brand-wordmark {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 1.65rem;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+    }
+
+    .brand-sub {
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      color: var(--meiller-yellow);
+      margin-top: 2px;
+      font-weight: 600;
+    }
+
+    .header-nav {
+      display: flex;
+      align-items: center;
+      gap: 1.75rem;
+      font-size: 0.9rem;
+      font-weight: 500;
+    }
+
+    .header-nav a {
+      color: var(--text-secondary);
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .header-nav a:hover {
+      color: var(--meiller-yellow);
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .service-badge {
+      font-size: 0.78rem;
+      color: var(--text-secondary);
+      border: 1px solid var(--border-subtle);
+      padding: 0.35rem 0.75rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-panel);
+    }
+
+    .service-badge strong {
+      color: var(--text-primary);
+    }
+
+    /* 2. Black Friday Hero */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 4.5rem 1.5rem 5rem;
+      background:
+        radial-gradient(circle at 82% 24%, rgba(245, 183, 0, 0.16) 0%, transparent 48%),
+        radial-gradient(circle at 16% 80%, rgba(217, 30, 24, 0.1) 0%, transparent 45%),
+        linear-gradient(180deg, #13161c 0%, #0f1115 100%);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .hero-inner {
+      position: relative;
+      max-width: var(--max-w);
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.25fr 0.9fr;
+      gap: 3rem;
+      align-items: center;
+    }
+
+    .hero-kicker-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .bf-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      background: var(--meiller-yellow);
+      color: #0f1115;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.3rem 0.75rem;
+      border-radius: 2px;
+    }
+
+    .validity-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: rgba(217, 30, 24, 0.16);
+      border: 1px solid rgba(217, 30, 24, 0.45);
+      color: #ff8a85;
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 0.28rem 0.75rem;
+      border-radius: 2px;
+    }
+
+    .hero h1 {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: clamp(2.6rem, 5vw, 4.35rem);
+      line-height: 0.98;
+      text-transform: uppercase;
+      letter-spacing: 0.01em;
+      margin-bottom: 1.25rem;
+    }
+
+    .hero h1 .accent {
+      color: var(--meiller-yellow);
+      display: block;
+    }
+
+    .hero-lead {
+      font-size: 1.1rem;
+      color: var(--text-secondary);
+      max-width: 60ch;
+      margin-bottom: 2rem;
+    }
+
+    .code-action-bar {
+      display: flex;
+      align-items: stretch;
+      gap: 1rem;
+      flex-wrap: wrap;
+      margin-bottom: 1.75rem;
+    }
+
+    .coupon-box {
+      display: flex;
+      align-items: center;
+      background: var(--bg-panel);
+      border: 1.5px dashed var(--meiller-yellow);
+      border-radius: var(--radius-sm);
+      padding: 0.45rem 0.5rem 0.45rem 1rem;
+      gap: 1rem;
+    }
+
+    .coupon-meta {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .coupon-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+    }
+
+    .coupon-code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.2rem;
+      font-weight: 700;
+      color: var(--meiller-yellow);
+      letter-spacing: 0.05em;
+    }
+
+    .copy-btn {
+      background: rgba(245, 183, 0, 0.14);
+      color: var(--meiller-yellow);
+      border: 1px solid rgba(245, 183, 0, 0.35);
+      border-radius: 3px;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .copy-btn:hover {
+      background: var(--meiller-yellow);
+      color: #0f1115;
+    }
+
+    .cta-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.65rem;
+      background: var(--meiller-yellow);
+      color: #0f1115;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 1.2rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.9rem 1.85rem;
+      border-radius: var(--radius-sm);
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease;
+      box-shadow: 0 8px 24px rgba(245, 183, 0, 0.2);
+    }
+
+    .cta-primary:hover {
+      background: var(--meiller-yellow-hover);
+      transform: translateY(-1px);
+    }
+
+    .hero-trust-list {
+      display: flex;
+      gap: 1.75rem;
+      flex-wrap: wrap;
+      font-size: 0.84rem;
+      color: var(--text-secondary);
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 1.25rem;
+    }
+
+    .hero-trust-list span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .hero-trust-list strong {
+      color: var(--text-primary);
+    }
+
+    /* Hero Right Technical Graphic Card */
+    .hero-showcase {
+      background: linear-gradient(145deg, #1d222b 0%, #14171d 100%);
+      border: 1px solid var(--border-subtle);
+      border-top: 3px solid var(--meiller-yellow);
+      border-radius: var(--radius-md);
+      padding: 1.75rem;
+      position: relative;
+      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.45);
+    }
+
+    .showcase-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1.25rem;
+    }
+
+    .showcase-serial {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .discount-stamp {
+      background: var(--meiller-red);
+      color: #ffffff;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 1.75rem;
+      line-height: 1;
+      padding: 0.45rem 0.8rem;
+      border-radius: var(--radius-sm);
+      letter-spacing: 0.03em;
+    }
+
+    .kipper-schematic {
+      background: #101318;
+      border: 1px solid #252b36;
+      border-radius: var(--radius-sm);
+      padding: 1.5rem 1rem;
+      margin-bottom: 1.25rem;
+      text-align: center;
+    }
+
+    .kipper-schematic svg {
+      width: 100%;
+      max-width: 340px;
+      height: auto;
+    }
+
+    .showcase-specs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.75rem;
+    }
+
+    .spec-tile {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      padding: 0.65rem;
+      border-radius: var(--radius-sm);
+    }
+
+    .spec-tile-label {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .spec-tile-val {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-top: 0.1rem;
+    }
+
+    /* 3. Black Friday Deal Cards Section */
+    .deals-section {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      padding: 4.5rem 1.5rem 6rem;
+    }
+
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1.5rem;
+      margin-bottom: 2.5rem;
+      flex-wrap: wrap;
+    }
+
+    .section-eyebrow {
+      color: var(--meiller-yellow);
+      font-family: 'Barlow Condensed', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      font-size: 0.95rem;
+      font-weight: 700;
+      margin-bottom: 0.35rem;
+    }
+
+    .section-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: clamp(1.9rem, 3.2vw, 2.65rem);
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .section-note {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .deals-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 1.75rem;
+    }
+
+    .deal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.18s ease, border-color 0.18s ease;
+      position: relative;
+    }
+
+    .deal-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--border-highlight);
+    }
+
+    .deal-card-top {
+      background: #14171d;
+      padding: 1.5rem;
+      border-bottom: 1px solid var(--border-subtle);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 185px;
+    }
+
+    .deal-badge-row {
+      position: absolute;
+      top: 1rem;
+      left: 1rem;
+      right: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .part-number {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.73rem;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.05);
+      padding: 0.2rem 0.5rem;
+      border-radius: 3px;
+    }
+
+    .discount-badge {
+      background: var(--meiller-yellow);
+      color: #0f1115;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 1rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 3px;
+      letter-spacing: 0.04em;
+    }
+
+    .deal-icon-wrap {
+      margin-top: 1.25rem;
+      width: 96px;
+      height: 96px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(245, 183, 0, 0.14) 0%, rgba(255, 255, 255, 0.02) 70%);
+      border: 1px solid rgba(245, 183, 0, 0.25);
+    }
+
+    .deal-card-body {
+      padding: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .deal-category {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--meiller-yellow);
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+    }
+
+    .deal-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.55rem;
+      font-weight: 700;
+      line-height: 1.15;
+      margin-bottom: 0.65rem;
+      color: #ffffff;
+    }
+
+    .deal-desc {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      margin-bottom: 1.15rem;
+      flex: 1;
+    }
+
+    .deal-specs {
+      list-style: none;
+      margin-bottom: 1.4rem;
+      border-top: 1px solid var(--border-subtle);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.75rem 0;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      display: grid;
+      gap: 0.35rem;
+    }
+
+    .deal-specs li::before {
+      content: "▪";
+      color: var(--meiller-yellow);
+      margin-right: 0.5rem;
+    }
+
+    .deal-price-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 1.15rem;
+      gap: 0.75rem;
+    }
+
+    .price-stack {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .price-original {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      text-decoration: line-through;
+      font-weight: 500;
+    }
+
+    .price-sale {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 2.1rem;
+      font-weight: 800;
+      color: var(--meiller-yellow);
+      line-height: 1;
+    }
+
+    .price-vat {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 0.2rem;
+    }
+
+    .savings-tag {
+      background: rgba(34, 197, 94, 0.12);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      color: #4ade80;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 0.25rem 0.55rem;
+      border-radius: 3px;
+      white-space: nowrap;
+    }
+
+    .deal-btn {
+      width: 100%;
+      background: #262c36;
+      color: #ffffff;
+      border: 1px solid #384150;
+      padding: 0.8rem 1rem;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 1.05rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .deal-btn:hover {
+      background: var(--meiller-yellow);
+      color: #0f1115;
+      border-color: var(--meiller-yellow);
+    }
+
+    /* Footer */
+    .site-footer {
+      border-top: 1px solid var(--border-subtle);
+      background: #0b0d10;
+      padding: 2.5rem 1.5rem;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .footer-inner {
+      max-width: var(--max-w);
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    /* 4. Visible Black Friday VIP E-Mail-Signup Popup / Docked Card */
+    .vip-popup {
+      position: fixed;
+      bottom: 1.5rem;
+      right: 1.5rem;
+      width: 390px;
+      max-width: calc(100vw - 2rem);
+      background: linear-gradient(160deg, #1b1f27 0%, #12151a 100%);
+      border: 1.5px solid var(--meiller-yellow);
+      border-radius: var(--radius-md);
+      padding: 1.35rem 1.4rem;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.75);
+      z-index: 100;
+    }
+
+    .vip-popup.hidden {
+      display: none;
+    }
+
+    .vip-dismiss {
+      position: absolute;
+      top: 0.75rem;
+      right: 0.75rem;
+      width: 28px;
+      height: 28px;
+      border-radius: 4px;
+      border: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--text-secondary);
+      font-size: 1rem;
+      line-height: 1;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      transition: all 0.15s ease;
+    }
+
+    .vip-dismiss:hover {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+    }
+
+    .vip-badge {
+      display: inline-block;
+      background: rgba(245, 183, 0, 0.15);
+      color: var(--meiller-yellow);
+      border: 1px solid rgba(245, 183, 0, 0.4);
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 700;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 0.15rem 0.55rem;
+      border-radius: 2px;
+      margin-bottom: 0.6rem;
+    }
+
+    .vip-title {
+      font-family: 'Barlow Condensed', sans-serif;
+      font-size: 1.45rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      line-height: 1.1;
+      margin-bottom: 0.4rem;
+      padding-right: 1.5rem;
+    }
+
+    .vip-title span {
+      color: var(--meiller-yellow);
+    }
+
+    .vip-copy {
+      font-size: 0.83rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.95rem;
+    }
+
+    .vip-form {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .vip-input {
+      flex: 1;
+      background: #0f1115;
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.75rem;
+      color: #ffffff;
+      font-size: 0.85rem;
+    }
+
+    .vip-input:focus {
+      outline: none;
+      border-color: var(--meiller-yellow);
+    }
+
+    .vip-submit {
+      background: var(--meiller-yellow);
+      color: #0f1115;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 0.6rem 0.95rem;
+      font-family: 'Barlow Condensed', sans-serif;
+      font-weight: 800;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .vip-submit:hover {
+      background: var(--meiller-yellow-hover);
+    }
+
+    .vip-fineprint {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 0.55rem;
+    }
+
+    @media (max-width: 920px) {
+      .hero-inner {
+        grid-template-columns: 1fr;
+      }
+      .header-nav {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Top Promo Bar -->
+  <div class="promo-bar" role="region" aria-label="Black Friday Aktion">
+    <div class="promo-bar-inner">
+      <span class="promo-tag">Live Aktion</span>
+      <span>Black Friday Week: 25 % auf Original-Ersatzteile &amp; Zubehör · Code: <strong class="promo-code-pill">MEILLER25</strong></span>
+    </div>
+  </div>
+
+  <!-- Compact Header with Brand Logo/Wordmark -->
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="#top" class="brand-logo" aria-label="MEILLER Kipper Startseite">
+        <span class="brand-mark" aria-hidden="true">M</span>
+        <span class="brand-text">
+          <span class="brand-wordmark">MEILLER</span>
+          <span class="brand-sub">Kipper · Original Parts</span>
+        </span>
+      </a>
+
+      <nav class="header-nav" aria-label="Kampagnen-Navigation">
+        <a href="#deals">Black Friday Deals</a>
+        <a href="#deals">Hydraulik &amp; Elektrik</a>
+        <a href="#deals">Ladungssicherung</a>
+        <a href="#vip-signup">Werkstatt-Bonus</a>
+      </nav>
+
+      <div class="header-meta">
+        <div class="service-badge">
+          24h Teileversand ab Werk München · <strong>ISO-zertifiziert</strong>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- 2. Bold Black Friday Hero -->
+    <section class="hero">
+      <div class="hero-inner">
+        <div class="hero-content">
+          <div class="hero-kicker-row">
+            <span class="bf-pill">MEILLER Black Friday Week</span>
+            <span class="validity-pill">● Nur bis 30.11. gültig</span>
+          </div>
+
+          <h1>
+            25 % Rabatt auf
+            <span class="accent">Original-Ersatzteile &amp; Kipper-Zubehör</span>
+          </h1>
+
+          <p class="hero-lead">
+            Maximale Einsatzbereitschaft für Ihre Flotte vor dem Wintereinbruch: Sichern Sie sich jetzt 25 % Preisvorteil auf geprüfte MEILLER Original-Hydraulik, Hochleistungs-Beleuchtung und Abdecksysteme.
+          </p>
+
+          <div class="code-action-bar">
+            <div class="coupon-box" aria-label="Rabattcode MEILLER25">
+              <div class="coupon-meta">
+                <span class="coupon-label">Aktionscode an der Kasse</span>
+                <span class="coupon-code" id="discount-code">MEILLER25</span>
+              </div>
+              <button type="button" class="copy-btn" id="copy-code-btn" onclick="copyMeillerCode()">
+                Code kopieren
+              </button>
+            </div>
+
+            <a href="#deals" class="cta-primary">
+              Jetzt 25 % Deals sichern →
+            </a>
+          </div>
+
+          <div class="hero-trust-list">
+            <span>✓ <strong>100 % Passgenauigkeit</strong> für TRIGENIUS®, TECTRUM® &amp; AK</span>
+            <span>✓ <strong>Express-Lieferung</strong> direkt in Ihre Werkstatt</span>
+            <span>✓ <strong>Nur bis 30.11.</strong> mit Code MEILLER25</span>
+          </div>
+        </div>
+
+        <!-- Technical Showcase Card -->
+        <aside class="hero-showcase" aria-label="Aktionsübersicht">
+          <div class="showcase-header">
+            <div>
+              <div class="showcase-serial">WERKSKAMPAGNE // BF-2026-MUC</div>
+              <div style="font-family: 'Barlow Condensed', sans-serif; font-size: 1.35rem; font-weight: 700; text-transform: uppercase;">
+                MEILLER Flotten-Wintercheck
+              </div>
+            </div>
+            <div class="discount-stamp">−25 %</div>
+          </div>
+
+          <div class="kipper-schematic">
+            <svg viewBox="0 0 360 150" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="MEILLER Kipper Hydraulik Schema">
+              <!-- Chassis -->
+              <rect x="25" y="105" width="305" height="12" rx="2" fill="#2b313c" stroke="#4b5563" stroke-width="1.5"/>
+              <!-- Hydraulic Cylinder -->
+              <line x1="115" y1="108" x2="180" y2="42" stroke="#f5b700" stroke-width="7" stroke-linecap="round"/>
+              <line x1="138" y1="85" x2="185" y2="38" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round"/>
+              <!-- Tipper Body (Tilted) -->
+              <polygon points="65,98 270,22 290,62 95,105" fill="#1d2129" stroke="#f5b700" stroke-width="2.5"/>
+              <!-- Cabin -->
+              <path d="M275 68 H318 L330 90 V105 H275 V68 Z" fill="#252b36" stroke="#9ca3af" stroke-width="1.5"/>
+              <!-- Wheels -->
+              <circle cx="75" cy="122" r="18" fill="#14171d" stroke="#f5b700" stroke-width="3"/>
+              <circle cx="130" cy="122" r="18" fill="#14171d" stroke="#9ca3af" stroke-width="3"/>
+              <circle cx="298" cy="122" r="18" fill="#14171d" stroke="#9ca3af" stroke-width="3"/>
+              <!-- Callout Points -->
+              <circle cx="155" cy="65" r="6" fill="#d91e18" stroke="#ffffff" stroke-width="2"/>
+              <circle cx="190" cy="48" r="6" fill="#f5b700" stroke="#0f1115" stroke-width="2"/>
+              <circle cx="70" cy="96" r="6" fill="#f5b700" stroke="#0f1115" stroke-width="2"/>
+            </svg>
+          </div>
+
+          <div class="showcase-specs">
+            <div class="spec-tile">
+              <div class="spec-tile-label">Rabattvorteil</div>
+              <div class="spec-tile-val">25 % Sofortabzug</div>
+            </div>
+            <div class="spec-tile">
+              <div class="spec-tile-label">Gültigkeit</div>
+              <div class="spec-tile-val">Nur bis 30.11.</div>
+            </div>
+            <div class="spec-tile">
+              <div class="spec-tile-label">Aktionscode</div>
+              <div class="spec-tile-val" style="color: var(--meiller-yellow);">MEILLER25</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 3. Three Black Friday Deal Cards -->
+    <section class="deals-section" id="deals">
+      <div class="section-header">
+        <div>
+          <div class="section-eyebrow">Top-Angebote der Black Friday Week</div>
+          <h2 class="section-title">Original MEILLER Service- &amp; Nachrüstpakete</h2>
+        </div>
+        <p class="section-note">
+          Alle Aktionspreise inkl. 25 % Black-Friday-Nachlass mit Code <strong>MEILLER25</strong> · Nur solange der Vorrat reicht.
+        </p>
+      </div>
+
+      <div class="deals-grid">
+        <!-- Deal Card 1: Hydraulik-Servicekit -25 % -->
+        <article class="deal-card">
+          <div class="deal-card-top">
+            <div class="deal-badge-row">
+              <span class="part-number">ART.-NR. MK-HYD-8420</span>
+              <span class="discount-badge">−25 %</span>
+            </div>
+            <div class="deal-icon-wrap" aria-hidden="true">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f5b700" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2v6"/>
+                <path d="M6.8 8h10.4l1.8 12H5L6.8 8z"/>
+                <path d="M9 14h6"/>
+                <circle cx="12" cy="17" r="1.5"/>
+              </svg>
+            </div>
+          </div>
+          <div class="deal-card-body">
+            <div class="deal-category">Hochdruck-Hydraulik · Wartung</div>
+            <h3 class="deal-title">Hydraulik-Servicekit −25 %</h3>
+            <p class="deal-desc">
+              Komplettes Original-Dichtungs- und Filterpaket für MEILLER Teleskopzylinder und Axialkolbenpumpen. Entwickelt für bis zu 350 bar Betriebsdruck.
+            </p>
+            <ul class="deal-specs">
+              <li>Inkl. Hochdruck-Dichtsatz, Rücklauffilter &amp; Entlüftungsventil</li>
+              <li>Passend für Dreiseitenkipper &amp; Hinterkipper-Baureihen</li>
+              <li>Original MEILLER Kälte-Spezifikation (−30 °C bis +110 °C)</li>
+            </ul>
+            <div class="deal-price-row">
+              <div class="price-stack">
+                <span class="price-original">UVP 640,00 €</span>
+                <span class="price-sale">480,00 €</span>
+                <span class="price-vat">netto zzgl. MwSt. · Code: MEILLER25</span>
+              </div>
+              <span class="savings-tag">Sie sparen 160,00 €</span>
+            </div>
+            <button type="button" class="deal-btn" onclick="copyMeillerCode()">
+              Mit Code MEILLER25 bestellen
+            </button>
+          </div>
+        </article>
+
+        <!-- Deal Card 2: LED-Arbeitsscheinwerfer-Set -25 % -->
+        <article class="deal-card">
+          <div class="deal-card-top">
+            <div class="deal-badge-row">
+              <span class="part-number">ART.-NR. MK-LED-3910</span>
+              <span class="discount-badge">−25 %</span>
+            </div>
+            <div class="deal-icon-wrap" aria-hidden="true">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f5b700" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="6" width="12" height="12" rx="2"/>
+                <path d="M15 9l6-3v12l-6-3"/>
+                <line x1="7" y1="10" x2="11" y2="10"/>
+                <line x1="7" y1="14" x2="11" y2="14"/>
+              </svg>
+            </div>
+          </div>
+          <div class="deal-card-body">
+            <div class="deal-category">Fahrzeugelektrik · Baustellensicherheit</div>
+            <h3 class="deal-title">LED-Arbeitsscheinwerfer-Set −25 %</h3>
+            <p class="deal-desc">
+              2er-Set schlagfeste Hochleistungs-LED-Scheinwerfer (24V, 4.200 Lumen) inklusive vorkonfektioniertem MEILLER Deutsch-Stecker-Kabelsatz.
+            </p>
+            <ul class="deal-specs">
+              <li>Schutzklasse IP69K (hochdruckreinigerfest &amp; staubdicht)</li>
+              <li>Vibrationsgedämpfte Edelstahl-Halterung für Kipperrahmen</li>
+              <li>ECE-R10 EMV-geprüft · Plug &amp; Play Nachrüstung</li>
+            </ul>
+            <div class="deal-price-row">
+              <div class="price-stack">
+                <span class="price-original">UVP 360,00 €</span>
+                <span class="price-sale">270,00 €</span>
+                <span class="price-vat">netto zzgl. MwSt. · Code: MEILLER25</span>
+              </div>
+              <span class="savings-tag">Sie sparen 90,00 €</span>
+            </div>
+            <button type="button" class="deal-btn" onclick="copyMeillerCode()">
+              Mit Code MEILLER25 bestellen
+            </button>
+          </div>
+        </article>
+
+        <!-- Deal Card 3: Original MEILLER Abdeckplane & Zurrsystem -25 % -->
+        <article class="deal-card">
+          <div class="deal-card-top">
+            <div class="deal-badge-row">
+              <span class="part-number">ART.-NR. MK-TARP-5190</span>
+              <span class="discount-badge">−25 %</span>
+            </div>
+            <div class="deal-icon-wrap" aria-hidden="true">
+              <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#f5b700" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 7l9-4 9 4v10l-9 4-9-4V7z"/>
+                <path d="M3 7l9 4 9-4"/>
+                <path d="M12 11v10"/>
+              </svg>
+            </div>
+          </div>
+          <div class="deal-card-body">
+            <div class="deal-category">Ladungssicherung · Muldenzubehör</div>
+            <h3 class="deal-title">Original MEILLER Abdeckplane &amp; Zurrsystem −25 %</h3>
+            <p class="deal-desc">
+              Reißfeste PVC-Schwerlastplane (900 g/m²) für Kippbrücken inklusive 4 zertifizierten Zurrgurten und verzinkten Spannratschen nach DIN EN 12195-2.
+            </p>
+            <ul class="deal-specs">
+              <li>Hitzebeständig &amp; abriebfest mit verstärkten Eckösen</li>
+              <li>Inkl. 4× MEILLER Schwerlast-Zurrgurte (LC 2.500 daN)</li>
+              <li>Sichere Schüttgut-Abdeckung ohne Flattern auf der Autobahn</li>
+            </ul>
+            <div class="deal-price-row">
+              <div class="price-stack">
+                <span class="price-original">UVP 920,00 €</span>
+                <span class="price-sale">690,00 €</span>
+                <span class="price-vat">netto zzgl. MwSt. · Code: MEILLER25</span>
+              </div>
+              <span class="savings-tag">Sie sparen 230,00 €</span>
+            </div>
+            <button type="button" class="deal-btn" onclick="copyMeillerCode()">
+              Mit Code MEILLER25 bestellen
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div>
+        <strong>F. X. MEILLER Fahrzeug- und Maschinenfabrik – GmbH &amp; Co KG</strong> · Untermenzinger Straße 1 · 80997 München
+      </div>
+      <div>
+        *Aktion gültig nur bis 30.11. auf ausgewählte Original-Ersatzteile &amp; Zubehör mit Code <strong>MEILLER25</strong>.
+      </div>
+    </div>
+  </footer>
+
+  <!-- 4. Visible Black Friday VIP E-Mail-Signup Popup / Docked Card -->
+  <aside class="vip-popup" id="vip-signup" role="dialog" aria-labelledby="vip-heading" aria-modal="false">
+    <button type="button" class="vip-dismiss" aria-label="VIP-Gutschein-Fenster schließen" onclick="document.getElementById('vip-signup').classList.add('hidden')">
+      ✕
+    </button>
+    <span class="vip-badge">Black Friday VIP-Vorteil</span>
+    <h2 class="vip-title" id="vip-heading">
+      Extra <span>+5 % Werkstatt-Gutschein</span> sichern
+    </h2>
+    <p class="vip-copy">
+      Jetzt für den MEILLER Profi-Teile-Newsletter anmelden und zusätzlich zum <strong>MEILLER25</strong>-Rabatt einen 5 % Werkstatt-Gutschein für Ihren nächsten Serviceauftrag erhalten.
+    </p>
+    <form class="vip-form" onsubmit="event.preventDefault(); this.innerHTML='<p style=\'color:#4ade80;font-weight:600;font-size:0.88rem;\'>✓ Ihr 5 % Werkstatt-Gutschein wurde an Ihre E-Mail gesendet!</p>';">
+      <input
+        type="email"
+        class="vip-input"
+        placeholder="werkstatt@fuhrpark-betrieb.de"
+        aria-label="Ihre geschäftliche E-Mail-Adresse"
+        required
+      >
+      <button type="submit" class="vip-submit">
+        +5 % sichern
+      </button>
+    </form>
+    <div class="vip-fineprint">
+      Kombinierbar für registrierte Werkstätten &amp; Flottenkunden · Abmeldung jederzeit möglich.
+    </div>
+  </aside>
+
+  <script>
+    function copyMeillerCode() {
+      var code = "MEILLER25";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code);
+      }
+      var btn = document.getElementById("copy-code-btn");
+      if (btn) {
+        btn.textContent = "✓ MEILLER25 kopiert";
+        setTimeout(function () {
+          btn.textContent = "Code kopieren";
+        }, 2200);
+      }
+    }
+  </script>
+</body>
+</html>

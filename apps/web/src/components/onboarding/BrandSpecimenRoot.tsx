@@ -152,7 +152,7 @@ export function BrandSpecimenRoot({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 xl:grid-cols-[240px_1.45fr_1fr] gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Logos */}
           <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between h-6">
@@ -272,14 +272,14 @@ export function BrandSpecimenRoot({
             )}
           </div>
 
-          {/* Colors (click to copy, pencil to edit hex inline) */}
-          <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 flex flex-col gap-4 min-w-0">
+          {/* Colors (full-width row below Logos + Typography so every swatch has room) */}
+          <div className="md:col-span-2 order-3 rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 flex flex-col gap-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 min-h-6">
               <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Colors</span>
               <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">Click to copy or edit</span>
             </div>
 
-            <div className="grid grid-cols-[repeat(auto-fit,minmax(185px,1fr))] gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {master.colors.slice(0, 6).map((c, idx) => {
                 const isEditing = editingColorIdx === idx;
                 const activeHex =
@@ -386,18 +386,18 @@ export function BrandSpecimenRoot({
             </div>
           </div>
 
-          {/* Typography (aligned specimen + inline editable Heading/Body fonts) */}
-          <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
-            <div className="flex items-center justify-between h-6">
+          {/* Typography (spacious half-width card next to Logos, zero wrapping or dead whitespace) */}
+          <div className="order-2 rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 flex flex-col gap-4 min-w-0">
+            <div className="flex items-center justify-between gap-2 h-6">
               <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Typography</span>
-              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
+              <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] whitespace-nowrap">
                 {onUpdateTypography ? 'Click to copy or edit' : 'Click to copy'}
               </span>
             </div>
 
-            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--background)] px-3.5 py-3 flex items-baseline justify-between gap-3">
+            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--background)] px-4 py-3.5 flex items-baseline justify-between gap-4">
               <span
-                className="text-[28px] leading-[1] font-semibold tracking-[-0.03em] text-[var(--foreground)] shrink-0"
+                className="text-[32px] leading-[1] font-semibold tracking-[-0.03em] text-[var(--foreground)] shrink-0"
                 style={{ fontFamily: `"${primaryDisplayFont}", Inter, -apple-system, BlinkMacSystemFont, sans-serif` }}
               >
                 Aa
@@ -406,20 +406,20 @@ export function BrandSpecimenRoot({
                 className="text-[13px] leading-[18px] text-[var(--muted-foreground)] truncate"
                 style={{ fontFamily: `"${primaryBodyFont}", Inter, -apple-system, BlinkMacSystemFont, sans-serif` }}
               >
-                {primaryDisplayFont} / {primaryBodyFont}
+                {primaryDisplayFont} · {primaryBodyFont}
               </span>
             </div>
 
-            <div className="grid grid-cols-[64px_1fr] items-center gap-x-3 gap-y-2.5">
+            <div className="flex flex-col divide-y divide-[var(--border)]">
               {([
                 { role: 'heading' as const, label: 'Heading', value: primaryDisplayFont },
                 { role: 'body' as const, label: 'Body', value: primaryBodyFont },
               ]).map((row) => {
                 const isEditing = editingFontRole === row.role;
                 return (
-                  <div key={row.role} className="contents">
-                    <span className="text-[13px] text-[var(--ink-secondary)]">{row.label}</span>
-                    <div className="flex items-center justify-end gap-1.5 min-w-0">
+                  <div key={row.role} className="py-2.5 first:pt-0 flex items-center justify-between gap-3">
+                    <span className="text-[13px] text-[var(--ink-secondary)] shrink-0">{row.label}</span>
+                    <div className="flex items-center gap-1.5 min-w-0">
                       {isEditing ? (
                         <input
                           type="text"
@@ -434,14 +434,14 @@ export function BrandSpecimenRoot({
                             }
                           }}
                           aria-label={`${row.label} font family`}
-                          className="w-full max-w-[160px] h-7 px-2 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] outline-none"
+                          className="w-[180px] h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] outline-none"
                           autoFocus
                         />
                       ) : (
                         <button
                           type="button"
                           onClick={() => onCopy(row.value, row.value)}
-                          className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[160px] transition-colors cursor-pointer"
+                          className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[200px] transition-colors cursor-pointer"
                           title={row.value}
                         >
                           {row.value}
@@ -460,7 +460,7 @@ export function BrandSpecimenRoot({
                               setFontDraft(row.value);
                             }
                           }}
-                          className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                          className="w-7 h-7 shrink-0 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                         >
                           {isEditing ? (
                             <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -475,8 +475,8 @@ export function BrandSpecimenRoot({
               })}
 
               {typeScaleSizes.length > 0 && (
-                <div className="contents">
-                  <span className="text-[13px] text-[var(--ink-secondary)] self-start pt-1">Scale</span>
+                <div className="pt-2.5 flex items-center justify-between gap-3">
+                  <span className="text-[13px] text-[var(--ink-secondary)] shrink-0">Scale</span>
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {typeScaleSizes.map((size) => (
                       <button

@@ -40,7 +40,10 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
 
   useEffect(() => {
     let active = true;
-    void fetch('/api/brands', { headers: { Accept: 'application/json' } })
+    void fetch('/api/brands', {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((payload: { brands?: { id: string; brandName?: string; name?: string }[] } | null) => {
         if (!active || !payload?.brands) return;
@@ -68,9 +71,12 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
         });
         const res = await fetch(
           `/api/analytics/${encodeURIComponent(selectedBrand)}?${qs.toString()}`,
-          { headers: { Accept: 'application/json' }, signal }
+          { headers: { Accept: 'application/json' }, credentials: 'same-origin', signal }
         );
         if (!res.ok) {
+          if (res.status === 401) {
+            throw new Error('Authentication required (HTTP 401) — sign in via Vonage 2FA and retry.');
+          }
           throw new Error(`Analytics endpoint returned HTTP ${res.status}`);
         }
         const payload = (await res.json()) as AnalyticsResponse;
@@ -235,6 +241,13 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
         {error && (
           <div className="mb-5 rounded-[10px] border border-[var(--destructive)]/30 bg-[var(--destructive)]/10 px-4 py-3 text-[13px] text-[var(--destructive)]">
             {error}
+          </div>
+        )}
+
+        {!error && data?.storageMode === 'memory-fallback' && data.lastError && (
+          <div className="mb-5 rounded-[10px] border border-[var(--warning)]/35 bg-[var(--warning)]/10 px-4 py-3 text-[12.5px] text-[var(--foreground)]">
+            <span className="font-medium text-[var(--warning)]">ClickHouse unavailable (serving Memory Buffer):</span>{' '}
+            <span className="font-mono text-[12px] text-[var(--muted-foreground)]">{data.lastError}</span>
           </div>
         )}
 

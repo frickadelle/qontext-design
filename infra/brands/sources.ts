@@ -247,11 +247,15 @@ function cleanBaseName(name: string): string {
   return name.split("/").pop()?.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim() || "Brand asset";
 }
 
+const SAFE_HOST_RE = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
+
 export function resolvePublicOrigin(req: Request, url: URL): string {
-  const fwdProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const fwdHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const rawProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+  const fwdProto = rawProto === "http" || rawProto === "https" ? rawProto : null;
+  const rawHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdHost = rawHost && SAFE_HOST_RE.test(rawHost) ? rawHost : null;
   if (fwdProto && fwdHost) return `${fwdProto}://${fwdHost}`;
-  if (fwdProto) return `${fwdProto}://${url.host}`;
+  if (fwdProto && SAFE_HOST_RE.test(url.host)) return `${fwdProto}://${url.host}`;
   return url.origin;
 }
 

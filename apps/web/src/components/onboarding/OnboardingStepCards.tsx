@@ -298,7 +298,7 @@ export function CrawlProgressCard({
                 {profile.master.colors.slice(0, 5).map((c) => (
                   <span
                     key={`${c.name}-${c.hex}`}
-                    className="w-3.5 h-3.5 rounded-[4px] border border-white/15"
+                    className="w-3.5 h-3.5 rounded-[4px] border border-[var(--border)]"
                     style={{ backgroundColor: c.hex }}
                     title={`${c.name} (${c.hex})`}
                   />

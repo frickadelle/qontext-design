@@ -40,7 +40,7 @@ export function ColorPaletteStepCard({
               className="flex items-center gap-2.5 px-2.5 py-2 rounded-[8px] border bg-[var(--background)] border-[var(--border)] min-w-0"
             >
               <span
-                className="w-6 h-6 rounded-[6px] shrink-0 border border-white/15"
+                className="w-6 h-6 rounded-[6px] shrink-0 border border-[var(--border)]"
                 style={{ backgroundColor: c.hex }}
               />
               <span className="min-w-0 flex-1">

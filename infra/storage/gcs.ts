@@ -7,10 +7,12 @@
  * offline tests.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, resolve, sep } from "node:path";
 
 const METADATA_TOKEN_URL =
   "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
+const MAX_MEMORY_ENTRIES = 64;
+const MAX_MEMORY_BYTES = 48 * 1024 * 1024;
 
 export interface GcsAssetStoreOptions {
   projectId?: string;
@@ -54,6 +56,7 @@ export class GcsAssetStore {
   private readonly fetchImpl: typeof fetch;
   private cachedToken: { value: string; expiresAt: number } | null = null;
   private readonly memory = new Map<string, StoredBinaryObject>();
+  private memoryBytes = 0;
   private mode: "gcs" | "local" = "local";
 
   constructor(options: GcsAssetStoreOptions = {}) {
@@ -96,12 +99,40 @@ export class GcsAssetStore {
     }
   }
 
+  private cacheInMemory(objectPath: string, entry: StoredBinaryObject): void {
+    const prev = this.memory.get(objectPath);
+    if (prev) {
+      this.memoryBytes -= prev.data.byteLength;
+      this.memory.delete(objectPath);
+    }
+    const size = entry.data.byteLength;
+    if (size > MAX_MEMORY_BYTES) return;
+    while (
+      this.memory.size >= MAX_MEMORY_ENTRIES ||
+      this.memoryBytes + size > MAX_MEMORY_BYTES
+    ) {
+      const oldestKey = this.memory.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = this.memory.get(oldestKey);
+      if (oldest) this.memoryBytes -= oldest.data.byteLength;
+      this.memory.delete(oldestKey);
+    }
+    this.memory.set(objectPath, entry);
+    this.memoryBytes += size;
+  }
+
+  private resolveLocalTarget(objectPath: string): string | null {
+    if (!this.localDir) return null;
+    const root = resolve(this.localDir);
+    const target = resolve(root, objectPath);
+    return target.startsWith(`${root}${sep}`) ? target : null;
+  }
+
   private writeLocal(objectPath: string, data: Uint8Array, contentType: string): void {
-    this.memory.set(objectPath, { data, contentType });
-    if (!this.localDir) return;
+    this.cacheInMemory(objectPath, { data, contentType });
+    const target = this.resolveLocalTarget(objectPath);
+    if (!target) return;
     try {
-      const target = resolve(this.localDir, objectPath);
-      if (!target.startsWith(resolve(this.localDir))) return;
       mkdirSync(dirname(target), { recursive: true });
       writeFileSync(target, data);
       writeFileSync(`${target}.meta.json`, JSON.stringify({ contentType }));
@@ -113,10 +144,9 @@ export class GcsAssetStore {
   private readLocal(objectPath: string): StoredBinaryObject | null {
     const cached = this.memory.get(objectPath);
     if (cached) return cached;
-    if (!this.localDir) return null;
+    const target = this.resolveLocalTarget(objectPath);
+    if (!target || !existsSync(target)) return null;
     try {
-      const target = resolve(this.localDir, objectPath);
-      if (!target.startsWith(resolve(this.localDir)) || !existsSync(target)) return null;
       const data = new Uint8Array(readFileSync(target));
       let contentType = "application/octet-stream";
       const metaPath = `${target}.meta.json`;
@@ -125,7 +155,7 @@ export class GcsAssetStore {
         if (parsed.contentType) contentType = parsed.contentType;
       }
       const entry = { data, contentType };
-      this.memory.set(objectPath, entry);
+      this.cacheInMemory(objectPath, entry);
       return entry;
     } catch {
       return null;

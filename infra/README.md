@@ -6,7 +6,7 @@ All runtime, storage, AI, and delivery components run on Google Cloud Platform (
 
 | Service | Resource | Scaling / Region | Role |
 | --- | --- | --- | --- |
-| Cloud Run | `qontext-core` | `min=1`, `max=10`, 512 MiB, `europe-west3` | Static Vite UI + REST API (`/api/brands/*`, `/tokens.css`, `/sources`, `/media`) + MCP HTTP + Brand RAG |
+| Cloud Run | `qontext-core` | `min=1`, `max=10`, 2 GiB, `europe-west3` | Static Vite UI + REST API (`/api/brands/*`, `/tokens.css`, `/sources`, `/media`) + MCP HTTP + Brand RAG |
 | Cloud Run | `qontext-extractor` | `min=0`, `max=4`, 2 GiB, `europe-west3`, IAM-only | Isolated Playwright + Dembrandt URL crawler & token/SVG/font extractor |
 | Cloud Tasks *(unused)* | `extract-jobs` | Provisioned, not wired in runtime | Reserved for future async crawl queueing; current extractions run synchronously via `/api/extract` |
 | Firestore Native | `(default)` | `eur3` | `brands`, `brand_sources`, `brand_reviews`, and `brand_assets` (768-dim Cosine Vector RAG index) |

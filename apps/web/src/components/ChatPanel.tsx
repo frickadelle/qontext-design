@@ -397,7 +397,7 @@ export function ChatPanel({
                 className={`rounded-[10px] px-3 py-2.5 text-[13px] leading-relaxed whitespace-pre-wrap ${
                   m.role === 'user'
                     ? 'bg-[var(--secondary)]/80 border border-[var(--border)] text-[var(--foreground)] ml-6'
-                    : 'bg-[var(--card)] border border-white/[0.08] text-[var(--ink-secondary)] mr-2'
+                    : 'bg-[var(--card)] border border-[var(--border)] text-[var(--ink-secondary)] mr-2'
                 }`}
               >
                 <div className="text-[11px] text-[var(--muted-foreground)] mb-1 font-medium flex items-center justify-between gap-2">
@@ -439,7 +439,7 @@ export function ChatPanel({
               </div>
             ))}
             {loading && (
-              <div className="rounded-[10px] px-3 py-2.5 bg-[var(--card)] border border-white/[0.08] text-[var(--muted-foreground)] mr-3 flex items-center gap-2 text-[12.5px]">
+              <div className="rounded-[10px] px-3 py-2.5 bg-[var(--card)] border border-[var(--border)] text-[var(--muted-foreground)] mr-3 flex items-center gap-2 text-[12.5px]">
                 <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 <span>
                   {model === 'f13-espresso'
@@ -494,7 +494,7 @@ export function ChatPanel({
               onClick={() => fileInputRef.current?.click()}
               className={`h-6 px-2 rounded-[6px] border flex items-center gap-1 transition-colors cursor-pointer ${
                 referenceImage
-                  ? 'bg-[var(--secondary)] border-white/25 text-[var(--foreground)]'
+                  ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)]'
                   : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
               title="Upload a PNG, JPEG, or WebP (max 5 MB) to draw as SVG"
@@ -508,7 +508,7 @@ export function ChatPanel({
               onClick={() => setLabels((v) => !v)}
               className={`h-6 px-2 rounded-[6px] border flex items-center gap-1 transition-colors cursor-pointer ${
                 labels
-                  ? 'bg-[var(--secondary)] border-white/25 text-[var(--foreground)]'
+                  ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)]'
                   : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
               title="Name each part of a drawing"
@@ -537,7 +537,7 @@ export function ChatPanel({
               onClick={() => setPhoto((v) => !v)}
               className={`h-6 px-2 rounded-[6px] border flex items-center gap-1 transition-colors cursor-pointer ${
                 photo
-                  ? 'bg-[var(--secondary)] border-white/25 text-[var(--foreground)]'
+                  ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)]'
                   : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
               title="Also return a matching reference PNG alongside the SVG"
@@ -563,7 +563,7 @@ export function ChatPanel({
                     setUploadError(null);
                     setReferenceImage(img);
                   }}
-                  className="w-10 h-10 rounded-[7px] shrink-0 overflow-hidden border border-[var(--input)] hover:border-white/40 bg-white/95 p-0.5 transition-colors cursor-pointer"
+                  className="w-10 h-10 rounded-[7px] shrink-0 overflow-hidden border border-[var(--input)] hover:border-[var(--primary)] bg-white/95 p-0.5 transition-colors cursor-pointer"
                 >
                   <img
                     src={img.dataUrl}
@@ -604,7 +604,7 @@ export function ChatPanel({
           <div className="text-[11.5px] text-[#ff6568] px-1">{uploadError}</div>
         )}
 
-        <div className="bg-[var(--card)] border border-[var(--input)] focus-within:border-white/30 rounded-[12px] px-3.5 py-2 flex items-center gap-2 transition-colors">
+        <div className="bg-[var(--card)] border border-[var(--input)] focus-within:border-[var(--primary)] rounded-[12px] px-3.5 py-2 flex items-center gap-2 transition-colors">
           <input
             type="text"
             value={input}

@@ -234,11 +234,11 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
       {/* 2. INTERNAL TOOLING (High-density Ops Console) */}
       {surface === 'internal-tooling' && (
         <div
-          className="rounded-[12px] overflow-hidden border border-[var(--border)] bg-[#111113] text-[var(--foreground)]"
+          className="rounded-[12px] overflow-hidden border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]"
           style={{ fontFamily: bodyFont }}
         >
           {/* Compact header */}
-          <div className="px-4 h-11 border-b border-[var(--border)] flex items-center justify-between gap-3 bg-[#161618]">
+          <div className="px-4 h-11 border-b border-[var(--border)] flex items-center justify-between gap-3 bg-[var(--card)]">
             <div className="flex items-center gap-3 min-w-0">
               {onDarkLogo ? (
                 <img src={onDarkLogo.src} alt={brandName} className="h-4 max-w-[96px] object-contain" />
@@ -247,11 +247,11 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                   {brandName}
                 </span>
               )}
-              <span className="text-[rgba(237,237,237,0.18)]">/</span>
+              <span className="text-[var(--muted-foreground)]">/</span>
               <span className="text-[12px] text-[var(--ink-secondary)] truncate">Operations · Orders</span>
             </div>
             <div className="flex items-center gap-2">
-              <div className="hidden sm:flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] bg-[#111113] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">
+              <div className="hidden sm:flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)]">
                 <Search className="w-3 h-3" strokeWidth={1.5} />
                 <span>Filter records…</span>
               </div>
@@ -274,7 +274,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
               ].map((m) => (
                 <div
                   key={m.k}
-                  className="rounded-[8px] bg-[#161618] border border-[var(--border)] px-3 py-2.5"
+                  className="rounded-[8px] bg-[var(--card)] border border-[var(--border)] px-3 py-2.5"
                 >
                   <div className="text-[11px] text-[var(--muted-foreground)]">{m.k}</div>
                   <div className="text-[18px] font-semibold tabular-nums mt-0.5">{m.v}</div>
@@ -283,7 +283,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
             </div>
 
             <div className="rounded-[8px] border border-[var(--border)] overflow-hidden">
-              <div className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] px-3 py-2 bg-[#161618] border-b border-[var(--border)] text-[11px] text-[var(--muted-foreground)] font-medium">
+              <div className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] px-3 py-2 bg-[var(--card)] border-b border-[var(--border)] text-[11px] text-[var(--muted-foreground)] font-medium">
                 <span>ID</span>
                 <span>Account</span>
                 <span>Status</span>
@@ -297,7 +297,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
               ].map((row) => (
                 <div
                   key={row.id}
-                  className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] items-center px-3 h-9 border-b last:border-b-0 border-[rgba(237,237,237,0.06)] text-[12px]"
+                  className="grid grid-cols-[1.1fr_1.4fr_0.9fr_0.8fr] items-center px-3 h-9 border-b last:border-b-0 border-[var(--border)] text-[12px]"
                 >
                   <span className="font-mono-code text-[11px] text-[var(--ink-secondary)]">{row.id}</span>
                   <span className="truncate text-[var(--foreground)]">{row.acct}</span>
@@ -307,7 +307,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                       style={
                         row.status === 'Active'
                           ? { background: `${primaryHex}26`, color: primaryHex }
-                          : { background: 'rgba(237,237,237,0.08)', color: '#a1a1a6' }
+                          : { background: 'var(--secondary)', color: 'var(--muted-foreground)' }
                       }
                     >
                       {row.status}
@@ -327,7 +327,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
       {surface === 'social-media' && (
         <div className="rounded-[12px] bg-[var(--surface-subtle)] border border-[var(--border)] p-5 sm:p-8 flex justify-center">
           <div
-            className="w-full max-w-[380px] rounded-[12px] overflow-hidden border border-[var(--input)] bg-[#18181b] text-[var(--foreground)]"
+            className="w-full max-w-[380px] rounded-[12px] overflow-hidden border border-[var(--input)] bg-[var(--card)] text-[var(--foreground)]"
             style={{ fontFamily: bodyFont }}
           >
             {/* IG Post Header */}

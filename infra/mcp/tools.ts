@@ -130,6 +130,12 @@ export const MCP_TOOLS: McpToolSchema[] = [
           description: "Optional target video clip length in seconds for Veo (2-60, e.g. 5 or 8).",
         },
         query: { type: "string", description: "Optional semantic intent to rank matching reference photos and clusters" },
+        tag: { type: "string", description: "Optional Asset Library tag filter (e.g. 'Product', 'Hero', 'Style', 'Banner')." },
+        tags: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional list of Asset Library tags to filter photos by (matches any listed tag).",
+        },
         cluster: { type: "string", description: "Optional visual style cluster id or name" },
         role: { type: "string", enum: ["product", "lifestyle", "people", "environment", "texture", "ui", "other"] },
         aspectRatio: { type: "string", description: "Optional target framing/aspect ratio, e.g. '4:5', '16:9', '9:16'" },

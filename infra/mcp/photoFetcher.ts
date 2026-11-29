@@ -4,11 +4,39 @@
  * splits productRefs (max 1-2) vs. styleRefs (2-3), and composes a scene-specific
  * Nano Banana prompt when `subject` is provided.
  */
-import type { BrandPhotoCluster, BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import type {
+  BrandImageAsset,
+  BrandPhotoCluster,
+  BrandSystemProfile,
+} from "../../apps/web/src/types/brandSystem";
 import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandRagService } from "../rag/service";
 import type { RagChannel } from "../rag/taxonomy";
 import { buildLogoUrls } from "./fetchers";
+
+function normalizeTagLabel(raw: string): string {
+  const clean = raw.trim().replace(/\s+/g, " ");
+  if (!clean) return "";
+  return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+/** Matches Asset Library UI tag derivation so every photo exposes clean semantic tags. */
+export function resolvePhotoTags(img: BrandImageAsset, clusters: BrandPhotoCluster[]): string[] {
+  const explicit = (img.tags ?? []).map(normalizeTagLabel).filter(Boolean);
+  if (explicit.length > 0) return Array.from(new Set(explicit));
+
+  const productIds = new Set(clusters.flatMap((c) => c.productReferenceIds ?? []));
+  const styleIds = new Set(clusters.flatMap((c) => c.styleReferenceIds ?? []));
+  const derived: string[] = [];
+  if (img.refRole === "product" || productIds.has(img.id) || img.kind === "product" || img.role === "product") {
+    derived.push("Product");
+  }
+  if (img.kind === "hero") derived.push("Hero");
+  if ((img.refRole === "style" || styleIds.has(img.id)) && derived.length === 0) derived.push("Style");
+  if (img.kind === "editorial" || img.role === "lifestyle") derived.push("Style");
+  if (derived.length === 0) derived.push("Asset");
+  return Array.from(new Set(derived));
+}
 
 function composeNanoBananaPrompt(
   profile: BrandSystemProfile,
@@ -100,6 +128,12 @@ export async function fetchBrandPhotos(
       ? args.mediaType
       : "both";
   const role = typeof args.role === "string" ? args.role : undefined;
+  const requestedTags = [
+    ...(typeof args.tag === "string" ? [args.tag] : []),
+    ...(Array.isArray(args.tags) ? args.tags.filter((t): t is string => typeof t === "string") : []),
+  ]
+    .map((t) => t.trim().toLowerCase())
+    .filter(Boolean);
   const goldenOnly = args.goldenOnly === true;
   const limit = typeof args.limit === "number" ? Math.min(20, Math.max(1, args.limit)) : 6;
 
@@ -140,8 +174,28 @@ export async function fetchBrandPhotos(
 
   if (!activeCluster && clusters.length > 0) activeCluster = clusters[0];
 
-  let pool = (profile.images ?? []).filter((img) => !img.excluded);
+  const activeImages = (profile.images ?? []).filter((img) => !img.excluded);
+  const tagCounts = new Map<string, number>();
+  const resolvedTagsById = new Map<string, string[]>();
+  for (const img of activeImages) {
+    const resolved = resolvePhotoTags(img, clusters);
+    resolvedTagsById.set(img.id, resolved);
+    for (const t of resolved) {
+      tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);
+    }
+  }
+  const availableTags = Array.from(tagCounts.entries())
+    .map(([tag, count]) => ({ tag, count }))
+    .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag));
+
+  let pool = activeImages;
   if (role) pool = pool.filter((img) => img.role === role);
+  if (requestedTags.length > 0) {
+    pool = pool.filter((img) => {
+      const photoTags = (resolvedTagsById.get(img.id) ?? []).map((t) => t.toLowerCase());
+      return requestedTags.some((wanted) => photoTags.some((pt) => pt === wanted || pt.includes(wanted)));
+    });
+  }
   if (clusterFilter && activeCluster) {
     pool = pool.filter(
       (img) => img.clusterId === activeCluster!.id || activeCluster!.goldenReferenceIds.includes(img.id)
@@ -176,7 +230,7 @@ export async function fetchBrandPhotos(
     ...(img.lighting ? { lighting: img.lighting } : {}),
     ...(img.colorMood ? { colorMood: img.colorMood } : {}),
     ...(img.useFor?.length ? { useFor: img.useFor } : {}),
-    tags: img.tags,
+    tags: resolvedTagsById.get(img.id) ?? [],
     width: img.width,
     height: img.height,
   }));
@@ -224,6 +278,7 @@ export async function fetchBrandPhotos(
     productRefs,
     styleRefs,
     logoUrls: buildLogoUrls(profile, deps.origin),
+    availableTags,
     photos,
   };
 }

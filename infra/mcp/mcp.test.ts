@@ -502,4 +502,57 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     expect(vidReady.mimeType).toBe("video/mp4");
     expect(await assetStore.getObject(vidReady.gcsUri)).not.toBeNull();
   });
+
+  test("get_brand_photos exposes Asset Library tags, availableTags counts, and filters by tag/tags", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const finn = (await store.getBrand("finn"))!;
+    await store.saveBrand("finn", {
+      ...structuredClone(finn),
+      images: [
+        {
+          id: "img-hero-1",
+          url: "https://cdn.example/hero.jpg",
+          kind: "hero",
+          alt: "Munich hero SUV",
+          tags: ["Hero", "Munich"],
+        },
+        {
+          id: "img-prod-1",
+          url: "https://cdn.example/prod.jpg",
+          kind: "product",
+          alt: "BMW iX studio",
+          // No explicit tags -> auto-derives "Product" matching Asset Library UI
+        },
+        {
+          id: "img-hidden",
+          url: "https://cdn.example/hidden.jpg",
+          kind: "editorial",
+          alt: "Hidden",
+          tags: ["HiddenTag"],
+          excluded: true,
+        },
+      ],
+    });
+
+    const deps = { store, rag, defaultBrandId: "finn" };
+    const allRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "get_brand_photos", arguments: {} } },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const all = JSON.parse(allRes.result.content[0].text);
+    expect(all.availableTags).toEqual([
+      { tag: "Hero", count: 1 },
+      { tag: "Munich", count: 1 },
+      { tag: "Product", count: 1 },
+    ]);
+    expect(all.photos.find((p: { id: string }) => p.id === "img-prod-1").tags).toEqual(["Product"]);
+
+    const filteredRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 71, method: "tools/call", params: { name: "get_brand_photos", arguments: { tag: "munich" } } },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const filtered = JSON.parse(filteredRes.result.content[0].text);
+    expect(filtered.photos.map((p: { id: string }) => p.id)).toEqual(["img-hero-1"]);
+  });
 });

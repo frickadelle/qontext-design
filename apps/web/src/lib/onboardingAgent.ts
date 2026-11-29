@@ -1,4 +1,4 @@
-import { convertExtractedToProfile, extractBrandFromUrl } from './brandApi';
+import { extractBrandFromUrl } from './brandApi';
 import { getGeminiApiKey } from './gemini';
 import type {
   BrandSystemProfile,
@@ -359,14 +359,14 @@ export async function runOnboardingExtraction(params: {
   const firstUrl = params.skipUrlExtract ? null : extractFirstUrl(params.urls);
   let extractedProfile: BrandSystemProfile | null = null;
   if (firstUrl) {
-    const rawExtracted = await extractBrandFromUrl(firstUrl, { signal: params.signal });
-    if (rawExtracted) {
-      extractedProfile = await convertExtractedToProfile(rawExtracted, {
-        brandName: params.brandName.trim() || undefined,
-        signal: params.signal,
-      });
+    const extracted = await extractBrandFromUrl(firstUrl, {
+      brandName: params.brandName.trim() || undefined,
+      signal: params.signal,
+    });
+    if (extracted?.profile) {
+      extractedProfile = extracted.profile;
       // When only a URL is given, return the real measured brand system directly (zero hallucination).
-      if (extractedProfile && params.uploads.length === 0 && !params.intentNotes.trim()) {
+      if (params.uploads.length === 0 && !params.intentNotes.trim()) {
         return extractedProfile;
       }
     }

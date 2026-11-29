@@ -10,6 +10,7 @@ import type {
 import { CornerRadiusShowcase } from './CornerRadiusShowcase';
 import { EditableColorCard } from './EditableColorCard';
 import { LazySection } from './LazySection';
+import { ToneOfVoiceShowcase } from './ToneOfVoiceShowcase';
 
 const BrandInActionShowcase = lazy(() =>
   import('./BrandInActionShowcase').then((m) => ({ default: m.BrandInActionShowcase }))
@@ -513,6 +514,9 @@ export function BrandSpecimenRoot({
         profile={profile}
         onUpdateRadius={onUpdateRadius}
       />
+
+      {/* Tone of voice (updates live once background LLM extraction finishes) */}
+      <ToneOfVoiceShowcase profile={profile} />
 
       <LazySection minHeight={360}>
         <BrandInActionShowcase profile={profile} />

@@ -218,13 +218,8 @@ export function McpConnectCard({
       {(!hideHeader || showCliToggle) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {!hideHeader && (
-            <div>
-              <div className={`${compact ? 'text-[13px]' : 'text-[14px]'} font-semibold text-[var(--foreground)] leading-snug`}>
-                Connect an MCP Client
-              </div>
-              <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
-                Connect any AI tool via the {profile.master.brandName} MCP server URL.
-              </p>
+            <div className={`${compact ? 'text-[13px]' : 'text-[14px]'} font-semibold text-[var(--foreground)] leading-snug`}>
+              Connect an MCP Client
             </div>
           )}
 

@@ -94,6 +94,42 @@ export default function OnboardingView({
     };
   }, [workspaceId]);
 
+  // Poll while background LLM Tone-of-Voice extraction is in progress so Brand Home updates live.
+  useEffect(() => {
+    if (mode !== 'hub' || !profile.id || profile.master.intent.toneStatus !== 'extracting') return;
+    let active = true;
+    let attempts = 0;
+    const brandId = profile.id;
+
+    const poll = async () => {
+      attempts += 1;
+      const loaded = await fetchBrandProfile(brandId);
+      if (!active || !loaded) return;
+      const nextStatus = loaded.master.intent.toneStatus;
+      if (nextStatus !== 'extracting') {
+        setProfile((prev) =>
+          prev.id === brandId
+            ? { ...prev, master: { ...prev.master, intent: loaded.master.intent } }
+            : prev
+        );
+        if (nextStatus === 'ready') {
+          flashStatus('Tone of voice ready');
+        }
+        window.clearInterval(timer);
+      } else if (attempts >= 20) {
+        window.clearInterval(timer);
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 2500);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [mode, profile.id, profile.master.intent.toneStatus]);
+
   const { master } = profile;
 
   const flashStatus = (msg: string) => {
@@ -136,6 +172,17 @@ export default function OnboardingView({
         if (saved.profile.id && saved.profile.id !== extracted.id) {
           skipNextFetchIdRef.current = saved.profile.id;
           onSelectWorkspace?.(saved.profile.id);
+        }
+        if (saved.profile.master.intent.toneStatus !== 'extracting') {
+          setProfile((prev) =>
+            prev.id === extracted.id || prev.id === saved.profile.id
+              ? {
+                  ...prev,
+                  id: saved.profile.id || prev.id,
+                  master: { ...prev.master, intent: saved.profile.master.intent },
+                }
+              : prev
+          );
         }
         flashStatus(`Saved ${extracted.master.brandName} · synced`);
       }
@@ -536,10 +583,6 @@ export default function OnboardingView({
                   key={profile.id}
                   profile={profile}
                   onCopy={copyText}
-                  onPublishFile={(filename, content) => {
-                    onPublishToContext(filename, content);
-                    flashStatus(`Saved /design-system/${filename} to Context`);
-                  }}
                 />
               </Suspense>
             ) : section === 'assets' ? (

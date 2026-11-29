@@ -81,7 +81,6 @@ export function OnboardingIntake({
   const [crawlComplete, setCrawlComplete] = useState(false);
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
-  const [convertedByF13, setConvertedByF13] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -173,7 +172,6 @@ export function OnboardingIntake({
       },
     };
     setError(null);
-    setConvertedByF13(false);
     setProfile(starter);
     setCrawlComplete(true);
     setStep(3);
@@ -197,7 +195,6 @@ export function OnboardingIntake({
 
     setError(null);
     setProfile(null);
-    setConvertedByF13(false);
     setStages(buildPendingCrawlStages(activeDomain));
     setStageIdx(0);
     setStagePhase('running');
@@ -453,14 +450,12 @@ export function OnboardingIntake({
             <LogoSvgStepCard
               profile={profile}
               domain={domain}
-              convertedByF13={convertedByF13}
-              onUpdateLogo={(logos) => {
-                setConvertedByF13(false);
+              onUpdateLogos={(nextLogos) => {
                 setProfile({
                   ...profile,
                   logos: {
                     ...profile.logos,
-                    ...logos,
+                    ...nextLogos,
                   },
                 });
               }}
@@ -473,7 +468,6 @@ export function OnboardingIntake({
             <LivePreviewReadyCard
               profile={profile}
               domain={domain}
-              convertedByF13={convertedByF13}
               initCommand={initCommand}
               onBack={() => setStep(4)}
               onOpenHub={() => void handleComplete()}

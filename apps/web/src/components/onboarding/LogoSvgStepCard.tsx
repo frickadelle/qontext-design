@@ -1,18 +1,16 @@
 import { useRef, useState } from 'react';
-import { Loader2, Upload } from 'lucide-react';
-import { F13_ACCEPTED_IMAGE_TYPES, readReferenceImageFile } from '../../lib/f13';
-import type { BrandLogoAsset, BrandSystemProfile } from '../../types/brandSystem';
+import { Check, Loader2, Upload } from 'lucide-react';
+import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
-import {
-  resolveLogoSvgSummary,
-  tintMonochromeSvg,
-} from './onboardingFlowUtils';
+import { resolveLogoSvgSummary, tintMonochromeSvg } from './onboardingFlowUtils';
+
+const ACCEPTED_RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 
 interface LogoSvgStepCardProps {
   profile: BrandSystemProfile;
   domain: string;
-  convertedByF13?: boolean;
-  onUpdateLogo: (logos: { onDark: BrandLogoAsset; onLight: BrandLogoAsset }) => void;
+  onUpdateLogos: (logos: BrandSystemProfile['logos']) => void;
   onBack: () => void;
   onContinue: () => void;
 }
@@ -20,16 +18,18 @@ interface LogoSvgStepCardProps {
 export function LogoSvgStepCard({
   profile,
   domain,
-  convertedByF13 = false,
-  onUpdateLogo,
+  onUpdateLogos,
   onBack,
   onContinue,
 }: LogoSvgStepCardProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  const [surface, setSurface] = useState<'dark' | 'light'>('light');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
-  const summary = resolveLogoSvgSummary(profile, domain, convertedByF13);
+  const summary = resolveLogoSvgSummary(profile, domain);
+  const isLight = surface === 'light';
+  const activeSrc = isLight ? summary.lightSrc : summary.darkSrc;
 
   const handleUploadLogo = async (files: FileList | null) => {
     const file = files?.[0];
@@ -42,20 +42,34 @@ export function LogoSvgStepCard({
         setUploadError('File does not contain valid SVG markup.');
         return;
       }
-      onUpdateLogo({
+      onUpdateLogos({
         onDark: { surface: 'dark', svgMarkup: tintMonochromeSvg(svg, '#ededed') },
         onLight: { surface: 'light', svgMarkup: tintMonochromeSvg(svg, '#1a1a1a') },
+        verification: undefined,
       });
       return;
     }
 
-    if (F13_ACCEPTED_IMAGE_TYPES.has(file.type)) {
+    if (ACCEPTED_RASTER_TYPES.has(file.type)) {
+      if (file.size > MAX_LOGO_BYTES) {
+        setUploadError('Logo image exceeds the 5 MB limit.');
+        return;
+      }
       setIsUploading(true);
       try {
-        const refImg = await readReferenceImageFile(file);
-        onUpdateLogo({
-          onDark: { surface: 'dark', dataUri: refImg.dataUrl },
-          onLight: { surface: 'light', dataUri: refImg.dataUrl },
+        const dataUri = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () =>
+            typeof reader.result === 'string'
+              ? resolve(reader.result)
+              : reject(new Error('Could not read the uploaded logo file.'));
+          reader.onerror = () => reject(new Error('Could not read the uploaded logo file.'));
+          reader.readAsDataURL(file);
+        });
+        onUpdateLogos({
+          onDark: { surface: 'dark', dataUri },
+          onLight: { surface: 'light', dataUri },
+          verification: undefined,
         });
       } catch (err) {
         setUploadError(
@@ -76,19 +90,58 @@ export function LogoSvgStepCard({
         <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
           Review brand logo
         </h1>
-        <p className="text-[13px] text-[var(--ink-secondary)]">
-          Logo extracted from {domain}. Upload your own if this isn&apos;t the right one.
-        </p>
+        <p className="text-[13px] text-[var(--ink-secondary)]">{summary.subline}</p>
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
-        <div className="h-[120px] rounded-[8px] border border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-center p-5">
+        <div className="flex items-center justify-between gap-3">
+          <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[#26bc58] bg-[#26bc58]/10 border border-[#26bc58]/25 px-2 py-0.5 rounded-[6px]">
+            <Check className="w-3 h-3" strokeWidth={2} />
+            <span>{summary.badgeText}</span>
+          </span>
+
+          <div
+            className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]"
+            role="group"
+            aria-label="Logo preview surface"
+          >
+            {(['light', 'dark'] as const).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setSurface(mode)}
+                className={`px-2.5 py-1 rounded-[4px] text-[12px] leading-[16px] capitalize transition-colors cursor-pointer ${
+                  surface === mode
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)]'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div
+          className={`h-[120px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-5 transition-colors duration-200 ${
+            isLight ? 'bg-[#fafafa]' : 'bg-[#0f0f10]'
+          }`}
+        >
           <img
-            src={summary.darkSrc}
-            alt={`${profile.master.brandName} logo`}
+            src={activeSrc}
+            alt={`${profile.master.brandName} logo on ${surface} surface`}
             className="max-h-14 max-w-[260px] object-contain select-none"
           />
         </div>
+
+        {summary.verificationReason && (
+          <div className="flex items-start justify-between gap-3 text-[12px] pt-1 border-t border-[var(--border)]">
+            <span className="text-[var(--ink-secondary)] shrink-0">Gemini note</span>
+            <span className="text-[var(--muted-foreground)] text-right">
+              {summary.verificationReason}
+            </span>
+          </div>
+        )}
 
         {uploadError && (
           <div className="text-[12px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">

@@ -270,8 +270,8 @@ export function CrawlProgressCard({
         </h1>
         <p className="text-[13px] text-[var(--ink-secondary)]">
           {crawlComplete
-            ? 'Tokens, typography, and SVG logos are ready to review.'
-            : 'Reading live pages, computed styles, and vectorizing logos.'}
+            ? 'Tokens, typography, and brand logo are ready to review.'
+            : 'Reading live pages, computed styles, and verifying the brand logo.'}
         </p>
       </div>
 
@@ -313,6 +313,19 @@ export function CrawlProgressCard({
             <span className="text-[var(--ink-secondary)]">Typography</span>
             <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] truncate">
               {uniqueFonts.length > 0 ? uniqueFonts.join(', ') : 'Detecting…'}
+            </span>
+          </div>
+
+          <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
+            <span className="text-[var(--ink-secondary)]">Logo</span>
+            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
+              {!profile
+                ? 'Pending…'
+                : profile.logos?.verification?.verifiedBy === 'gemini-vision'
+                  ? 'Verified by Gemini'
+                  : profile.logos?.onLight || profile.logos?.onDark
+                    ? 'Extracted from site'
+                    : 'Fallback wordmark'}
             </span>
           </div>
         </div>

@@ -222,7 +222,8 @@ export function evaluatePageDom(): RawPageExtraction {
   function isGenericUiIcon(el: Element, rect: DOMRect, inHomeLink: boolean, attrBlob: string): boolean {
     const hasOwnBrandSignal =
       siteStems.some((stem) => attrBlob.includes(stem)) ||
-      /\b(logo|wordmark|brandmark|logotype|crest)\b/i.test(attrBlob);
+      /(?:^|[^a-z])(logo|wordmark|brandmark|logotype|crest)(?:[^a-z]|$)/i.test(attrBlob) ||
+      /logo\.(?:svg|png|webp|jpe?g)\b/i.test(attrBlob);
     if (hasOwnBrandSignal) return false;
     const longEdge = Math.max(rect.width, rect.height);
     const shortEdge = Math.max(1, Math.min(rect.width, rect.height));
@@ -391,7 +392,8 @@ export function evaluatePageDom(): RawPageExtraction {
     if (inHomeLink) s += 45;
     if (isFirstInRegion && placement === "header" && (inHomeLink || rect.width >= 40)) s += 20;
     if (matchesSiteStem) s += 30;
-    if (/\b(logo|brand|wordmark|logotype|crest|home)\b/i.test(attrBlob)) s += 20;
+    if (/(?:^|[^a-z])(logo|brand|wordmark|logotype|crest|home)(?:[^a-z]|$)/i.test(attrBlob)) s += 20;
+    if (/(?:^|[/_-])logo(?:[._-][^/]*)?\.(?:svg|png|webp|jpe?g)(?:\?|$)/i.test(attrBlob)) s += 25;
     if (isSvgSource) s += 15;
     return s;
   }
@@ -540,11 +542,12 @@ export function evaluatePageDom(): RawPageExtraction {
     for (const el of queryAllDeep(root, "svg, img")) {
       if (!isVisible(el)) continue;
       const rect = el.getBoundingClientRect();
-      if (rect.width < 16 || rect.height < 12 || rect.width > 420 || rect.height > 160) continue;
+      if (rect.width < 16 || rect.height < 12 || rect.width > 420 || rect.height > 180) continue;
       const isFirst = regionIdx === 0;
       regionIdx++;
       const score = scoreLogoElement(el, placement, isFirst, rect);
-      if (score < 45) continue;
+      const minScore = placement === "header" && rect.width >= 32 && rect.height >= 14 ? 30 : 45;
+      if (score < minScore) continue;
 
       const bgCss = findOpaqueBg(getComposedParent(el));
       if (el.tagName.toLowerCase() === "svg") {
@@ -599,7 +602,10 @@ export function evaluatePageDom(): RawPageExtraction {
         const inHomeLink = isHomeAnchor(anchor);
         const blob = `${src} ${el.getAttribute("class") || ""} ${el.getAttribute("aria-label") || ""} ${anchor?.getAttribute("aria-label") || ""}`.toLowerCase();
         if (isNonBrandLogoBlob(blob)) continue;
-        const hasSignal = inHomeLink || siteStems.some((s) => blob.includes(s)) || /\blogo\b/i.test(blob);
+        const hasSignal =
+          inHomeLink ||
+          siteStems.some((s) => blob.includes(s)) ||
+          /(?:^|[^a-z])logo(?:[^a-z]|$)/i.test(blob);
         if (!hasSignal || (!isSvgUrl && !/\.(?:png|webp)(?:[?#]|$)/i.test(src))) continue;
         const bgCss = findOpaqueBg(getComposedParent(el));
         const key = `img:header:${src}:${bgCss}`;

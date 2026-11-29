@@ -10,7 +10,6 @@ import {
 interface LivePreviewReadyCardProps {
   profile: BrandSystemProfile;
   domain: string;
-  convertedByF13?: boolean;
   initCommand?: string;
   onBack: () => void;
   onOpenHub: () => void;
@@ -19,7 +18,6 @@ interface LivePreviewReadyCardProps {
 export function LivePreviewReadyCard({
   profile,
   domain,
-  convertedByF13 = false,
   onBack,
   onOpenHub,
 }: LivePreviewReadyCardProps) {
@@ -43,7 +41,7 @@ export function LivePreviewReadyCard({
     master.spacing.find((s) => /radius/i.test(s.token))?.value.split(/[–-]/)[0]?.trim() || '6px';
   const headingFont = master.typography[0]?.family ?? 'Inter';
   const ctaVerb = master.intent.signals?.ctaVerbs?.[0] || 'Continue';
-  const logoSummary = resolveLogoSvgSummary(profile, domain, convertedByF13);
+  const logoSummary = resolveLogoSvgSummary(profile, domain);
   const activeLogoSrc = isLightCanvas ? logoSummary.lightSrc : logoSummary.darkSrc;
 
   return (

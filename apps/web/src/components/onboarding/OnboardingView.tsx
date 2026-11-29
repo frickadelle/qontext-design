@@ -12,7 +12,6 @@ import {
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../lib/brandApi';
 import { DEFAULT_FINN_SUMMARY } from '../../lib/brandCatalog';
-import { renderBrandBookHtml } from '../../lib/brandExports';
 import { recolorMonochromeSvg, resolveLogoForSurface, svgToDataUri } from '../../lib/logoAsset';
 import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
 import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
@@ -312,15 +311,6 @@ export default function OnboardingView({
     void persistProfile(profile, `Synced /design-system/${slug}-brand-dna.md`);
   };
 
-  const handleOpenBrandBook = () => {
-    const html = renderBrandBookHtml(profile);
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank', 'noopener,noreferrer');
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    flashStatus('Opened Brand Book (use Print -> Save as PDF)');
-  };
-
   if (mode === 'import') {
     return (
       <Suspense fallback={<div className="flex-1 bg-[var(--background)]" />}>
@@ -494,10 +484,6 @@ export default function OnboardingView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
-                    <BookOpen className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
-                    <span>Brand book</span>
-                  </QButton>
                   <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
                     {statusText?.startsWith('Synced') && <Check className="w-4 h-4" strokeWidth={1.5} />}
                     <span>Save and sync</span>

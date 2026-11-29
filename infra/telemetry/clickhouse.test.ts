@@ -7,7 +7,7 @@ describe("ClickHouseTelemetry", () => {
     expect(formatted).toBe("2026-11-28 14:20:05.123");
   });
 
-  test("aggregates events per company in memory fallback mode", async () => {
+  test("aggregates root-cause drift, failures, self-heal rate, and excludes simulated rows by default", async () => {
     const telemetry = new ClickHouseTelemetry({
       url: "",
       seedDemoData: false,
@@ -15,50 +15,107 @@ describe("ClickHouseTelemetry", () => {
 
     telemetry.trackBatch([
       {
-        company_id: "finn",
+        company_id: "meiller",
         event_type: "hook_classify",
         agent_client: "claude-code",
         decision: "inject_context",
+        tool_name: "prompt_hook",
+        tree_path: "/portal",
+        session_id: "sess-1",
         latency_ms: 60,
         token_matches: 10,
       },
       {
-        company_id: "finn",
-        event_type: "hook_classify",
-        agent_client: "cursor",
+        company_id: "meiller",
+        event_type: "drift_detected",
+        agent_client: "claude-code",
+        decision: "block",
+        tool_name: "post_edit_check",
+        rule_key: "brand-palette-color",
+        offending_value: "#7C3AED",
+        expected_value: "use #003B71",
+        file_path: "Hero.tsx:42",
+        tree_path: "/portal",
+        error_message: "brand-palette-color: #7C3AED -> use #003B71",
+        session_id: "sess-1",
+        latency_ms: 48,
+      },
+      {
+        company_id: "meiller",
+        event_type: "stop_gate",
+        agent_client: "claude-code",
         decision: "allow",
+        tool_name: "stop_gate",
+        file_path: "Hero.tsx",
+        tree_path: "/portal",
+        session_id: "sess-1",
+        latency_ms: 95,
+      },
+      {
+        company_id: "meiller",
+        event_type: "extract_job",
+        agent_client: "qontext-web",
+        decision: "error",
+        tool_name: "extract_web",
+        rule_key: "extract_timeout",
+        file_path: "https://meiller.com",
+        error_message: "Request timed out after 60s",
+        latency_ms: 60000,
+      },
+      {
+        company_id: "meiller",
+        event_type: "drift_detected",
+        agent_client: "cursor",
+        decision: "block",
+        rule_key: "brand-palette-color",
+        offending_value: "#FF00FF",
+        is_simulated: 1,
         latency_ms: 30,
       },
       {
         company_id: "finn",
-        event_type: "drift_detected",
-        agent_client: "codex",
-        decision: "block",
-        rule_key: "button-border-radius",
-        latency_ms: 82,
-      },
-      {
-        company_id: "other-co",
         event_type: "mcp_tool_call",
         agent_client: "cursor",
         decision: "ok",
-        tool_name: "get_design_tokens",
+        tool_name: "get_brand_brief",
         latency_ms: 15,
       },
     ]);
 
-    const res = await telemetry.getAnalytics("finn", 24);
-    expect(res.storageMode).toBe("memory-fallback");
-    expect(res.summary.totalEvents).toBe(3);
-    expect(res.summary.hookCalls).toBe(2);
-    expect(res.summary.driftViolations).toBe(1);
-    expect(res.summary.injectionRatePct).toBe(50);
-    expect(res.summary.hookP95Ms).toBe(60);
-    expect(res.driftRules).toEqual([{ ruleKey: "button-border-radius", violations: 1 }]);
-    expect(res.recentEvents.every((e) => e.company_id === "finn")).toBe(true);
+    const meiller = await telemetry.getAnalytics("meiller", 24);
+    expect(meiller.storageMode).toBe("memory-fallback");
+    expect(meiller.simulatedExcluded).toBe(1);
+    expect(meiller.summary.totalEvents).toBe(4);
+    expect(meiller.summary.hookCalls).toBe(1);
+    expect(meiller.summary.stopGateCalls).toBe(1);
+    expect(meiller.summary.driftViolations).toBe(1);
+    expect(meiller.summary.extractJobs).toBe(1);
+    expect(meiller.summary.extractErrors).toBe(1);
+    expect(meiller.summary.totalErrors).toBe(1);
+    expect(meiller.summary.injectionRatePct).toBe(100);
+    expect(meiller.summary.selfHealRatePct).toBe(100);
+    expect(meiller.topOffenders).toHaveLength(1);
+    expect(meiller.topOffenders[0].offendingValue).toBe("#7C3AED");
+    expect(meiller.topOffenders[0].expectedValue).toBe("use #003B71");
+    expect(meiller.topOffenders[0].sampleFile).toBe("Hero.tsx:42");
+    expect(meiller.failureHotspots).toHaveLength(1);
+    expect(meiller.failureHotspots[0].errorMessage).toBe("Request timed out after 60s");
+    expect(meiller.failureHotspots[0].sampleTarget).toBe("https://meiller.com");
+    expect(meiller.recentEvents.every((e) => e.company_id === "meiller" && e.is_simulated === 0)).toBe(true);
+
+    // Multi-brand "all" view returns both brands and hides simulated rows
+    const all = await telemetry.getAnalytics("all", 24);
+    expect(all.companyId).toBe("all");
+    expect(all.summary.totalEvents).toBe(5);
+    expect(all.brands.map((b) => b.companyId)).toEqual(["meiller", "finn"]);
+
+    // Opt-in includeSimulated reveals the simulated row
+    const withSim = await telemetry.getAnalytics("meiller", 24, { includeSimulated: true });
+    expect(withSim.simulatedExcluded).toBe(0);
+    expect(withSim.summary.driftViolations).toBe(2);
   });
 
-  test("sends DDL, JSONEachRow inserts, and parameterized SQL to ClickHouse HTTP API", async () => {
+  test("sends DDL, ALTER migration, JSONEachRow inserts, and parameterized SQL to ClickHouse HTTP API", async () => {
     const calls: { url: string; body: string; auth: string | null }[] = [];
 
     const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -67,7 +124,7 @@ describe("ClickHouseTelemetry", () => {
       const headers = new Headers(init?.headers);
       calls.push({ url, body, auth: headers.get("Authorization") });
 
-      if (body.includes("CREATE TABLE IF NOT EXISTS")) {
+      if (body.includes("CREATE TABLE IF NOT EXISTS") || body.includes("ALTER TABLE")) {
         return new Response("", { status: 200 });
       }
       if (url.includes("INSERT+INTO+qontext_events+FORMAT+JSONEachRow")) {
@@ -77,9 +134,16 @@ describe("ClickHouseTelemetry", () => {
         return new Response(
           JSON.stringify({
             total_events: 12,
+            simulated_excluded: 2,
             hook_calls: 8,
+            stop_gate_calls: 2,
             mcp_calls: 3,
+            web_actions: 0,
+            extract_jobs: 1,
+            extract_errors: 0,
+            total_errors: 0,
             drift_violations: 1,
+            escalations: 0,
             hook_injections: 6,
             hook_p95_ms: 71,
           }) + "\n",
@@ -97,15 +161,35 @@ describe("ClickHouseTelemetry", () => {
           status: 200,
         });
       }
+      if (body.includes("GROUP BY rule_key, offending_value")) {
+        return new Response(
+          JSON.stringify({
+            rule_key: "brand-palette-color",
+            offending_value: "#9333EA",
+            expected_value: "use #0072EA",
+            violations: 1,
+            last_seen: "2026-11-29 09:00:00.000",
+            sample_file: "Card.tsx:12",
+            sample_company: "finn",
+          }) + "\n",
+          { status: 200 }
+        );
+      }
       if (body.includes("GROUP BY rule_key")) {
         return new Response(
-          JSON.stringify({ rule_key: "brand-primary-hex", violations: 1 }) + "\n",
+          JSON.stringify({ rule_key: "brand-palette-color", violations: 1 }) + "\n",
+          { status: 200 }
+        );
+      }
+      if (body.includes("AS drifted_sessions")) {
+        return new Response(
+          JSON.stringify({ drifted_sessions: 2, healed_sessions: 2 }) + "\n",
           { status: 200 }
         );
       }
       if (body.includes("toStartOfHour")) {
         return new Response(
-          JSON.stringify({ hour: "14:00", events: 12, injections: 6, blocks: 1 }) + "\n",
+          JSON.stringify({ hour: "14:00", events: 12, injections: 6, blocks: 1, errors: 0 }) + "\n",
           { status: 200 }
         );
       }
@@ -135,17 +219,25 @@ describe("ClickHouseTelemetry", () => {
     const analytics = await telemetry.getAnalytics("finn'; DROP TABLE qontext_events; --", 24);
     expect(analytics.storageMode).toBe("clickhouse");
     expect(analytics.summary.totalEvents).toBe(12);
+    expect(analytics.simulatedExcluded).toBe(2);
     expect(analytics.summary.injectionRatePct).toBe(75);
+    expect(analytics.summary.selfHealRatePct).toBe(100);
     expect(analytics.summary.hookP95Ms).toBe(71);
+    expect(analytics.topOffenders[0].offendingValue).toBe("#9333EA");
 
-    // Verify Basic Auth & parameterized query strings (no SQL interpolation)
+    // Verify Basic Auth, schema migration DDL, and parameterized query strings
     expect(calls[0].auth).toBe(`Basic ${Buffer.from("qontext:secret-password").toString("base64")}`);
     expect(calls.some((c) => c.body.includes("CREATE TABLE IF NOT EXISTS qontext_events"))).toBe(true);
+    expect(calls.some((c) => c.body.includes("ALTER TABLE qontext_events ADD COLUMN IF NOT EXISTS offending_value"))).toBe(true);
     const queryCalls = calls.filter((c) => c.body.includes("FORMAT JSONEachRow"));
-    expect(queryCalls.length).toBe(6);
+    expect(queryCalls.length).toBe(11);
     for (const q of queryCalls) {
-      expect(q.url).toContain("param_company_id=");
       expect(q.body).not.toContain("DROP TABLE");
+    }
+    const scopedQueries = queryCalls.filter((q) => q.body.includes("{company_id:String}"));
+    expect(scopedQueries.length).toBe(10);
+    for (const q of scopedQueries) {
+      expect(q.url).toContain("param_company_id=");
     }
   });
 
@@ -162,7 +254,7 @@ describe("ClickHouseTelemetry", () => {
       event_type: "mcp_tool_call",
       agent_client: "cursor",
       decision: "ok",
-      tool_name: "get_logo_assets",
+      tool_name: "get_brand_brief",
       latency_ms: 19,
     });
 
@@ -180,16 +272,23 @@ describe("ClickHouseTelemetry", () => {
       if (attempts === 1) {
         throw new Error("ECONNRESET");
       }
-      if (body.includes("CREATE TABLE IF NOT EXISTS")) {
+      if (body.includes("CREATE TABLE IF NOT EXISTS") || body.includes("ALTER TABLE")) {
         return new Response("", { status: 200 });
       }
       if (body.includes("AS total_events")) {
         return new Response(
           JSON.stringify({
             total_events: 4,
+            simulated_excluded: 0,
             hook_calls: 2,
+            stop_gate_calls: 0,
             mcp_calls: 2,
+            web_actions: 0,
+            extract_jobs: 0,
+            extract_errors: 0,
+            total_errors: 0,
             drift_violations: 0,
+            escalations: 0,
             hook_injections: 1,
             hook_p95_ms: 40,
           }) + "\n",

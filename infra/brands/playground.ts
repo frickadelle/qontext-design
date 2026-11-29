@@ -182,8 +182,8 @@ function buildFallbackArtifacts(profile: BrandSystemProfile, prompt: string, tre
     </div>
   </div>
   <div style="display:grid;gap:6px;font-size:12px">
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#19191B;border-radius:6px"><span>#4821 · Fleet handover</span><span style="display:flex;gap:6px"><button style="height:24px;padding:0 8px;border-radius:4px;background:#232325;color:#EDEDED;border:none;font-size:11px">Inspect</button><button style="height:24px;padding:0 8px;border-radius:4px;background:${primary};color:#FFFFFF;border:none;font-size:11px">Assign</button></span></div>
-    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#19191B;border-radius:6px"><span>#4822 · Return inspection</span><span style="display:flex;gap:6px"><button style="height:24px;padding:0 8px;border-radius:4px;background:#232325;color:#EDEDED;border:none;font-size:11px">Review</button><button style="height:24px;padding:0 8px;border-radius:4px;background:${primary};color:#FFFFFF;border:none;font-size:11px">Approve</button></span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#19191B;border-radius:6px"><span>ORD-4821 · Fleet handover</span><span style="display:flex;gap:6px"><button style="height:24px;padding:0 8px;border-radius:4px;background:#232325;color:#EDEDED;border:none;font-size:11px">Inspect</button><button style="height:24px;padding:0 8px;border-radius:4px;background:${primary};color:#FFFFFF;border:none;font-size:11px">Assign</button></span></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 8px;background:#19191B;border-radius:6px"><span>ORD-4822 · Return inspection</span><span style="display:flex;gap:6px"><button style="height:24px;padding:0 8px;border-radius:4px;background:#232325;color:#EDEDED;border:none;font-size:11px">Review</button><button style="height:24px;padding:0 8px;border-radius:4px;background:${primary};color:#FFFFFF;border:none;font-size:11px">Approve</button></span></div>
   </div>
 </div>`;
   } else if (isSocial) {
@@ -506,14 +506,27 @@ export async function runBrandPlayground(
       tool_name: "brand_playground_run",
       latency_ms: durationMs,
     });
-    for (const v of baseReport.violations.slice(0, 3)) {
+    for (const v of baseReport.violations.slice(0, 5)) {
+      const ruleKey =
+        v.kind === "color"
+          ? "brand-palette-color"
+          : v.kind === "font"
+            ? "brand-font-family"
+            : v.kind === "voice"
+              ? "brand-voice-rule"
+              : `brand-${v.kind}`;
       deps.telemetry.track({
         company_id: profile.id,
         event_type: "drift_detected",
         agent_client: "vanilla-baseline",
         decision: "block",
         tool_name: "check_brand_compliance",
-        rule_key: `brand-${v.kind}`,
+        rule_key: ruleKey,
+        offending_value: v.value,
+        expected_value: v.fix,
+        file_path: typeof v.line === "number" ? `playground:line:${v.line}` : "playground",
+        tree_path: treePath,
+        error_message: `${ruleKey}: ${v.value} -> ${v.fix}`,
         latency_ms: Math.max(1, Date.now() - checkStart),
       });
     }

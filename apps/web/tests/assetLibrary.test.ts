@@ -210,4 +210,17 @@ describe('assetLibrary', () => {
     expect(summary.iconCount).toBe(1);
     expect(summary.totalCount).toBe(3 + 2 + 1 + 4);
   });
+
+  test('unwraps malformed Cloudflare image-resizing proxy URLs missing /cdn-cgi/image/', () => {
+    expect(
+      resolveAssetImageSrc({
+        url: 'https://higgsfield.ai/de/quality=85/https://cdn.sanity.io/images/s479xw3z/production/hero.webp',
+      })
+    ).toBe('https://cdn.sanity.io/images/s479xw3z/production/hero.webp');
+    expect(
+      resolveAssetImageSrc({
+        url: 'https://higgsfield.ai/quality=85/https://static-public-media.higgsfield.ai/cards/card.webp',
+      })
+    ).toBe('https://static-public-media.higgsfield.ai/cards/card.webp');
+  });
 });

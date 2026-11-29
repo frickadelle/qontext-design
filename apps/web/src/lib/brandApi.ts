@@ -239,32 +239,30 @@ export async function extractBrandFromUrl(
   url: string,
   opts: { brandName?: string; maxPages?: number; signal?: AbortSignal; timeoutMs?: number } = {}
 ): Promise<ExtractedProfileResponse | null> {
-  try {
-    const res = await fetch('/api/extract', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({
-        url,
-        maxPages: opts.maxPages ?? 3,
-        includeDesignMd: true,
-        includeDtcg: true,
-        includeImageDataUris: true,
-        save: true,
-        ...(opts.brandName ? { brandName: opts.brandName } : {}),
-      }),
-      signal: combineSignals(opts.timeoutMs ?? EXTRACT_TIMEOUT_MS, opts.signal),
-    });
-    if (!res.ok) return null;
-    const body = (await res.json()) as ExtractedProfileResponse;
-    const botProtection = detectBotProtectionFromResponse(body, url);
-    if (botProtection) {
-      return { ...body, profile: undefined, blockedByBotProtection: botProtection };
-    }
-    notifyBrandUpdated(body.profile?.id);
-    return body;
-  } catch {
-    return null;
+  const res = await fetch('/api/extract', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({
+      url,
+      maxPages: opts.maxPages ?? 3,
+      includeDesignMd: true,
+      includeDtcg: true,
+      includeImageDataUris: true,
+      save: true,
+      ...(opts.brandName ? { brandName: opts.brandName } : {}),
+    }),
+    signal: combineSignals(opts.timeoutMs ?? EXTRACT_TIMEOUT_MS, opts.signal),
+  });
+  const body = (await res.json().catch(() => ({}))) as ExtractedProfileResponse;
+  if (!res.ok) {
+    throw new Error(body.error?.message || `Website extraction failed (${res.status}).`);
   }
+  const botProtection = detectBotProtectionFromResponse(body, url);
+  if (botProtection) {
+    return { ...body, profile: undefined, blockedByBotProtection: botProtection };
+  }
+  notifyBrandUpdated(body.profile?.id);
+  return body;
 }
 
 export async function fetchBrandReviews(brandId: string): Promise<BrandReviewItem[]> {

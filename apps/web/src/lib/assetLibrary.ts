@@ -69,11 +69,23 @@ export function resolveImageCategory(img: BrandImageAsset): ImageCategoryId {
   return 'other';
 }
 
+/**
+ * Unwraps malformed Cloudflare-style image-resizing proxy URLs that are missing
+ * the `/cdn-cgi/image/` prefix (e.g. `https://host/de/quality=85/https://cdn.example.com/a.webp`).
+ */
+export function normalizeAssetImageUrl(rawUrl: string): string {
+  const proxyMatch = rawUrl.match(
+    /^https?:\/\/[^/]+\/(?:[a-z]{2}(?:-[A-Z]{2})?\/)?(?:[a-z_]+=[^/,]+(?:,[a-z_]+=[^/,]+)*)\/(https?:\/\/.+)$/i
+  );
+  return proxyMatch ? proxyMatch[1] : rawUrl;
+}
+
 /** Resolves a safe display image URL (preferring inline dataUri or same-origin /media route). */
 export function resolveAssetImageSrc(img: { dataUri?: string; url: string }): string {
   if (img.dataUri) return img.dataUri;
   const mediaMatch = img.url.match(/(\/api\/brands\/[^/]+\/media\/[^/?#]+)$/);
-  return mediaMatch ? mediaMatch[1] : img.url;
+  if (mediaMatch) return mediaMatch[1];
+  return normalizeAssetImageUrl(img.url);
 }
 
 /** Resolves a safe preview source for a favicon or app icon. */

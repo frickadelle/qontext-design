@@ -21,7 +21,7 @@ describe('4-step onboarding flow helpers', () => {
     assert.equal(extractDisplayDomain('https://www.finn.com/de-DE/autos'), 'finn.com');
   });
 
-  test('builds live crawl stages from real crawled page URLs plus logo verification step', () => {
+  test('builds consistent 6-stage crawl list from real crawled page URLs without jumping denominator', () => {
     const stages = buildCrawledStagesFromPages('finn.com', [
       { url: 'https://www.finn.com/de-DE', status: 'ok' },
       { url: 'https://www.finn.com/de-DE/subscribe/deals', status: 'ok' },
@@ -29,10 +29,10 @@ describe('4-step onboarding flow helpers', () => {
     ]);
 
     assert.equal(stages.length, 6);
-    assert.equal(stages[0].runningLabel, 'Scanning finn.com/de-DE');
-    assert.equal(stages[1].doneLabel, 'Scanned finn.com/de-DE/subscribe/deals');
-    assert.equal(stages[2].doneLabel, 'Scanned finn.com/de-DE/imprint');
-    assert.equal(stages[5].doneLabel, 'Brand logo captured');
+    assert.equal(stages[0].runningLabel, 'Scanning finn.com/de-DE (+2 pages)');
+    assert.equal(stages[0].doneLabel, 'Scanned finn.com/de-DE (+2 pages)');
+    assert.equal(stages[3].doneLabel, 'Brand logo captured');
+    assert.equal(stages[5].doneLabel, 'Corner radii measured');
   });
 
   test('supports native SVG, direct raster PNG logos, and Gemini verification status without F13', () => {

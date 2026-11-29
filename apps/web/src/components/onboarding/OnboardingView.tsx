@@ -33,10 +33,37 @@ const OnboardingIntake = lazy(() =>
 
 type HubSection = 'brandbook' | 'assets' | 'setup';
 
+function readInitialHubSection(): HubSection {
+  if (typeof window === 'undefined') return 'brandbook';
+  try {
+    const param = new URLSearchParams(window.location.search).get('tab')?.trim();
+    if (param === 'assets' || param === 'setup' || param === 'brandbook') return param;
+  } catch {
+    // Ignore URL errors in restricted frames.
+  }
+  return 'brandbook';
+}
+
+function syncHubSectionUrl(next: HubSection) {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    if (next === 'brandbook') {
+      url.searchParams.delete('tab');
+    } else {
+      url.searchParams.set('tab', next);
+    }
+    window.history.replaceState({}, '', `${url.pathname}${url.search}`);
+  } catch {
+    // Ignore history errors in restricted frames.
+  }
+}
+
 interface OnboardingViewProps {
   workspaceId: string;
   brands?: BrandSummary[];
   brandsLoading?: boolean;
+  resetSignal?: number;
   onSelectWorkspace?: (workspaceId: string) => void;
   onPublishToContext: (fileName: string, markdown: string) => void;
 }
@@ -45,6 +72,7 @@ export default function OnboardingView({
   workspaceId,
   brands = [],
   brandsLoading = false,
+  resetSignal = 0,
   onSelectWorkspace,
   onPublishToContext,
 }: OnboardingViewProps) {
@@ -52,14 +80,28 @@ export default function OnboardingView({
   const [profile, setProfile] = useState<BrandSystemProfile>(
     SAMPLE_BRAND_PROFILES['existing-brand']
   );
-  const [section, setSection] = useState<HubSection>('brandbook');
+  const [section, setSection] = useState<HubSection>(readInitialHubSection);
   const [logoMode, setLogoMode] = useState<'dark' | 'light'>('light');
   const [statusText, setStatusText] = useState<string | null>(null);
   const [isLoadingBrand, setIsLoadingBrand] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingBrandName, setEditingBrandName] = useState(false);
   const [brandNameDraft, setBrandNameDraft] = useState('');
   const skipNextFetchIdRef = useRef<string | null>(null);
+  const savingRef = useRef(false);
+  const initialWorkspaceRef = useRef(workspaceId);
+
+  useEffect(() => {
+    if (resetSignal > 0) {
+      setMode('hub');
+    }
+  }, [resetSignal]);
+
+  const handleChangeSection = (next: HubSection) => {
+    setSection(next);
+    syncHubSectionUrl(next);
+  };
 
   const visibleBrands = brands.length > 0 ? brands : [DEFAULT_FINN_SUMMARY];
 
@@ -77,15 +119,20 @@ export default function OnboardingView({
       if (loaded) {
         setProfile(loaded);
         setLogoMode(loaded.logos?.onLight ? 'light' : 'dark');
-        setSection('brandbook');
+        if (workspaceId !== initialWorkspaceRef.current) {
+          handleChangeSection('brandbook');
+        }
         setMode('hub');
       } else if (workspaceId === 'finn') {
         setProfile(SAMPLE_BRAND_PROFILES['existing-brand']);
         setLogoMode('light');
-        setSection('brandbook');
+        if (workspaceId !== initialWorkspaceRef.current) {
+          handleChangeSection('brandbook');
+        }
       } else {
         setError(`Could not load brand "${workspaceId}".`);
       }
+      initialWorkspaceRef.current = '';
       setIsLoadingBrand(false);
       setStatusText(null);
     });
@@ -139,9 +186,16 @@ export default function OnboardingView({
 
   const persistProfile = async (next: BrandSystemProfile, message: string) => {
     setProfile(next);
-    const saved = await saveBrandProfile(next);
-    if (saved?.profile) setProfile(saved.profile);
-    flashStatus(saved ? `${message} · RAG indexed` : message);
+    savingRef.current = true;
+    setIsSaving(true);
+    try {
+      const saved = await saveBrandProfile(next);
+      if (saved?.profile) setProfile(saved.profile);
+      flashStatus(saved ? `${message} · RAG indexed` : message);
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
   };
 
   const copyText = (value: string, label: string) => {
@@ -151,7 +205,7 @@ export default function OnboardingView({
 
   const handleSelectBrand = (brandId: string) => {
     setError(null);
-    setSection('brandbook');
+    handleChangeSection('brandbook');
     setMode('hub');
     onSelectWorkspace?.(brandId);
   };
@@ -363,6 +417,7 @@ export default function OnboardingView({
   };
 
   const handleSyncToContext = () => {
+    if (savingRef.current) return;
     const slug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
     onPublishToContext(`${slug}-brand-dna.md`, serializeBrandToMarkdown(profile));
     void persistProfile(profile, `Synced /design-system/${slug}-brand-dna.md`);
@@ -555,9 +610,9 @@ export default function OnboardingView({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                  <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
+                  <QButton variant="primary" size="sm" disabled={isSaving} onClick={handleSyncToContext}>
                     {statusText?.startsWith('Synced') && <Check className="w-4 h-4" strokeWidth={1.5} />}
-                    <span>Save and sync</span>
+                    <span>{isSaving ? 'Saving…' : 'Save and sync'}</span>
                   </QButton>
                 </div>
               </div>
@@ -580,7 +635,7 @@ export default function OnboardingView({
                       type="button"
                       role="tab"
                       aria-selected={active}
-                      onClick={() => setSection(tab.id)}
+                      onClick={() => handleChangeSection(tab.id)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[6px] text-[12.5px] leading-[16px] transition-colors cursor-pointer ${
                         active
                           ? 'bg-[var(--card)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-[var(--border)]'

@@ -78,25 +78,20 @@ export function buildCrawledStagesFromPages(
     return buildPendingCrawlStages(domain);
   }
 
-  const pageStages: CrawlStage[] = validPages.map((page, idx) => {
-    const label = formatCrawledPath(page.url!, domain);
-    return {
-      id: `page-${idx}`,
-      runningLabel: `Scanning ${label}`,
-      doneLabel: `Scanned ${label}`,
-      phase: 'done',
-    };
-  });
+  const firstLabel = formatCrawledPath(validPages[0].url!, domain);
+  const scanLabel =
+    validPages.length > 1
+      ? `${firstLabel} (+${validPages.length - 1} ${validPages.length === 2 ? 'page' : 'pages'})`
+      : firstLabel;
 
-  pageStages.push(
+  return [
+    { id: 'scan', runningLabel: `Scanning ${scanLabel}`, doneLabel: `Scanned ${scanLabel}`, phase: 'done' },
     { id: 'colors', runningLabel: 'Detecting primary & secondary colors', doneLabel: 'Primary & secondary colors found', phase: 'done' },
     { id: 'typography', runningLabel: 'Identifying signature fonts', doneLabel: 'Signature font found', phase: 'done' },
     { id: 'logo', runningLabel: 'Capturing brand logo & marks', doneLabel: 'Brand logo captured', phase: 'done' },
     { id: 'spacing', runningLabel: 'Measuring spacing scale', doneLabel: 'Spacing scale measured', phase: 'done' },
-    { id: 'radii', runningLabel: 'Measuring corner radii', doneLabel: 'Corner radii measured', phase: 'done' }
-  );
-
-  return pageStages;
+    { id: 'radii', runningLabel: 'Measuring corner radii', doneLabel: 'Corner radii measured', phase: 'done' },
+  ];
 }
 
 export function svgMarkupToDataUrl(svgMarkup: string): string {

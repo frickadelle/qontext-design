@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ExternalLink, FolderUp, RotateCw, ShieldAlert, Upload } from 'lucide-react';
+import { ExternalLink, FolderUp, RotateCw, Upload } from 'lucide-react';
 import type { BotProtectionInfo } from '../../lib/brandApi';
 import { QButton } from '../QButton';
 
@@ -38,10 +38,6 @@ export function BotProtectionRecoveryCard({
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
-        <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] border border-[#e5a93c]/30 bg-[#e5a93c]/10 text-[11.5px] font-mono-code text-[#e5a93c]">
-          <ShieldAlert className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
-          <span>Blocked by {providerLabel}</span>
-        </div>
         <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
           {domain} uses bot protection — no problem
         </h1>

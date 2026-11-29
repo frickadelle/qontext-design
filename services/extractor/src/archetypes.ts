@@ -98,35 +98,40 @@ export function parseSitemapUrls(xml: string, baseUrl: URL, limit = 120): Candid
   return out;
 }
 
+export function normalizeDedupeKey(url: URL): string {
+  const normHost = url.hostname.toLowerCase().replace(/^www\./, "");
+  const normPath = url.pathname.replace(/\/+$/, "") || "/";
+  return `${normHost}${normPath}`;
+}
+
 /**
- * Smart 2-Layer Triage:
+ * Smart Multi-Layer Triage:
  * Picks at most `maxSubpages` representative same-origin (or brand-subdomain) pages,
  * prioritizing 1 distinct page per UI archetype (catalog, pricing, docs, company, auth)
- * before filling remaining slots with shallow top-level pages.
+ * before filling remaining slots with additional pages up to `maxPathDepth` (default 5).
  */
 export function selectRepresentativeSubpages(
   baseUrl: URL,
   links: CandidateLink[],
-  maxSubpages = 7
+  maxSubpages = 7,
+  opts: { maxPathDepth?: number; excludeKeys?: ReadonlySet<string> } = {}
 ): SelectedPage[] {
   if (maxSubpages <= 0) return [];
 
-  const baseNormHost = baseUrl.hostname.toLowerCase().replace(/^www\./, "");
-  const baseNormPath = baseUrl.pathname.replace(/\/+$/, "") || "/";
-  const seenKeys = new Set<string>([`${baseNormHost}${baseNormPath}`]);
+  const maxPathDepth = opts.maxPathDepth ?? 5;
+  const seenKeys = new Set<string>([normalizeDedupeKey(baseUrl), ...(opts.excludeKeys ?? [])]);
   const buckets = new Map<PageArchetype, SelectedPage[]>();
 
   for (const item of links) {
     const parsed = normalizeSameOriginUrl(item.href, baseUrl);
     if (!parsed) continue;
-    const normHost = parsed.hostname.toLowerCase().replace(/^www\./, "");
     const normPath = parsed.pathname.replace(/\/+$/, "") || "/";
-    const dedupeKey = `${normHost}${normPath}`;
+    const dedupeKey = normalizeDedupeKey(parsed);
     if (seenKeys.has(dedupeKey)) continue;
 
-    // Prefer shallow Layer-2 paths (depth <= 3)
+    // Cap URL path depth (default <= 5) so multi-layer crawls can reach deeper asset/content pages
     const depth = normPath.split("/").filter(Boolean).length;
-    if (depth > 3) continue;
+    if (depth > maxPathDepth) continue;
 
     seenKeys.add(dedupeKey);
     const archetype = classifyArchetype(parsed, item.text);

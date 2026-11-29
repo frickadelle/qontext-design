@@ -99,7 +99,27 @@ export function detectBotProtectionInfo(
   };
 }
 
-const REGIONAL_TLD_RE = /\.(de|at|ch|fr|it|es|nl|be|pl|se|dk|no|fi|co\.uk|uk|eu)$/i;
+/**
+ * Detects a Cloudflare challenge from the first navigation response so the crawler can bail out in
+ * seconds instead of crawling subpages, dembrandt and HTTP fallbacks into the same wall.
+ * Signals: the documented `cf-mitigated: challenge` header and the `__cf_chl_` challenge redirect token.
+ */
+export function detectCloudflareChallenge(
+  headers: Record<string, string> | undefined,
+  finalUrl: string,
+  requestedUrl: string
+): BotProtectionInfo | null {
+  const mitigated = (headers?.["cf-mitigated"] || "").toLowerCase() === "challenge";
+  if (!mitigated && !/[?&]__cf_chl_/.test(finalUrl)) return null;
+  return {
+    detected: true,
+    provider: "cloudflare",
+    url: requestedUrl,
+    reason: "Cloudflare served a challenge page to our cloud crawler.",
+  };
+}
+
+const REGIONAL_TLD_RE =/\.(de|at|ch|fr|it|es|nl|be|pl|se|dk|no|fi|co\.uk|uk|eu)$/i;
 
 /**
  * When a regional storefront (e.g. `www.mercedes-benz.de`) returns a datacenter WAF block,

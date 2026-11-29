@@ -1,5 +1,5 @@
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
-import type { ExtractAuthSession, ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
+import type { BotProtectionInfo, ExtractAuthSession, ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
 import { aggregateExtractions } from "./aggregate";
 import { parseSitemapUrls, selectRepresentativeSubpages, type CandidateLink, type PageArchetype } from "./archetypes";
 import {
@@ -13,6 +13,7 @@ import {
   BROWSER_USER_AGENT,
   buildRegionalComFallbackUrl,
   detectBotProtectionInfo,
+  detectCloudflareChallenge,
   extractFastHttpHtmlFallback,
   isBlockedOrInterstitialPage,
   parseHtmlFallback,
@@ -252,6 +253,7 @@ async function crawlSinglePage(
   summary: ExtractedPageSummary;
   coverage?: VisualCoverageReport | null;
   headerScreenshotBase64?: string;
+  challenge?: BotProtectionInfo | null;
 }> {
   const startedAt = Date.now();
   const page = await context.newPage();
@@ -274,7 +276,25 @@ async function crawlSinglePage(
       return route.continue();
     });
 
-    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    const response = await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    const challenge = detectCloudflareChallenge(response?.headers(), page.url(), targetUrl);
+    if (challenge) {
+      return {
+        raw: null,
+        challenge,
+        summary: {
+          url: targetUrl,
+          archetype,
+          title: "",
+          status: "error",
+          durationMs: Date.now() - startedAt,
+          colorCount: 0,
+          logoCount: 0,
+          imageCount: 0,
+          error: challenge.reason,
+        },
+      };
+    }
     // Brief settle for hydrated SPAs & web fonts (bounded 1.2s wait for document.fonts.ready)
     await page
       .evaluate(
@@ -371,6 +391,7 @@ async function crawlSitePages(
   summaries: ExtractedPageSummary[];
   visualCoverage: VisualCoverageReport | null;
   headerScreenshotBase64?: string;
+  blockedByBotProtection?: BotProtectionInfo | null;
 }> {
   const crawlStartedAt = Date.now();
   const context = await browser.newContext({
@@ -417,6 +438,7 @@ async function crawlSitePages(
       summaries,
       visualCoverage: landingRes.coverage ?? null,
       headerScreenshotBase64: landingRes.headerScreenshotBase64,
+      blockedByBotProtection: landingRes.challenge ?? null,
     };
   } finally {
     await context.close().catch(() => undefined);
@@ -448,7 +470,21 @@ export async function runBrandExtraction(
       summaries,
       visualCoverage,
       headerScreenshotBase64,
+      blockedByBotProtection: earlyChallenge,
     } = await crawlSitePages(browser, rootUrl, maxPages, req.auth);
+
+    // Cloudflare challenge on the landing page: return right away so the UI shows manual onboarding.
+    // shortcut: skips the sibling .com and HTTP fallbacks, which hit the same challenge for datacenter IPs.
+    if (earlyChallenge) {
+      const empty = aggregateExtractions(rootUrl, [], summaries, Date.now() - startedAt);
+      return {
+        ...empty,
+        extractorEngine: "playwright",
+        constraints: deriveControlConstraints(null, empty.buttons, empty.spacing.borderRadii),
+        blockedByBotProtection: earlyChallenge,
+        logos: { ...empty.logos, verification: empty.logos.verification ?? { verifiedBy: "heuristic" } },
+      };
+    }
 
     // Drop WAF/challenge/interstitial/empty-shell pages so they never pollute brand tokens or name
     let rawPages = crawledPages.filter((p) => !isBlockedOrInterstitialPage(p));

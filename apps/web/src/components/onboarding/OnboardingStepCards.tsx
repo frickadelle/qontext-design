@@ -14,6 +14,22 @@ export interface OnboardingDumpFile {
   file: File;
 }
 
+export interface StarterPresetSelection {
+  brandName: string;
+  vibe: 'minimal' | 'warm' | 'bold';
+  skipToHub: boolean;
+}
+
+const STARTER_PALETTE_OPTIONS: {
+  id: 'minimal' | 'warm' | 'bold';
+  label: string;
+  swatches: [string, string, string];
+}[] = [
+  { id: 'minimal', label: 'Minimal', swatches: ['#412BCF', '#141415', '#EDEDED'] },
+  { id: 'warm', label: 'Warm', swatches: ['#C2410C', '#FAF8F5', '#1C1917'] },
+  { id: 'bold', label: 'Bold', swatches: ['#0072EA', '#26BC58', '#1A1A1A'] },
+];
+
 interface UrlEntryCardProps {
   urlInput: string;
   onChangeUrl: (val: string) => void;
@@ -27,7 +43,7 @@ interface UrlEntryCardProps {
   onClearFiles: () => void;
   error: string | null;
   onSubmit: (overrideUrl?: string) => void;
-  onStartIntentPreset: (vibe: 'minimal' | 'warm' | 'bold') => void;
+  onStartIntentPreset: (selection: StarterPresetSelection) => void;
 }
 
 export function UrlEntryCard({
@@ -47,7 +63,8 @@ export function UrlEntryCard({
 }: UrlEntryCardProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const folderInputRef = useRef<HTMLInputElement | null>(null);
-  const [showBrief, setShowBrief] = useState(false);
+  const [showStarter, setShowStarter] = useState(false);
+  const [selectedVibe, setSelectedVibe] = useState<'minimal' | 'warm' | 'bold'>('minimal');
   const [isDragging, setIsDragging] = useState(false);
   const looksLikeFigma = /figma\.com/i.test(urlInput);
 
@@ -84,7 +101,7 @@ export function UrlEntryCard({
             variant="primary"
             className="h-9 px-3 sm:px-3.5 shrink-0"
             shortcut={['↵']}
-            disabled={!urlInput.trim() && files.length === 0 && !intentBrief.trim()}
+            disabled={!urlInput.trim() && files.length === 0}
           >
             <span>Extract</span>
           </QButton>
@@ -256,32 +273,91 @@ export function UrlEntryCard({
           )}
         </div>
 
-        {showBrief && (
-          <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3 space-y-2.5">
-            <textarea
-              rows={2}
-              value={intentBrief}
-              onChange={(e) => onChangeIntentBrief(e.target.value)}
-              placeholder="Optional: describe brand audience & tone, or pick a starter direction below…"
-              className="w-full bg-transparent text-[12.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none resize-none"
-            />
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  ['minimal', 'Minimal technical'],
-                  ['warm', 'Warm editorial'],
-                  ['bold', 'Bold consumer'],
-                ] as const
-              ).map(([id, label]) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => onStartIntentPreset(id)}
-                  className="h-7 px-2.5 rounded-[6px] border border-[var(--input)] bg-[var(--card)] text-[12px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
-                >
-                  {label}
-                </button>
-              ))}
+        {showStarter && (
+          <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3.5 space-y-3">
+            <div className="space-y-1.5">
+              <label htmlFor="starter-brand-name" className="block text-[12px] font-medium text-[var(--foreground)]">
+                Design system name
+              </label>
+              <input
+                id="starter-brand-name"
+                type="text"
+                value={intentBrief}
+                onChange={(e) => onChangeIntentBrief(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    onStartIntentPreset({
+                      brandName: intentBrief.trim(),
+                      vibe: selectedVibe,
+                      skipToHub: true,
+                    });
+                  }
+                }}
+                placeholder="e.g. Northstar, Acme"
+                className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--card)] border border-[var(--input)] text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[var(--foreground)]/30"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Starter palette">
+              {STARTER_PALETTE_OPTIONS.map((preset) => {
+                const active = selectedVibe === preset.id;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setSelectedVibe(preset.id)}
+                    className={`h-7 px-2.5 rounded-[6px] border text-[12px] inline-flex items-center gap-2 transition-colors cursor-pointer ${
+                      active
+                        ? 'border-[var(--foreground)]/35 bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                        : 'border-[var(--input)] bg-[var(--card)] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60'
+                    }`}
+                  >
+                    <span className="inline-flex items-center -space-x-1">
+                      {preset.swatches.map((hex) => (
+                        <span
+                          key={hex}
+                          className="w-2.5 h-2.5 rounded-full border border-[var(--card)]"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                    <span>{preset.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() =>
+                  onStartIntentPreset({
+                    brandName: intentBrief.trim(),
+                    vibe: selectedVibe,
+                    skipToHub: false,
+                  })
+                }
+                className="text-[12px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+              >
+                Customize colors &amp; fonts first
+              </button>
+              <QButton
+                type="button"
+                variant="primary"
+                size="sm"
+                onClick={() =>
+                  onStartIntentPreset({
+                    brandName: intentBrief.trim(),
+                    vibe: selectedVibe,
+                    skipToHub: true,
+                  })
+                }
+              >
+                <span>Open Brand Home</span>
+              </QButton>
             </div>
           </div>
         )}
@@ -309,10 +385,10 @@ export function UrlEntryCard({
 
           <button
             type="button"
-            onClick={() => setShowBrief((v) => !v)}
+            onClick={() => setShowStarter((v) => !v)}
             className="text-[12px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
           >
-            {showBrief ? 'Hide brief' : 'No website yet?'}
+            {showStarter ? 'Hide' : 'No website yet?'}
           </button>
         </div>
       </form>

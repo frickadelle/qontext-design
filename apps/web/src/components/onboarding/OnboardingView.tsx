@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Check,
   Folder,
   FolderOpen,
   Images,
+  Pencil,
   Plus,
   Terminal,
 } from 'lucide-react';
@@ -15,7 +16,12 @@ import { renderBrandBookHtml } from '../../lib/brandExports';
 import { recolorMonochromeSvg, resolveLogoForSurface, svgToDataUri } from '../../lib/logoAsset';
 import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
 import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
-import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
+import type {
+  BrandColorToken,
+  BrandLogoAsset,
+  BrandQuestion,
+  BrandSystemProfile,
+} from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 
@@ -55,10 +61,17 @@ export default function OnboardingView({
   const [statusText, setStatusText] = useState<string | null>(null);
   const [isLoadingBrand, setIsLoadingBrand] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingBrandName, setEditingBrandName] = useState(false);
+  const [brandNameDraft, setBrandNameDraft] = useState('');
+  const skipNextFetchIdRef = useRef<string | null>(null);
 
   const visibleBrands = brands.length > 0 ? brands : [DEFAULT_FINN_SUMMARY];
 
   useEffect(() => {
+    if (skipNextFetchIdRef.current && skipNextFetchIdRef.current === workspaceId) {
+      skipNextFetchIdRef.current = null;
+      return;
+    }
     let active = true;
     setError(null);
     setIsLoadingBrand(true);
@@ -117,21 +130,81 @@ export default function OnboardingView({
     setLogoMode(extracted.logos?.onLight && !extracted.logos?.onDark ? 'light' : 'dark');
     setSection('brandbook');
     setMode('hub');
-    if (extracted.id) onSelectWorkspace?.(extracted.id);
-    flashStatus(`Imported ${extracted.master.brandName}`);
+    if (extracted.id) {
+      skipNextFetchIdRef.current = extracted.id;
+      onSelectWorkspace?.(extracted.id);
+    }
+    flashStatus(`Created ${extracted.master.brandName}`);
     void saveBrandProfile(extracted).then((saved) => {
       if (saved) {
         if (saved.profile.id && saved.profile.id !== extracted.id) {
+          skipNextFetchIdRef.current = saved.profile.id;
           onSelectWorkspace?.(saved.profile.id);
         }
-        flashStatus(`Imported ${extracted.master.brandName} · synced`);
+        flashStatus(`Saved ${extracted.master.brandName} · synced`);
       }
     });
   };
 
-  const handleUpdateColor = (index: number, hex: string) => {
-    const colors = profile.master.colors.map((c, i) => (i === index ? { ...c, hex } : c));
+  const handleUpdateBrandName = (nextName: string) => {
+    const cleaned = nextName.trim().slice(0, 48);
+    if (!cleaned || cleaned === profile.master.brandName) return;
+    const contextTree = profile.contextTree.map((node, idx) =>
+      idx === 0 && node.kind === 'root' ? { ...node, label: cleaned } : node
+    );
+    void persistProfile(
+      { ...profile, contextTree, master: { ...profile.master, brandName: cleaned } },
+      `Renamed to ${cleaned}`
+    );
+  };
+
+  const handleUpdateColor = (index: number, hex: string, name?: string) => {
+    const colors = profile.master.colors.map((c, i) =>
+      i === index ? { ...c, hex, ...(name ? { name } : {}) } : c
+    );
     void persistProfile({ ...profile, master: { ...profile.master, colors } }, `Updated ${hex}`);
+  };
+
+  const handleAddColor = (color: BrandColorToken) => {
+    const colors = [...profile.master.colors, color];
+    void persistProfile({ ...profile, master: { ...profile.master, colors } }, `Added ${color.name}`);
+  };
+
+  const handleRemoveColor = (index: number) => {
+    if (profile.master.colors.length <= 1) return;
+    const removed = profile.master.colors[index];
+    const colors = profile.master.colors.filter((_, i) => i !== index);
+    void persistProfile(
+      { ...profile, master: { ...profile.master, colors } },
+      `Removed ${removed?.name ?? 'color'}`
+    );
+  };
+
+  const handleUpdateScaleSize = (oldSize: string, newSizePx: string) => {
+    const normalizedOld = oldSize.replace(/\s*px$/i, '').trim();
+    const nextTypo = profile.master.typography.map((t) =>
+      t.size.replace(/\s*px$/i, '').trim() === normalizedOld ? { ...t, size: newSizePx } : t
+    );
+    void persistProfile(
+      { ...profile, master: { ...profile.master, typography: nextTypo } },
+      `Updated scale step to ${newSizePx}`
+    );
+  };
+
+  const handleUpdateRadius = (radiusPx: number) => {
+    const value = `${radiusPx}px`;
+    const hasRadius = profile.master.spacing.some((s) => /radius/i.test(s.token));
+    const spacing = hasRadius
+      ? profile.master.spacing.map((s) => (/radius/i.test(s.token) ? { ...s, value } : s))
+      : [...profile.master.spacing, { token: '--radius', value, usage: 'Buttons & cards' }];
+    const constraints = {
+      ...(profile.constraints ?? {}),
+      controlRadius: { min: radiusPx, max: radiusPx },
+    };
+    void persistProfile(
+      { ...profile, constraints, master: { ...profile.master, spacing } },
+      `Updated radius to ${value}`
+    );
   };
 
   const handleUpdateTypography = (role: 'heading' | 'body', family: string) => {
@@ -354,26 +427,66 @@ export default function OnboardingView({
           >
             <header className="pb-5 mb-8 border-b border-[var(--border)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-3 flex-wrap min-w-0">
-                  {headerLogo ? (
-                    <>
-                      <h1 className="sr-only">{master.brandName}</h1>
-                      <span
-                        className={`inline-flex items-center justify-center h-9 px-3 rounded-[8px] border border-[var(--border)] shrink-0 ${
-                          logoMode === 'dark' ? 'bg-[#0f0f10]' : 'bg-[#fafafa]'
-                        }`}
-                      >
-                        <img
-                          src={headerLogo.src}
-                          alt={master.brandName}
-                          className="h-5 max-w-[120px] object-contain"
-                        />
-                      </span>
-                    </>
+                <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+                  {headerLogo && (
+                    <span
+                      className={`inline-flex items-center justify-center h-9 px-3 rounded-[8px] border border-[var(--border)] shrink-0 ${
+                        logoMode === 'dark' ? 'bg-[#0f0f10]' : 'bg-[#fafafa]'
+                      }`}
+                    >
+                      <img
+                        src={headerLogo.src}
+                        alt={master.brandName}
+                        className="h-5 max-w-[120px] object-contain"
+                      />
+                    </span>
+                  )}
+                  {editingBrandName ? (
+                    <input
+                      type="text"
+                      value={brandNameDraft}
+                      onChange={(e) => setBrandNameDraft(e.target.value)}
+                      onBlur={() => {
+                        handleUpdateBrandName(brandNameDraft);
+                        setEditingBrandName(false);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          handleUpdateBrandName(brandNameDraft);
+                          setEditingBrandName(false);
+                        } else if (e.key === 'Escape') {
+                          setEditingBrandName(false);
+                        }
+                      }}
+                      aria-label="Brand name"
+                      className="h-8 px-2.5 rounded-[6px] bg-[var(--card)] border border-[var(--input)] text-[18px] font-semibold tracking-[-0.02em] text-[var(--foreground)] outline-none w-[220px]"
+                      autoFocus
+                    />
                   ) : (
-                    <h1 className="text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-[var(--foreground)] truncate">
-                      {master.brandName}
-                    </h1>
+                    <div className="inline-flex items-center gap-1.5 min-w-0 group">
+                      <h1
+                        className={
+                          headerLogo
+                            ? 'text-[16px] leading-[22px] font-medium tracking-[-0.015em] text-[var(--foreground)] truncate'
+                            : 'text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-[var(--foreground)] truncate'
+                        }
+                      >
+                        {master.brandName}
+                      </h1>
+                      <button
+                        type="button"
+                        title="Rename brand"
+                        aria-label="Rename brand"
+                        onClick={() => {
+                          setBrandNameDraft(master.brandName);
+                          setEditingBrandName(true);
+                        }}
+                        className="w-6 h-6 rounded-[5px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      </button>
+                    </div>
                   )}
                   <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
                     {statusText ?? `/api/brands/${brandSlug}`}
@@ -464,7 +577,11 @@ export default function OnboardingView({
                 onChangeLogoMode={setLogoMode}
                 onCopy={copyText}
                 onUpdateColor={handleUpdateColor}
+                onAddColor={handleAddColor}
+                onRemoveColor={handleRemoveColor}
                 onUpdateTypography={handleUpdateTypography}
+                onUpdateScaleSize={handleUpdateScaleSize}
+                onUpdateRadius={handleUpdateRadius}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
               />

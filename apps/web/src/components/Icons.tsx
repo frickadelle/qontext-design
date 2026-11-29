@@ -101,14 +101,14 @@ export function StructureTreeIcon({ className = 'w-4 h-4', ...props }: IconProps
 export function EmptyFilesIllustration({ className = 'w-24 h-16' }: { className?: string }) {
   return (
     <svg viewBox="0 0 96 64" fill="none" className={className}>
-      <g stroke="rgba(255,255,255,0.16)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="10" y="16" width="22" height="30" rx="3" transform="rotate(-10 10 16)" fill="#0d0d10" />
+      <g stroke="var(--input)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="10" y="16" width="22" height="30" rx="3" transform="rotate(-10 10 16)" fill="var(--card)" />
         <path d="M16 24l10-1.8M17.2 30l8-1.4M18.4 36l6-1" />
-        <rect x="64" y="14" width="22" height="30" rx="3" transform="rotate(10 64 14)" fill="#0d0d10" />
+        <rect x="64" y="14" width="22" height="30" rx="3" transform="rotate(10 64 14)" fill="var(--card)" />
         <path d="M68 23l9 1.6M67 29l7 1.2" />
         <path
           d="M28 16h12l4 5h22a3 3 0 013 3v24a3 3 0 01-3 3H28a3 3 0 01-3-3V19a3 3 0 013-3z"
-          fill="#111114"
+          fill="var(--background)"
         />
       </g>
     </svg>
@@ -119,13 +119,13 @@ export function EmptyFilesIllustration({ className = 'w-24 h-16' }: { className?
 export function EmptyChangesIllustration({ className = 'w-24 h-16' }: { className?: string }) {
   return (
     <svg viewBox="0 0 96 64" fill="none" className={className}>
-      <g stroke="rgba(255,255,255,0.16)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="12" y="18" width="22" height="28" rx="3" transform="rotate(-8 12 18)" fill="#0d0d10" />
-        <rect x="62" y="18" width="22" height="28" rx="3" transform="rotate(8 62 18)" fill="#0d0d10" />
+      <g stroke="var(--input)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="12" y="18" width="22" height="28" rx="3" transform="rotate(-8 12 18)" fill="var(--card)" />
+        <rect x="62" y="18" width="22" height="28" rx="3" transform="rotate(8 62 18)" fill="var(--card)" />
         <path d="M67 26l8 1.2M66 32l8 1.2M65 38l6 1" />
         <path
           d="M35 12h18l8 8v30a3 3 0 01-3 3H35a3 3 0 01-3-3V15a3 3 0 013-3z"
-          fill="#111114"
+          fill="var(--background)"
         />
         <path d="M53 12v8h8" />
         <path d="M46.5 27v8M42.5 31h8M42.5 40h8" />
@@ -138,16 +138,16 @@ export function EmptyChangesIllustration({ className = 'w-24 h-16' }: { classNam
 export function EmptyChatIllustration({ className = 'w-16 h-13' }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 52" fill="none" className={className}>
-      <g stroke="rgba(255,255,255,0.16)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
+      <g stroke="var(--input)" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round">
         <path
           d="M12 16a3 3 0 013-3h18a3 3 0 013 3v14a3 3 0 01-3 3H19l-5 5v-5h-1a1 1 0 01-1-1V16z"
           transform="rotate(-8 22 24)"
-          fill="#0d0d10"
+          fill="var(--card)"
         />
         <path
           d="M32 14a3 3 0 013-3h14a3 3 0 013 3v12a3 3 0 01-3 3h-3v4l-4-4h-7a3 3 0 01-3-3V14z"
           transform="rotate(8 42 22)"
-          fill="#111114"
+          fill="var(--background)"
         />
         <path d="M38 18h8M38 22h5" />
       </g>

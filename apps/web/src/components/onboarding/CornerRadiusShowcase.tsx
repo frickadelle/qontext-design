@@ -78,7 +78,7 @@ export function CornerRadiusShowcase({ profile, onCopy }: CornerRadiusShowcasePr
             aria-label={`Corner radius diagram showing ${radiusPx}px (${shapeLabel})`}
           >
             {/* Subtle technical guide grid */}
-            <g stroke="rgba(237,237,237,0.06)" strokeWidth="1">
+            <g stroke="var(--border)" strokeWidth="1">
               <line x1="16" y1={vy} x2="144" y2={vy} />
               <line x1={vx} y1="8" x2={vx} y2="98" />
               <line x1="16" y1={bottomY} x2="144" y2={bottomY} strokeDasharray="2 4" />
@@ -89,7 +89,7 @@ export function CornerRadiusShowcase({ profile, onCopy }: CornerRadiusShowcasePr
               <path
                 d={`M ${vx + visualR} ${vy} L ${vx} ${vy} L ${vx} ${vy + visualR}`}
                 fill="none"
-                stroke="rgba(237,237,237,0.18)"
+                stroke="var(--input)"
                 strokeWidth="1"
                 strokeDasharray="3 3"
               />
@@ -109,14 +109,14 @@ export function CornerRadiusShowcase({ profile, onCopy }: CornerRadiusShowcasePr
             {/* Control points: 3 points for 90° sharp corner, 2 tangent points for rounded curve */}
             {isSharp ? (
               <>
-                <circle cx={rightX - 18} cy={vy} r="3.5" fill="#141415" stroke="#a1a1a6" strokeWidth="1.5" />
-                <circle cx={vx} cy={vy} r="4.5" fill="#ededed" stroke="#141415" strokeWidth="1.5" />
-                <circle cx={vx} cy={bottomY - 14} r="3.5" fill="#141415" stroke="#a1a1a6" strokeWidth="1.5" />
+                <circle cx={rightX - 18} cy={vy} r="3.5" fill="var(--background)" stroke="var(--muted-foreground)" strokeWidth="1.5" />
+                <circle cx={vx} cy={vy} r="4.5" fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.5" />
+                <circle cx={vx} cy={bottomY - 14} r="3.5" fill="var(--background)" stroke="var(--muted-foreground)" strokeWidth="1.5" />
               </>
             ) : (
               <>
-                <circle cx={vx + visualR} cy={vy} r="4" fill="#ededed" stroke="#141415" strokeWidth="1.5" />
-                <circle cx={vx} cy={vy + visualR} r="4" fill="#ededed" stroke="#141415" strokeWidth="1.5" />
+                <circle cx={vx + visualR} cy={vy} r="4" fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.5" />
+                <circle cx={vx} cy={vy + visualR} r="4" fill="var(--foreground)" stroke="var(--background)" strokeWidth="1.5" />
               </>
             )}
           </svg>

@@ -22,12 +22,12 @@ function VoiceSpectrumRow({
   const pct = ((axis.value - 1) / 4) * 100;
 
   return (
-    <div className="grid grid-cols-[92px_1fr_76px] items-center gap-3.5">
+    <div className="grid grid-cols-[96px_1fr_80px] items-center gap-4">
       {isEditing ? (
         <button
           type="button"
           onClick={() => onChange?.(Math.max(1, axis.value - 1))}
-          className={`text-left text-[12.5px] leading-[16px] transition-colors cursor-pointer ${
+          className={`text-left text-[13px] leading-[16px] transition-colors cursor-pointer ${
             axis.value <= 2 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
           }`}
         >
@@ -35,7 +35,7 @@ function VoiceSpectrumRow({
         </button>
       ) : (
         <span
-          className={`text-left text-[12.5px] leading-[16px] ${
+          className={`text-left text-[13px] leading-[16px] ${
             axis.value <= 2 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)]'
           }`}
         >
@@ -58,30 +58,28 @@ function VoiceSpectrumRow({
         )}
 
         <div
-          className={`relative w-full h-[4px] rounded-full transition-all ${
+          className={`relative w-full h-1 rounded-[2px] bg-[rgba(237,237,237,0.12)] transition-colors ${
             isEditing
-              ? 'brightness-115 peer-focus-visible:ring-2 peer-focus-visible:ring-[#8b96fd]/60 peer-focus-visible:ring-offset-4 peer-focus-visible:ring-offset-[#19191b]'
+              ? 'peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--ring)] peer-focus-visible:ring-offset-4 peer-focus-visible:ring-offset-[#19191b]'
               : ''
           }`}
-          style={{
-            background:
-              'linear-gradient(90deg, rgba(237,237,237,0.08) 0%, rgba(65,43,207,0.55) 55%, rgba(139,150,253,0.72) 100%)',
-          }}
         >
+          <span
+            className="absolute inset-y-0 left-0 rounded-[2px] bg-[rgba(237,237,237,0.28)]"
+            style={{ width: `${pct}%` }}
+          />
           {isEditing &&
             [0, 25, 50, 75, 100].map((pos) => (
               <span
                 key={pos}
-                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[1px] h-2.5 bg-[rgba(237,237,237,0.20)]"
+                className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-[1px] h-2 bg-[rgba(237,237,237,0.20)]"
                 style={{ left: `${pos}%` }}
               />
             ))}
 
           <span
-            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rounded-[1px] bg-[#ededed] transition-[left,height,box-shadow] duration-150 ${
-              isEditing
-                ? 'w-[2.5px] h-[18px] shadow-[0_0_0_2px_#19191b,0_0_0_4px_rgba(139,150,253,0.35)]'
-                : 'w-[2px] h-4 shadow-[0_0_0_2px_#19191b]'
+            className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 rounded-[1px] bg-[#ededed] transition-[left,height] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isEditing ? 'w-1 h-4' : 'w-[2px] h-3'
             }`}
             style={{ left: `${pct}%` }}
           />
@@ -92,7 +90,7 @@ function VoiceSpectrumRow({
         <button
           type="button"
           onClick={() => onChange?.(Math.min(5, axis.value + 1))}
-          className={`text-right text-[12.5px] leading-[16px] transition-colors cursor-pointer ${
+          className={`text-right text-[13px] leading-[16px] transition-colors cursor-pointer ${
             axis.value >= 4 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
           }`}
         >
@@ -100,7 +98,7 @@ function VoiceSpectrumRow({
         </button>
       ) : (
         <span
-          className={`text-right text-[12.5px] leading-[16px] ${
+          className={`text-right text-[13px] leading-[16px] ${
             axis.value >= 4 ? 'text-[var(--foreground)] font-medium' : 'text-[var(--muted-foreground)]'
           }`}
         >

@@ -1,13 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Activity,
   Check,
   Copy,
   Database,
+  Play,
   RefreshCw,
-  ShieldAlert,
-  Sparkles,
-  Zap,
 } from 'lucide-react';
 import { QButton } from './QButton';
 
@@ -239,7 +236,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
             </div>
 
             <QButton variant="outline" onClick={() => void loadAnalytics()} disabled={loading}>
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.5} />
               <span>Refresh</span>
             </QButton>
 
@@ -248,8 +245,8 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
               onClick={() => void handleSimulateBurst()}
               disabled={simulating}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{simulating ? 'Ingesting…' : 'Simulate Agent Burst'}</span>
+              <Play className="w-4 h-4" strokeWidth={1.5} />
+              <span>{simulating ? 'Ingesting…' : 'Simulate agent burst'}</span>
             </QButton>
           </div>
         </div>
@@ -318,78 +315,66 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
           </div>
         )}
 
-        {/* KPI Grid */}
+        {/* KPI Grid — numbers only, no decorative icons */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="flex items-center justify-between text-[12.5px] text-[var(--muted-foreground)] mb-2">
-              <span>Total Agent Events</span>
-              <Activity className="w-4 h-4 text-[var(--primary-text)]" />
-            </div>
-            <div className="text-[26px] font-semibold tabular-nums text-[var(--foreground)]">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Total agent events</div>
+            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
               {data ? data.summary.totalEvents.toLocaleString() : '—'}
             </div>
-            <div className="text-[12px] text-[var(--muted-foreground)] mt-1 tabular-nums">
+            <div className="text-[12px] text-[var(--muted-foreground)] mt-2 tabular-nums">
               {data ? `${data.summary.hookCalls} hooks · ${data.summary.mcpCalls} MCP calls` : 'Loading…'}
             </div>
           </div>
 
-          <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="flex items-center justify-between text-[12.5px] text-[var(--muted-foreground)] mb-2">
-              <span>Context Injection Rate</span>
-              <Sparkles className="w-4 h-4 text-[var(--primary-text)]" />
-            </div>
-            <div className="text-[26px] font-semibold tabular-nums text-[var(--foreground)]">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Context injection rate</div>
+            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
               {data ? `${data.summary.injectionRatePct}%` : '—'}
             </div>
-            <div className="text-[12px] text-[var(--muted-foreground)] mt-1">
-              UI prompts auto-enriched with brand tokens
+            <div className="text-[12px] text-[var(--muted-foreground)] mt-2">
+              UI prompts enriched with brand tokens
             </div>
           </div>
 
-          <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="flex items-center justify-between text-[12.5px] text-[var(--muted-foreground)] mb-2">
-              <span>Hook p95 Latency</span>
-              <Zap className="w-4 h-4 text-emerald-400" />
-            </div>
-            <div className="text-[26px] font-semibold tabular-nums text-[var(--foreground)]">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Hook p95 latency</div>
+            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
               {data ? `${data.summary.hookP95Ms} ms` : '—'}
             </div>
-            <div className="text-[12px] text-emerald-400/80 mt-1">
-              Target &lt; 200 ms · async telemetry write
+            <div className="text-[12px] text-[#4cc38a] mt-2">
+              Target &lt; 200 ms · async write
             </div>
           </div>
 
-          <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="flex items-center justify-between text-[12.5px] text-[var(--muted-foreground)] mb-2">
-              <span>Drift Violations Caught</span>
-              <ShieldAlert className="w-4 h-4 text-rose-400" />
-            </div>
-            <div className="text-[26px] font-semibold tabular-nums text-[var(--foreground)]">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Drift violations caught</div>
+            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
               {data ? data.summary.driftViolations.toLocaleString() : '—'}
             </div>
-            <div className="text-[12px] text-[var(--muted-foreground)] mt-1">
-              Off-brand tokens intercepted before ship
+            <div className="text-[12px] text-[var(--muted-foreground)] mt-2">
+              Off-brand tokens blocked before ship
             </div>
           </div>
         </div>
 
         {/* Hourly Activity + Decisions */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
-          <div className="lg:col-span-2 rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-6">
-            <div className="flex items-center justify-between mb-5">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <div className="lg:col-span-2 rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-6">
+            <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-[15px] font-semibold text-[var(--foreground)]">Hourly Agent Activity</h2>
-                <p className="text-[12.5px] text-[var(--muted-foreground)]">
-                  Total events &amp; context injections per UTC hour
+                <h2 className="text-[15px] font-medium text-[var(--foreground)]">Hourly agent activity</h2>
+                <p className="text-[12px] text-[var(--muted-foreground)] mt-1">
+                  Total events and context injections per UTC hour
                 </p>
               </div>
               <div className="flex items-center gap-4 text-[12px] text-[var(--muted-foreground)]">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-[2px] bg-[#232258] border border-[#363487]" />
+                <span className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-[2px] bg-[var(--secondary)] border border-[var(--input)]" />
                   <span>Total</span>
                 </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2.5 h-2.5 rounded-[2px] bg-[#412bcf]" />
+                <span className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-[2px] bg-[#412bcf]" />
                   <span>Injected</span>
                 </span>
               </div>
@@ -397,7 +382,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
 
             {data && data.hourly.length > 0 ? (
               <>
-                <div className="h-[168px] flex items-end gap-2.5 border-b border-[var(--border)] pb-0.5">
+                <div className="h-[168px] flex items-end gap-2 border-b border-[var(--border)]">
                   {data.hourly.map((bucket, idx) => {
                     const totalPct = Math.max(8, Math.round((bucket.events / maxHourly) * 100));
                     const injPct =
@@ -411,7 +396,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
                         title={`${bucket.hour}: ${bucket.events} events (${bucket.injections} injected, ${bucket.blocks} blocked)`}
                       >
                         <div
-                          className="w-full max-w-[42px] rounded-t-[6px] bg-[#232258] border border-[#363487]/70 overflow-hidden flex flex-col justify-end transition-all"
+                          className="w-full max-w-[40px] rounded-t-[4px] bg-[var(--secondary)] border border-[var(--border)] border-b-0 overflow-hidden flex flex-col justify-end transition-[height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
                           style={{ height: `${totalPct}%` }}
                         >
                           {injPct > 0 && (
@@ -425,7 +410,7 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
                     );
                   })}
                 </div>
-                <div className="flex gap-2.5 mt-2 text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                <div className="flex gap-2 mt-2 font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
                   {data.hourly.map((bucket, idx) => (
                     <div key={`${bucket.hour}-${idx}`} className="flex-1 text-center truncate">
                       {bucket.hour}
@@ -435,15 +420,15 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
               </>
             ) : (
               <div className="h-[168px] flex items-center justify-center text-[13px] text-[var(--muted-foreground)]">
-                No events recorded in this window yet.
+                No events recorded in this window yet
               </div>
             )}
           </div>
 
           {/* Hook Decision Breakdown */}
-          <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-6">
-            <h2 className="text-[15px] font-semibold text-[var(--foreground)] mb-1">Hook Decisions</h2>
-            <p className="text-[12.5px] text-[var(--muted-foreground)] mb-4">Volume &amp; p95 latency per outcome</p>
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-6">
+            <h2 className="text-[15px] font-medium text-[var(--foreground)] mb-1">Hook decisions</h2>
+            <p className="text-[12px] text-[var(--muted-foreground)] mb-4">Volume and p95 latency per outcome</p>
 
             <div className="space-y-3">
               {(data?.decisions ?? []).map((item) => {
@@ -452,20 +437,20 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
                     ? Math.round((item.calls / data.summary.hookCalls) * 100)
                     : 0;
                 return (
-                  <div key={item.decision} className="rounded-[10px] bg-[var(--card)]/70 border border-[rgba(237,237,237,0.06)] p-3">
-                    <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <div key={item.decision} className="rounded-[8px] bg-[var(--card)] border border-[var(--border)] p-3">
+                    <div className="flex items-center justify-between gap-2 mb-2">
                       <span
-                        className={`text-[11.5px] font-medium px-2 py-0.5 rounded-[5px] border ${decisionBadgeStyle(
+                        className={`text-[12px] font-medium px-2 py-0.5 rounded-[4px] border ${decisionBadgeStyle(
                           item.decision
                         )}`}
                       >
                         {item.decision}
                       </span>
-                      <span className="text-[12.5px] text-[var(--foreground)] tabular-nums font-medium">
+                      <span className="text-[12px] text-[var(--foreground)] tabular-nums font-medium">
                         {item.calls} <span className="text-[var(--muted-foreground)]">({pct}%)</span>
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[11.5px] text-[var(--muted-foreground)] tabular-nums">
+                    <div className="flex items-center justify-between font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
                       <span>p50: {item.p50Ms} ms</span>
                       <span>p95: {item.p95Ms} ms</span>
                     </div>

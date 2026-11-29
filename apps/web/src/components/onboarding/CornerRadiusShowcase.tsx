@@ -103,7 +103,7 @@ export function CornerRadiusShowcase({ profile, onCopy }: CornerRadiusShowcasePr
               strokeWidth="2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="transition-all duration-300 ease-out"
+              className="transition-[opacity,stroke] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
             />
 
             {/* Control points: 3 points for 90° sharp corner, 2 tangent points for rounded curve */}

@@ -1,9 +1,14 @@
 import { lazy, useRef, useState } from 'react';
-import { AlertTriangle, Check, Copy, Download, Pencil, Upload, X } from 'lucide-react';
-import { HexColorPicker } from 'react-colorful';
+import { AlertTriangle, Check, Copy, Download, Pencil, Plus, Upload, X } from 'lucide-react';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
-import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
+import type {
+  BrandColorToken,
+  BrandLogoAsset,
+  BrandQuestion,
+  BrandSystemProfile,
+} from '../../types/brandSystem';
 import { CornerRadiusShowcase } from './CornerRadiusShowcase';
+import { EditableColorCard } from './EditableColorCard';
 import { LazySection } from './LazySection';
 
 const BrandInActionShowcase = lazy(() =>
@@ -15,8 +20,12 @@ interface BrandSpecimenRootProps {
   logoMode: 'dark' | 'light';
   onChangeLogoMode: (mode: 'dark' | 'light') => void;
   onCopy: (value: string, label: string) => void;
-  onUpdateColor: (index: number, hex: string) => void;
+  onUpdateColor: (index: number, hex: string, name?: string) => void;
+  onAddColor?: (color: BrandColorToken) => void;
+  onRemoveColor?: (index: number) => void;
   onUpdateTypography?: (role: 'heading' | 'body', family: string) => void;
+  onUpdateScaleSize?: (oldSize: string, newSizePx: string) => void;
+  onUpdateRadius?: (radiusPx: number) => void;
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
 }
@@ -46,16 +55,21 @@ export function BrandSpecimenRoot({
   onChangeLogoMode,
   onCopy,
   onUpdateColor,
+  onAddColor,
+  onRemoveColor,
   onUpdateTypography,
+  onUpdateScaleSize,
+  onUpdateRadius,
   onResolveQuestion,
   onUploadLogo,
 }: BrandSpecimenRootProps) {
   const { master } = profile;
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
   const [editingColorIdx, setEditingColorIdx] = useState<number | null>(null);
-  const [hexDraft, setHexDraft] = useState('');
   const [editingFontRole, setEditingFontRole] = useState<'heading' | 'body' | null>(null);
   const [fontDraft, setFontDraft] = useState('');
+  const [editingScale, setEditingScale] = useState(false);
+  const [scaleDraft, setScaleDraft] = useState('');
   const [dismissedBanner, setDismissedBanner] = useState(false);
   const [selectedScale, setSelectedScale] = useState<string>('');
 
@@ -71,6 +85,10 @@ export function BrandSpecimenRoot({
         .filter(Boolean)
     )
   ).sort((a, b) => Number(a) - Number(b));
+  const activeScale =
+    selectedScale && typeScaleSizes.includes(selectedScale)
+      ? selectedScale
+      : typeScaleSizes[0] ?? '';
 
   const resolvedLogo = resolveLogoForSurface(profile.logos, logoMode);
   const openQuestions = (profile.questions ?? []).filter((q) => !q.resolvedValue);
@@ -92,6 +110,35 @@ export function BrandSpecimenRoot({
       reader.readAsDataURL(file);
     });
     if (dataUri) onUploadLogo(logoMode, { surface: logoMode, dataUri });
+  };
+
+  const handleAddColor = () => {
+    if (!onAddColor) return;
+    const nextIdx = master.colors.length;
+    onAddColor({
+      name: `Custom ${nextIdx + 1}`,
+      role: 'accent',
+      hex: '#3B82F6',
+      usage: 'Custom brand token',
+    });
+    setEditingColorIdx(nextIdx);
+  };
+
+  const commitFontDraft = (role: 'heading' | 'body') => {
+    if (fontDraft.trim()) {
+      onUpdateTypography?.(role, fontDraft.trim());
+    }
+    setEditingFontRole(null);
+  };
+
+  const commitScaleDraft = () => {
+    const cleaned = scaleDraft.replace(/[^0-9]/g, '').trim();
+    const num = Number.parseInt(cleaned, 10);
+    if (cleaned && Number.isFinite(num) && num >= 8 && num <= 128 && activeScale) {
+      onUpdateScaleSize?.(activeScale, `${num}px`);
+      setSelectedScale(String(num));
+    }
+    setEditingScale(false);
   };
 
   return (
@@ -146,15 +193,12 @@ export function BrandSpecimenRoot({
         </div>
       )}
 
-      {/* Specimen Grid: Logos, Colors (inline editable), Typography */}
+      {/* Specimen Grid: Logos, Typography, Colors */}
       <section id="tokens" aria-labelledby="meta-heading" className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
           <h2 id="meta-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)] whitespace-nowrap">
             Base tokens
           </h2>
-          <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">
-            Core visual tokens for {master.brandName}
-          </span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -199,7 +243,7 @@ export function BrandSpecimenRoot({
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center">
-                  <span className="text-[12px] text-[var(--muted-foreground)]">No logo extracted yet</span>
+                  <span className="text-[12px] text-[var(--muted-foreground)]">No logo yet</span>
                   {onUploadLogo && (
                     <button
                       type="button"
@@ -229,7 +273,7 @@ export function BrandSpecimenRoot({
               <span className="truncate">
                 {resolvedLogo
                   ? `${brandSlug}-${logoMode}.${resolvedLogo.extension}`
-                  : 'Not extracted'}
+                  : 'Not uploaded'}
               </span>
               <div className="flex items-center gap-1 shrink-0">
                 {resolvedLogo?.svgMarkup && (
@@ -277,127 +321,43 @@ export function BrandSpecimenRoot({
             )}
           </div>
 
-          {/* Colors (full-width row below Logos + Typography so every swatch has room) */}
+          {/* Colors (full-width row below Logos + Typography) */}
           <div className="md:col-span-2 order-3 rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 flex flex-col gap-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 min-h-6">
               <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Colors</span>
-              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">Click to copy or edit</span>
+              {onAddColor && master.colors.length < 12 && (
+                <button
+                  type="button"
+                  onClick={handleAddColor}
+                  className="inline-flex items-center gap-1 h-6 px-2 rounded-[5px] border border-[var(--border)] bg-[var(--background)] hover:border-[var(--input)] text-[11.5px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
+                >
+                  <Plus className="w-3 h-3" strokeWidth={1.75} />
+                  <span>Add color</span>
+                </button>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-              {master.colors.slice(0, 6).map((c, idx) => {
-                const isEditing = editingColorIdx === idx;
-                const activeHex =
-                  isEditing && /^#[0-9a-fA-F]{6}$/.test(hexDraft.trim())
-                    ? hexDraft.trim().toUpperCase()
-                    : c.hex;
-                return (
-                  <div
-                    key={`${c.name}-${idx}`}
-                    className="relative flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[var(--border)] bg-[var(--background)] hover:border-[var(--input)] transition-colors min-w-0"
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onCopy(c.hex, c.hex)}
-                      className="flex items-center gap-2.5 min-w-0 flex-1 text-left cursor-pointer"
-                    >
-                      <span
-                        className="w-6 h-6 rounded-[6px] shrink-0 border border-[var(--border)]"
-                        style={{ backgroundColor: activeHex }}
-                      />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] leading-[16px] font-medium text-[var(--foreground)] truncate">
-                          {c.name}
-                        </span>
-                        {isEditing ? (
-                          <input
-                            type="text"
-                            value={hexDraft}
-                            onClick={(e) => e.stopPropagation()}
-                            onChange={(e) => setHexDraft(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter' && /^#[0-9a-fA-F]{6}$/.test(hexDraft.trim())) {
-                                onUpdateColor(idx, hexDraft.trim().toUpperCase());
-                                setEditingColorIdx(null);
-                              } else if (e.key === 'Escape') {
-                                setEditingColorIdx(null);
-                              }
-                            }}
-                            aria-label={`Hex value for ${c.name}`}
-                            className="w-20 mt-[2px] px-1 rounded-[4px] bg-[var(--secondary)] font-mono-code text-[12px] text-[var(--foreground)] outline-none"
-                            autoFocus
-                          />
-                        ) : (
-                          <span className="block font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] mt-[2px] tabular-nums truncate">
-                            {c.hex}
-                          </span>
-                        )}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      title={isEditing ? 'Save hex' : 'Edit hex'}
-                      onClick={() => {
-                        if (isEditing) {
-                          if (/^#[0-9a-fA-F]{6}$/.test(hexDraft.trim())) {
-                            onUpdateColor(idx, hexDraft.trim().toUpperCase());
-                          }
-                          setEditingColorIdx(null);
-                        } else {
-                          setEditingColorIdx(idx);
-                          setHexDraft(c.hex);
-                        }
-                      }}
-                      className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
-                    >
-                      {isEditing ? (
-                        <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      ) : (
-                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
-                      )}
-                    </button>
-                    {isEditing && (
-                      <div
-                        className="absolute left-0 top-full mt-2 z-30 p-3 rounded-[10px] bg-[var(--card)] border border-[var(--input)] shadow-xl space-y-2"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <HexColorPicker
-                          color={activeHex}
-                          onChange={(nextHex) => setHexDraft(nextHex.toUpperCase())}
-                          style={{ width: 180, height: 140 }}
-                        />
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono-code text-[11px] text-[var(--ink-secondary)] tabular-nums">
-                            {activeHex}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (/^#[0-9a-fA-F]{6}$/.test(hexDraft.trim())) {
-                                onUpdateColor(idx, hexDraft.trim().toUpperCase());
-                              }
-                              setEditingColorIdx(null);
-                            }}
-                            className="px-2 py-0.5 rounded-[5px] bg-[#27272a] hover:bg-[#3f3f46] text-[11px] font-medium text-[#fafafa] transition-colors cursor-pointer"
-                          >
-                            Apply
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
+              {master.colors.slice(0, 12).map((c, idx) => (
+                <EditableColorCard
+                  key={`${c.name}-${idx}`}
+                  color={c}
+                  isEditing={editingColorIdx === idx}
+                  canRemove={Boolean(onRemoveColor) && master.colors.length > 1}
+                  onStartEdit={() => setEditingColorIdx(idx)}
+                  onClose={() => setEditingColorIdx(null)}
+                  onSave={(hex, name) => onUpdateColor(idx, hex, name)}
+                  onCopy={(hex) => onCopy(hex, hex)}
+                  onRemove={onRemoveColor ? () => onRemoveColor(idx) : undefined}
+                />
+              ))}
             </div>
           </div>
 
-          {/* Typography (spacious half-width card next to Logos, zero wrapping or dead whitespace) */}
+          {/* Typography */}
           <div className="order-2 rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 flex flex-col gap-4 min-w-0">
             <div className="flex items-center justify-between gap-2 h-6">
               <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Typography</span>
-              <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] whitespace-nowrap">
-                {onUpdateTypography ? 'Click to copy or edit' : 'Click to copy'}
-              </span>
             </div>
 
             <div className="rounded-[8px] border border-[var(--border)] bg-[var(--background)] px-4 py-3.5 flex items-baseline justify-between gap-4">
@@ -430,10 +390,11 @@ export function BrandSpecimenRoot({
                           type="text"
                           value={fontDraft}
                           onChange={(e) => setFontDraft(e.target.value)}
+                          onBlur={() => commitFontDraft(row.role)}
                           onKeyDown={(e) => {
-                            if (e.key === 'Enter' && fontDraft.trim()) {
-                              onUpdateTypography?.(row.role, fontDraft.trim());
-                              setEditingFontRole(null);
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitFontDraft(row.role);
                             } else if (e.key === 'Escape') {
                               setEditingFontRole(null);
                             }
@@ -446,7 +407,7 @@ export function BrandSpecimenRoot({
                         <button
                           type="button"
                           onClick={() => onCopy(row.value, row.value)}
-                          className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[200px] transition-colors cursor-pointer"
+                          className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[var(--foreground)]/25 font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[200px] transition-colors cursor-pointer"
                           title={row.value}
                         >
                           {row.value}
@@ -456,10 +417,12 @@ export function BrandSpecimenRoot({
                         <button
                           type="button"
                           title={isEditing ? `Save ${row.label} font` : `Edit ${row.label} font`}
+                          onMouseDown={(e) => {
+                            if (isEditing) e.preventDefault();
+                          }}
                           onClick={() => {
                             if (isEditing) {
-                              if (fontDraft.trim()) onUpdateTypography(row.role, fontDraft.trim());
-                              setEditingFontRole(null);
+                              commitFontDraft(row.role);
                             } else {
                               setEditingFontRole(row.role);
                               setFontDraft(row.value);
@@ -483,23 +446,71 @@ export function BrandSpecimenRoot({
                 <div className="pt-2.5 flex items-center justify-between gap-3">
                   <span className="text-[13px] text-[var(--ink-secondary)] shrink-0">Scale</span>
                   <div className="flex items-center gap-1.5">
-                    <select
-                      aria-label="Typography scale step"
-                      value={selectedScale || typeScaleSizes[0]}
-                      onChange={(e) => setSelectedScale(e.target.value)}
-                      className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] tabular-nums cursor-pointer outline-none"
-                    >
-                      {typeScaleSizes.map((size) => (
-                        <option key={size} value={size}>
-                          {size}px
-                        </option>
-                      ))}
-                    </select>
+                    {editingScale ? (
+                      <div className="inline-flex items-center gap-1 h-7 px-2 rounded-[6px] bg-[var(--background)] border border-[var(--input)]">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          value={scaleDraft}
+                          onChange={(e) => setScaleDraft(e.target.value.replace(/[^0-9]/g, ''))}
+                          onBlur={commitScaleDraft}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              commitScaleDraft();
+                            } else if (e.key === 'Escape') {
+                              setEditingScale(false);
+                            }
+                          }}
+                          aria-label="Scale size in pixels"
+                          className="w-10 bg-transparent font-mono-code text-[12px] text-[var(--foreground)] tabular-nums text-right outline-none"
+                          autoFocus
+                        />
+                        <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">px</span>
+                      </div>
+                    ) : (
+                      <select
+                        aria-label="Typography scale step"
+                        value={activeScale}
+                        onChange={(e) => setSelectedScale(e.target.value)}
+                        className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] tabular-nums cursor-pointer outline-none"
+                      >
+                        {typeScaleSizes.map((size) => (
+                          <option key={size} value={size}>
+                            {size}px
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                    {onUpdateScaleSize && (
+                      <button
+                        type="button"
+                        title={editingScale ? 'Save scale size' : 'Edit scale size'}
+                        onMouseDown={(e) => {
+                          if (editingScale) e.preventDefault();
+                        }}
+                        onClick={() => {
+                          if (editingScale) {
+                            commitScaleDraft();
+                          } else {
+                            setScaleDraft(activeScale);
+                            setEditingScale(true);
+                          }
+                        }}
+                        className="w-7 h-7 shrink-0 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                      >
+                        {editingScale ? (
+                          <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        ) : (
+                          <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+                        )}
+                      </button>
+                    )}
                     <button
                       type="button"
                       title="Copy selected scale size"
                       onClick={() => {
-                        const activeSize = `${selectedScale || typeScaleSizes[0]}px`;
+                        const activeSize = `${activeScale}px`;
                         onCopy(activeSize, activeSize);
                       }}
                       className="w-7 h-7 shrink-0 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
@@ -514,8 +525,12 @@ export function BrandSpecimenRoot({
         </div>
       </section>
 
-      {/* Corner geometry graph & live demo button */}
-      <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
+      {/* Interactive corner radius editor & live demo button */}
+      <CornerRadiusShowcase
+        profile={profile}
+        onCopy={onCopy}
+        onUpdateRadius={onUpdateRadius}
+      />
 
       <LazySection minHeight={360}>
         <BrandInActionShowcase profile={profile} />

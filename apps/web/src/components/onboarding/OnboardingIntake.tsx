@@ -24,7 +24,12 @@ import { BotProtectionRecoveryCard } from './BotProtectionRecoveryCard';
 import { ColorPaletteStepCard } from './ColorPaletteStepCard';
 import { LivePreviewReadyCard } from './LivePreviewReadyCard';
 import { LogoSvgStepCard } from './LogoSvgStepCard';
-import { CrawlProgressCard, type OnboardingDumpFile, UrlEntryCard } from './OnboardingStepCards';
+import {
+  CrawlProgressCard,
+  type OnboardingDumpFile,
+  type StarterPresetSelection,
+  UrlEntryCard,
+} from './OnboardingStepCards';
 import {
   buildCrawledStagesFromPages,
   buildPendingCrawlStages,
@@ -219,7 +224,7 @@ export function OnboardingIntake({
     setDumpFiles((prev) => [...prev, ...items].slice(0, 100));
   };
 
-  const handleStartIntentPreset = (vibe: 'minimal' | 'warm' | 'bold') => {
+  const handleStartIntentPreset = ({ brandName, vibe, skipToHub }: StarterPresetSelection) => {
     const base = SAMPLE_BRAND_PROFILES['intent-starter'];
     const paletteMap = {
       minimal: [
@@ -241,19 +246,65 @@ export function OnboardingIntake({
         { name: 'Ink', role: 'foreground', hex: '#1A1A1A', usage: 'Headlines & body' },
       ],
     };
+    const resolvedName = (brandName || intentBrief).trim().slice(0, 36) || base.master.brandName;
+    const customSlug = (brandName || intentBrief)
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
     const starter: BrandSystemProfile = {
-      ...base,
-      id: `starter-${vibe}`,
+      ...structuredClone(base),
+      id: customSlug || `starter-${vibe}`,
       master: {
-        ...base.master,
-        brandName: intentBrief.trim() ? intentBrief.trim().slice(0, 28) : base.master.brandName,
+        ...structuredClone(base.master),
+        brandName: resolvedName,
         colors: paletteMap[vibe],
       },
     };
     setError(null);
     setProfile(starter);
     setCrawlComplete(true);
+    if (skipToHub) {
+      void onCompleteProfile(starter);
+      return;
+    }
     setStep(3);
+  };
+
+  const handleUpdateDraftTypography = (role: 'heading' | 'body', family: string) => {
+    setProfile((prev) => {
+      if (!prev) return prev;
+      const nextTypo = [...prev.master.typography];
+      if (role === 'heading') {
+        if (nextTypo[0]) {
+          nextTypo[0] = { ...nextTypo[0], family };
+        } else {
+          nextTypo.push({
+            role: 'Heading',
+            family,
+            weight: '600',
+            size: '36px',
+            lineHeight: '1.15',
+            sample: prev.master.brandName,
+          });
+        }
+      } else {
+        const bodyIdx = nextTypo.findIndex((t) => /body/i.test(t.role));
+        if (bodyIdx >= 0) {
+          nextTypo[bodyIdx] = { ...nextTypo[bodyIdx], family };
+        } else {
+          nextTypo.push({
+            role: 'Body',
+            family,
+            weight: '400',
+            size: '16px',
+            lineHeight: '1.5',
+            sample: prev.master.tagline,
+          });
+        }
+      }
+      return { ...prev, master: { ...prev.master, typography: nextTypo } };
+    });
   };
 
   const handleStartExtraction = async (
@@ -266,7 +317,7 @@ export function OnboardingIntake({
     const rawFiles = opts.filesOverride ?? dumpFiles.map((d) => d.file);
     const normalized = normalizeWebsiteUrl(activeRawUrl);
     if (!normalized && rawFiles.length === 0 && !intentBrief.trim()) {
-      setError('Enter a website or Figma URL, drop brand files below, or start from a brief.');
+      setError('Enter a website or Figma URL, drop brand files below, or start with "No website yet?".');
       return;
     }
 
@@ -600,9 +651,11 @@ export function OnboardingIntake({
             <ColorPaletteStepCard
               brandName={profile.master.brandName}
               colors={profile.master.colors}
+              typography={profile.master.typography}
               onChangeColors={(colors) =>
                 setProfile({ ...profile, master: { ...profile.master, colors } })
               }
+              onChangeTypography={handleUpdateDraftTypography}
               onBack={() => setStep(1)}
               onContinue={() => setStep(4)}
             />

@@ -429,7 +429,10 @@ export const SAMPLE_BRAND_PROFILES: Record<OnboardingTrack, BrandSystemProfile> 
         { name: 'Violet', role: '--primary', hex: '#412BCF', usage: 'Primary focused CTA' },
       ],
       typography: [
-        { role: 'UI & Headings', family: 'Geist Sans', weight: '600', size: '22px', lineHeight: '1.3', sample: 'Deterministic brand enforcement.' },
+        { role: 'Heading', family: 'Geist', weight: '600', size: '36px', lineHeight: '1.15', sample: 'Deterministic brand enforcement.' },
+        { role: 'Subheading', family: 'Geist', weight: '500', size: '22px', lineHeight: '1.3', sample: 'Structured tokens for every surface.' },
+        { role: 'Body', family: 'Inter', weight: '400', size: '16px', lineHeight: '1.5', sample: 'Clean product copy across apps and docs.' },
+        { role: 'Caption', family: 'Inter', weight: '500', size: '13px', lineHeight: '1.4', sample: 'UI labels and metadata' },
       ],
       spacing: [{ token: '--radius', value: '8px', usage: 'Buttons & inputs' }],
       gaps: [

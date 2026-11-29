@@ -114,7 +114,14 @@ export function formatSourceStatusLabel(source: BrandSourceRecord): {
     }
     return { text: '0 photos found', tone: 'muted' };
   }
-  if ((source.kind === 'zip' || source.kind === 'pdf') && (source.extractedImageCount ?? 0) > 0) {
+  if (
+    (source.kind === 'zip' ||
+      source.kind === 'pdf' ||
+      source.kind === 'figma' ||
+      source.kind === 'html' ||
+      source.kind === 'office') &&
+    (source.extractedImageCount ?? 0) > 0
+  ) {
     return { text: `→ ${source.extractedImageCount} extracted`, tone: 'ok' };
   }
   return { text: source.status, tone: 'ok' };

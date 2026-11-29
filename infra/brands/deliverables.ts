@@ -99,15 +99,23 @@ function defaultChannelVoice(channel: DeliverableChannel, profile: BrandSystemPr
       };
     case "email":
       return {
-        tone: `${keywords} — personal, scannable, single primary CTA`,
-        wording: ["Subject line <= 48 chars without clickbait", "Open with immediate reader value", "One clear primary CTA above the fold"],
-        avoid: ["All-caps urgency or exclamation chains", "Multiple competing primary buttons"],
+        tone: `${keywords} — ultra-concise 1-1-1 product launch dispatch (scannable in 5 seconds, Apple/Linear restraint)`,
+        wording: [
+          "Subject line <= 5 words (<= 40 chars), zero clickbait",
+          "Strict 1-1-1 layout: 1 crisp headline (<= 8 words) + 1 focal hero photo + 1 short paragraph (<= 55 words total body copy) + 1 primary CTA",
+          "Never turn an email into a mini-website: no spec tables, no 2-column photo grids, no multi-paragraph essays",
+        ],
+        avoid: ["All-caps urgency or exclamation chains", "Mini-website spec tables or multi-column grids", "Long body copy over 60 words"],
       };
     case "instagram":
       return {
-        tone: `${keywords} — visual-first hook, concise caption`,
-        wording: ["First line hooks in <= 90 chars before truncation", "Match caption mood to real brand photography", "Keep hashtag count minimal (0-3)"],
-        avoid: ["Corporate jargon", "Emoji clutter in every line"],
+        tone: `${keywords} — standalone post-ready 4:5 Instagram feed visual + short separate caption`,
+        wording: [
+          "Output actual post-ready 4:5 (1080x1350) feed frames or a realistic mobile Instagram post preview — NEVER a pitch-deck presentation board with page titles",
+          "Keep on-image text <= 5 words over clean edge-to-edge brand photography",
+          "Separate caption <= 35 words, first line hooks in <= 80 chars, 0-2 hashtags max",
+        ],
+        avoid: ["Pitch-deck presentation headers or slide framing", "Corporate jargon", "Emoji clutter or hashtag walls"],
       };
     case "linkedin":
       return {
@@ -209,9 +217,10 @@ export function buildBrandChannelDeliverable(
       format: "HTML Email (Inline-CSS safe, 600px max width)",
       aspectRatios: ["600px fluid"],
       rules: [
-        "Inline all hex colors and font stacks (email clients strip CSS custom properties).",
-        "Keep container width <= 600px with 24px-32px inner padding.",
-        "Use PNG/HTTPS header logo (avoid raw inline <svg> in Gmail/Outlook).",
+        "Follow the Apple/Linear 1-1-1 launch email structure: Logo -> 1 short headline (<= 8 words) -> 1 focal hero image -> 1 concise paragraph (<= 55 words) -> 1 primary CTA -> minimal 2-line footer.",
+        "NEVER build a mini-website inside an email: no multi-column photo grids, no spec tables, no secondary feature cards, no long copy.",
+        "Inline all hex colors and font stacks (email clients strip CSS custom properties); keep container width <= 600px with generous breathing room.",
+        "Keep subject line <= 5 words (<= 40 chars) and use an HTTPS/PNG header logo.",
       ],
       starter: {
         kind: "html",
@@ -232,9 +241,10 @@ export function buildBrandChannelDeliverable(
       format: "Instagram Feed (4:5) & Reels/Stories (9:16)",
       aspectRatios: ["4:5", "9:16", "1:1"],
       rules: [
-        "Leave top 14% and bottom 20% clear of text/logos on 9:16 Reels/Stories.",
+        "Produce standalone post-ready 4:5 (1080x1350) Instagram feed visuals or a native Instagram feed post mockup — NEVER wrap posts inside a presentation deck or campaign slide board.",
         "Call get_brand_image with context (e.g. 'Black Friday offer') and channel='instagram'; it reuses a fitting library photo or generates one.",
-        "Keep on-image copy <= 6 words with >= 4.5:1 contrast over calm negative space.",
+        "Keep on-image overlay <= 5 words with >= 4.5:1 contrast over calm negative space; never draw fake clickable UI buttons on photos; keep separate caption <= 35 words.",
+        "Leave top 14% and bottom 20% clear of text/logos on 9:16 Reels/Stories.",
       ],
       starter: {
         kind: "json",

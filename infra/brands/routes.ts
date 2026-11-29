@@ -401,14 +401,46 @@ export async function handleBrandRoute(
           { status: 404, headers: jsonHeaders() }
         );
       }
-      const patch = (await req.json()) as BrandPatchPayload;
+      const patch = (await req.json()) as BrandPatchPayload &
+        ToneOfVoicePatch & {
+          tone?: ToneOfVoicePatch;
+          intent?: Partial<BrandSystemProfile["master"]["intent"]>;
+        };
       if (!patch || typeof patch !== "object") {
         return Response.json(
           { error: { code: "invalid_patch", message: "Expected a JSON patch object." } },
           { status: 400, headers: jsonHeaders() }
         );
       }
-      const { profile: patched, appliedFields } = applyBrandPatch(existing, patch);
+      let { profile: patched, appliedFields } = applyBrandPatch(existing, patch);
+      const hasTonePatch =
+        Boolean(patch.tone && typeof patch.tone === "object") ||
+        Boolean(patch.intent && typeof patch.intent === "object") ||
+        "tagline" in patch ||
+        "voiceRules" in patch ||
+        "toneKeywords" in patch ||
+        "axes" in patch ||
+        "axisUpdate" in patch;
+      if (hasTonePatch) {
+        const nestedTone = patch.tone && typeof patch.tone === "object" ? patch.tone : {};
+        const nestedIntent = patch.intent && typeof patch.intent === "object" ? patch.intent : {};
+        const nestedSignals =
+          nestedIntent.signals && typeof nestedIntent.signals === "object" ? nestedIntent.signals : {};
+        patched = applyToneOfVoicePatch(patched, {
+          tagline: nestedTone.tagline ?? patch.tagline,
+          targetAudience: nestedTone.targetAudience ?? nestedIntent.targetAudience ?? patch.targetAudience,
+          brandValues: nestedTone.brandValues ?? nestedIntent.brandValues ?? patch.brandValues,
+          toneKeywords: nestedTone.toneKeywords ?? nestedIntent.toneKeywords ?? patch.toneKeywords,
+          voiceRules: nestedTone.voiceRules ?? nestedIntent.voiceRules ?? patch.voiceRules,
+          avoid: nestedTone.avoid ?? nestedSignals.avoid ?? patch.avoid,
+          ctaVerbs: nestedTone.ctaVerbs ?? nestedSignals.ctaVerbs ?? patch.ctaVerbs,
+          pronoun: nestedTone.pronoun ?? nestedSignals.pronoun ?? patch.pronoun,
+          headingCase: nestedTone.headingCase ?? nestedSignals.headingCase ?? patch.headingCase,
+          axes: nestedTone.axes ?? nestedSignals.axes ?? patch.axes,
+          axisUpdate: nestedTone.axisUpdate ?? patch.axisUpdate,
+          examples: nestedTone.examples ?? nestedSignals.examples ?? patch.examples,
+        });
+      }
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
       const saved = await saveAndEnrichBrand(brandId, patched, deps, overrideKey);
       return Response.json({ ...saved, appliedFields }, { headers: jsonHeaders() });

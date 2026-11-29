@@ -97,16 +97,17 @@ Then redeploy (`./infra/deploy.sh core --via-cloud-build` or merge to `main`); C
 
 ## 9. Export Everything Before Hackathon Teardown
 
-Temporary hackathon accounts are deleted the next day. Before finishing the hackathon, export all Firestore documents and GCS assets locally:
+Temporary hackathon accounts are deleted the next day. Before finishing the hackathon, create a self-contained ZIP archive containing the Firestore native export, portable JSON + `DESIGN.md` dumps, GCS binary assets, GCP config metadata (secret names only, zero values), a clean Git archive, and the restore runbook:
 
 ```bash
 ./infra/export-state.sh
+# Optional: write to a custom directory outside a worktree
+./infra/export-state.sh --out-dir /path/to/exports
 ```
 
-## 10. Monday Handover to Production GCP
+## 10. Post-Teardown Restore & Local Offline Runbook
 
-```bash
-GCP_PROJECT_ID=qontext-prod GITHUB_REPO=qontext/qontext-design ./infra/bootstrap.sh
-```
+See [`docs/handover-and-restore.md`](../docs/handover-and-restore.md) (also bundled as `README.md` inside every exported ZIP) for step-by-step instructions to:
 
-Then run the restore commands printed by `export-state.sh` to import all design systems and SVG assets into the new project.
+- Restore Firestore, GCS assets, secrets, and Cloud Run onto a permanent GCP project (`GCP_PROJECT_ID=qontext-prod GITHUB_REPO=qontext/qontext-design ./infra/bootstrap.sh`).
+- Run `qontext-core` 100% locally after GCP teardown using `QONTEXT_LOCAL_ASSETS_DIR` and `firestore-json/brands/*.json`.

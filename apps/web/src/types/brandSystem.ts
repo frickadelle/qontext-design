@@ -231,6 +231,10 @@ export interface BrandImageAsset {
   duplicateOrSimilarTo?: string;
   /** Recurring brand objects/products visible in the image (e.g. "BMW iX", "FINN license plate"). */
   anchorObjects?: string[];
+  /** Higgsfield-style reverse-engineered generative prompt to recreate this image's visual aesthetic in any image/video model. */
+  referencePrompt?: string;
+  /** Camera angle, focal length, lens optics, and medium/sensor aesthetic (e.g. "35mm low-angle commercial daylight"). */
+  cameraAndOptics?: string;
   lighting?: string;
   colorMood?: string;
   composition?: string;

@@ -43,10 +43,12 @@ export interface AnalyzeBrandPhotosOptions {
 const CANONICAL_TAG_LIST = CANONICAL_TAGS.join("|");
 
 const MAP_SYSTEM_INSTRUCTION = [
-  "You are a senior design-system librarian and brand art director. You get numbered visual assets uploaded to one company's design system.",
-  `Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","offBrand":false,"referenceScore":8,"goldenCandidate":true,"duplicateOrSimilarTo":null,"subject":"...","description":"...","anchorObjects":["..."],"lighting":"...","colorMood":"...","composition":"...","peopleAndPose":"...","setting":"...","useFor":["..."],"caution":"","tags":["${CANONICAL_TAG_LIST}"]}],`,
+  "You are a senior design-system librarian, commercial photographer, and brand art director. You get numbered visual assets scraped from or uploaded to one company's design system.",
+  `Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","offBrand":false,"referenceScore":8,"goldenCandidate":true,"duplicateOrSimilarTo":null,"subject":"...","description":"...","referencePrompt":"...","cameraAndOptics":"...","anchorObjects":["..."],"lighting":"...","colorMood":"...","composition":"...","peopleAndPose":"...","setting":"...","useFor":["..."],"caution":"","tags":["${CANONICAL_TAG_LIST}"]}],`,
   '"clusters":[{"id":"editorial-lifestyle","name":"Editorial Lifestyle","summary":"...","audience":"external|content|internal|global","channels":["web","instagram","slides"],"goldenReferenceIds":["img-1"],"productReferenceIds":["img-1"],"styleReferenceIds":["img-2"],"signaturePalette":["#112233","#F5F4F0"],"mediumAndOptics":"35mm natural daylight documentary photography, honest grain","antiSlopDonts":["no studio flash","no CGI glow"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
   '"style":{"summary":"...","lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"generationPrompt":"...","recurringSimilarities":[{"pattern":"...","evidence":"..."}],"anchorSubjects":["..."],"videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}}',
+  `- REVERSE-ENGINEERED REFERENCE PROMPT (CRITICAL): For EVERY photo, write "referencePrompt" (2-3 dense, self-contained sentences, 35-85 words) that reverse-engineers this exact image so ANY image or video generator (Nano Banana, Flux, Midjourney, Higgsfield, Veo) can recreate its exact visual look. Specify: shot type & camera angle, focal length/depth of field, concrete subject & materials/surfaces/colors, lighting direction & quality, color grading & contrast, and environment/background. Keep it grounded and photographic — NEVER use AI-slop buzzwords ("epic", "cinematic", "ultra-detailed", "hyperrealistic", "HDR", "masterpiece", "8k").`,
+  `- Fill "cameraAndOptics" with concise camera/lens/medium specs (e.g. "Low-angle 35mm commercial DSLR, f/4 crisp depth of field, subtle natural grain").`,
   `- STRICT DESIGN-SYSTEM TAG VOCABULARY: For each asset's "tags", pick 1-2 tags ONLY from [${CANONICAL_TAGS.map((t) => `"${t}"`).join(", ")}]. NEVER invent freeform descriptive hashtags (no "candid", "night", "film grain", "celebration", "flashy photography", "team", "car", "lake", etc.).`,
   '- Ask where this asset genuinely fits in the company website / design system: wide landing-page key visual -> "Hero"; physical product/vehicle/hardware reference -> "Product"; brand lifestyle/mood photography -> "Editorial"; social ad/post creative -> "Social"; brand wordmark/mark -> "Logo"; square browser/app icon -> "Favicon"; UI glyph/pictogram -> "Icon"; custom vector/3D graphic -> "Illustration"; surface texture/pattern/gradient -> "Background"; app/web screen capture -> "UI"; button/CTA/pill component specimen -> "Button".',
   '- OFF-BRAND GATE: If an uploaded image clearly does NOT belong in a company design system (e.g. casual personal night-out photo, party snapshot, random selfie, unrelated meme, low-res snapshot), set "offBrand": true, "tags": ["Off-brand"], "referenceScore": 1, "goldenCandidate": false, and explain briefly in "caution".',
@@ -59,10 +61,11 @@ const MAP_SYSTEM_INSTRUCTION = [
   "- Use the photo id provided in the prompt for goldenReferenceIds, productReferenceIds, styleReferenceIds, and duplicateOrSimilarTo.",
 ].join("\n");
 
-/** Compact Vision-only categorization prompt for multi-batch & incremental uploads (5x faster, ~600 output tokens). */
+/** Vision-only per-asset reverse-prompting & categorization prompt for multi-batch & incremental uploads. */
 const FAST_MAP_SYSTEM_INSTRUCTION = [
-  "You are a senior design-system librarian and brand art director. You get numbered visual assets uploaded to one company's design system.",
-  `Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","offBrand":false,"referenceScore":8,"goldenCandidate":true,"subject":"Concise 4-8 word title","description":"1 short sentence","caution":"","tags":["${CANONICAL_TAG_LIST}"]}]}`,
+  "You are a senior design-system librarian, commercial photographer, and brand art director. You get numbered visual assets scraped from or uploaded to one company's design system.",
+  `Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","offBrand":false,"referenceScore":8,"goldenCandidate":true,"subject":"Concise 4-8 word title","description":"1 short sentence","referencePrompt":"2-3 dense sentences reverse-engineering this image as a reusable recreation prompt for any image/video model (shot type, camera angle, lens/DOF, subject & materials, lighting direction, color grading, setting)","cameraAndOptics":"e.g. 35mm commercial daylight, f/4 sharp focus","anchorObjects":["key product/object"],"lighting":"concise lighting","colorMood":"concise color palette/grade","composition":"framing & angle","setting":"environment","caution":"","tags":["${CANONICAL_TAG_LIST}"]}]}`,
+  `- REVERSE-ENGINEERED REFERENCE PROMPT (CRITICAL): Make "referencePrompt" concrete, model-agnostic, and reusable across Nano Banana, Flux, Midjourney, Higgsfield, and Veo. NEVER use AI-slop buzzwords ("epic", "cinematic", "hyperrealistic", "HDR", "ultra-detailed", "8k").`,
   `- STRICT DESIGN-SYSTEM TAG VOCABULARY: For each asset's "tags", pick 1-2 tags ONLY from [${CANONICAL_TAGS.map((t) => `"${t}"`).join(", ")}]. NEVER invent freeform descriptive hashtags (no "candid", "night", "film grain", "celebration", "flashy photography", "team", "car", "lake", etc.).`,
   '- Ask where this asset genuinely fits in the company website / design system: wide landing-page key visual -> "Hero"; physical product/vehicle/hardware reference -> "Product"; brand lifestyle/mood photography -> "Editorial"; social ad/post creative -> "Social"; brand wordmark/mark -> "Logo"; square browser/app icon -> "Favicon"; UI glyph/pictogram -> "Icon"; custom vector/3D graphic -> "Illustration"; surface texture/pattern/gradient -> "Background"; app/web screen capture -> "UI"; button/CTA/pill component specimen -> "Button".',
   '- OFF-BRAND GATE: If an uploaded image clearly does NOT belong in a company design system (e.g. casual personal night-out photo, party snapshot, random vertical selfie, unrelated meme, low-res snapshot), set "offBrand": true, "tags": ["Off-brand"], "referenceScore": 1, "goldenCandidate": false, and explain briefly in "caution".',
@@ -299,6 +302,8 @@ function applyPhotoRow(base: BrandImageAsset, row: Record<string, unknown>): Bra
         : {}),
     ...(dup ? { duplicateOrSimilarTo: dup } : {}),
     ...(anchorObjects.length ? { anchorObjects } : {}),
+    ...(str(row.referencePrompt, 700) ? { referencePrompt: str(row.referencePrompt, 700) } : {}),
+    ...(str(row.cameraAndOptics, 200) ? { cameraAndOptics: str(row.cameraAndOptics, 200) } : {}),
     ...(str(row.lighting, 200) ? { lighting: str(row.lighting, 200) } : {}),
     ...(str(row.colorMood, 200) ? { colorMood: str(row.colorMood, 200) } : {}),
     ...(str(row.composition, 200) ? { composition: str(row.composition, 200) } : {}),
@@ -496,7 +501,7 @@ export async function analyzeBrandPhotos(
               systemInstruction: useCompactPrompt ? FAST_MAP_SYSTEM_INSTRUCTION : MAP_SYSTEM_INSTRUCTION,
               userParts,
               temperature: 0.2,
-              maxOutputTokens: useCompactPrompt ? 2048 : 8192,
+              maxOutputTokens: useCompactPrompt ? 4096 : 8192,
               thinkingBudget: 0,
             },
             overrideKey
@@ -549,6 +554,8 @@ export async function analyzeBrandPhotos(
       score: img.referenceScore,
       golden: img.goldenCandidate,
       subject: img.subject,
+      ...(img.referencePrompt ? { referencePrompt: img.referencePrompt.slice(0, 220) } : {}),
+      ...(img.cameraAndOptics ? { cameraAndOptics: img.cameraAndOptics.slice(0, 90) } : {}),
       anchorObjects: img.anchorObjects?.slice(0, 3),
       lighting: img.lighting?.slice(0, 90),
       colorMood: img.colorMood?.slice(0, 90),

@@ -441,7 +441,7 @@ export function OnboardingIntake({
           </button>
           <span className="text-[rgba(237,237,237,0.14)] shrink-0">/</span>
           <span className="text-[13px] font-medium text-[var(--foreground)] truncate">Import brand</span>
-          <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums shrink-0">
+          <span className="xl:hidden font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums shrink-0">
             {step} / {STEP_LABELS.length}
           </span>
         </div>

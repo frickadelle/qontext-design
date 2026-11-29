@@ -107,6 +107,12 @@ secret_flag_if_ready() {
     "CLICKHOUSE_URL:clickhouse-url"
     "CLICKHOUSE_USER:clickhouse-user"
     "CLICKHOUSE_PASSWORD:clickhouse-password"
+    "VONAGE_API_KEY:vonage-api-key"
+    "VONAGE_API_SECRET:vonage-api-secret"
+    "VONAGE_APPLICATION_ID:vonage-application-id"
+    "VONAGE_PRIVATE_KEY:vonage-private-key"
+    "QONTEXT_AUTH_SECRET:qontext-auth-secret"
+    "QONTEXT_ALLOWED_PHONES:qontext-allowed-phones"
   )
   local entry env_name secret_name
   for entry in "${mappings[@]}"; do
@@ -189,7 +195,7 @@ deploy_core() {
     --timeout=300 \
     --min-instances=1 \
     --max-instances=10 \
-    --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCS_ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},EXTRACTOR_URL=${extractor_url},EXTRACTOR_SA=${EXTRACTOR_SA},GEMINI_LOCATION=${GEMINI_LOCATION}" \
+    --set-env-vars="GCP_PROJECT_ID=${GCP_PROJECT_ID},GCP_REGION=${GCP_REGION},GCS_ASSETS_BUCKET=${GCS_ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${CLOUD_TASKS_QUEUE},EXTRACTOR_URL=${extractor_url},EXTRACTOR_SA=${EXTRACTOR_SA},GEMINI_LOCATION=${GEMINI_LOCATION},QONTEXT_AUTH_REQUIRED=${QONTEXT_AUTH_REQUIRED:-false}" \
     "${extra_flags[@]}"
 }
 

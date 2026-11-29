@@ -193,3 +193,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** F13 vectorization was already retired from onboarding (ADR-021) and is no longer part of the product scope; keeping unused proxies, secrets, and chat controls added surface area and confusion.
 - **Consequence / Exit:** `ChatPanel` runs cleanly on `gemini-3.8-flash` only, `qontext-core` drops an external dependency and secret binding, and the web bundle shrinks further under the 150 KiB Brotli budget.
 - **Source:** `chore/remove-f13-espresso` PR
+
+## ADR-024 · Named Team Auth via Vonage Verify v2, Personal MCP Tokens & 1-Click MCP OAuth 2.1 (2026-11-29)
+- **Status:** Accepted
+- **Decision:** Secure `qontext-core` (`infra/auth/`) with Firestore-backed team profiles (`auth_users`, seeded from `QONTEXT_ALLOWED_PHONES` `phone:Name` entries), 30-day HMAC `HttpOnly` sessions via Vonage Verify v2 SMS/WhatsApp OTP, auto-provisioned per-user personal MCP tokens (AES-256-GCM encrypted at rest for 1-click `McpConnectCard` copy, SHA-256 hashed in `auth_api_keys` for Bearer auth), and RFC 9728/8414/7591 MCP OAuth 2.1 with 1-click browser session approval.
+- **Why:** Locks down `/mcp` and all `/api/*` endpoints against public scraping/quota abuse while displaying real teammate names (`Julius Frick`, `Luca Buss`, `Jan Heiselbetz`), removing double-2FA friction, and allowing instant team/judge invites in the UI without redeploying.
+- **Consequence / Exit:** Gated behind `QONTEXT_AUTH_REQUIRED` (`false` by default in `cloudbuild.yaml` for isolated preview testing via `--tag auth-v2 --no-traffic`, toggleable to `true` on prod in one command); 100% offline-testable in CI.
+- **Source:** [`infra/auth/store.ts`](../infra/auth/store.ts), [`infra/auth/routes.ts`](../infra/auth/routes.ts), [`apps/web/src/components/onboarding/McpConnectCard.tsx`](../apps/web/src/components/onboarding/McpConnectCard.tsx)

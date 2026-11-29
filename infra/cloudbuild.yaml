@@ -13,6 +13,7 @@ substitutions:
   _TARGET: all
   _RUNTIME_SA: ""
   _EXTRACTOR_SA: ""
+  _AUTH_REQUIRED: "false"
 
 options:
   logging: CLOUD_LOGGING_ONLY
@@ -91,7 +92,13 @@ steps:
           "CLICKHOUSE_URL:clickhouse-url" \
           "CLICKHOUSE_USER:clickhouse-user" \
           "CLICKHOUSE_PASSWORD:clickhouse-password" \
-          "AIKIDO_TOKEN:aikido-token"; do
+          "AIKIDO_TOKEN:aikido-token" \
+          "VONAGE_API_KEY:vonage-api-key" \
+          "VONAGE_API_SECRET:vonage-api-secret" \
+          "VONAGE_APPLICATION_ID:vonage-application-id" \
+          "VONAGE_PRIVATE_KEY:vonage-private-key" \
+          "QONTEXT_AUTH_SECRET:qontext-auth-secret" \
+          "QONTEXT_ALLOWED_PHONES:qontext-allowed-phones"; do
           env_name="$${entry%%:*}"
           secret_name="$${entry#*:}"
           if gcloud secrets versions list "$${secret_name}" --filter="state=ENABLED" \
@@ -156,7 +163,7 @@ steps:
             --timeout=300 \
             --min-instances=1 \
             --max-instances=10 \
-            --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID},GCP_REGION=${_REGION},GCS_ASSETS_BUCKET=$${ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${_CLOUD_TASKS_QUEUE},EXTRACTOR_URL=$${EXTRACTOR_URL},EXTRACTOR_SA=$${EXTRACTOR_SA},GEMINI_LOCATION=${_GEMINI_LOCATION}" \
+            --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID},GCP_REGION=${_REGION},GCS_ASSETS_BUCKET=$${ASSETS_BUCKET},CLOUD_TASKS_QUEUE=${_CLOUD_TASKS_QUEUE},EXTRACTOR_URL=$${EXTRACTOR_URL},EXTRACTOR_SA=$${EXTRACTOR_SA},GEMINI_LOCATION=${_GEMINI_LOCATION},QONTEXT_AUTH_REQUIRED=${_AUTH_REQUIRED}" \
             "$${SECRET_FLAGS[@]}"
         fi
 

@@ -10,8 +10,11 @@ import { ChatPanel } from './components/ChatPanel';
 import { InsetPanel } from './components/PageShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { fetchBrandList, type BrandSummary } from './lib/brandApi';
+import { fetchAuthMe, logoutSession, type AuthMeResponse } from './lib/authApi';
+import { AuthContext } from './lib/authContext';
 import { DEFAULT_FINN_SUMMARY, mergeAndSortBrandExtracts } from './lib/brandCatalog';
 import { lazyWithRetry } from './lib/lazyWithRetry';
+import { AuthGate } from './components/AuthGate';
 
 const AnalyticsView = lazyWithRetry(() => import('./components/AnalyticsView'), 'analytics');
 import {
@@ -36,6 +39,8 @@ export function App() {
   const [workspaceId, setWorkspaceId] = useState<string>(readInitialWorkspaceId);
   const [brands, setBrands] = useState<BrandSummary[]>([DEFAULT_FINN_SUMMARY]);
   const [brandsLoading, setBrandsLoading] = useState(true);
+  const [auth, setAuth] = useState<AuthMeResponse | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -49,6 +54,13 @@ export function App() {
   );
   const [chatOpen, setChatOpen] = useState(false);
 
+  const refreshAuth = useCallback(async () => {
+    const me = await fetchAuthMe();
+    setAuth(me);
+    setAuthLoading(false);
+    return me;
+  }, []);
+
   const loadBrands = useCallback(async () => {
     const list = await fetchBrandList();
     setBrands(mergeAndSortBrandExtracts(list));
@@ -56,14 +68,25 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void loadBrands();
+    void refreshAuth().then((me) => {
+      if (!me.enforced || me.authenticated) {
+        void loadBrands();
+      } else {
+        setBrandsLoading(false);
+      }
+    });
     if (typeof window === 'undefined') return;
     const onUpdated = () => {
       void loadBrands();
     };
     window.addEventListener('qontext:brand-updated', onUpdated);
     return () => window.removeEventListener('qontext:brand-updated', onUpdated);
-  }, [loadBrands]);
+  }, [refreshAuth, loadBrands]);
+
+  const handleLogout = useCallback(async () => {
+    await logoutSession();
+    await refreshAuth();
+  }, [refreshAuth]);
 
   const handleSelectWorkspace = useCallback((nextId: string) => {
     const cleanId = nextId.trim() || 'finn';
@@ -183,19 +206,50 @@ export function App() {
     chatOpen &&
     (activeSection === 'context' || activeSection === 'changes');
 
-  return (
-    /* Outer Qontext shell hosting the borderless sidebar + floating inset paper boxes */
-    <div className="h-screen w-screen overflow-hidden bg-[var(--sidebar)] text-[var(--foreground)] flex">
-      <Sidebar
-        activeSection={activeSection}
-        onSelectSection={setActiveSection}
-        workspaceId={workspaceId}
-        onSelectWorkspace={handleSelectWorkspace}
-        collapsed={sidebarCollapsed}
-        onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-        theme={theme}
-        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+  if (authLoading) {
+    return (
+      <div className="h-screen w-screen bg-[var(--sidebar)] text-[var(--muted-foreground)] flex items-center justify-center text-[13.5px]">
+        Loading workspace…
+      </div>
+    );
+  }
+
+  if (auth?.enforced && !auth.authenticated) {
+    return (
+      <AuthGate
+        auth={auth}
+        onAuthenticated={() => {
+          void refreshAuth().then(() => loadBrands());
+        }}
       />
+    );
+  }
+
+  return (
+    <AuthContext.Provider
+      value={{
+        auth,
+        personalMcpToken: auth?.personalMcpToken ?? null,
+        refreshAuth,
+        logout: handleLogout,
+      }}
+    >
+      {/* Outer Qontext shell hosting the borderless sidebar + floating inset paper boxes */}
+      <div className="h-screen w-screen overflow-hidden bg-[var(--sidebar)] text-[var(--foreground)] flex">
+        <Sidebar
+          activeSection={activeSection}
+          onSelectSection={setActiveSection}
+          workspaceId={workspaceId}
+          onSelectWorkspace={handleSelectWorkspace}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+          theme={theme}
+          onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
+          userName={auth?.user?.displayName ?? null}
+          userInitials={auth?.user?.initials ?? null}
+          userSubtitle={auth?.user?.phoneMasked ?? null}
+          onLogout={handleLogout}
+        />
 
       <main className="flex-1 flex min-w-0 h-full p-2 pl-0 gap-2 bg-[var(--sidebar)] overflow-hidden">
         {/* Primary floating inset paper surface */}
@@ -220,7 +274,9 @@ export function App() {
 
           {activeSection === 'sources' && <SourcesView sources={INITIAL_SOURCES} />}
 
-          {activeSection === 'clients' && <ClientsView apiKeys={INITIAL_API_KEYS} />}
+          {activeSection === 'clients' && (
+            <ClientsView apiKeys={INITIAL_API_KEYS} workspaceId={workspaceId} brands={brands} />
+          )}
 
           {activeSection === 'billing' && <BillingView />}
 
@@ -265,6 +321,7 @@ export function App() {
         )}
       </main>
     </div>
+    </AuthContext.Provider>
   );
 }
 

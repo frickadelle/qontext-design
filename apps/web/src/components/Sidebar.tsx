@@ -7,6 +7,8 @@ import {
   Check,
   Sun,
   Moon,
+  ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import type { NavSection } from '../types';
 import {
@@ -26,6 +28,10 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  userName?: string | null;
+  userInitials?: string | null;
+  userSubtitle?: string | null;
+  onLogout?: () => void;
 }
 
 const WORKSPACES = [
@@ -42,6 +48,10 @@ export function Sidebar({
   onToggleCollapse,
   theme,
   onToggleTheme,
+  userName,
+  userInitials,
+  userSubtitle,
+  onLogout,
 }: SidebarProps) {
   const [wsOpen, setWsOpen] = useState(false);
   const wsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -91,6 +101,11 @@ export function Sidebar({
       id: 'analytics',
       label: 'Analytics',
       icon: <AnalyticsChartIcon className="w-[16px] h-[16px] shrink-0" />,
+    },
+    {
+      id: 'clients',
+      label: 'Access & MCP',
+      icon: <ShieldCheck className="w-[16px] h-[16px] shrink-0" strokeWidth={1.6} />,
     },
   ];
 
@@ -236,18 +251,18 @@ export function Sidebar({
             <div className="px-3 py-3 flex items-center justify-between gap-2">
               <button
                 type="button"
-                onClick={() => onSelectSection('billing')}
+                onClick={() => onSelectSection('clients')}
                 className="flex items-center gap-2 min-w-0 text-left cursor-pointer"
               >
                 <span className="w-8 h-8 shrink-0 rounded-full bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[12px] font-medium text-[var(--foreground)]">
-                  JH
+                  {userInitials || 'JF'}
                 </span>
                 <span className="min-w-0 leading-tight">
                   <span className="block text-[13px] font-medium text-[var(--foreground)] truncate">
-                    Jan Heiselbetz
+                    {userName || 'Qontext Team'}
                   </span>
                   <span className="block text-[12px] text-[var(--muted-foreground)] truncate">
-                    jan.heiselbetz@finn.com
+                    {userSubtitle || 'Workspace access'}
                   </span>
                 </span>
               </button>
@@ -266,13 +281,25 @@ export function Sidebar({
                     <Sun className="w-4 h-4" strokeWidth={1.5} />
                   )}
                 </button>
-                <button
-                  type="button"
-                  title="Help"
-                  className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-accent)] shrink-0 transition-colors cursor-pointer"
-                >
-                  <HelpCircle className="w-4 h-4" strokeWidth={1.5} />
-                </button>
+                {userName && onLogout ? (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    title="Sign out"
+                    aria-label="Sign out"
+                    className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[#ef4444] hover:bg-[var(--sidebar-accent)] shrink-0 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title="Help"
+                    className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-accent)] shrink-0 transition-colors cursor-pointer"
+                  >
+                    <HelpCircle className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                )}
               </div>
             </div>
           </>
@@ -301,11 +328,11 @@ export function Sidebar({
             </button>
             <button
               type="button"
-              onClick={() => onSelectSection('billing')}
-              title="Jan Heiselbetz"
+              onClick={() => onSelectSection('clients')}
+              title={userName || 'Qontext Team'}
               className="w-8 h-8 rounded-full bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[12px] font-medium text-[var(--foreground)] cursor-pointer"
             >
-              JH
+              {userInitials || 'JF'}
             </button>
           </div>
         )}

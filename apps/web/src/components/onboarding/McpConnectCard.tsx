@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Check, Copy, ExternalLink } from 'lucide-react';
+import { Check, Copy, ExternalLink, KeyRound } from 'lucide-react';
+import { useAuth } from '../../lib/authContext';
 import {
   buildAgentKitInstallCommand,
   buildAntigravityMcpConfigJson,
@@ -54,6 +55,9 @@ export function McpConnectCard({
   const [mode, setMode] = useState<'mcp' | 'cli'>('mcp');
   const [selectedClient, setSelectedClient] = useState<McpClientOptionId>('claude');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [embedPersonalKey, setEmbedPersonalKey] = useState(true);
+  const { personalMcpToken, auth } = useAuth();
+  const activeToken = embedPersonalKey && personalMcpToken ? personalMcpToken : null;
 
   const origin =
     typeof window !== 'undefined' && window.location.origin
@@ -64,14 +68,21 @@ export function McpConnectCard({
     () => mcpUrlOverride || buildMcpEndpointUrl(profile, origin),
     [mcpUrlOverride, profile, origin]
   );
-  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplinkFromUrl(mcpUrl), [mcpUrl]);
-  const claudeCmd = useMemo(
-    () =>
-      mcpUrlOverride
-        ? `claude mcp add --transport http qontext-design ${mcpUrlOverride}`
-        : buildClaudeMcpCommand(profile, origin),
-    [mcpUrlOverride, profile, origin]
-  );
+  const cursorDeeplink = useMemo(() => {
+    if (!activeToken) return buildCursorMcpDeeplinkFromUrl(mcpUrl);
+    const configJson = JSON.stringify({
+      url: mcpUrl,
+      headers: { Authorization: `Bearer ${activeToken}` },
+    });
+    const encoded = typeof btoa === 'function' ? btoa(configJson) : '';
+    return `cursor://anysphere.cursor-deeplink/mcp/install?name=qontext-design&config=${encodeURIComponent(encoded)}`;
+  }, [mcpUrl, activeToken]);
+  const claudeCmd = useMemo(() => {
+    const base = mcpUrlOverride
+      ? `claude mcp add --transport http qontext-design ${mcpUrlOverride}`
+      : buildClaudeMcpCommand(profile, origin);
+    return activeToken ? `${base} --header "Authorization: Bearer ${activeToken}"` : base;
+  }, [mcpUrlOverride, profile, origin, activeToken]);
   const codexCmd = useMemo(
     () =>
       mcpUrlOverride
@@ -79,19 +90,48 @@ export function McpConnectCard({
         : buildCodexMcpCommand(profile, origin),
     [mcpUrlOverride, profile, origin]
   );
-  const antigravityJson = useMemo(() => buildAntigravityMcpConfigJson(mcpUrl), [mcpUrl]);
-  const mcpJson = useMemo(() => {
-    if (!mcpUrlOverride) return buildMcpConfigJson(profile, origin);
+  const antigravityJson = useMemo(() => {
+    if (!activeToken) return buildAntigravityMcpConfigJson(mcpUrl);
     return JSON.stringify(
-      { mcpServers: { 'qontext-design': { type: 'http', url: mcpUrlOverride } } },
+      {
+        mcpServers: {
+          'qontext-design': {
+            url: mcpUrl,
+            headers: { Authorization: `Bearer ${activeToken}` },
+          },
+        },
+      },
       null,
       2
     );
-  }, [mcpUrlOverride, profile, origin]);
-  const cliCmd = useMemo(
-    () => cliCommandOverride || buildAgentKitInstallCommand(profile, origin),
-    [cliCommandOverride, profile, origin]
-  );
+  }, [mcpUrl, activeToken]);
+  const mcpJson = useMemo(() => {
+    if (!activeToken) {
+      if (!mcpUrlOverride) return buildMcpConfigJson(profile, origin);
+      return JSON.stringify(
+        { mcpServers: { 'qontext-design': { type: 'http', url: mcpUrlOverride } } },
+        null,
+        2
+      );
+    }
+    return JSON.stringify(
+      {
+        mcpServers: {
+          'qontext-design': {
+            type: 'http',
+            url: mcpUrl,
+            headers: { Authorization: `Bearer ${activeToken}` },
+          },
+        },
+      },
+      null,
+      2
+    );
+  }, [mcpUrlOverride, profile, origin, mcpUrl, activeToken]);
+  const cliCmd = useMemo(() => {
+    const base = cliCommandOverride || buildAgentKitInstallCommand(profile, origin);
+    return activeToken ? `export QONTEXT_API_KEY="${activeToken}"\n${base}` : base;
+  }, [cliCommandOverride, profile, origin, activeToken]);
 
   const copyValue = (id: string, value: string, label: string) => {
     if (!value) return;
@@ -246,9 +286,25 @@ export function McpConnectCard({
           </div>
 
           <div className="space-y-2.5">
-            <p className="text-[12px] text-[var(--muted-foreground)]">
-              Select your AI tool below for 1-click setup.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[12px] text-[var(--muted-foreground)]">
+                Select your AI tool below for 1-click setup.
+              </p>
+              {personalMcpToken && (
+                <button
+                  type="button"
+                  onClick={() => setEmbedPersonalKey((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-[11.5px] px-2 py-0.5 rounded-[6px] border border-[var(--border)] bg-[var(--sidebar)] text-[var(--foreground)] hover:border-[var(--primary)]/50 transition-colors cursor-pointer"
+                >
+                  <KeyRound className="w-3 h-3 text-[var(--primary-text)]" />
+                  <span>
+                    {embedPersonalKey
+                      ? `${auth?.user?.displayName || 'Personal'} key included`
+                      : 'OAuth 2.1 URL only'}
+                  </span>
+                </button>
+              )}
+            </div>
 
             {/* Qontext-native 6-column option-card-grid */}
             <div

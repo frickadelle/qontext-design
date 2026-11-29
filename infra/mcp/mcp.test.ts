@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BrandStore } from "../brands/store";
 import { BrandRagService } from "../rag/service";
-import { handleMcpRequest } from "./handler";
+import { handleMcpRequest, parseMcpRoute } from "./handler";
 
 describe("Stateless MCP endpoint (POST /mcp)", () => {
   test("supports initialize, tools/list, get_brand_brief, retrieve_brand_assets, check_brand_compliance and propose_brand_update", async () => {
@@ -123,5 +123,75 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     )) as { result: { content: { text: string }[] } };
     expect(rag.hasIndexedCompany("acme")).toBe(true);
     expect(acmeRes.result.content[0].text).toContain("acme-social-card");
+  });
+
+  test("parseMcpRoute extracts optional brandId from /mcp/:brandId", () => {
+    expect(parseMcpRoute("/mcp")).toEqual({ matched: true });
+    expect(parseMcpRoute("/mcp/")).toEqual({ matched: true });
+    expect(parseMcpRoute("/mcp/finn")).toEqual({ matched: true, brandId: "finn" });
+    expect(parseMcpRoute("/mcp/acme-solar/")).toEqual({ matched: true, brandId: "acme-solar" });
+    expect(parseMcpRoute("/mcp/my%20brand")).toEqual({ matched: true, brandId: "my brand" });
+    expect(parseMcpRoute("/mcp/a/b")).toEqual({ matched: false });
+    expect(parseMcpRoute("/api/brands/finn")).toEqual({ matched: false });
+  });
+
+  test("initialize negotiates supported protocol versions and scopes instructions when defaultBrandId is bound", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const deps = { store, rag };
+
+    const boundInit = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 20,
+        method: "initialize",
+        params: { protocolVersion: "2025-06-18" },
+      },
+      { ...deps, defaultBrandId: "acme" }
+    )) as { result: { protocolVersion: string; instructions: string } };
+    expect(boundInit.result.protocolVersion).toBe("2025-06-18");
+    expect(boundInit.result.instructions).toContain('brand "acme"');
+    expect(boundInit.result.instructions).toContain("no arguments required");
+
+    const fallbackInit = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 21,
+        method: "initialize",
+        params: { protocolVersion: "1999-01-01" },
+      },
+      deps
+    )) as { result: { protocolVersion: string; instructions: string } };
+    expect(fallbackInit.result.protocolVersion).toBe("2025-03-26");
+    expect(fallbackInit.result.instructions).toContain("with a brandId");
+  });
+
+  test("tools/list makes brandId optional when defaultBrandId is bound and required otherwise", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const deps = { store, rag };
+
+    const unboundList = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 30, method: "tools/list" },
+      deps
+    )) as { result: { tools: { name: string; inputSchema: { required: string[] } }[] } };
+    const unboundBrief = unboundList.result.tools.find((t) => t.name === "get_brand_brief")!;
+    expect(unboundBrief.inputSchema.required).toContain("brandId");
+
+    const boundList = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 31, method: "tools/list" },
+      { ...deps, defaultBrandId: "acme" }
+    )) as {
+      result: {
+        tools: {
+          name: string;
+          inputSchema: { required: string[]; properties: { brandId: { description?: string } } };
+        }[];
+      };
+    };
+    for (const tool of boundList.result.tools) {
+      expect(tool.inputSchema.required).not.toContain("brandId");
+      expect(tool.inputSchema.properties.brandId.description).toContain("defaults to 'acme'");
+    }
   });
 });

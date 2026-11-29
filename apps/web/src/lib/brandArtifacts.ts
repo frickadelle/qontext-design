@@ -123,13 +123,44 @@ export function buildDesignMd(profile: BrandSystemProfile): string {
   return lines.join('\n').trim() + '\n';
 }
 
+export function buildBrandSlug(profile: BrandSystemProfile): string {
+  return slugify(profile.id || profile.master.brandName);
+}
+
+export function buildMcpEndpointUrl(profile: BrandSystemProfile, origin: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  return `${cleanOrigin}/mcp/${encodeURIComponent(buildBrandSlug(profile))}`;
+}
+
+export function buildClaudeMcpCommand(profile: BrandSystemProfile, origin: string): string {
+  return `claude mcp add --transport http qontext-design ${buildMcpEndpointUrl(profile, origin)}`;
+}
+
+export function buildCodexMcpCommand(profile: BrandSystemProfile, origin: string): string {
+  return `codex mcp add qontext-design --url ${buildMcpEndpointUrl(profile, origin)}`;
+}
+
+export function buildCursorMcpDeeplink(profile: BrandSystemProfile, origin: string): string {
+  const mcpUrl = buildMcpEndpointUrl(profile, origin);
+  const configJson = JSON.stringify({ url: mcpUrl });
+  const encodedConfig = typeof btoa === 'function' ? btoa(configJson) : '';
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=qontext-design&config=${encodeURIComponent(encodedConfig)}`;
+}
+
+export function buildAgentKitInstallCommand(profile: BrandSystemProfile, origin: string): string {
+  const cleanOrigin = origin.replace(/\/+$/, '');
+  const slug = encodeURIComponent(buildBrandSlug(profile));
+  return `curl -fsSL ${cleanOrigin}/api/agent-kit/install.sh | sh -s -- --source ${cleanOrigin}/api/brands/${slug}`;
+}
+
 export function buildAgentsMd(profile: BrandSystemProfile, origin: string): string {
-  const slug = slugify(profile.id || profile.master.brandName);
+  const mcpUrl = buildMcpEndpointUrl(profile, origin);
+  const installCmd = buildAgentKitInstallCommand(profile, origin);
   const signals = resolveVoiceSignals(profile);
   return [
     `# AGENTS.md — ${profile.master.brandName} Design Contract`,
     '',
-    `Before generating or editing UI components, read \`DESIGN.md\` or fetch live scoped rules from Qontext MCP (\`${origin}/mcp\`).`,
+    `Before generating or editing UI components, read \`DESIGN.md\` or fetch live scoped rules from Qontext MCP (\`${mcpUrl}\`).`,
     '',
     '## Hard Build Rules',
     '',
@@ -142,7 +173,7 @@ export function buildAgentsMd(profile: BrandSystemProfile, origin: string): stri
     '## Live Sync & Enforcement',
     '',
     '```bash',
-    `qontext init --source ${origin}/api/brands/${encodeURIComponent(slug)}`,
+    installCmd,
     '```',
     '',
   ].join('\n');
@@ -218,16 +249,13 @@ export function buildDtcgTokensJson(profile: BrandSystemProfile): string {
 }
 
 export function buildMcpConfigJson(profile: BrandSystemProfile, origin: string): string {
-  const slug = slugify(profile.id || profile.master.brandName);
+  const mcpUrl = buildMcpEndpointUrl(profile, origin);
   return JSON.stringify(
     {
       mcpServers: {
         'qontext-design': {
           type: 'http',
-          url: `${origin}/mcp`,
-          headers: {
-            'X-Qontext-Brand': slug,
-          },
+          url: mcpUrl,
         },
       },
     },
@@ -273,19 +301,19 @@ export function buildBrandArtifactGroups(
   const claudeCodeGuide = [
     `# Connect ${profile.master.brandName} to Claude Code`,
     '',
-    '## 1. Install Qontext enforcement hooks (recommended)',
+    '## 1. Add Hosted MCP server (recommended)',
     '```bash',
-    `qontext init --source ${liveProfileUrl}`,
+    buildClaudeMcpCommand(profile, origin),
     '```',
     '',
-    '## 2. Or fetch DESIGN.md directly into your repo root',
+    '## 2. Or install Qontext repo enforcement hooks',
+    '```bash',
+    buildAgentKitInstallCommand(profile, origin),
+    '```',
+    '',
+    '## 3. Or fetch DESIGN.md directly into your repo root',
     '```bash',
     `curl -s ${liveProfileUrl}/design.md > DESIGN.md`,
-    '```',
-    '',
-    '## 3. Add Streamable HTTP MCP server',
-    '```bash',
-    `claude mcp add --transport http qontext-design ${origin}/mcp`,
     '```',
     '',
   ].join('\n');

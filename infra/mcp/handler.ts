@@ -98,6 +98,39 @@ const MCP_TOOLS = [
   },
 ];
 
+const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2025-03-26", "2025-06-18", "2024-11-05"]);
+
+export function parseMcpRoute(pathname: string): { matched: boolean; brandId?: string } {
+  const match = /^\/mcp(?:\/([^/]+))?\/?$/.exec(pathname);
+  if (!match) return { matched: false };
+  if (!match[1]) return { matched: true };
+  try {
+    const decoded = decodeURIComponent(match[1]).trim();
+    return decoded ? { matched: true, brandId: decoded } : { matched: true };
+  } catch {
+    return { matched: true, brandId: match[1].trim() || undefined };
+  }
+}
+
+function buildToolsForBrand(defaultBrandId?: string) {
+  const bound = defaultBrandId?.trim();
+  if (!bound) return MCP_TOOLS;
+  return MCP_TOOLS.map((tool) => ({
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: {
+        ...tool.inputSchema.properties,
+        brandId: {
+          ...tool.inputSchema.properties.brandId,
+          description: `Optional brand slug (defaults to '${bound}' for this endpoint).`,
+        },
+      },
+      required: tool.inputSchema.required.filter((field) => field !== "brandId"),
+    },
+  }));
+}
+
 function ok(id: string | number | null | undefined, result: unknown) {
   return { jsonrpc: "2.0", id: id ?? null, result };
 }
@@ -145,10 +178,18 @@ export async function handleMcpRequest(
   const fallbackBrand = (deps.defaultBrandId || "finn").trim() || "finn";
 
   if (method === "initialize") {
+    const requestedVersion = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+    const protocolVersion = SUPPORTED_PROTOCOL_VERSIONS.has(requestedVersion)
+      ? requestedVersion
+      : "2025-03-26";
+    const bound = deps.defaultBrandId?.trim();
     return ok(id, {
-      protocolVersion: "2025-03-26",
+      protocolVersion,
       capabilities: { tools: {} },
-      serverInfo: { name: "qontext-design", version: "0.3.0" },
+      serverInfo: { name: "qontext-design", version: "0.4.0" },
+      instructions: bound
+        ? `Connected to Qontext Design for brand "${bound}". Before designing or writing UI/copy, call get_brand_brief (no arguments required), retrieve_brand_assets for components/tokens, get_brand_photos for reference imagery, and check_brand_compliance before finishing.`
+        : "Connected to Qontext Design. Call get_brand_brief with a brandId before designing or writing UI/copy, retrieve_brand_assets for components/tokens, and check_brand_compliance before finishing.",
     });
   }
 
@@ -157,7 +198,7 @@ export async function handleMcpRequest(
   }
 
   if (method === "tools/list") {
-    return ok(id, { tools: MCP_TOOLS });
+    return ok(id, { tools: buildToolsForBrand(deps.defaultBrandId) });
   }
 
   if (method === "tools/call") {

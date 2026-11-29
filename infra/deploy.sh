@@ -185,7 +185,7 @@ deploy_core() {
     --service-account="${CORE_SA}" \
     --allow-unauthenticated \
     --cpu=1 \
-    --memory=512Mi \
+    --memory=2Gi \
     --concurrency=80 \
     --timeout=300 \
     --min-instances=1 \

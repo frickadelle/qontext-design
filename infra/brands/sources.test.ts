@@ -377,4 +377,83 @@ describe("GCS Asset Storage, ZIP extraction & Universal Brand Sources", () => {
     expect(out.images?.[0].role).toBe("product");
     expect(out.images?.[1].role).toBeUndefined();
   });
+
+  test("POST /api/brands/:id/sources classifies uploaded SVGs into onLight+onDark and merges Tokens JSON & CSS", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const assetStore = new GcsAssetStore({ projectId: "", bucket: "" });
+
+    // Start from a clean minimal brand profile so we verify token/logo population directly
+    const base = (await store.getBrand("finn")) as BrandSystemProfile;
+    const minimal: BrandSystemProfile = {
+      ...structuredClone(base),
+      id: "acme-multi",
+      master: {
+        ...structuredClone(base.master),
+        brandName: "Acme Multi",
+        colors: [],
+        typography: [],
+      },
+      logos: {},
+      images: [],
+    };
+    await store.saveBrand("acme-multi", minimal);
+
+    const deps = {
+      store,
+      rag,
+      assetStore,
+      jsonHeaders: () => ({ "Content-Type": "application/json" }),
+      securityHeaders: {},
+    };
+
+    const form = new FormData();
+    form.append(
+      "files",
+      new File(
+        ['<svg viewBox="0 0 120 32"><path fill="#1A1A1A" d="M0 0h120v32H0z"/></svg>'],
+        "acme-logo.svg",
+        { type: "image/svg+xml" }
+      )
+    );
+    form.append(
+      "files",
+      new File(
+        [
+          JSON.stringify({
+            brand: {
+              primary: { $type: "color", $value: "#FF5500" },
+              background: { $type: "color", $value: "#FFFFFF" },
+            },
+          }),
+        ],
+        "tokens.json",
+        { type: "application/json" }
+      )
+    );
+    form.append(
+      "files",
+      new File(
+        [
+          `@font-face { font-family: 'Acme Sans'; src: url('/acme.woff2'); }\n:root { --accent-teal: #00A88F; }`,
+        ],
+        "brand.css",
+        { type: "text/css" }
+      )
+    );
+
+    const res = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/acme-multi/sources", { method: "POST", body: form }),
+      new URL("https://qontext.example/api/brands/acme-multi/sources"),
+      deps
+    );
+    expect(res?.status).toBe(201);
+    const body = (await res!.json()) as { ingested: number; profile: BrandSystemProfile };
+    expect(body.ingested).toBe(3);
+    expect(body.profile.logos?.onLight?.svgMarkup).toContain("xmlns=");
+    expect(body.profile.logos?.onDark?.svgMarkup).toContain("#FFFFFF");
+    expect(body.profile.master.colors.some((c) => c.hex === "#FF5500")).toBe(true);
+    expect(body.profile.master.colors.some((c) => c.hex === "#00A88F")).toBe(true);
+    expect(body.profile.master.typography.some((t) => t.family === "Acme Sans")).toBe(true);
+  });
 });

@@ -13,7 +13,14 @@ import type {
   BrandSourceRecord,
   BrandSystemProfile,
 } from "../../apps/web/src/types/brandSystem";
-import { extractBrandFromPdf } from "../../services/extractor/src/pdfExtract";
+import {
+  deriveRecoloredMonochromeSvg,
+  ensureStandaloneSvg,
+  inferSurfaceFromSvg,
+  svgToDataUri,
+} from "../../services/extractor/src/logoSvg";
+import { extractBrandFromPdf, pdfExtractionToBrandData } from "../../services/extractor/src/pdfExtract";
+import { parseTokensJsonToBrandData } from "../../services/extractor/src/tokensConnector";
 import type { GeminiClient } from "../ai/gemini";
 import type { BrandRagService } from "../rag/service";
 import { getGcsAssetStore, type GcsAssetStore } from "../storage/gcs";
@@ -81,6 +88,8 @@ function inferMime(name: string, declared: string): string {
   if (ext === "zip") return "application/zip";
   if (ext === "md" || ext === "markdown") return "text/markdown";
   if (ext === "txt") return "text/plain";
+  if (ext === "json") return "application/json";
+  if (ext === "css") return "text/css";
   if (FONT_EXT_MIME[ext]) return FONT_EXT_MIME[ext].mime;
   return clean || "application/octet-stream";
 }
@@ -93,6 +102,8 @@ function extForMime(mime: string, fallbackName: string): string {
   if (mime === "application/pdf") return "pdf";
   if (mime === "text/markdown") return "md";
   if (mime === "text/plain") return "txt";
+  if (mime === "application/json") return "json";
+  if (mime === "text/css") return "css";
   if (mime === "font/woff2") return "woff2";
   if (mime === "font/woff") return "woff";
   if (mime === "font/ttf") return "ttf";
@@ -108,6 +119,89 @@ function fontFormatOf(mime: string, name: string): "woff2" | "woff" | "ttf" | "o
   if (mime === "font/ttf" || mime === "application/x-font-ttf") return "ttf";
   if (mime === "font/otf" || mime === "application/x-font-opentype") return "otf";
   return null;
+}
+
+function isTokensOrCssMime(mime: string, name: string): boolean {
+  const ext = extOf(name);
+  return mime === "application/json" || mime === "text/css" || ext === "json" || ext === "css";
+}
+
+function mergeBrandTokensIntoProfile(
+  profile: BrandSystemProfile,
+  incoming: {
+    colors?: { name: string; role: string; hex: string; usage: string }[];
+    typography?: { role: string; family: string; weight: string; size: string; lineHeight: string; sample: string }[];
+  }
+): void {
+  if (incoming.colors?.length) {
+    const existingHexes = new Set(profile.master.colors.map((c) => c.hex.toUpperCase()));
+    for (const c of incoming.colors) {
+      if (profile.master.colors.length >= 10) break;
+      const up = c.hex.toUpperCase();
+      if (existingHexes.has(up)) continue;
+      existingHexes.add(up);
+      profile.master.colors.push({ ...c, hex: up });
+    }
+  }
+  if (incoming.typography?.length) {
+    const existingRoles = new Set(profile.master.typography.map((t) => t.role.toLowerCase()));
+    const existingFamilies = new Set(profile.master.typography.map((t) => t.family.toLowerCase()));
+    for (const t of incoming.typography) {
+      if (profile.master.typography.length >= 6) break;
+      if (existingRoles.has(t.role.toLowerCase()) && existingFamilies.has(t.family.toLowerCase())) continue;
+      if (!existingRoles.has(t.role.toLowerCase())) {
+        existingRoles.add(t.role.toLowerCase());
+        existingFamilies.add(t.family.toLowerCase());
+        profile.master.typography.push(t);
+      }
+    }
+  }
+}
+
+function parseCssTokens(cssText: string, sourceName: string) {
+  const colors: { name: string; role: string; hex: string; usage: string }[] = [];
+  const seenHex = new Set<string>();
+  for (const m of cssText.matchAll(/--([a-z0-9_-]{2,48})\s*:\s*(#[0-9a-f]{3,6})\b/gi)) {
+    const varName = (m[1] || "").trim();
+    const rawHex = (m[2] || "").trim();
+    const hex =
+      rawHex.length === 4
+        ? `#${rawHex[1]}${rawHex[1]}${rawHex[2]}${rawHex[2]}${rawHex[3]}${rawHex[3]}`.toUpperCase()
+        : rawHex.toUpperCase();
+    if (seenHex.has(hex)) continue;
+    seenHex.add(hex);
+    const lower = varName.toLowerCase();
+    const role = /bg|background|canvas/.test(lower)
+      ? "background"
+      : /surface|card/.test(lower)
+        ? "surface"
+        : /text|fg|foreground|ink/.test(lower)
+          ? "foreground"
+          : /primary|brand/.test(lower)
+            ? "primary"
+            : /accent|cta|highlight/.test(lower)
+              ? "accent"
+              : /border|divider/.test(lower)
+                ? "border"
+                : "secondary";
+    colors.push({ name: varName, role, hex, usage: `CSS --${varName} (${sourceName})` });
+  }
+  const typography: { role: string; family: string; weight: string; size: string; lineHeight: string; sample: string }[] = [];
+  const seenFam = new Set<string>();
+  for (const face of cssText.matchAll(/@font-face\s*\{([^}]+)\}/gi)) {
+    const fam = face[1]?.match(/font-family\s*:\s*["']?([^;"'\n,}]+)/i)?.[1]?.trim();
+    if (!fam || seenFam.has(fam.toLowerCase())) continue;
+    seenFam.add(fam.toLowerCase());
+    typography.push({
+      role: typography.length === 0 ? "Heading" : "Body",
+      family: fam,
+      weight: typography.length === 0 ? "700" : "400",
+      size: typography.length === 0 ? "32px" : "16px",
+      lineHeight: "1.4",
+      sample: fam,
+    });
+  }
+  return { colors: colors.slice(0, 8), typography: typography.slice(0, 4) };
 }
 
 function isRasterMime(mime: string): boolean {
@@ -192,6 +286,7 @@ async function ingestSingleBinary(
         innerMime === "application/pdf" ||
         innerMime === "image/svg+xml" ||
         isTextNoteMime(innerMime, entry.name) ||
+        isTokensOrCssMime(innerMime, entry.name) ||
         Boolean(fontFormatOf(innerMime, entry.name))
       ) {
         await ingestSingleBinary({ name: entry.name, mimeType: innerMime, bytes: entry.data }, ctx);
@@ -309,9 +404,49 @@ async function ingestSingleBinary(
   if (mime === "image/svg+xml") {
     const svgText = new TextDecoder("utf-8").decode(file.bytes);
     if (svgText.includes("<svg")) {
+      const safeSvg = ensureStandaloneSvg(svgText);
+      const lowerName = file.name.toLowerCase();
+      const inferred = inferSurfaceFromSvg(safeSvg);
+      const surface: "dark" | "light" =
+        inferred !== "unknown"
+          ? inferred
+          : /(?:white|light|inv|inverted|on[-_]?dark)/i.test(lowerName)
+            ? "dark"
+            : "light";
+      const uploadedLogo = {
+        surface,
+        svgMarkup: safeSvg,
+        dataUri: svgToDataUri(safeSvg),
+        imageUrl: mediaUrl,
+      };
       ctx.profile.logos = ctx.profile.logos ?? {};
+      if (surface === "dark") {
+        ctx.profile.logos.onDark = uploadedLogo;
+        if (!ctx.profile.logos.onLight) {
+          const derivedLight = deriveRecoloredMonochromeSvg(safeSvg, "light");
+          if (derivedLight) {
+            ctx.profile.logos.onLight = {
+              surface: "light",
+              svgMarkup: derivedLight,
+              dataUri: svgToDataUri(derivedLight),
+            };
+          }
+        }
+      } else {
+        ctx.profile.logos.onLight = uploadedLogo;
+        if (!ctx.profile.logos.onDark) {
+          const derivedDark = deriveRecoloredMonochromeSvg(safeSvg, "dark");
+          if (derivedDark) {
+            ctx.profile.logos.onDark = {
+              surface: "dark",
+              svgMarkup: derivedDark,
+              dataUri: svgToDataUri(derivedDark),
+            };
+          }
+        }
+      }
       if (!ctx.profile.logos.mark) {
-        ctx.profile.logos.mark = { surface: "unknown", svgMarkup: svgText, imageUrl: mediaUrl };
+        ctx.profile.logos.mark = uploadedLogo;
       }
     }
     const rec = await ctx.store.addSource({
@@ -330,10 +465,82 @@ async function ingestSingleBinary(
     return true;
   }
 
+  if (isTokensOrCssMime(mime, file.name)) {
+    const rawText = new TextDecoder("utf-8").decode(file.bytes).trim();
+    if (rawText) {
+      if (mime === "application/json" || extOf(file.name) === "json") {
+        try {
+          const parsedJson = JSON.parse(rawText) as Record<string, unknown>;
+          const tokenData = parseTokensJsonToBrandData(parsedJson, {
+            brandName: ctx.profile.master.brandName,
+            sourceName: file.name,
+          });
+          mergeBrandTokensIntoProfile(ctx.profile, {
+            colors: tokenData.colors.map((c) => ({
+              name: c.role.charAt(0).toUpperCase() + c.role.slice(1),
+              role: c.role,
+              hex: c.hex,
+              usage: c.sampleUsage,
+            })),
+            typography: tokenData.typography.map((t) => ({
+              role: t.role.charAt(0).toUpperCase() + t.role.slice(1),
+              family: t.family,
+              weight: t.weight,
+              size: t.size,
+              lineHeight: t.lineHeight,
+              sample: t.sample,
+            })),
+          });
+          ctx.profile.dtcgTokens = parsedJson;
+        } catch {
+          // Non-token JSON still stored cleanly in GCS
+        }
+      } else {
+        const cssTokens = parseCssTokens(rawText, file.name);
+        mergeBrandTokensIntoProfile(ctx.profile, cssTokens);
+      }
+    }
+    const rec = await ctx.store.addSource({
+      id: assetId,
+      brandId: ctx.brandId,
+      name: file.name,
+      kind: "note",
+      mimeType: mime,
+      sizeBytes: file.bytes.byteLength,
+      sha256: hash,
+      gcsUri: stored.gcsUri,
+      mediaUrl,
+      note: rawText.slice(0, 2000),
+      status: "ready",
+    });
+    ctx.created.push(rec);
+    return true;
+  }
+
   if (mime === "application/pdf") {
     let extractedCount = 0;
     try {
       const pdf = await extractBrandFromPdf(file.bytes, { brandName: ctx.profile.master.brandName });
+      const pdfBrand = pdfExtractionToBrandData(pdf, { sourceName: file.name });
+      mergeBrandTokensIntoProfile(ctx.profile, {
+        colors: pdfBrand.colors.map((c) => ({
+          name: c.role.charAt(0).toUpperCase() + c.role.slice(1),
+          role: c.role,
+          hex: c.hex,
+          usage: c.sampleUsage,
+        })),
+        typography: pdfBrand.typography.map((t) => ({
+          role: t.role.charAt(0).toUpperCase() + t.role.slice(1),
+          family: t.family,
+          weight: t.weight,
+          size: t.size,
+          lineHeight: t.lineHeight,
+          sample: t.sample,
+        })),
+      });
+      if (pdf.text) {
+        ctx.newGuidelines.push(...extractGuidelineHints(pdf.text).slice(0, 4));
+      }
       for (const img of pdf.images) {
         const m = img.dataUri.match(/^data:([^;]+);base64,(.+)$/i);
         if (!m) continue;

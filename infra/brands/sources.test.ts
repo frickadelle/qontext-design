@@ -534,4 +534,53 @@ describe("GCS Asset Storage, ZIP extraction & Universal Brand Sources", () => {
     const extracted = extractZipEntries(badZip);
     expect(extracted.map((e) => e.name)).toEqual(["ok/logo.png"]);
   });
+
+  test("POST /api/brands/from-extract returns immediately without blocking on slow Gemini Vision photo analysis", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const slowGemini = new GeminiClient({
+      apiKey: "test-key",
+      fetchImpl: (async () => {
+        await new Promise((r) => setTimeout(r, 1500));
+        return new Response(JSON.stringify({ candidates: [] }), { status: 200 });
+      }) as typeof fetch,
+    });
+    const t0 = Date.now();
+    const res = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/from-extract", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          extracted: {
+            url: "https://sixt.de",
+            domain: "sixt.de",
+            brandName: "SIXT",
+            tagline: "Mobility",
+            extractedAt: new Date().toISOString(),
+            durationMs: 4200,
+            pagesCrawled: [],
+            logos: { all: [] },
+            colors: [{ hex: "#FF5000", role: "primary", occurrences: 10, areaWeight: 200, sampleUsage: "cta" }],
+            typography: [{ role: "heading", family: "HelveticaNow", weight: "700", size: "36px", lineHeight: "1.1", letterSpacing: "0", sample: "SIXT" }],
+            buttons: [],
+            spacing: { baseUnitPx: 8, borderRadii: ["8px"] },
+            images: [{ id: "img-1", url: "https://sixt.de/car.jpg", dataUri: `data:image/png;base64,${Buffer.from(SAMPLE_PNG).toString("base64")}`, width: 800, height: 600, alt: "Car" }],
+            confidence: 95,
+            questions: [],
+            extractorEngine: "playwright",
+          },
+        }),
+      }),
+      new URL("https://qontext.example/api/brands/from-extract"),
+      {
+        store,
+        rag,
+        gemini: slowGemini,
+        jsonHeaders: () => ({ "Content-Type": "application/json" }),
+        securityHeaders: {},
+      }
+    );
+    expect(res?.status).toBe(200);
+    expect(Date.now() - t0).toBeLessThan(500);
+  });
 });

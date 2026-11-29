@@ -9,33 +9,19 @@ import type {
   BrandPhotoCluster,
   BrandSystemProfile,
 } from "../../apps/web/src/types/brandSystem";
+import { deriveCanonicalTagsFromAsset, resolveAssetDisplayTags } from "../../apps/web/src/lib/assetTaxonomy";
 import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandRagService } from "../rag/service";
 import type { RagChannel } from "../rag/taxonomy";
 import { buildLogoUrls } from "./fetchers";
 
-function normalizeTagLabel(raw: string): string {
-  const clean = raw.trim().replace(/\s+/g, " ");
-  if (!clean) return "";
-  return clean.charAt(0).toUpperCase() + clean.slice(1);
-}
-
-/** Matches Asset Library UI tag derivation so every photo exposes clean semantic tags. */
+/** Matches Asset Library UI tag derivation (canonical design-system tags + explicit user customTags). */
 export function resolvePhotoTags(img: BrandImageAsset, clusters: BrandPhotoCluster[]): string[] {
-  const explicit = (img.tags ?? []).map(normalizeTagLabel).filter(Boolean);
-  if (explicit.length > 0) return Array.from(new Set(explicit));
-
-  const productIds = new Set(clusters.flatMap((c) => c.productReferenceIds ?? []));
-  const styleIds = new Set(clusters.flatMap((c) => c.styleReferenceIds ?? []));
-  const derived: string[] = [];
-  if (img.refRole === "product" || productIds.has(img.id) || img.kind === "product" || img.role === "product") {
-    derived.push("Product");
-  }
-  if (img.kind === "hero") derived.push("Hero");
-  if ((img.refRole === "style" || styleIds.has(img.id)) && derived.length === 0) derived.push("Style");
-  if (img.kind === "editorial" || img.role === "lifestyle") derived.push("Style");
-  if (derived.length === 0) derived.push("Asset");
-  return Array.from(new Set(derived));
+  const canonical = deriveCanonicalTagsFromAsset(img, clusters);
+  const custom = (img.customTags ?? [])
+    .map((t) => t.trim().replace(/\s+/g, " "))
+    .filter(Boolean);
+  return Array.from(new Set([...canonical, ...custom]));
 }
 
 function composeNanoBananaPrompt(
@@ -174,11 +160,13 @@ export async function fetchBrandPhotos(
 
   if (!activeCluster && clusters.length > 0) activeCluster = clusters[0];
 
-  const activeImages = (profile.images ?? []).filter((img) => !img.excluded);
+  const activeImages = (profile.images ?? []).filter(
+    (img) => !img.excluded && !resolveAssetDisplayTags(img, profile).includes("Off-brand")
+  );
   const tagCounts = new Map<string, number>();
   const resolvedTagsById = new Map<string, string[]>();
   for (const img of activeImages) {
-    const resolved = resolvePhotoTags(img, clusters);
+    const resolved = resolveAssetDisplayTags(img, profile);
     resolvedTagsById.set(img.id, resolved);
     for (const t of resolved) {
       tagCounts.set(t, (tagCounts.get(t) ?? 0) + 1);

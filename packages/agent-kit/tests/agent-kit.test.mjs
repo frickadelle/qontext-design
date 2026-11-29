@@ -1,11 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { renderBrief } from '../src/brief.mjs';
 import { allowedColors, checkText, normalizeHex } from '../src/check.mjs';
-import { onPostEdit, onPrompt } from '../src/hooks.mjs';
-import { init, mergeHooks } from '../src/init.mjs';
+import { init } from '../src/init.mjs';
 import { isInScope, resolveTreePath, retrieve } from '../src/scope.mjs';
 import { assertProfile } from '../src/source.mjs';
 
@@ -13,7 +12,6 @@ import { assertProfile } from '../src/source.mjs';
 import { SAMPLE_BRAND_PROFILES } from '../../../apps/web/src/data/onboardingPresets.ts';
 
 const profile = SAMPLE_BRAND_PROFILES['existing-brand'];
-const config = { source: 'x', treePath: '/' };
 
 describe('scope + retrieval', () => {
   test('inherits root and ancestors, not sibling branches', () => {
@@ -41,15 +39,40 @@ describe('brief', () => {
     expect(brief).toContain('asset-ops-pill');
     expect(brief).not.toContain('asset-social-colormatch');
   });
-  test('includes logo surface polarity and wide hero image geometry hints for smaller models', () => {
+  test('includes logo surface polarity, asset library tags, channelVoice, and wide hero geometry hints', () => {
     const enriched = {
       ...profile,
+      master: {
+        ...profile.master,
+        intent: {
+          ...profile.master.intent,
+          signals: {
+            ...profile.master.intent.signals,
+            channelVoice: {
+              linkedin: { tone: 'Crisp executive facts', wording: ['Lead with metrics'] },
+            },
+          },
+        },
+      },
       logos: { onDark: { surface: 'dark', imageUrl: 'https://cdn.example/logo-white.png' } },
-      images: [{ id: 'i1', url: 'https://cdn.example/hero.webp', kind: 'hero', alt: 'Banner', width: 1920, height: 600 }],
+      images: [
+        {
+          id: 'i1',
+          url: 'https://cdn.example/hero.webp',
+          kind: 'hero',
+          alt: 'Banner',
+          tags: ['Hero'],
+          customTags: ['Q4-Launch'],
+          width: 1920,
+          height: 600,
+        },
+      ],
     };
     const brief = renderBrief(enriched, '/');
     expect(brief).toContain('NEVER inside a white box');
+    expect(brief).toContain('[Hero, Q4-Launch]');
     expect(brief).toContain('1920×600 wide banner — render full-width');
+    expect(brief).toContain('linkedin (Crisp executive facts)');
     expect(brief).toContain('## Post-Generation Self-Check');
     expect(brief).toContain('provided reference asset');
   });
@@ -93,6 +116,27 @@ describe('check', () => {
     expect(result.violations.some((v) => v.value === 'bg-purple-600')).toBe(true);
     expect(result.violations.some((v) => v.kind === 'voice' && /Du/.test(v.fix))).toBe(true);
   });
+  test('catches AI-slop hype words and explicit brand avoid terms in end-user copy', () => {
+    const withAvoid = {
+      ...profile,
+      master: {
+        ...profile.master,
+        intent: {
+          ...profile.master.intent,
+          signals: {
+            ...profile.master.intent.signals,
+            avoid: ['Avoid "cheap"', 'discount'],
+          },
+        },
+      },
+    };
+    const badCopy = '<h1>Supercharge your cheap discount subscription</h1>';
+    const res = checkText(badCopy, withAvoid);
+    expect(res.ok).toBe(false);
+    expect(res.violations.some((v) => v.kind === 'voice' && /supercharge/i.test(v.value))).toBe(true);
+    expect(res.violations.some((v) => v.kind === 'voice' && /cheap/i.test(v.value))).toBe(true);
+    expect(res.violations.some((v) => v.kind === 'voice' && /discount/i.test(v.value))).toBe(true);
+  });
   test('catches internal Qontext/CI metadata and raw token specs leaked into end-user copy', () => {
     const leaked = '<footer>Mercedes-Benz Auto Abo · Qontext CI (#0078D6 / 2px radius)</footer>';
     const result = checkText(leaked, profile);
@@ -103,41 +147,20 @@ describe('check', () => {
   });
 });
 
-describe('hooks', () => {
-  test('prompt hook injects the scoped brief only for UI intents', () => {
-    expect(onPrompt({ prompt: 'fix the flaky sync script' }, profile, config).stdout).toBe('');
-    const out = onPrompt({ prompt: 'Build an Instagram post for our EV offer' }, profile, config).stdout;
-    expect(out).toContain('scope `/social`');
-  });
-  test('post-edit hook blocks with exit 2 on violations and passes clean or non-UI files', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'qontext-'));
-    const bad = join(dir, 'bad.html'); const good = join(dir, 'good.css'); const other = join(dir, 'notes.md');
-    writeFileSync(bad, '<p style="color:#ff00aa">x</p>'); writeFileSync(good, 'p{color:#1a1a1a}'); writeFileSync(other, '#ff00aa');
-    const blocked = onPostEdit({ cwd: dir, tool_input: { file_path: bad } }, profile, config);
-    expect(blocked.exitCode).toBe(2);
-    expect(blocked.stderr).toContain('#FF00AA');
-    expect(onPostEdit({ cwd: dir, tool_input: { file_path: good } }, profile, config).exitCode).toBe(0);
-    expect(onPostEdit({ cwd: dir, tool_input: { file_path: other } }, profile, config).exitCode).toBe(0);
-  });
-});
-
-describe('init + source', () => {
+describe('init + source (MCP/CLI parity without hooks)', () => {
   test('rejects a source that is not a brand profile', () => {
     expect(() => assertProfile({ master: {} })).toThrow('not a brand profile');
   });
-  test('adds hooks without dropping existing ones and stays idempotent', () => {
-    const existing = { hooks: { UserPromptSubmit: [{ hooks: [{ type: 'command', command: 'echo drift' }] }] } };
-    const once = mergeHooks(existing, 'node cli.mjs');
-    const twice = mergeHooks(once, 'node cli.mjs');
-    expect(twice.hooks.UserPromptSubmit).toHaveLength(2);
-    expect(twice.hooks.PostToolUse).toHaveLength(1);
-    expect(existing.hooks.UserPromptSubmit).toHaveLength(1);
-  });
-  test('writes config, settings and AGENTS.md', () => {
+  test('writes config and AGENTS.md idempotently without injecting Claude hooks', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'qontext-init-'));
     init({ cwd, source: 'https://example.test/finn.json', treePath: '/portal', cli: 'node cli.mjs' });
     init({ cwd, source: 'https://example.test/finn.json', treePath: '/portal', cli: 'node cli.mjs' });
     expect(JSON.parse(readFileSync(join(cwd, '.qontext/config.json'), 'utf8')).treePath).toBe('/portal');
-    expect(readFileSync(join(cwd, 'AGENTS.md'), 'utf8').match(/qontext:design-system/g)).toHaveLength(1);
+    const agentsMd = readFileSync(join(cwd, 'AGENTS.md'), 'utf8');
+    expect(agentsMd.match(/qontext:design-system/g)).toHaveLength(1);
+    expect(agentsMd).toContain('tokens');
+    expect(agentsMd).toContain('deliverable');
+    expect(agentsMd).not.toContain('hook');
+    expect(existsSync(join(cwd, '.claude/settings.json'))).toBe(false);
   });
 });

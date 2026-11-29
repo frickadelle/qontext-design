@@ -132,13 +132,11 @@ const AGENT_KIT_FILES = [
   "brief.mjs",
   "check.mjs",
   "cli.mjs",
-  "hooks.mjs",
   "init.mjs",
   "measure.mjs",
   "render.mjs",
   "scope.mjs",
   "source.mjs",
-  "state.mjs",
   "verify.mjs",
 ] as const;
 

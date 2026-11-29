@@ -218,9 +218,18 @@ export function deriveCanonicalTagsFromAsset(
  */
 export function resolveAssetDisplayTags(img: BrandImageAsset, profile: BrandSystemProfile): string[] {
   const canonical = deriveCanonicalTagsFromAsset(img, profile.photoClusters ?? []);
-  const custom = (img.customTags ?? [])
-    .map((t) => t.trim().replace(/\s+/g, ' '))
-    .filter(Boolean);
+  const rawTags = img.tags ?? [];
+  const hasExplicitCanonical = rawTags.some((t) => normalizeCanonicalTag(t) !== null);
+  const inlineCustom = hasExplicitCanonical
+    ? rawTags
+        .filter((t) => normalizeCanonicalTag(t) === null)
+        .map((t) => normalizeCustomTagLabel(t))
+        .filter(Boolean)
+    : [];
+  const custom = [
+    ...inlineCustom,
+    ...(img.customTags ?? []).map((t) => t.trim().replace(/\s+/g, ' ')).filter(Boolean),
+  ];
   return Array.from(new Set([...canonical, ...custom]));
 }
 

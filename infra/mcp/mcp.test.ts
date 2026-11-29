@@ -224,20 +224,21 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     )) as { result: { protocolVersion: string } };
     expect(init2511.result.protocolVersion).toBe("2025-11-25");
 
-    // Exposes brand DESIGN.md, tokens.css, and tokens.dtcg.json as MCP Resources
+    // Exposes brand DESIGN.md, tokens.css, tokens.dtcg.json, and 7 channel kits as MCP Resources
     const resList = (await handleMcpRequest({ jsonrpc: "2.0", id: 41, method: "resources/list" }, deps)) as {
       result: { resources: { uri: string; mimeType: string }[] };
     };
-    expect(resList.result.resources.map((r) => r.uri)).toEqual([
-      "qontext://brand/finn/design.md",
-      "qontext://brand/finn/tokens.css",
-      "qontext://brand/finn/tokens.dtcg.json",
-    ]);
+    const uris = resList.result.resources.map((r) => r.uri);
+    expect(uris).toContain("qontext://brand/finn/design.md");
+    expect(uris).toContain("qontext://brand/finn/tokens.css");
+    expect(uris).toContain("qontext://brand/finn/tokens.dtcg.json");
+    expect(uris).toContain("qontext://brand/finn/channel/web");
+    expect(uris).toContain("qontext://brand/finn/channel/slides");
 
     const tmplList = (await handleMcpRequest({ jsonrpc: "2.0", id: 411, method: "resources/templates/list" }, deps)) as {
       result: { resourceTemplates: { uriTemplate: string }[] };
     };
-    expect(tmplList.result.resourceTemplates.length).toBe(3);
+    expect(tmplList.result.resourceTemplates.length).toBeGreaterThanOrEqual(3);
 
     const cssResource = (await handleMcpRequest(
       { jsonrpc: "2.0", id: 412, method: "resources/read", params: { uri: "qontext://brand/finn/tokens.css" } },
@@ -247,9 +248,10 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     expect(cssResource.result.contents[0].text).toContain(":root");
 
     const promptList = (await handleMcpRequest({ jsonrpc: "2.0", id: 42, method: "prompts/list" }, deps)) as {
-      result: { prompts: unknown[] };
+      result: { prompts: { name: string }[] };
     };
-    expect(promptList.result.prompts).toEqual([]);
+    expect(promptList.result.prompts.map((p) => p.name)).toContain("landing-page");
+    expect(promptList.result.prompts.map((p) => p.name)).toContain("pitch-deck");
   });
 
   test("focused fetch tools expose tokens, components, voice, assets, and composed Nano Banana prompts", async () => {

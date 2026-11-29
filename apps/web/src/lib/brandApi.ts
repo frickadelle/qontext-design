@@ -1,4 +1,25 @@
-import type { BrandReviewItem, BrandSourceRecord, BrandSystemProfile } from '../types/brandSystem';
+import type {
+  BrandReviewItem,
+  BrandSourceRecord,
+  BrandSystemProfile,
+  BrandVoiceAxis,
+  BrandVoiceExample,
+} from '../types/brandSystem';
+
+export interface ToneOfVoicePatch {
+  tagline?: string;
+  targetAudience?: string;
+  brandValues?: string[];
+  toneKeywords?: string[];
+  voiceRules?: string[];
+  avoid?: string[];
+  ctaVerbs?: string[];
+  pronoun?: string;
+  headingCase?: string;
+  axes?: BrandVoiceAxis[];
+  axisUpdate?: { id: string; value: number };
+  examples?: BrandVoiceExample[];
+}
 import type { BrandSummary } from './brandCatalog';
 import { getGeminiApiKey } from './gemini';
 
@@ -48,6 +69,25 @@ export async function saveBrandProfile(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(profile),
+    });
+    if (!res.ok) return null;
+    const saved = (await res.json()) as { profile: BrandSystemProfile; mode: 'firestore' | 'memory' };
+    notifyBrandUpdated(saved.profile.id);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+export async function patchBrandToneOfVoice(
+  brandId: string,
+  patch: ToneOfVoicePatch
+): Promise<{ profile: BrandSystemProfile; mode: 'firestore' | 'memory' } | null> {
+  try {
+    const res = await fetch(`/api/brands/${encodeURIComponent(brandId || 'finn')}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ tone: patch }),
     });
     if (!res.ok) return null;
     const saved = (await res.json()) as { profile: BrandSystemProfile; mode: 'firestore' | 'memory' };

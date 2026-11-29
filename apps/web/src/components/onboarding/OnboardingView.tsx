@@ -10,7 +10,13 @@ import {
   Terminal,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
-import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../lib/brandApi';
+import {
+  fetchBrandProfile,
+  patchBrandToneOfVoice,
+  saveBrandProfile,
+  type BrandSummary,
+  type ToneOfVoicePatch,
+} from '../../lib/brandApi';
 import { DEFAULT_FINN_SUMMARY } from '../../lib/brandCatalog';
 import { recolorMonochromeSvg, resolveLogoForSurface, svgToDataUri } from '../../lib/logoAsset';
 import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
@@ -346,6 +352,48 @@ export default function OnboardingView({
       { ...profile, constraints, master: { ...profile.master, spacing } },
       `Updated radius to ${value}`
     );
+  };
+
+  const handleUpdateTone = (patch: ToneOfVoicePatch) => {
+    const prevIntent = profile.master.intent;
+    const prevSignals = prevIntent.signals ?? {};
+    const optimistic: BrandSystemProfile = {
+      ...profile,
+      master: {
+        ...profile.master,
+        tagline: patch.tagline !== undefined ? patch.tagline : profile.master.tagline,
+        intent: {
+          ...prevIntent,
+          ...(patch.targetAudience !== undefined ? { targetAudience: patch.targetAudience } : {}),
+          ...(patch.brandValues !== undefined ? { brandValues: patch.brandValues } : {}),
+          ...(patch.toneKeywords !== undefined ? { toneKeywords: patch.toneKeywords } : {}),
+          ...(patch.voiceRules !== undefined ? { voiceRules: patch.voiceRules } : {}),
+          toneStatus: 'ready',
+          toneSource: 'manual',
+          signals: {
+            ...prevSignals,
+            ...(patch.pronoun !== undefined ? { pronoun: patch.pronoun } : {}),
+            ...(patch.headingCase !== undefined ? { headingCase: patch.headingCase } : {}),
+            ...(patch.ctaVerbs !== undefined ? { ctaVerbs: patch.ctaVerbs } : {}),
+            ...(patch.avoid !== undefined ? { avoid: patch.avoid } : {}),
+            ...(patch.axes !== undefined ? { axes: patch.axes } : {}),
+            ...(patch.examples !== undefined ? { examples: patch.examples } : {}),
+          },
+        },
+      },
+    };
+    setProfile(optimistic);
+    savingRef.current = true;
+    setIsSaving(true);
+    void patchBrandToneOfVoice(profile.id || 'finn', patch)
+      .then((saved) => {
+        if (saved?.profile) setProfile(saved.profile);
+        flashStatus(saved ? 'Updated tone of voice · RAG indexed' : 'Updated tone of voice');
+      })
+      .finally(() => {
+        savingRef.current = false;
+        setIsSaving(false);
+      });
   };
 
   const handleUpdateVoiceAxis = (axisId: string, value: number) => {
@@ -739,6 +787,7 @@ export default function OnboardingView({
                 onUpdateScaleSize={handleUpdateScaleSize}
                 onUpdateRadius={handleUpdateRadius}
                 onUpdateVoiceAxis={handleUpdateVoiceAxis}
+                onUpdateTone={handleUpdateTone}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
               />

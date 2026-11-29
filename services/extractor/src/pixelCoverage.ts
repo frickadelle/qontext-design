@@ -344,8 +344,9 @@ export function applyVisualCoverage(
     }
   }
 
-  // Demote invisible 0%-coverage focus-ring / hover-only chromatic outliers (e.g. Porsche #9E9EFF)
-  // that have 0% rendered viewport pixels, low occurrences, and do not appear on any filled CTA button or logo SVG.
+  // Demote invisible 0%-coverage focus-ring / hover-only / single-badge chromatic outliers
+  // (e.g. Porsche #9E9EFF occ=6 with ghost buttons, Linear #E4F222 occ=1 with outlined buttons)
+  // that have 0% rendered viewport pixels and do not appear on any filled CTA button or logo SVG.
   const logoSvgBlob = [data.logos.onLight?.svgMarkup ?? "", data.logos.onDark?.svgMarkup ?? ""].join(" ").toUpperCase();
   const filledBtnHexes = new Set(
     data.buttons
@@ -353,11 +354,14 @@ export function applyVisualCoverage(
       .map((b) => b.backgroundHex.toUpperCase())
   );
   const currentPrimary = colors.find((c) => c.role === "primary");
+  const isWeakUnrenderedOutlier =
+    currentPrimary !== undefined &&
+    (currentPrimary.occurrences <= 2 ||
+      (currentPrimary.occurrences <= 8 && (data.buttons.length > 0 || currentPrimary.areaWeight < 25_000)));
   if (
     currentPrimary &&
+    isWeakUnrenderedOutlier &&
     (currentPrimary.coveragePct ?? 0) === 0 &&
-    currentPrimary.occurrences <= 8 &&
-    currentPrimary.areaWeight < 25_000 &&
     isSaturatedRgb(hexToRgb(currentPrimary.hex)) &&
     !filledBtnHexes.has(currentPrimary.hex.toUpperCase()) &&
     !logoSvgBlob.includes(currentPrimary.hex.toUpperCase()) &&

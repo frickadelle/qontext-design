@@ -258,12 +258,15 @@ describe("pixelCoverage (rendered viewport % election)", () => {
     expect(bmwApplied.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
     expect(bmwApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#1C69D4");
 
-    // 2. Porsche: 0%-coverage focus ring #9E9EFF (occ=6, not in buttons/logos) demoted to accent -> #000000 primary
+    // 2. Porsche: 0%-coverage focus ring #9E9EFF (occ=6, large wrapper areaWeight, ghost buttons only) -> #000000 primary
     const porsche = aggregateExtractions(new URL("https://www.porsche.com/"), [], [], 300);
     porsche.colors = [
       { hex: "#F6F6F6", role: "background", occurrences: 17, areaWeight: 500_000, sampleUsage: "bg" },
       { hex: "#000000", role: "foreground", occurrences: 78, areaWeight: 100_000, sampleUsage: "fg" },
-      { hex: "#9E9EFF", role: "primary", occurrences: 6, areaWeight: 10_000, sampleUsage: "focus ring" },
+      { hex: "#9E9EFF", role: "primary", occurrences: 6, areaWeight: 90_000, sampleUsage: "focus ring" },
+    ];
+    porsche.buttons = [
+      { variant: "ghost", role: "ghost", backgroundHex: "transparent", textHex: "#000000", borderRadius: "6px", padding: "8px 16px", fontWeight: "400", fontSize: "16px", sampleLabel: "718", count: 2 },
     ];
     const porscheApplied = applyVisualCoverage(porsche, {
       clusters: [{ hex: "#2B2D30", rgb: [43, 45, 48], coveragePct: 29 }],
@@ -272,6 +275,21 @@ describe("pixelCoverage (rendered viewport % election)", () => {
     });
     expect(porscheApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#000000");
     expect(porscheApplied.colors.find((c) => c.hex === "#9E9EFF")?.role).toBe("accent");
+
+    // 2b. Linear: 0%-coverage 1-occurrence lime badge #E4F222 on dark canvas -> #F7F8F8 crisp action primary
+    const linear = aggregateExtractions(new URL("https://linear.app/"), [], [], 300);
+    linear.colors = [
+      { hex: "#08090A", role: "background", occurrences: 6, areaWeight: 500_000, sampleUsage: "bg" },
+      { hex: "#F7F8F8", role: "foreground", occurrences: 54, areaWeight: 100_000, sampleUsage: "fg" },
+      { hex: "#E4F222", role: "primary", occurrences: 1, areaWeight: 120_000, sampleUsage: "badge" },
+    ];
+    const linearApplied = applyVisualCoverage(linear, {
+      clusters: [{ hex: "#08090A", rgb: [8, 9, 10], coveragePct: 99.6 }],
+      lightPct: 0,
+      darkPct: 100,
+    });
+    expect(linearApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#F7F8F8");
+    expect(linearApplied.colors.find((c) => c.hex === "#E4F222")?.role).toBe("accent");
 
     // 3. Anthropic: low-contrast beige #E8E6DC on #FAF9F5 demoted to surface -> #141413 primary
     const anthropic = aggregateExtractions(new URL("https://www.anthropic.com/"), [], [], 300);

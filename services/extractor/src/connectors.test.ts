@@ -9,6 +9,7 @@ import {
 import { runInstagramGraphExtraction } from "./socialConnector";
 import { parseTokensJsonToBrandData } from "./tokensConnector";
 import {
+  extractBrandFromPdf,
   extractFontsFromPdfText,
   extractHexColorsFromText,
   pdfExtractionToBrandData,
@@ -376,5 +377,32 @@ describe("Universal PDF Brandbook Extractor", () => {
     expect(brand.logos.onLight?.dataUri).toBe("data:image/png;base64,iVBORw0KGgo=");
     expect(brand.images.length).toBe(1);
     expect(brand.designMd).toContain("Space Grotesk");
+  });
+
+  it("parses a real minimal PDF end-to-end via unpdf without throwing on cleanup", async () => {
+    const stream = "BT /F1 18 Tf 20 120 Td (Acme Brandbook Primary #E20612 Secondary #0D5287) Tj ET\n";
+    const objs = [
+      "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+      "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+      "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>\nendobj\n",
+      `4 0 obj\n<< /Length ${stream.length} >>\nstream\n${stream}endstream\nendobj\n`,
+      "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /ABCDEE+Montserrat-Bold >>\nendobj\n",
+    ];
+    let pdf = "%PDF-1.4\n";
+    const offsets: number[] = [];
+    for (const o of objs) {
+      offsets.push(pdf.length);
+      pdf += o;
+    }
+    const xrefPos = pdf.length;
+    pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+    for (const off of offsets) pdf += `${String(off).padStart(10, "0")} 00000 n \n`;
+    pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xrefPos}\n%%EOF\n`;
+
+    const extracted = await extractBrandFromPdf(new TextEncoder().encode(pdf), { brandName: "Acme PDF" });
+    expect(extracted.brandName).toBe("Acme PDF");
+    expect(extracted.totalPages).toBe(1);
+    expect(extracted.colors).toContain("#E20612");
+    expect(extracted.colors).toContain("#0D5287");
   });
 });

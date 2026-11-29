@@ -546,7 +546,6 @@ export default function OnboardingView({
                 profile={profile}
                 logoMode={logoMode}
                 onChangeLogoMode={setLogoMode}
-                onCopy={copyText}
                 onUpdateColor={handleUpdateColor}
                 onAddColor={handleAddColor}
                 onRemoveColor={handleRemoveColor}

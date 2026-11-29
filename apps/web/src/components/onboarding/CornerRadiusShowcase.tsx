@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import { Copy } from 'lucide-react';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { normalizeHexInput, pickReadableTextHex } from './onboardingFlowUtils';
 
@@ -17,7 +16,6 @@ type DragAxis = 'x' | 'y' | 'diag';
 
 interface CornerRadiusShowcaseProps {
   profile: BrandSystemProfile;
-  onCopy: (value: string, label: string) => void;
   onUpdateRadius?: (radiusPx: number) => void;
 }
 
@@ -42,7 +40,6 @@ function clampRadius(px: number, max = MAX_DRAG_RADIUS_PX): number {
 
 export function CornerRadiusShowcase({
   profile,
-  onCopy,
   onUpdateRadius,
 }: CornerRadiusShowcaseProps) {
   const { master } = profile;
@@ -320,15 +317,6 @@ export function CornerRadiusShowcase({
                     {radiusPx}px
                   </span>
                 )}
-                <button
-                  type="button"
-                  title={`Copy border-radius: ${radiusPx}px`}
-                  aria-label={`Copy border-radius ${radiusPx}px`}
-                  onClick={() => onCopy(`${radiusPx}px`, `border-radius ${radiusPx}px`)}
-                  className="ml-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
-                >
-                  <Copy className="w-3 h-3" strokeWidth={1.5} />
-                </button>
               </div>
             </div>
             <p className="text-[11.5px] text-[var(--muted-foreground)] leading-[16px]">
@@ -345,10 +333,8 @@ export function CornerRadiusShowcase({
         <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] px-4 py-3 flex flex-col justify-center gap-2.5">
           <span className="text-[12px] text-[var(--muted-foreground)]">Button preview</span>
           <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onCopy(`${radiusPx}px`, `border-radius ${radiusPx}px`)}
-              className="h-9 px-4 text-[13px] font-medium transition-opacity hover:opacity-90 cursor-pointer"
+            <span
+              className="inline-flex items-center justify-center h-9 px-4 text-[13px] font-medium select-none"
               style={{
                 backgroundColor: primaryHex,
                 color: textOnPrimary,
@@ -357,18 +343,16 @@ export function CornerRadiusShowcase({
               }}
             >
               Demo
-            </button>
-            <button
-              type="button"
-              onClick={() => onCopy(`${radiusPx}px`, `border-radius ${radiusPx}px`)}
-              className="h-9 px-4 text-[13px] font-medium text-[var(--foreground)] bg-transparent border border-[var(--input)] hover:border-[var(--foreground)]/35 transition-colors cursor-pointer"
+            </span>
+            <span
+              className="inline-flex items-center justify-center h-9 px-4 text-[13px] font-medium text-[var(--foreground)] bg-transparent border border-[var(--input)] select-none"
               style={{
                 borderRadius: `${radiusPx}px`,
                 fontFamily: `${displayFont}, -apple-system, BlinkMacSystemFont, Inter, sans-serif`,
               }}
             >
               Demo
-            </button>
+            </span>
           </div>
         </div>
       </div>

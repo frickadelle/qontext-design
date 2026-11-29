@@ -1,5 +1,5 @@
 import { lazy, useRef, useState } from 'react';
-import { AlertTriangle, Check, Copy, Download, Pencil, Plus, Upload, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, Download, Pencil, Plus, Upload, X } from 'lucide-react';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type {
   BrandColorToken,
@@ -19,7 +19,6 @@ interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
   logoMode: 'dark' | 'light';
   onChangeLogoMode: (mode: 'dark' | 'light') => void;
-  onCopy: (value: string, label: string) => void;
   onUpdateColor: (index: number, hex: string, name?: string) => void;
   onAddColor?: (color: BrandColorToken) => void;
   onRemoveColor?: (index: number) => void;
@@ -53,7 +52,6 @@ export function BrandSpecimenRoot({
   profile,
   logoMode,
   onChangeLogoMode,
-  onCopy,
   onUpdateColor,
   onAddColor,
   onRemoveColor,
@@ -276,16 +274,6 @@ export function BrandSpecimenRoot({
                   : 'Not uploaded'}
               </span>
               <div className="flex items-center gap-1 shrink-0">
-                {resolvedLogo?.svgMarkup && (
-                  <button
-                    type="button"
-                    title="Copy SVG markup"
-                    onClick={() => onCopy(resolvedLogo.svgMarkup!, `${brandSlug}-${logoMode}.svg`)}
-                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
-                  >
-                    <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  </button>
-                )}
                 {resolvedLogo && (
                   <button
                     type="button"
@@ -342,7 +330,6 @@ export function BrandSpecimenRoot({
                   onStartEdit={() => setEditingColorIdx(idx)}
                   onClose={() => setEditingColorIdx(null)}
                   onSave={(hex, name) => onUpdateColor(idx, hex, name)}
-                  onCopy={(hex) => onCopy(hex, hex)}
                   onRemove={onRemoveColor ? () => onRemoveColor(idx) : undefined}
                 />
               ))}
@@ -401,8 +388,14 @@ export function BrandSpecimenRoot({
                       ) : (
                         <button
                           type="button"
-                          onClick={() => onCopy(row.value, row.value)}
-                          className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[var(--foreground)]/25 font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[200px] transition-colors cursor-pointer"
+                          onClick={() => {
+                            if (!onUpdateTypography) return;
+                            setEditingFontRole(row.role);
+                            setFontDraft(row.value);
+                          }}
+                          className={`h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[200px] transition-colors ${
+                            onUpdateTypography ? 'hover:border-[var(--foreground)]/25 cursor-pointer' : 'cursor-default'
+                          }`}
                           title={row.value}
                         >
                           {row.value}
@@ -464,18 +457,24 @@ export function BrandSpecimenRoot({
                         <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">px</span>
                       </div>
                     ) : (
-                      <select
-                        aria-label="Typography scale step"
-                        value={activeScale}
-                        onChange={(e) => setSelectedScale(e.target.value)}
-                        className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] tabular-nums cursor-pointer outline-none"
-                      >
-                        {typeScaleSizes.map((size) => (
-                          <option key={size} value={size}>
-                            {size}px
-                          </option>
-                        ))}
-                      </select>
+                      <div className="relative inline-flex items-center">
+                        <select
+                          aria-label="Typography scale step"
+                          value={activeScale}
+                          onChange={(e) => setSelectedScale(e.target.value)}
+                          className="h-7 pl-2.5 pr-7 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[var(--foreground)]/25 font-mono-code text-[12px] text-[var(--foreground)] tabular-nums cursor-pointer outline-none appearance-none transition-colors"
+                        >
+                          {typeScaleSizes.map((size) => (
+                            <option key={size} value={size}>
+                              {size}px
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown
+                          className="w-3.5 h-3.5 text-[var(--muted-foreground)] pointer-events-none absolute right-2"
+                          strokeWidth={1.75}
+                        />
+                      </div>
                     )}
                     {onUpdateScaleSize && (
                       <button
@@ -501,17 +500,6 @@ export function BrandSpecimenRoot({
                         )}
                       </button>
                     )}
-                    <button
-                      type="button"
-                      title="Copy selected scale size"
-                      onClick={() => {
-                        const activeSize = `${activeScale}px`;
-                        onCopy(activeSize, activeSize);
-                      }}
-                      className="w-7 h-7 shrink-0 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
-                    >
-                      <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    </button>
                   </div>
                 </div>
               )}
@@ -523,7 +511,6 @@ export function BrandSpecimenRoot({
       {/* Interactive corner radius editor & live demo button */}
       <CornerRadiusShowcase
         profile={profile}
-        onCopy={onCopy}
         onUpdateRadius={onUpdateRadius}
       />
 

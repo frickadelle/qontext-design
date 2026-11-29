@@ -1,0 +1,1925 @@
+[
+  {
+    "slug": "meiller",
+    "name": "MEILLER Kipper",
+    "url": "https://www.meiller.com/de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 22093,
+    "brandName": "MEILLER Kipper",
+    "pagesOk": 1,
+    "primary": {
+      "hex": "#8C8138",
+      "cov": 4.3,
+      "occ": 1,
+      "usage": "Dominant brand color (~4% viewport)"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 0,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#FEE54B",
+      "cov": 0.6,
+      "usage": "CTA highlight (~1% viewport — use sparingly)"
+    },
+    "allColors": [
+      "primary:#8C8138(4.3%)",
+      "background:#FFFFFF(0%)",
+      "foreground:#000000(0%)",
+      "accent:#FEE54B(0.6%)",
+      "surface:#343338(79%)",
+      "border:#D8D8DB(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 1,
+      "darkPct": 65,
+      "dominantBrandHex": "#8C8138",
+      "dominantBrandPct": 4.3
+    },
+    "fonts": [
+      "display:Teko(50px)",
+      "heading:Teko(34px)",
+      "body:Barlow(18px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": false,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://www.meiller.com/assets/images/logo/logo-meiller.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#FEE54B",
+      "radius": "0px",
+      "label": "Mehr erfahren"
+    }
+  },
+  {
+    "slug": "trumpf",
+    "name": "TRUMPF",
+    "url": "https://www.trumpf.com/de_DE/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 22207,
+    "brandName": "TRUMPF SE + Co. KG",
+    "pagesOk": 1,
+    "primary": {
+      "hex": "#BBD03A",
+      "cov": 1.1,
+      "occ": 17,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 36.6,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#FFFFFF(36.6%)",
+      "foreground:#727272(0.8%)",
+      "primary:#BBD03A(1.1%)",
+      "border:#0B0B0B(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 43,
+      "darkPct": 0
+    },
+    "fonts": [
+      "display:Frutiger-Light(34px)",
+      "heading:Frutiger-Light(34px)",
+      "body:Frutiger-Light(18px)"
+    ],
+    "logoCount": 1,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://cdn.trumpf.com/ux.integration-web-styleguide/7.0.8/static/favicon/apple-touch-icon",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#BBD03A",
+      "radius": "0px",
+      "label": "Geschichte lesen"
+    }
+  },
+  {
+    "slug": "kaercher",
+    "name": "Kärcher",
+    "url": "https://www.kaercher.com/de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 16842,
+    "brandName": "Kaercher",
+    "pagesOk": 2,
+    "primary": {
+      "hex": "#FFED00",
+      "cov": 26.4,
+      "occ": 3,
+      "usage": "Dominant brand color (~26% viewport)"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 38.6,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#FFFFFF(38.6%)",
+      "foreground:#2B2B2B(1.3%)",
+      "primary:#FFED00(26.4%)",
+      "border:#E3E3E3(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 70,
+      "darkPct": 22,
+      "dominantBrandHex": "#FDED01",
+      "dominantBrandPct": 26.4
+    },
+    "fonts": [
+      "heading:Klean(24px)",
+      "body:Klean(14px)",
+      "button:Klean(12px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://files.website.karcher-media.com/pub/static/53538ede/frontend/assets/logos/kaercher",
+    "imageCount": 7,
+    "primaryBtn": {
+      "bg": "#000000",
+      "radius": "80px",
+      "label": "Zu den Deals"
+    }
+  },
+  {
+    "slug": "bosch",
+    "name": "Bosch",
+    "url": "https://www.bosch.de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 15005,
+    "brandName": "Bosch in Deutschland",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#007BC0",
+      "cov": 0,
+      "occ": 20,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#EFF1F2",
+      "cov": 46.7,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#18837E",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#EFF1F2(46.7%)",
+      "foreground:#000000(10.4%)",
+      "primary:#007BC0(0%)",
+      "accent:#18837E(0%)",
+      "surface:#2E3033(6.9%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 59,
+      "darkPct": 18
+    },
+    "fonts": [
+      "display:boschsans(40px)",
+      "heading:boschsans(24px)",
+      "body:boschsans(16px)"
+    ],
+    "logoCount": 2,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "transparent",
+      "radius": "0px",
+      "label": "Produkte und Services"
+    }
+  },
+  {
+    "slug": "festool",
+    "name": "Festool",
+    "url": "https://www.festool.de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 18901,
+    "brandName": "Festool",
+    "pagesOk": 2,
+    "primary": {
+      "hex": "#536877",
+      "cov": 0,
+      "occ": 26,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#EFEFEF",
+      "cov": 21,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#263240",
+      "cov": 1.9,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#EFEFEF(21%)",
+      "foreground:#191E2B(26.4%)",
+      "primary:#536877(0%)",
+      "accent:#263240(1.9%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 24,
+      "darkPct": 27
+    },
+    "fonts": [
+      "heading:DINWebPro(43px)",
+      "body:DINWebPro(18px)",
+      "button:DINWebPro(16px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": false,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://assets.cdn.festool.io/festool-logo.min.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "transparent",
+      "radius": "3px",
+      "label": "Alle Neuheiten ansehen"
+    }
+  },
+  {
+    "slug": "stihl",
+    "name": "STIHL",
+    "url": "https://www.stihl.de/",
+    "cat": "Industrial",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "liebherr",
+    "name": "Liebherr",
+    "url": "https://www.liebherr.com/de-de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 14517,
+    "brandName": "Liebherr",
+    "pagesOk": 1,
+    "primary": null,
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 40.3,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#FFFFFF(40.3%)",
+      "foreground:#000000(7.6%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 48,
+      "darkPct": 16
+    },
+    "fonts": [
+      "display:LiebherrHead-Black(48px)",
+      "heading:LiebherrHead-Black(40px)",
+      "body:LiebherrHead-Black(16px)"
+    ],
+    "logoCount": 6,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://www-assets.liebherr.com/media/global/global-media/liebherr_logos/logo_ci_liebherr.",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#FFD000",
+      "radius": "0px",
+      "label": "Karriere bei Liebherr"
+    }
+  },
+  {
+    "slug": "wuerth",
+    "name": "Würth",
+    "url": "https://www.wuerth.de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 12242,
+    "brandName": "Access Denied",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [
+      "foreground:#000000(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 100,
+      "darkPct": 0
+    },
+    "fonts": [
+      "display:Times New Roman(32px)",
+      "body:Times New Roman(16px)"
+    ],
+    "logoCount": 0,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "viessmann",
+    "name": "Viessmann",
+    "url": "https://www.viessmann.de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 19016,
+    "brandName": "Klimalösungen",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#CC2C08",
+      "cov": 0.9,
+      "occ": 106,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#191E21",
+      "cov": 0,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#FFFFFF",
+      "cov": 27.5,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#191E21(0%)",
+      "foreground:#383E44(0%)",
+      "primary:#CC2C08(0.9%)",
+      "accent:#FFFFFF(27.5%)",
+      "border:#E3E1E0(2%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 35,
+      "darkPct": 0
+    },
+    "fonts": [
+      "display:Viessmann Web(56px)",
+      "heading:Viessmann Web(40px)",
+      "body:Viessmann Web(16px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 0,
+    "primaryBtn": {
+      "bg": "#CC2C08",
+      "radius": "120px",
+      "label": "Beratung anfordern"
+    }
+  },
+  {
+    "slug": "vaillant",
+    "name": "Vaillant",
+    "url": "https://www.vaillant.de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 16830,
+    "brandName": "Vaillant",
+    "pagesOk": 2,
+    "primary": {
+      "hex": "#FCFCFC",
+      "cov": 60.7,
+      "occ": 19,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#1D2A39",
+      "cov": 0,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#00826F",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#1D2A39(0%)",
+      "foreground:#000000(0%)",
+      "primary:#FCFCFC(60.7%)",
+      "accent:#00826F(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 93,
+      "darkPct": 1
+    },
+    "fonts": [
+      "display:Vaillant(56px)",
+      "heading:Vaillant(40px)",
+      "body:Vaillant(18px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://www.vaillant.de/logos/vaillant.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#FCFCFC",
+      "radius": "16px",
+      "label": "Heizsystem findenIhr Weg zur effizientes"
+    }
+  },
+  {
+    "slug": "jungheinrich",
+    "name": "Jungheinrich",
+    "url": "https://www.jungheinrich.de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 14548,
+    "brandName": "Jungheinrich",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#3C464B",
+      "cov": 19.3,
+      "occ": 60,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#EAEFF1",
+      "cov": 35,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#FFFFFF",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#EAEFF1(35%)",
+      "foreground:#000000(15%)",
+      "primary:#3C464B(19.3%)",
+      "accent:#FFFFFF(0%)",
+      "border:#B9BDC1(4%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 41,
+      "darkPct": 24
+    },
+    "fonts": [
+      "display:JHNeueDIN-XBold(44px)",
+      "heading:JHNeueDIN-XBold(24px)",
+      "body:JHNeueDIN-Regular(12px)"
+    ],
+    "logoCount": 5,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#3C464B",
+      "radius": "0px",
+      "label": "Mehr erfahren"
+    }
+  },
+  {
+    "slug": "rittal",
+    "name": "Rittal",
+    "url": "https://www.rittal.com/de-de/",
+    "cat": "Industrial",
+    "ok": true,
+    "durationMs": 19790,
+    "brandName": "Rittal",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#4C090F",
+      "cov": 5.4,
+      "occ": 1,
+      "usage": "Dominant brand color (~5% viewport)"
+    },
+    "background": {
+      "hex": "#000000",
+      "cov": 28,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#EDEDF0",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "primary:#4C090F(5.4%)",
+      "background:#000000(28%)",
+      "foreground:#FFFFFF(6%)",
+      "primary:#E50043(5.3%)",
+      "accent:#EDEDF0(0%)",
+      "surface:#303031(18.9%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 8,
+      "darkPct": 55,
+      "dominantBrandHex": "#4C090F",
+      "dominantBrandPct": 5.4
+    },
+    "fonts": [
+      "heading:Arial(30px)",
+      "body:Arial(20px)",
+      "button:Arial(14px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": false,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://www.rittal.com/imf/none/80_116/",
+    "imageCount": 0,
+    "primaryBtn": {
+      "bg": "#E50043",
+      "radius": "4px",
+      "label": "Jetzt lesen"
+    }
+  },
+  {
+    "slug": "finn",
+    "name": "FINN",
+    "url": "https://www.finn.com/",
+    "cat": "Consumer",
+    "ok": true,
+    "durationMs": 17355,
+    "brandName": "FINN",
+    "pagesOk": 4,
+    "primary": {
+      "hex": "#0072EA",
+      "cov": 0.8,
+      "occ": 8,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#1A1A1A",
+      "cov": 0,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#707070",
+      "cov": 1.8,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#1A1A1A(0%)",
+      "foreground:#FFFFFF(16.6%)",
+      "primary:#0072EA(0.8%)",
+      "accent:#707070(1.8%)",
+      "surface:#050304(59.1%)",
+      "border:#E9EAEC(1.2%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 20,
+      "darkPct": 68
+    },
+    "fonts": [
+      "display:Suisse Intl(56px)",
+      "heading:Suisse Intl(40px)",
+      "body:Inter(14px)"
+    ],
+    "logoCount": 12,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://www.finn.com/assets/FINN-black.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#0072EA",
+      "radius": "2px",
+      "label": "Jetzt Angebote erhalten"
+    }
+  },
+  {
+    "slug": "sixt",
+    "name": "SIXT",
+    "url": "https://www.sixt.de/",
+    "cat": "Consumer",
+    "ok": true,
+    "durationMs": 15393,
+    "brandName": "Sixt",
+    "pagesOk": 1,
+    "primary": null,
+    "background": {
+      "hex": "#FFFFFF",
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#FFFFFF(-%)",
+      "foreground:#1A1A1A(-%)",
+      "surface:#E9EBEE(-%)",
+      "border:#D7DADC(-%)"
+    ],
+    "visualCoverage": null,
+    "fonts": [
+      "display:HelveticaNow(16px)",
+      "heading:HelveticaNow(60px)",
+      "body:HelveticaNow(16px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://www.sixt.de/shared/icons/store-badges/app_store_black_en.svg",
+    "imageCount": 7,
+    "primaryBtn": {
+      "bg": "#FF5000",
+      "radius": "12px",
+      "label": "Autos anzeigen"
+    }
+  },
+  {
+    "slug": "porsche",
+    "name": "Porsche",
+    "url": "https://www.porsche.com/germany/",
+    "cat": "Automotive",
+    "ok": true,
+    "durationMs": 12242,
+    "brandName": "Porsche Deutschland",
+    "pagesOk": 2,
+    "primary": {
+      "hex": "#9E9EFF",
+      "cov": 0,
+      "occ": 6,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#F6F6F6",
+      "cov": 0,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#F6F6F6(0%)",
+      "foreground:#000000(0%)",
+      "primary:#9E9EFF(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 3,
+      "darkPct": 29
+    },
+    "fonts": [
+      "display:Porsche Next(25.904px)",
+      "heading:Porsche Next(55.824px)",
+      "body:Porsche Next(16px)"
+    ],
+    "logoCount": 10,
+    "hasOnLight": false,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://cdn.ui.porsche.com/porsche-design-system/flags/de.b575e11.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "transparent",
+      "radius": "6px",
+      "label": "718"
+    }
+  },
+  {
+    "slug": "bmw",
+    "name": "BMW",
+    "url": "https://www.bmw.de/",
+    "cat": "Automotive",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "mercedes",
+    "name": "Mercedes-Benz",
+    "url": "https://www.mercedes-benz.de/",
+    "cat": "Automotive",
+    "ok": true,
+    "durationMs": 12202,
+    "brandName": "Mercedes-benz",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [
+      "foreground:#000000(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 99,
+      "darkPct": 0
+    },
+    "fonts": [
+      "display:Times New Roman(32px)"
+    ],
+    "logoCount": 0,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "leica",
+    "name": "Leica",
+    "url": "https://leica-camera.com/de-DE",
+    "cat": "Hardware",
+    "ok": true,
+    "durationMs": 3516,
+    "brandName": "Leica Camera",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [],
+    "visualCoverage": null,
+    "fonts": [
+      "heading:Outfit(36px)",
+      "body:Outfit(16px)"
+    ],
+    "logoCount": 2,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://leica-camera.com/themes/custom/leica_theme/logo.svg",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "sennheiser",
+    "name": "Sennheiser",
+    "url": "https://www.sennheiser.com/de-de",
+    "cat": "Hardware",
+    "ok": true,
+    "durationMs": 15598,
+    "brandName": "Sennheiser",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#003746",
+      "cov": 0,
+      "occ": 5,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 46.7,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#037CC2",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#FFFFFF(46.7%)",
+      "foreground:#000000(0.5%)",
+      "primary:#003746(0%)",
+      "accent:#037CC2(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 49,
+      "darkPct": 38
+    },
+    "fonts": [
+      "heading:sennheiserFont(32px)",
+      "body:sennheiserFont(20px)",
+      "button:sennheiserFont(13px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#F4F4F6",
+      "radius": "9999px",
+      "label": "Zubehör"
+    }
+  },
+  {
+    "slug": "miele",
+    "name": "Miele",
+    "url": "https://www.miele.de/",
+    "cat": "Hardware",
+    "ok": true,
+    "durationMs": 3639,
+    "brandName": "Miele & Cie. KG",
+    "pagesOk": 1,
+    "primary": null,
+    "background": {
+      "hex": "#343434",
+      "cov": 65.6,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#343434(65.6%)",
+      "foreground:#FFFFFF(0%)",
+      "secondary:#101010(23.9%)",
+      "surface:#ECECEC(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 0,
+      "darkPct": 81
+    },
+    "fonts": [
+      "display:Helvetica Neue(44px)",
+      "heading:Helvetica Neue(24px)",
+      "body:Helvetica Neue(20px)"
+    ],
+    "logoCount": 2,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://www.miele.de/failover/svg/logo.svg",
+    "imageCount": 1,
+    "primaryBtn": null
+  },
+  {
+    "slug": "vorwerk",
+    "name": "Vorwerk",
+    "url": "https://www.vorwerk.com/de/de",
+    "cat": "Hardware",
+    "ok": true,
+    "durationMs": 12392,
+    "brandName": "Vorwerk Deutschland",
+    "pagesOk": 1,
+    "primary": {
+      "hex": "#23282A",
+      "cov": 6.3,
+      "occ": 37,
+      "usage": "Dominant brand color (~6% viewport)"
+    },
+    "background": {
+      "hex": "#F3F5F3",
+      "cov": 0,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#00AC46",
+      "cov": 0.6,
+      "usage": "CTA highlight (~1% viewport — use sparingly)"
+    },
+    "allColors": [
+      "background:#F3F5F3(0%)",
+      "primary:#23282A(6.3%)",
+      "accent:#00AC46(0.6%)",
+      "surface:#3F4447(1.9%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 1,
+      "darkPct": 84,
+      "dominantBrandHex": "#0D4C22",
+      "dominantBrandPct": 6.3
+    },
+    "fonts": [
+      "display:VorwerkFont(72px)",
+      "heading:VorwerkFont(40px)",
+      "body:VorwerkFont(14px)"
+    ],
+    "logoCount": 10,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://www.vorwerk.com/etc.clientlibs/vorwerk/base/clientlibs/clientlib-resources/resourc",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "transparent",
+      "radius": "8px",
+      "label": "Kontakt"
+    }
+  },
+  {
+    "slug": "rimowa",
+    "name": "RIMOWA",
+    "url": "https://www.rimowa.com/de/de/home",
+    "cat": "Consumer",
+    "ok": true,
+    "durationMs": 4491,
+    "brandName": "Access Blocked",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [
+      "foreground:#0D0900(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 99,
+      "darkPct": 0
+    },
+    "fonts": [
+      "display:Arial(16px)",
+      "body:Arial(20px)"
+    ],
+    "logoCount": 1,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://www.rimowa.com/favicon.ico",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "ritter-sport",
+    "name": "Ritter Sport",
+    "url": "https://www.ritter-sport.com/de",
+    "cat": "Consumer",
+    "ok": true,
+    "durationMs": 17118,
+    "brandName": "RITTER SPORT",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#676A3D",
+      "cov": 18.1,
+      "occ": 1,
+      "usage": "Dominant brand color (~18% viewport)"
+    },
+    "background": {
+      "hex": "#EEEEEE",
+      "cov": 8.3,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#182462",
+      "cov": 0,
+      "usage": "CTA highlight (~1% viewport — use sparingly)"
+    },
+    "allColors": [
+      "primary:#676A3D(18.1%)",
+      "background:#EEEEEE(8.3%)",
+      "foreground:#150D98(0%)",
+      "accent:#182462(0%)",
+      "accent:#013063(0%)",
+      "surface:#D7DDE9(5.9%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 19,
+      "darkPct": 16,
+      "dominantBrandHex": "#676A3D",
+      "dominantBrandPct": 18.1
+    },
+    "fonts": [
+      "heading:FuturaRS20_el_light(108px)",
+      "body:FuturaRS20_EL_Light(48px)",
+      "button:FuturaRS20_EL_Bold(16px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://irp.cdn-website.com/6cb74a62/dms3rep/multi/2019_Ritter+Sport_Logo+4C.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#015186",
+      "radius": "1px",
+      "label": "ENTDECKE DAS GUT"
+    }
+  },
+  {
+    "slug": "fritz-kola",
+    "name": "fritz-kola",
+    "url": "https://fritz-kola.com/de",
+    "cat": "Consumer",
+    "ok": true,
+    "durationMs": 19438,
+    "brandName": "fritz kola",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#8D8D8D",
+      "cov": 2.4,
+      "occ": 1,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 17.9,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#3E1F51",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#FFFFFF(17.9%)",
+      "foreground:#000000(35.4%)",
+      "primary:#8D8D8D(2.4%)",
+      "accent:#3E1F51(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 33,
+      "darkPct": 44
+    },
+    "fonts": [
+      "display:NunitoSans(17px)",
+      "heading:Fritz(48px)",
+      "body:NunitoSans-Bold(20px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://fritz-kola.com/cdn/shop/files/PNG-fritz-kola_schwarz.png?v=1719563790&width=202",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#FFFFFF",
+      "radius": "0px",
+      "label": "entdecken."
+    }
+  },
+  {
+    "slug": "haribo",
+    "name": "HARIBO",
+    "url": "https://www.haribo.com/de-de",
+    "cat": "Consumer",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "personio",
+    "name": "Personio",
+    "url": "https://www.personio.de/",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 3361,
+    "brandName": "Vercel Security Checkpoint",
+    "pagesOk": 1,
+    "primary": null,
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 98.9,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#FFFFFF(98.9%)",
+      "foreground:#666666(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 100,
+      "darkPct": 0
+    },
+    "fonts": [
+      "body:-apple-system(19.2px)"
+    ],
+    "logoCount": 2,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "data:,",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "celonis",
+    "name": "Celonis",
+    "url": "https://www.celonis.com/",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 12466,
+    "brandName": "Celonis",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#5CFE50",
+      "cov": 0,
+      "occ": 2,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 89,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#1D1D1D",
+      "cov": 1.6,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#FFFFFF(89%)",
+      "foreground:#000000(7.8%)",
+      "primary:#5CFE50(0%)",
+      "accent:#1D1D1D(1.6%)",
+      "border:#CBCBCB(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 90,
+      "darkPct": 9
+    },
+    "fonts": [
+      "display:Poppins(80px)",
+      "heading:Poppins(60px)",
+      "body:Poppins(60px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://www.celonis.com/src/assets/icons/logo.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#5CFE50",
+      "radius": "2px",
+      "label": "Watch demo"
+    }
+  },
+  {
+    "slug": "deepl",
+    "name": "DeepL",
+    "url": "https://www.deepl.com/de/translator",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 16951,
+    "brandName": "DeepL Übersetzer",
+    "pagesOk": 3,
+    "primary": {
+      "hex": "#0F2B46",
+      "cov": 0,
+      "occ": 50,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 85,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#6FD4FF",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#FFFFFF(85%)",
+      "foreground:#3B435C(1.2%)",
+      "primary:#0F2B46(0%)",
+      "accent:#6FD4FF(0%)",
+      "surface:#DEF5FF(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 92,
+      "darkPct": 3
+    },
+    "fonts": [
+      "heading:robotoLatin(16px)",
+      "body:robotoLatin(18px)",
+      "button:robotoLatin(16px)"
+    ],
+    "logoCount": 6,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#0F2B46",
+      "radius": "8px",
+      "label": "Kostenlos testen"
+    }
+  },
+  {
+    "slug": "n26",
+    "name": "N26",
+    "url": "https://n26.com/de-de",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 12208,
+    "brandName": "N26",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#003B39",
+      "cov": 64.1,
+      "occ": 21,
+      "usage": "Dominant brand color (~64% viewport)"
+    },
+    "background": {
+      "hex": "#F2F2F2",
+      "cov": 7.1,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#093D4D",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#F2F2F2(7.1%)",
+      "foreground:#000000(13.7%)",
+      "primary:#003B39(64.1%)",
+      "accent:#093D4D(0%)",
+      "surface:#CCDCE2(1.1%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 9,
+      "darkPct": 78,
+      "dominantBrandHex": "#013B39",
+      "dominantBrandPct": 64.1
+    },
+    "fonts": [
+      "display:N26-Extended(80px)",
+      "heading:N26-Extended(58px)",
+      "body:N26(16px)"
+    ],
+    "logoCount": 7,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#003B39",
+      "radius": "24px",
+      "label": "Show More"
+    }
+  },
+  {
+    "slug": "traderepublic",
+    "name": "Trade Republic",
+    "url": "https://traderepublic.com/de-de",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 18833,
+    "brandName": "Traderepublic",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#202020",
+      "cov": 0.6,
+      "occ": 1,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 92,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#9C876C",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#FFFFFF(92%)",
+      "foreground:#000000(1.4%)",
+      "primary:#202020(0.6%)",
+      "accent:#9C876C(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 95,
+      "darkPct": 2
+    },
+    "fonts": [
+      "display:Trade Republic Sans Display(47.52px)",
+      "heading:Trade Republic Sans Display(68px)",
+      "body:Trade Republic Sans Display(68px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 6,
+    "primaryBtn": {
+      "bg": "#000000",
+      "radius": "16px",
+      "label": "Förderung berechnen"
+    }
+  },
+  {
+    "slug": "flix",
+    "name": "FlixBus",
+    "url": "https://www.flixbus.de/",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 16214,
+    "brandName": "FlixBus",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#91D106",
+      "cov": 7.2,
+      "occ": 1,
+      "usage": "Dominant brand color (~7% viewport)"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 56.5,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#E5F9C0",
+      "cov": 0,
+      "usage": "CTA highlight (~1% viewport — use sparingly)"
+    },
+    "allColors": [
+      "primary:#91D106(7.2%)",
+      "background:#FFFFFF(56.5%)",
+      "foreground:#353535(1.9%)",
+      "accent:#E5F9C0(0%)",
+      "accent:#0047DE(0%)",
+      "border:#C8C8C8(10.9%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 76,
+      "darkPct": 5,
+      "dominantBrandHex": "#91D106",
+      "dominantBrandPct": 7.2
+    },
+    "fonts": [
+      "display:Roboto(34px)",
+      "heading:Roboto(16px)",
+      "body:Roboto(36px)"
+    ],
+    "logoCount": 8,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://cdn-cf.cms.flixbus.com/drupal-assets/logos/flixbus.png",
+    "imageCount": 5,
+    "primaryBtn": {
+      "bg": "#97D700",
+      "radius": "6px",
+      "label": "Anmelden"
+    }
+  },
+  {
+    "slug": "klarna",
+    "name": "Klarna",
+    "url": "https://www.klarna.com/de/",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 12297,
+    "brandName": "Klarna",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [],
+    "visualCoverage": null,
+    "fonts": [],
+    "logoCount": 0,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "spotify",
+    "name": "Spotify",
+    "url": "https://open.spotify.com/",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 12427,
+    "brandName": "Spotify",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [
+      "foreground:#B3B3B3(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 0,
+      "darkPct": 99
+    },
+    "fonts": [],
+    "logoCount": 2,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://open.spotifycdn.com/cdn/images/favicon32.b64ecc03.png",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "mistral",
+    "name": "Mistral AI",
+    "url": "https://mistral.ai/",
+    "cat": "EU-Tech",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "lovable",
+    "name": "Lovable",
+    "url": "https://lovable.dev/",
+    "cat": "EU-Tech",
+    "ok": true,
+    "durationMs": 12683,
+    "brandName": "Just a moment...",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [
+      "foreground:#313131(-%)"
+    ],
+    "visualCoverage": null,
+    "fonts": [
+      "display:system-ui(40px)",
+      "heading:system-ui(24px)",
+      "body:system-ui(16px)"
+    ],
+    "logoCount": 0,
+    "hasOnLight": false,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "linear",
+    "name": "Linear",
+    "url": "https://linear.app/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 17293,
+    "brandName": "Linear",
+    "pagesOk": 4,
+    "primary": {
+      "hex": "#E4F222",
+      "cov": 0,
+      "occ": 1,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#08090A",
+      "cov": 99.6,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#08090A(99.6%)",
+      "foreground:#8A8F98(0%)",
+      "primary:#E4F222(0%)",
+      "surface:#E5E5E6(0%)",
+      "border:#23252A(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 0,
+      "darkPct": 100
+    },
+    "fonts": [
+      "display:Inter Variable(64px)",
+      "heading:Inter Variable(20px)",
+      "body:Inter Variable(15px)"
+    ],
+    "logoCount": 10,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 1,
+    "primaryBtn": {
+      "bg": "#E5E5E6",
+      "radius": "9999px",
+      "label": "Get started"
+    }
+  },
+  {
+    "slug": "stripe",
+    "name": "Stripe",
+    "url": "https://stripe.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 5147,
+    "brandName": "Online",
+    "pagesOk": 1,
+    "primary": null,
+    "background": null,
+    "accent": null,
+    "allColors": [],
+    "visualCoverage": null,
+    "fonts": [
+      "heading:Sohne(36px)",
+      "body:SourceCodePro(16px)"
+    ],
+    "logoCount": 2,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://images.stripeassets.com/fzn2n1nzq965/1hgcBNd12BfT9VLgbId7By/01d91920114b124fb4cf6d",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "vercel",
+    "name": "Vercel",
+    "url": "https://vercel.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 18519,
+    "brandName": "Agentic Infrastructure",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#171717",
+      "cov": 0.6,
+      "occ": 246,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FAFAFA",
+      "cov": 94.6,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#FAFAFA(94.6%)",
+      "foreground:#4D4D4D(0%)",
+      "primary:#171717(0.6%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 96,
+      "darkPct": 1
+    },
+    "fonts": [
+      "display:GeistSans(64px)",
+      "heading:GeistSans(56px)",
+      "body:GeistSans(24px)"
+    ],
+    "logoCount": 6,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 3,
+    "primaryBtn": {
+      "bg": "#FFFFFF",
+      "radius": "9999px",
+      "label": "Show more"
+    }
+  },
+  {
+    "slug": "notion",
+    "name": "Notion",
+    "url": "https://www.notion.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 19844,
+    "brandName": "Notion",
+    "pagesOk": 3,
+    "primary": {
+      "hex": "#46704A",
+      "cov": 5,
+      "occ": 1,
+      "usage": "Dominant brand color (~5% viewport)"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 81.9,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#0075DE",
+      "cov": 0,
+      "usage": "CTA highlight (~1% viewport — use sparingly)"
+    },
+    "allColors": [
+      "primary:#46704A(5%)",
+      "background:#FFFFFF(81.9%)",
+      "foreground:#000000(0%)",
+      "accent:#0075DE(0%)",
+      "accent:#1B1500(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 87,
+      "darkPct": 1,
+      "dominantBrandHex": "#46704A",
+      "dominantBrandPct": 5
+    },
+    "fonts": [
+      "display:Die Grotesk(80px)",
+      "heading:system-ui(40px)",
+      "body:Die Grotesk(18px)"
+    ],
+    "logoCount": 5,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#0075DE",
+      "radius": "8px",
+      "label": "Request a demo"
+    }
+  },
+  {
+    "slug": "figma",
+    "name": "Figma",
+    "url": "https://www.figma.com/",
+    "cat": "SaaS",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "supabase",
+    "name": "Supabase",
+    "url": "https://supabase.com/",
+    "cat": "SaaS",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "raycast",
+    "name": "Raycast",
+    "url": "https://www.raycast.com/",
+    "cat": "SaaS",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "anthropic",
+    "name": "Anthropic",
+    "url": "https://www.anthropic.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 12185,
+    "brandName": "Home \\ Anthropic",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#426F8C",
+      "cov": 24.1,
+      "occ": 1,
+      "usage": "Dominant brand color (~24% viewport)"
+    },
+    "background": {
+      "hex": "#FAF9F5",
+      "cov": 32.2,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#E8E6DC",
+      "cov": 1.7,
+      "usage": "CTA highlight (~2% viewport — use sparingly)"
+    },
+    "allColors": [
+      "primary:#426F8C(24.1%)",
+      "background:#FAF9F5(32.2%)",
+      "foreground:#141413(0%)",
+      "accent:#E8E6DC(1.7%)",
+      "accent:#262624(0%)",
+      "border:#3D3D3A(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 41,
+      "darkPct": 0,
+      "dominantBrandHex": "#426F8C",
+      "dominantBrandPct": 24.1
+    },
+    "fonts": [
+      "heading:anthropicSerif(16px)",
+      "body:anthropicSans(16px)",
+      "button:anthropicSans(13px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 2,
+    "primaryBtn": {
+      "bg": "#FAF9F5",
+      "radius": "10px",
+      "label": "Read more"
+    }
+  },
+  {
+    "slug": "resend",
+    "name": "Resend",
+    "url": "https://resend.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 17510,
+    "brandName": "Resend",
+    "pagesOk": 3,
+    "primary": {
+      "hex": "#D6EBFD",
+      "cov": 0,
+      "occ": 6,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#000000",
+      "cov": 95.5,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#18191C",
+      "cov": 0,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#000000(95.5%)",
+      "foreground:#F0F0F0(0%)",
+      "primary:#D6EBFD(0%)",
+      "accent:#18191C(0%)",
+      "surface:#00A3FF(0%)",
+      "border:#212629(2.4%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 0,
+      "darkPct": 98
+    },
+    "fonts": [
+      "display:domaine(96px)",
+      "heading:aBCFavorit(56px)",
+      "body:Inter Website(18px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "",
+    "imageCount": 7,
+    "primaryBtn": {
+      "bg": "#18191C",
+      "radius": "16px",
+      "label": "Transactional emails"
+    }
+  },
+  {
+    "slug": "posthog",
+    "name": "PostHog",
+    "url": "https://posthog.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 7576,
+    "brandName": "PostHog",
+    "pagesOk": 1,
+    "primary": {
+      "hex": "#374151",
+      "occ": 1,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#1F2937",
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#2563EB",
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#1F2937(-%)",
+      "foreground:#FFFFFF(-%)",
+      "primary:#374151(-%)",
+      "accent:#2563EB(-%)",
+      "surface:#E5E7EB(-%)"
+    ],
+    "visualCoverage": null,
+    "fonts": [
+      "heading:squeak(36px)",
+      "body:Source Code Pro(16px)"
+    ],
+    "logoCount": 2,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "https://posthog.com/brand/posthog-logo-stacked.png",
+    "imageCount": 0,
+    "primaryBtn": null
+  },
+  {
+    "slug": "framer",
+    "name": "Framer",
+    "url": "https://www.framer.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 21666,
+    "brandName": "Framer",
+    "pagesOk": 2,
+    "primary": {
+      "hex": "#1E2159",
+      "cov": 7,
+      "occ": 1,
+      "usage": "Dominant brand color (~7% viewport)"
+    },
+    "background": {
+      "hex": "#111111",
+      "cov": 82.5,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#1F1F1F",
+      "cov": 1.5,
+      "usage": "CTA highlight (~2% viewport — use sparingly)"
+    },
+    "allColors": [
+      "primary:#1E2159(7%)",
+      "background:#111111(82.5%)",
+      "foreground:#FFFFFF(0%)",
+      "accent:#1F1F1F(1.5%)",
+      "accent:#D67A5C(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 0,
+      "darkPct": 95,
+      "dominantBrandHex": "#1E2159",
+      "dominantBrandPct": 7
+    },
+    "fonts": [
+      "display:GT Walsheim Medium(54px)",
+      "heading:GT Walsheim Medium(44px)",
+      "body:Inter Variable(14px)"
+    ],
+    "logoCount": 4,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "https://framerusercontent.com/images/s8byoJvwTkn7Gm2jKWNdTPv9F8Q.svg",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#1F1F1F",
+      "radius": "8px",
+      "label": "All"
+    }
+  },
+  {
+    "slug": "webflow",
+    "name": "Webflow",
+    "url": "https://webflow.com/",
+    "cat": "SaaS",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "cloudflare",
+    "name": "Cloudflare",
+    "url": "https://www.cloudflare.com/",
+    "cat": "SaaS",
+    "ok": false,
+    "error": "timeout_or_http_error"
+  },
+  {
+    "slug": "databricks",
+    "name": "Databricks",
+    "url": "https://www.databricks.com/",
+    "cat": "SaaS",
+    "ok": true,
+    "durationMs": 13605,
+    "brandName": "Databricks",
+    "pagesOk": 5,
+    "primary": {
+      "hex": "#FF5F46",
+      "cov": 0,
+      "occ": 5,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#1B3139",
+      "cov": 0,
+      "usage": "Primary page background"
+    },
+    "accent": {
+      "hex": "#FFFFFF",
+      "cov": 72.4,
+      "usage": "Secondary brand highlight"
+    },
+    "allColors": [
+      "background:#1B3139(0%)",
+      "foreground:#90A5B1(1.1%)",
+      "primary:#FF5F46(0%)",
+      "accent:#FFFFFF(72.4%)",
+      "surface:#0B2026(25%)",
+      "border:#DCE0E2(0.9%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 73,
+      "darkPct": 25
+    },
+    "fonts": [
+      "display:DM Sans(56px)",
+      "heading:DM Sans(40px)",
+      "body:DM Sans(24px)"
+    ],
+    "logoCount": 5,
+    "hasOnLight": true,
+    "hasOnDark": true,
+    "logoSampleUrl": "data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMTMyIiBoZWlnaHQ9IjIyIiB2aWV3Qm94PSIwIDAgMTMyIDIy",
+    "imageCount": 8,
+    "primaryBtn": {
+      "bg": "#EB1600",
+      "radius": "0px",
+      "label": "Try Databricks"
+    }
+  },
+  {
+    "slug": "airbnb",
+    "name": "Airbnb",
+    "url": "https://www.airbnb.com/",
+    "cat": "Consumer",
+    "ok": true,
+    "durationMs": 17117,
+    "brandName": "Airbnb",
+    "pagesOk": 1,
+    "primary": {
+      "hex": "#FF385C",
+      "cov": 0,
+      "occ": 1,
+      "usage": "Primary brand & CTA accent"
+    },
+    "background": {
+      "hex": "#FFFFFF",
+      "cov": 66.3,
+      "usage": "Primary page background"
+    },
+    "accent": null,
+    "allColors": [
+      "background:#FFFFFF(66.3%)",
+      "foreground:#222222(2.2%)",
+      "primary:#FF385C(0%)"
+    ],
+    "visualCoverage": {
+      "lightPct": 81,
+      "darkPct": 2
+    },
+    "fonts": [
+      "heading:Airbnb Cereal VF(14px)"
+    ],
+    "logoCount": 3,
+    "hasOnLight": true,
+    "hasOnDark": false,
+    "logoSampleUrl": "",
+    "imageCount": 0,
+    "primaryBtn": {
+      "bg": "#F2F2F2",
+      "radius": "50%",
+      "label": "_"
+    }
+  }
+]

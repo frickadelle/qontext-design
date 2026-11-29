@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MEILLER Kipper — Black Friday Week: 25 % auf Original-Ersatzteile</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Teko:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #343338;
+    --surface: #434248;
+    --primary: #FEE54B;
+    --primary-hover: #EEE544;
+    --ink: #FFFFFF;
+    --ink-dark: #000000;
+    --muted: #B8B7BC;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Barlow', sans-serif; font-size: 17px; line-height: 1.5; background: var(--bg); color: var(--ink); }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+
+  .promo-bar { background: var(--primary); color: var(--ink-dark); font-size: 14px; font-weight: 600; text-align: center; padding: 10px 16px; }
+  header { background: var(--bg); border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .nav { height: 68px; display: flex; align-items: center; justify-content: space-between; }
+  .nav img { height: 32px; display: block; }
+  .nav-right { display: flex; align-items: center; gap: 16px; font-size: 14px; color: var(--muted); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 24px; border-radius: 0px; font-family: 'Teko', sans-serif; font-size: 20px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; border: none; cursor: pointer; transition: background-color 150ms ease; }
+  .btn-primary { background: var(--primary); color: var(--ink-dark); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-dark { background: var(--bg); color: var(--primary); }
+  .btn-dark:hover { background: #262529; }
+
+  .hero { position: relative; padding: 64px 0; background: #252429; overflow: hidden; }
+  .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.34; }
+  .hero-inner { position: relative; z-index: 2; display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 40px; align-items: center; }
+  .kicker { display: inline-block; background: var(--primary); color: var(--ink-dark); font-family: 'Teko', sans-serif; font-size: 18px; font-weight: 600; padding: 2px 12px; letter-spacing: 0.04em; margin-bottom: 14px; }
+  h1 { margin: 0 0 14px; font-family: 'Teko', sans-serif; font-size: 64px; line-height: 0.94; font-weight: 500; }
+  .hero p { margin: 0 0 28px; color: #DFDEE3; max-width: 540px; }
+
+  .code-box { display: inline-flex; align-items: stretch; border: 2px solid var(--primary); margin-bottom: 24px; }
+  .code-val { padding: 10px 20px; font-family: 'Teko', sans-serif; font-size: 26px; font-weight: 600; letter-spacing: 0.08em; background: rgba(254,229,75,0.12); color: var(--primary); }
+  .code-btn { padding: 0 20px; background: var(--primary); color: var(--ink-dark); border: 0; font-family: 'Teko', sans-serif; font-size: 20px; font-weight: 600; cursor: pointer; text-transform: uppercase; }
+  .code-btn:hover { background: var(--primary-hover); }
+
+  .validity { font-size: 14px; color: var(--muted); }
+
+  .deals { background: #FFFFFF; color: var(--ink-dark); padding: 64px 0 96px; }
+  .deals h2 { margin: 0 0 28px; font-family: 'Teko', sans-serif; font-size: 42px; line-height: 1; font-weight: 500; }
+  .deal-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .deal { background: #F7F7F8; border: 1px solid rgba(0,0,0,0.1); border-radius: 8px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .deal-badge { align-self: flex-start; background: var(--bg); color: var(--primary); font-family: 'Teko', sans-serif; font-size: 18px; font-weight: 600; padding: 1px 10px; }
+  .deal h3 { margin: 0; font-family: 'Teko', sans-serif; font-size: 32px; line-height: 1; font-weight: 500; }
+  .deal p { margin: 0; font-size: 15px; color: #434248; }
+  .price-row { display: flex; align-items: baseline; gap: 12px; margin-top: auto; padding-top: 12px; border-top: 1px solid rgba(0,0,0,0.08); }
+  .old-price { font-size: 16px; color: #818085; text-decoration: line-through; }
+  .new-price { font-family: 'Teko', sans-serif; font-size: 34px; font-weight: 600; color: #000000; line-height: 1; }
+
+  /* Visible VIP E-Mail Signup Docked Popup */
+  .vip-popup { position: fixed; right: 24px; bottom: 24px; z-index: 30; width: 340px; background: var(--bg); color: var(--ink); border: 2px solid var(--primary); border-radius: 8px; padding: 20px; box-shadow: 0 16px 40px rgba(0,0,0,0.45); }
+  .vip-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+  .vip-title { font-family: 'Teko', sans-serif; font-size: 28px; line-height: 1; font-weight: 500; color: var(--primary); }
+  .vip-close { background: transparent; border: 1px solid rgba(255,255,255,0.25); color: #FFFFFF; width: 28px; height: 28px; cursor: pointer; font-size: 15px; border-radius: 0px; }
+  .vip-popup p { margin: 0 0 12px; font-size: 14px; color: #DFDEE3; }
+  .vip-form { display: flex; flex-direction: column; gap: 8px; }
+  .vip-input { height: 40px; padding: 0 12px; border-radius: 0px; border: 1px solid rgba(255,255,255,0.25); background: #262529; color: #FFFFFF; font-family: 'Barlow', sans-serif; font-size: 14px; }
+  .vip-popup.hidden { display: none; }
+  @media (max-width: 900px) { .hero-inner, .deal-grid { grid-template-columns: 1fr; } .vip-popup { position: static; width: auto; margin: 24px; } }
+</style>
+</head>
+<body>
+  <div class="promo-bar">Black Friday Week: 25 % auf Original-Ersatzteile &amp; Zubehör · Code: MEILLER25 · Nur bis 30.11.</div>
+  <header>
+    <div class="wrap nav">
+      <img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER Kipper"/>
+      <div class="nav-right">
+        <span>Original-Ersatzteile · Direkt ab Werk München</span>
+        <a href="#deals" class="btn btn-primary" style="height:38px;font-size:18px;padding:0 16px">Zu den Deals</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <img class="hero-bg" src="https://www.meiller.com/media/_processed_/2/d/csm_keyvisual-tectris-tectrum-trigenius-2560x1440_5df81cea46.png" alt="MEILLER Black Friday"/>
+    <div class="wrap hero-inner">
+      <div>
+        <span class="kicker">BLACK FRIDAY WEEK · NUR BIS 30.11.</span>
+        <h1>25 % auf MEILLER Original-Ersatzteile &amp; Zubehör</h1>
+        <p>Sichern Sie sich ab Werk München 25 % Nachlass auf Hydraulik-Servicekits, LED-Beleuchtung und Ladungssicherung für TRIGENIUS, TECTRIS und TECTRUM.</p>
+        <div class="code-box">
+          <span class="code-val" id="codeVal">MEILLER25</span>
+          <button type="button" class="code-btn" id="copyBtn">Code kopieren</button>
+        </div>
+        <div class="validity">Gültig im MEILLER Ersatzteil-Shop bis 30.11. · Sofort ab Lager lieferbar.</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="deals" id="deals">
+    <div class="wrap">
+      <h2>Top-Angebote der Black Friday Week</h2>
+      <div class="deal-grid">
+        <article class="deal">
+          <span class="deal-badge">−25 % · CODE MEILLER25</span>
+          <h3>Hydraulik-Servicekit</h3>
+          <p>Original MEILLER Dichtsatz, Rücklauffilter und Hydraulik-Prüfanschluss für alle Kipper-Baureihen.</p>
+          <div class="price-row"><span class="old-price">449,00 €</span><span class="new-price">336,75 €</span></div>
+          <a href="#" class="btn btn-dark" style="height:42px;font-size:19px">In den Warenkorb</a>
+        </article>
+        <article class="deal">
+          <span class="deal-badge">−25 % · CODE MEILLER25</span>
+          <h3>LED-Arbeitsscheinwerfer-Set</h3>
+          <p>2× Heavy-Duty IP69K LED-Scheinwerfer inkl. Kabelsatz für optimale Ausleuchtung der Kippbrücke.</p>
+          <div class="price-row"><span class="old-price">280,00 €</span><span class="new-price">210,00 €</span></div>
+          <a href="#" class="btn btn-dark" style="height:42px;font-size:19px">In den Warenkorb</a>
+        </article>
+        <article class="deal">
+          <span class="deal-badge">−25 % · CODE MEILLER25</span>
+          <h3>Abdeckplane &amp; Zurrsystem</h3>
+          <p>Original MEILLER Rollplane mit geprüften Zurrösen und Schnellspannratschen für TRIGENIUS.</p>
+          <div class="price-row"><span class="old-price">890,00 €</span><span class="new-price">667,50 €</span></div>
+          <a href="#" class="btn btn-dark" style="height:42px;font-size:19px">In den Warenkorb</a>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <aside class="vip-popup" id="vipPopup" aria-label="VIP Werkstatt-Gutschein">
+    <div class="vip-head">
+      <span class="vip-title">Extra +5 % Werkstatt-Gutschein</span>
+      <button type="button" class="vip-close" id="vipClose" aria-label="Schließen">×</button>
+    </div>
+    <p>Für den MEILLER Service-Newsletter anmelden und sofort 5 % Zusatzrabatt auf Ihre nächste Ersatzteilbestellung erhalten.</p>
+    <form class="vip-form" id="vipForm">
+      <input class="vip-input" type="email" required placeholder="ihre.werkstatt@firma.de"/>
+      <button type="submit" class="btn btn-primary" style="height:40px;font-size:18px">+5 % Gutschein sichern</button>
+    </form>
+  </aside>
+
+<script>
+document.getElementById('copyBtn').addEventListener('click', (e) => {
+  navigator.clipboard?.writeText('MEILLER25').catch(() => {});
+  e.target.textContent = 'Kopiert';
+  setTimeout(() => (e.target.textContent = 'Code kopieren'), 1800);
+});
+document.getElementById('vipClose').addEventListener('click', () => {
+  document.getElementById('vipPopup').classList.add('hidden');
+});
+document.getElementById('vipForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  e.target.innerHTML = '<div style="padding:10px;background:#FEE54B;color:#000;font-weight:600;font-size:14px">Gutschein aktiv: WERKSTATT5</div>';
+});
+</script>
+</body>
+</html>

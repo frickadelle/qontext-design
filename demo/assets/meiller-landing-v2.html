@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MEILLER Kipper — Innovation aus Tradition (Post-Fix Qontext Demo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Teko:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #343338;
+    --surface: #434248;
+    --surface-light: #FFFFFF;
+    --ink-light: #FFFFFF;
+    --ink-dark: #000000;
+    --muted: #B8B7BC;
+    --muted-dark: #525157;
+    --primary: #FEE54B;
+    --primary-hover: #EEE544;
+    --border-dark: rgba(255,255,255,0.10);
+    --border-light: rgba(0,0,0,0.10);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Barlow', sans-serif; font-size: 18px; line-height: 1.5; background: var(--bg); color: var(--ink-light); }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+
+  header { position: sticky; top: 0; z-index: 20; background: rgba(52,51,56,0.96); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border-dark); }
+  .nav { height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .nav img { height: 34px; width: auto; display: block; }
+  .nav-links { display: flex; gap: 28px; font-size: 15px; font-weight: 500; color: #E2E1E5; }
+  .nav-links a:hover { color: var(--primary); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 46px; padding: 0 24px; border-radius: 0px; font-family: 'Teko', sans-serif; font-size: 20px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; cursor: pointer; border: 2px solid transparent; transition: background-color 150ms ease, color 150ms ease; }
+  .btn-primary { background: var(--primary); color: var(--ink-dark); }
+  .btn-primary:hover { background: var(--primary-hover); }
+  .btn-secondary { background: transparent; color: var(--ink-light); border-color: rgba(255,255,255,0.35); }
+  .btn-secondary:hover { border-color: var(--primary); color: var(--primary); }
+  .btn-sm { height: 40px; padding: 0 18px; font-size: 18px; }
+
+  .hero { position: relative; min-height: 540px; display: flex; align-items: center; background: #262529; overflow: hidden; }
+  .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; opacity: 0.48; }
+  .hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(38,37,41,0.92) 0%, rgba(38,37,41,0.68) 52%, rgba(38,37,41,0.22) 100%); }
+  .hero-inner { position: relative; z-index: 2; padding: 72px 0; max-width: 680px; }
+  .hero-bar { width: 56px; height: 4px; background: var(--primary); margin-bottom: 20px; }
+  h1 { margin: 0 0 16px; font-family: 'Teko', sans-serif; font-size: 64px; line-height: 0.96; font-weight: 500; letter-spacing: 0.01em; }
+  .hero p { margin: 0 0 32px; color: #E2E1E5; font-size: 18px; max-width: 560px; }
+  .hero-actions { display: flex; gap: 16px; flex-wrap: wrap; }
+
+  .products { background: var(--surface-light); color: var(--ink-dark); padding: 72px 0; }
+  .sec-head { margin-bottom: 40px; }
+  .sec-head h2 { margin: 0 0 8px; font-family: 'Teko', sans-serif; font-size: 44px; line-height: 1; font-weight: 500; }
+  .sec-head p { margin: 0; color: var(--muted-dark); font-size: 17px; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .card { background: #F7F7F8; border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+  .card-top { height: 4px; background: var(--primary); }
+  .card-body { padding: 24px; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  .card-cat { font-size: 13px; font-weight: 600; color: var(--muted-dark); }
+  .card h3 { margin: 0; font-family: 'Teko', sans-serif; font-size: 34px; line-height: 1; font-weight: 500; }
+  .card p { margin: 0; font-size: 15px; color: #343338; }
+  .specs { list-style: none; padding: 12px 0 0; margin: auto 0 16px; border-top: 1px solid var(--border-light); font-size: 14px; color: #434248; display: flex; flex-direction: column; gap: 6px; }
+  .card-cta { display: inline-flex; align-items: center; justify-content: center; height: 42px; background: var(--bg); color: var(--primary); font-family: 'Teko', sans-serif; font-size: 19px; font-weight: 600; letter-spacing: 0.03em; text-transform: uppercase; border-radius: 0px; }
+  .card-cta:hover { background: var(--primary); color: var(--ink-dark); }
+
+  footer { background: var(--bg); border-top: 1px solid var(--border-dark); padding: 36px 0; font-size: 14px; color: var(--muted); }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; }
+  .foot img { height: 28px; }
+  .foot-links { display: flex; gap: 20px; }
+  .foot-links a:hover { color: var(--primary); }
+  @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } h1 { font-size: 48px; } .nav-links { display: none; } }
+</style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a href="#"><img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER Kipper"/></a>
+      <nav class="nav-links">
+        <a href="#produkte">Produkte</a>
+        <a href="#">Service</a>
+        <a href="#">Unternehmen</a>
+        <a href="#">Kontakt</a>
+      </nav>
+      <a href="#produkte" class="btn btn-primary btn-sm">Zum Produktfinder</a>
+    </div>
+  </header>
+
+  <section class="hero">
+    <img class="hero-bg" src="https://www.meiller.com/media/_processed_/2/d/csm_keyvisual-tectris-tectrum-trigenius-2560x1440_5df81cea46.png" alt="MEILLER TRIGENIUS, TECTRIS, TECTRUM"/>
+    <div class="hero-scrim"></div>
+    <div class="wrap hero-inner">
+      <div class="hero-bar"></div>
+      <h1>Innovation aus Tradition — Kippaufbauten seit 1850</h1>
+      <p>Seit dem Jahr 1850 steht der Name MEILLER für qualitativ hochwertige Kippaufbauten und Kippanhänger. Überzeugen Sie sich selbst von unserem Angebot.</p>
+      <div class="hero-actions">
+        <a href="#produkte" class="btn btn-primary">Mehr erfahren</a>
+        <a href="#produkte" class="btn btn-secondary">Zum Produktfinder</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="products" id="produkte">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Unsere Produktfamilien</h2>
+        <p>Konstruiert für maximale Nutzlast, schnelle Taktzeiten und Jahrzehnte im harten Baustelleneinsatz.</p>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <div class="card-top"></div>
+          <div class="card-body">
+            <span class="card-cat">Dreiseitenkipper</span>
+            <h3>TRIGENIUS</h3>
+            <p>Die neue Generation Dreiseitenkipper für leichte, mittlere und schwere Lkw-Fahrgestelle.</p>
+            <ul class="specs">
+              <li>Gewichtsklasse: 3,5 bis 41 Tonnen</li>
+              <li>Schraubkonstruktion für hohe Korrosionsbeständigkeit</li>
+              <li>Original MEILLER Hochleistungshydraulik</li>
+            </ul>
+            <a href="#" class="card-cta">Mehr zu TRIGENIUS</a>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"></div>
+          <div class="card-body">
+            <span class="card-cat">Abrollkipper</span>
+            <h3>TECTRIS</h3>
+            <p>Leistungsstarke Abrollkipper mit optimierter Bauhöhe und maximaler Hubkraft im Containerbetrieb.</p>
+            <ul class="specs">
+              <li>Hubleistung: 14 bis 30 Tonnen</li>
+              <li>i.s.a.r.-control Funkfernsteuerung</li>
+              <li>Eilgang- und Ablaufsteuerung serienmäßig</li>
+            </ul>
+            <a href="#" class="card-cta">Mehr zu TECTRIS</a>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-top"></div>
+          <div class="card-body">
+            <span class="card-cat">Absetzkipper</span>
+            <h3>TECTRUM</h3>
+            <p>Kompakte Absetzkipper mit hohem Nutzlastvorteil für enge urbane Baustellen und Entsorgung.</p>
+            <ul class="specs">
+              <li>Hubleistung: 8 bis 18 Tonnen</li>
+              <li>Geringes Eigengewicht bei hoher Stabilität</li>
+              <li>Hydraulische Containerverriegelung</li>
+            </ul>
+            <a href="#" class="card-cta">Mehr zu TECTRUM</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap foot">
+      <img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER Kipper"/>
+      <span>F. X. MEILLER Fahrzeug- und Maschinenfabrik GmbH &amp; Co KG · München</span>
+      <div class="foot-links">
+        <a href="#">Impressum</a>
+        <a href="#">Datenschutz</a>
+        <a href="#">Kontakt</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

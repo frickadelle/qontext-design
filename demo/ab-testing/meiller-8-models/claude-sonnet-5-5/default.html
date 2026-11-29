@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEILLER Kipper – Innovation aus Tradition</title>
+<meta name="description" content="Seit 1850 steht MEILLER für qualitativ hochwertige Kippaufbauten und Kippanhänger.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --red:#d3001b;
+  --red-dark:#a80015;
+  --ink:#1b1d21;
+  --steel:#3a3f47;
+  --mist:#f3f4f6;
+  --line:#dfe2e6;
+  --white:#fff;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif;
+  --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--body);color:var(--ink);background:var(--white);line-height:1.55;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:1200px;margin:0 auto;padding:0 24px}
+
+/* Nav */
+.nav{position:sticky;top:0;z-index:10;background:var(--white);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:76px;gap:24px}
+.logo{display:flex;align-items:baseline;gap:10px;font-family:var(--display);font-weight:800;font-size:30px;letter-spacing:.06em;color:var(--red);line-height:1}
+.logo small{font-weight:600;font-size:15px;letter-spacing:.2em;color:var(--steel);text-transform:uppercase}
+.nav ul{display:flex;gap:36px;list-style:none}
+.nav ul a{font-weight:500;font-size:16px;padding:8px 0;border-bottom:2px solid transparent;transition:border-color .15s,color .15s}
+.nav ul a:hover{color:var(--red);border-color:var(--red)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-family:var(--body);font-weight:600;font-size:16px;padding:14px 28px;border:2px solid var(--red);border-radius:2px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.btn-primary{background:var(--red);color:var(--white)}
+.btn-primary:hover{background:var(--red-dark);border-color:var(--red-dark)}
+.btn-ghost{background:transparent;color:var(--white);border-color:rgba(255,255,255,.7)}
+.btn-ghost:hover{background:var(--white);color:var(--ink);border-color:var(--white)}
+.nav .btn{padding:11px 22px;font-size:15px}
+.btn:focus-visible,.nav a:focus-visible,.card a:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+
+/* Hero */
+.hero{position:relative;background:var(--ink);color:var(--white);overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background:
+  linear-gradient(100deg,rgba(27,29,33,.98) 38%,rgba(27,29,33,.55) 100%),
+  repeating-linear-gradient(135deg,rgba(255,255,255,.03) 0 2px,transparent 2px 14px)}
+.hero .wrap{position:relative;display:grid;grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;padding-top:96px;padding-bottom:96px}
+.eyebrow{display:inline-block;font-family:var(--display);font-weight:700;letter-spacing:.22em;text-transform:uppercase;font-size:15px;color:var(--white);background:var(--red);padding:5px 12px;margin-bottom:24px}
+.hero h1{font-family:var(--display);font-weight:800;font-size:clamp(44px,6.2vw,84px);line-height:.98;text-transform:uppercase;letter-spacing:.01em}
+.hero h1 span{color:var(--red);display:block}
+.hero p{margin:24px 0 36px;max-width:540px;font-size:19px;color:#d4d7dc}
+.cta-row{display:flex;flex-wrap:wrap;gap:14px}
+.hero svg{width:100%;height:auto;display:block}
+.stats{position:relative;background:var(--red);color:var(--white)}
+.stats .wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding-top:22px;padding-bottom:22px}
+.stats div{font-family:var(--display);font-weight:700;font-size:20px;letter-spacing:.08em;text-transform:uppercase}
+.stats b{font-size:34px;font-weight:800;margin-right:10px;letter-spacing:0}
+
+/* Products */
+.products{padding:96px 0;background:var(--mist)}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:24px;margin-bottom:48px;flex-wrap:wrap}
+.sec-head h2{font-family:var(--display);font-weight:800;font-size:clamp(34px,4vw,52px);text-transform:uppercase;line-height:1}
+.sec-head h2::after{content:"";display:block;width:64px;height:5px;background:var(--red);margin-top:16px}
+.sec-head p{max-width:460px;color:var(--steel)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.card{background:var(--white);border:1px solid var(--line);border-top:5px solid var(--red);display:flex;flex-direction:column;transition:transform .2s,box-shadow .2s}
+.card:hover{transform:translateY(-4px);box-shadow:0 18px 40px -18px rgba(27,29,33,.35)}
+.card .art{background:var(--ink);padding:20px 24px;border-bottom:1px solid var(--line)}
+.card .art svg{width:100%;height:auto;display:block}
+.card .body{padding:28px;display:flex;flex-direction:column;flex:1}
+.tag{font-family:var(--display);font-weight:700;letter-spacing:.18em;text-transform:uppercase;font-size:14px;color:var(--red)}
+.card h3{font-family:var(--display);font-weight:800;font-size:34px;line-height:1.05;margin:6px 0 12px;text-transform:uppercase}
+.card p{color:var(--steel);margin-bottom:18px}
+.card ul{list-style:none;margin-bottom:26px;border-top:1px solid var(--line)}
+.card li{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px}
+.card li span:first-child{color:var(--steel)}
+.card li span:last-child{font-weight:600;text-align:right}
+.card .more{margin-top:auto;font-weight:600;color:var(--red);display:inline-flex;gap:8px;align-items:center}
+.card .more:hover{color:var(--red-dark);gap:12px}
+.card .more{transition:gap .15s,color .15s}
+
+/* Footer */
+footer{background:var(--ink);color:#b9bdc4;font-size:14px}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px 32px;padding-top:28px;padding-bottom:28px}
+footer .logo{font-size:24px}
+footer nav{display:flex;flex-wrap:wrap;gap:8px 24px}
+footer nav a:hover{color:var(--white)}
+
+@media (max-width:960px){
+  .nav ul{display:none}
+  .hero .wrap{grid-template-columns:1fr;padding-top:64px;padding-bottom:64px}
+  .grid{grid-template-columns:1fr}
+  .stats .wrap{grid-template-columns:1fr;gap:8px}
+}
+@media (max-width:520px){
+  .logo small{display:none}
+  .nav .btn{padding:10px 16px}
+  .btn{width:100%}
+  .nav .btn{width:auto}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a href="#" class="logo" aria-label="MEILLER Kipper – Startseite">MEILLER <small>Kipper</small></a>
+    <nav aria-label="Hauptnavigation">
+      <ul>
+        <li><a href="#produkte">Produkte</a></li>
+        <li><a href="#service">Service</a></li>
+        <li><a href="#unternehmen">Unternehmen</a></li>
+        <li><a href="#kontakt">Kontakt</a></li>
+      </ul>
+    </nav>
+    <a href="#kontakt" class="btn btn-primary">Beratung anfragen</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="unternehmen">
+    <div class="wrap">
+      <div>
+        <span class="eyebrow">Seit 1850</span>
+        <h1>Innovation aus Tradition <span>Kippaufbauten seit 1850</span></h1>
+        <p>Seit dem Jahr 1850 steht der Name MEILLER für qualitativ hochwertige Kippaufbauten und Kippanhänger.</p>
+        <div class="cta-row">
+          <a href="#produkte" class="btn btn-primary">Mehr erfahren</a>
+          <a href="#produkte" class="btn btn-ghost">Zum Produktfinder</a>
+        </div>
+      </div>
+      <svg viewBox="0 0 520 320" role="img" aria-label="Illustration eines Kipper-Lkw mit angehobener Mulde">
+        <ellipse cx="260" cy="286" rx="230" ry="9" fill="#000" opacity=".35"/>
+        <!-- Mulde (angehoben) -->
+        <g transform="rotate(-17 120 214)">
+          <path d="M30 120h240l-14 92H44z" fill="#d3001b"/>
+          <path d="M30 120h240v14H30z" fill="#a80015"/>
+          <path d="M80 134v78M140 134v78M200 134v78" stroke="#a80015" stroke-width="5"/>
+        </g>
+        <!-- Rahmen -->
+        <rect x="26" y="214" width="330" height="14" rx="2" fill="#3a3f47"/>
+        <!-- Kabine -->
+        <path d="M356 150h72l36 44v34H356z" fill="#e9ebee"/>
+        <path d="M376 162h44l22 28h-66z" fill="#1b1d21"/>
+        <rect x="356" y="200" width="108" height="28" fill="#c9ccd1"/>
+        <rect x="448" y="206" width="16" height="8" fill="#ffd34d"/>
+        <!-- Räder -->
+        <g fill="#0f1114"><circle cx="110" cy="244" r="32"/><circle cx="200" cy="244" r="32"/><circle cx="410" cy="244" r="32"/></g>
+        <g fill="#aeb2b8"><circle cx="110" cy="244" r="14"/><circle cx="200" cy="244" r="14"/><circle cx="410" cy="244" r="14"/></g>
+      </svg>
+    </div>
+    <div class="stats">
+      <div class="wrap">
+        <div><b>1850</b>Gegründet in München</div>
+        <div><b>3</b>Kippersysteme im Fokus</div>
+        <div><b>B2B</b>Aufbauten &amp; Anhänger</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="products" id="produkte">
+    <div class="wrap">
+      <div class="sec-head">
+        <h2>Unsere Kipper-Highlights</h2>
+        <p>Drei Systeme für Bau, Entsorgung und Transport – robust gebaut und auf Ihren Einsatz abgestimmt.</p>
+      </div>
+      <div class="grid">
+
+        <article class="card">
+          <div class="art"><svg viewBox="0 0 300 120" aria-hidden="true">
+            <path d="M20 30h150l-10 46H30z" fill="#d3001b"/><path d="M170 30l36-14v46l-36 14z" fill="#a80015"/>
+            <rect x="14" y="76" width="200" height="8" fill="#6b717a"/><circle cx="60" cy="96" r="14" fill="#0f1114"/><circle cx="110" cy="96" r="14" fill="#0f1114"/><circle cx="180" cy="96" r="14" fill="#0f1114"/>
+            <path d="M230 40l22 22M230 62l22-22" stroke="#fff" stroke-width="3" opacity=".6"/>
+          </svg></div>
+          <div class="body">
+            <span class="tag">Dreiseitenkipper</span>
+            <h3>TRIGENIUS</h3>
+            <p>Der Dreiseitenkipper für flexible Entladung nach hinten, links und rechts.</p>
+            <ul>
+              <li><span>Kipprichtung</span><span>3 Seiten</span></li>
+              <li><span>Einsatz</span><span>Bau &amp; Transport</span></li>
+              <li><span>Aufbau</span><span>Stahl / Aluminium</span></li>
+            </ul>
+            <a class="more" href="#kontakt">Details ansehen <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="art"><svg viewBox="0 0 300 120" aria-hidden="true">
+            <rect x="14" y="70" width="210" height="8" fill="#6b717a"/>
+            <path d="M30 30h150l-8 40H38z" fill="#d3001b"/>
+            <path d="M184 52h28l22 18" stroke="#a80015" stroke-width="6" fill="none" stroke-linecap="round"/>
+            <circle cx="70" cy="92" r="14" fill="#0f1114"/><circle cx="120" cy="92" r="14" fill="#0f1114"/><circle cx="190" cy="92" r="14" fill="#0f1114"/>
+          </svg></div>
+          <div class="body">
+            <span class="tag">Abrollkipper</span>
+            <h3>TECTRIS</h3>
+            <p>Der Abrollkipper, der Container aufnimmt, transportiert und kippt – ein System für viele Aufgaben.</p>
+            <ul>
+              <li><span>Funktion</span><span>Abrollen &amp; Kippen</span></li>
+              <li><span>Einsatz</span><span>Entsorgung &amp; Logistik</span></li>
+              <li><span>Aufbauten</span><span>Wechselbar</span></li>
+            </ul>
+            <a class="more" href="#kontakt">Details ansehen <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="art"><svg viewBox="0 0 300 120" aria-hidden="true">
+            <rect x="14" y="76" width="210" height="8" fill="#6b717a"/>
+            <path d="M30 40h150l-6 36H36z" fill="#d3001b" opacity=".9"/>
+            <path d="M40 84v10M170 84v10" stroke="#fff" stroke-width="4"/><path d="M30 94h150" stroke="#a80015" stroke-width="4"/>
+            <circle cx="70" cy="100" r="12" fill="#0f1114"/><circle cx="120" cy="100" r="12" fill="#0f1114"/><circle cx="200" cy="100" r="12" fill="#0f1114"/>
+          </svg></div>
+          <div class="body">
+            <span class="tag">Absetzkipper</span>
+            <h3>TECTRUM</h3>
+            <p>Der Absetzkipper für das schnelle Absetzen und Aufnehmen von Wechselaufbauten.</p>
+            <ul>
+              <li><span>Funktion</span><span>Absetzen &amp; Kippen</span></li>
+              <li><span>Einsatz</span><span>Kommunal &amp; Bau</span></li>
+              <li><span>Wechselzeit</span><span>Schnell &amp; sicher</span></li>
+            </ul>
+            <a class="more" href="#kontakt">Details ansehen <span aria-hidden="true">→</span></a>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="kontakt">
+  <div class="wrap">
+    <a href="#" class="logo" aria-label="MEILLER Kipper">MEILLER <small>Kipper</small></a>
+    <nav aria-label="Fußzeile">
+      <a href="#produkte">Produkte</a>
+      <a href="#service">Service</a>
+      <a href="#unternehmen">Unternehmen</a>
+      <a href="#kontakt">Kontakt</a>
+      <a href="#">Impressum</a>
+      <a href="#">Datenschutz</a>
+    </nav>
+    <span>© 2026 MEILLER Kipper. Alle Rechte vorbehalten.</span>
+  </div>
+</footer>
+
+<span id="service"></span>
+</body>
+</html>

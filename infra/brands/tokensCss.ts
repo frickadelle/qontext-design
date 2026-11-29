@@ -97,7 +97,7 @@ export function inferFontMetaFromFilename(fileName: string): {
 
   const family =
     base
-      .replace(/[-_]*(?:thin|hairline|extralight|ultralight|light|regular|book|normal|medium|semibold|demibold|extrabold|ultrabold|bold|black|heavy|italic|oblique|variable|vf)\b/gi, "")
+      .replace(/[-_]*(?:thin|hairline|extralight|ultralight|light|regular|book|normal|medium|semibold|demibold|extrabold|ultrabold|bold|black|heavy|italic|oblique|variable|vf)(?=[-_A-Z]|$)/gi, "")
       .replace(/[_-]+/g, " ")
       .replace(/\s+/g, " ")
       .trim() || "BrandFont";

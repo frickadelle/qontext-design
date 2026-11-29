@@ -62,10 +62,80 @@ export function isFigmaUrl(raw: string): boolean {
   return /figma\.com\/(?:file|design|proto)\/[a-zA-Z0-9_-]{8,128}/i.test(raw.trim());
 }
 
+export interface BotProtectionInfo {
+  detected: boolean;
+  provider: 'cloudflare' | 'akamai' | 'vercel' | 'bot-protection';
+  title?: string;
+  url: string;
+  reason: string;
+}
+
 export interface ExtractedProfileResponse {
   profile?: BrandSystemProfile;
-  pagesCrawled?: Array<{ url?: string; status?: string }>;
+  pagesCrawled?: Array<{ url?: string; status?: string; title?: string }>;
+  colors?: unknown[];
+  logos?: { all?: unknown[] };
+  images?: unknown[];
+  blockedByBotProtection?: BotProtectionInfo;
   error?: { message?: string };
+}
+
+const CLIENT_INTERSTITIAL_TITLE_RE =
+  /^(?:just a moment|nur einen moment|einen moment bitte|un instant|un momento|access denied|access blocked|zugriff verweigert|zugriff blockiert|attention required|vercel security checkpoint|403 forbidden|robot or human|are you a robot|checking your browser|sicherheitsüberprüfung|pardon our interruption|bot protection|cloudflare|bitte warten)/i;
+
+export function detectBotProtectionFromResponse(
+  body: ExtractedProfileResponse | null | undefined,
+  fallbackUrl: string
+): BotProtectionInfo | null {
+  if (!body) return null;
+  if (body.blockedByBotProtection?.detected) {
+    return body.blockedByBotProtection;
+  }
+
+  const blockedPage = (body.pagesCrawled ?? []).find(
+    (p) => typeof p.title === 'string' && CLIENT_INTERSTITIAL_TITLE_RE.test(p.title.trim())
+  );
+  const profileBrandName = (body.profile?.master.brandName || '').trim();
+  const blockedByBrandName = CLIENT_INTERSTITIAL_TITLE_RE.test(profileBrandName);
+
+  const hasLogos =
+    Boolean(body.profile?.logos?.onLight || body.profile?.logos?.onDark || body.profile?.logos?.mark) ||
+    (body.logos?.all?.length ?? 0) > 0;
+  const hasImages = (body.profile?.images?.length ?? 0) > 0 || (body.images?.length ?? 0) > 0;
+  const hasColors = (body.profile?.master.colors.length ?? 0) > 0 || (body.colors?.length ?? 0) > 0;
+
+  // When a challenge title leaked as the brandName itself (e.g. "Nur einen Moment…" with only #313131 gray),
+  // treat it as bot protection even if gray text colors were sampled.
+  if (!blockedByBrandName && (hasColors || hasLogos || hasImages)) return null;
+  if (!blockedPage && !blockedByBrandName) return null;
+
+  const title = blockedPage?.title?.trim() || profileBrandName;
+  const lower = title.toLowerCase();
+  const provider: BotProtectionInfo['provider'] =
+    /just a moment|nur einen moment|einen moment|un instant|un momento|cloudflare|attention required|checking your browser|sicherheitsüberprüfung/.test(
+      lower
+    )
+      ? 'cloudflare'
+      : /vercel security checkpoint/.test(lower)
+        ? 'vercel'
+        : /access denied|access blocked|zugriff verweigert|zugriff blockiert|pardon our interruption/.test(lower)
+          ? 'akamai'
+          : 'bot-protection';
+  const label =
+    provider === 'cloudflare'
+      ? 'Cloudflare'
+      : provider === 'vercel'
+        ? 'Vercel Security'
+        : provider === 'akamai'
+          ? 'Akamai / WAF'
+          : 'Bot protection';
+  return {
+    detected: true,
+    provider,
+    ...(title ? { title } : {}),
+    url: blockedPage?.url || fallbackUrl,
+    reason: `${label} served a challenge page ("${title}") to our cloud crawler.`,
+  };
 }
 
 export async function extractBrandFromFigma(
@@ -186,6 +256,10 @@ export async function extractBrandFromUrl(
     });
     if (!res.ok) return null;
     const body = (await res.json()) as ExtractedProfileResponse;
+    const botProtection = detectBotProtectionFromResponse(body, url);
+    if (botProtection) {
+      return { ...body, profile: undefined, blockedByBotProtection: botProtection };
+    }
     notifyBrandUpdated(body.profile?.id);
     return body;
   } catch {

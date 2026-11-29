@@ -13,7 +13,7 @@ substitutions:
   _TARGET: all
   _RUNTIME_SA: ""
   _EXTRACTOR_SA: ""
-  _AUTH_REQUIRED: "true"
+  _AUTH_REQUIRED: "false"
 
 options:
   logging: CLOUD_LOGGING_ONLY

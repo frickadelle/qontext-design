@@ -15,8 +15,16 @@ import {
   Search,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import type { ApiKeyRow } from '../types';
+import {
+  ClaudeLogo,
+  CursorLogo,
+  GeminiLogo,
+  McpProtocolLogo,
+  OpenAiLogo,
+} from './McpClientLogos';
 import { QButton } from './QButton';
 import { PageHeader, PageScroll, SectionCard } from './PageShell';
 
@@ -62,6 +70,8 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
   const [mcpSearch, setMcpSearch] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [tagInstructions, setTagInstructions] = useState('');
+  const [connectModalOpen, setConnectModalOpen] = useState(false);
+  const [modalClient, setModalClient] = useState<'cursor' | 'claude' | 'codex' | 'mcp-json'>('claude');
 
   const filteredKeys = apiKeys.filter((k) =>
     k.name.toLowerCase().includes(search.toLowerCase())
@@ -263,7 +273,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             <PageHeader
               title="MCP Clients"
               action={
-                <QButton variant="primary">
+                <QButton variant="primary" onClick={() => setConnectModalOpen(true)}>
                   <Plus className="w-4 h-4" />
                   <span>Connect MCP client</span>
                 </QButton>
@@ -281,8 +291,9 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                   tool at the server URL on the right to give it access.
                 </p>
                 <a
-                  href="#mcp-docs"
-                  onClick={(e) => e.preventDefault()}
+                  href="https://docs.qontext.ai/interfaces/MCP"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-[13px] text-[var(--primary-text)] hover:underline font-medium"
                 >
                   <span>More about MCP clients in Qontext</span>
@@ -290,37 +301,195 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 </a>
               </div>
 
-              <div className="shrink-0 space-y-2">
-                <div className="flex items-center justify-between gap-4 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] px-3 py-2">
-                  <code className="font-mono-code text-[12px] text-[var(--ink-secondary)]">
+              <div className="shrink-0 space-y-2.5 w-full lg:w-[272px]">
+                <div className="flex items-center justify-between gap-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] px-3 py-2">
+                  <code className="font-mono-code text-[12px] text-[var(--foreground)] truncate">
                     {MCP_URL}
                   </code>
                   <button
                     type="button"
                     onClick={() => handleCopy('mcp', MCP_URL)}
                     title="Copy MCP URL"
-                    className="p-1 rounded-[6px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                    aria-label="Copy MCP server URL"
+                    className="p-1.5 rounded-[6px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer shrink-0"
                   >
                     {copiedId === 'mcp' ? (
-                      <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
+                      <Check className="w-4 h-4 text-[var(--success)]" strokeWidth={1.75} />
                     ) : (
-                      <Copy className="w-4 h-4" strokeWidth={1.5} />
+                      <Copy className="w-4 h-4" strokeWidth={1.75} />
                     )}
                   </button>
                 </div>
-                <div className="grid grid-cols-3 gap-2">
-                  {['Gemini', 'Claude', 'ChatGPT'].map((name) => (
-                    <div
-                      key={name}
-                      title={name}
-                      className="h-14 rounded-[10px] bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[13px] font-medium text-[var(--ink-secondary)]"
+                <div className="grid grid-cols-3 gap-2.5">
+                  {(
+                    [
+                      { id: 'gemini', name: 'Gemini', href: 'https://docs.qontext.ai/clients/gemini', icon: <GeminiLogo className="w-7 h-7" /> },
+                      { id: 'claude', name: 'Claude', href: 'https://docs.qontext.ai/clients/claude', icon: <ClaudeLogo className="w-7 h-7" /> },
+                      { id: 'chatgpt', name: 'ChatGPT', href: 'https://docs.qontext.ai/clients/chatgpt', icon: <OpenAiLogo className="w-7 h-7 text-[var(--foreground)]" /> },
+                    ] as const
+                  ).map((item) => (
+                    <a
+                      key={item.id}
+                      href={item.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={item.name}
+                      aria-label={item.name}
+                      className="h-20 rounded-[10px] bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04] flex items-center justify-center transition-colors shadow-[0_1px_2px_rgba(0,0,0,0.03)]"
                     >
-                      {name}
-                    </div>
+                      {item.icon}
+                    </a>
                   ))}
                 </div>
               </div>
             </SectionCard>
+
+            {connectModalOpen && (
+              <div
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="connect-mcp-modal-title"
+                className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+                onClick={() => setConnectModalOpen(false)}
+              >
+                <div
+                  className="relative w-full max-w-[480px] rounded-[12px] border border-[var(--border)] bg-[var(--popover)] p-6 shadow-2xl space-y-4"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setConnectModalOpen(false)}
+                    aria-label="Close"
+                    className="absolute top-4 right-4 w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                  >
+                    <X className="w-4 h-4" strokeWidth={1.75} />
+                  </button>
+
+                  <div>
+                    <h2 id="connect-mcp-modal-title" className="text-[16px] font-semibold text-[var(--foreground)]">
+                      Connect an MCP Client
+                    </h2>
+                    <p className="text-[13px] text-[var(--muted-foreground)] mt-1">
+                      Connect any AI tool via the Qontext MCP server URL.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 rounded-[8px] border border-[var(--border)] bg-[var(--sidebar)] px-3 py-2">
+                    <code className="font-mono-code text-[12.5px] text-[var(--foreground)] truncate">
+                      {MCP_URL}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy('modal-mcp-url', MCP_URL)}
+                      aria-label="Copy MCP server URL"
+                      className="w-8 h-8 rounded-[6px] shrink-0 inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--accent)] transition-colors cursor-pointer"
+                    >
+                      {copiedId === 'modal-mcp-url' ? (
+                        <Check className="w-4 h-4 text-[var(--success)]" strokeWidth={1.75} />
+                      ) : (
+                        <Copy className="w-4 h-4" strokeWidth={1.75} />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5 pt-1">
+                    <p className="text-[12.5px] text-[var(--muted-foreground)]">
+                      Select your AI tool below for 1-click setup.
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5" role="radiogroup" aria-label="MCP client">
+                      {(
+                        [
+                          { id: 'cursor', label: 'Cursor', icon: <CursorLogo className="w-7 h-7" />, cmd: JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2) },
+                          { id: 'claude', label: 'Claude Code', icon: <ClaudeLogo className="w-7 h-7" />, cmd: `claude mcp add --transport http qontext ${MCP_URL}` },
+                          { id: 'codex', label: 'Codex', icon: <OpenAiLogo className="w-7 h-7" />, cmd: `codex mcp add qontext --url ${MCP_URL}` },
+                          { id: 'mcp-json', label: 'MCP JSON', icon: <McpProtocolLogo className="w-7 h-7" />, cmd: JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2) },
+                        ] as const
+                      ).map((opt) => {
+                        const active = modalClient === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            role="radio"
+                            aria-checked={active}
+                            onClick={() => {
+                              setModalClient(opt.id);
+                              if (opt.id !== 'cursor') handleCopy(`modal-${opt.id}`, opt.cmd);
+                            }}
+                            className={`flex flex-col items-center justify-center gap-2 rounded-[8px] border p-3.5 text-center transition cursor-pointer ${
+                              active
+                                ? 'border-[var(--primary)] bg-[var(--primary)]/[0.06] shadow-sm'
+                                : 'border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)]/50 hover:bg-[var(--primary)]/[0.04]'
+                            }`}
+                          >
+                            <span className="w-10 h-10 flex items-center justify-center text-[var(--foreground)]">
+                              {opt.icon}
+                            </span>
+                            <span className="text-[12px] font-medium text-[var(--foreground)]">
+                              {copiedId === `modal-${opt.id}` ? 'Copied' : opt.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="rounded-[8px] border border-[var(--border)] bg-[var(--sidebar)] p-3 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-[12px] font-medium text-[var(--foreground)]">
+                          {modalClient === 'cursor'
+                            ? 'Cursor · 1-click install'
+                            : modalClient === 'claude'
+                              ? 'Claude Code · Run in terminal'
+                              : modalClient === 'codex'
+                                ? 'Codex · CLI & desktop app'
+                                : 'Universal mcp.json'}
+                        </span>
+                        {modalClient === 'cursor' ? (
+                          <a
+                            href={`cursor://anysphere.cursor-deeplink/mcp/install?name=qontext&config=${encodeURIComponent(typeof btoa === 'function' ? btoa(JSON.stringify({ url: MCP_URL })) : '')}`}
+                            className="q-btn-primary inline-flex items-center gap-1.5 h-7 px-2.5 text-[11.5px] font-medium"
+                          >
+                            <span>Add to Cursor</span>
+                            <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
+                          </a>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCopy(
+                                'modal-cmd',
+                                modalClient === 'claude'
+                                  ? `claude mcp add --transport http qontext ${MCP_URL}`
+                                  : modalClient === 'codex'
+                                    ? `codex mcp add qontext --url ${MCP_URL}`
+                                    : JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2)
+                              )
+                            }
+                            className="q-btn-primary inline-flex items-center gap-1.5 h-7 px-2.5 text-[11.5px] font-medium cursor-pointer"
+                          >
+                            {copiedId === 'modal-cmd' ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                            <span>{copiedId === 'modal-cmd' ? 'Copied' : 'Copy'}</span>
+                          </button>
+                        )}
+                      </div>
+                      <pre className="m-0 rounded-[6px] bg-[var(--background)] border border-[var(--border)] px-2.5 py-2 font-mono-code text-[11.5px] text-[var(--foreground)] overflow-x-auto whitespace-pre-wrap break-all">
+                        {modalClient === 'claude'
+                          ? `claude mcp add --transport http qontext ${MCP_URL}`
+                          : modalClient === 'codex'
+                            ? `codex mcp add qontext --url ${MCP_URL}`
+                            : JSON.stringify({ mcpServers: { qontext: { type: 'http', url: MCP_URL } } }, null, 2)}
+                      </pre>
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end pt-1">
+                    <QButton variant="outline" size="sm" onClick={() => setConnectModalOpen(false)}>
+                      Done
+                    </QButton>
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="flex items-center gap-2 mb-3">
               <div className="w-[260px] h-8 rounded-[8px] bg-[var(--surface-subtle)] border border-[var(--input)] px-3 flex items-center gap-2 focus-within:border-[var(--primary)]">

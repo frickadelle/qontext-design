@@ -1,20 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Download, ExternalLink, Pencil, X } from 'lucide-react';
+import { Check, Copy, Download, Pencil, X } from 'lucide-react';
 import {
   buildAgentKitInstallCommand,
-  buildClaudeMcpCommand,
-  buildCodexMcpCommand,
-  buildCursorMcpDeeplink,
   buildCursorRulesMdc,
   buildDesignMd,
   buildDtcgTokensJson,
   buildMcpConfigJson,
-  buildMcpEndpointUrl,
   buildTailwindV4Css,
   buildVariablesCss,
 } from '../../lib/brandArtifacts';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { McpConnectCard } from './McpConnectCard';
 
 interface BrandArtifactsExplorerProps {
   profile: BrandSystemProfile;
@@ -58,10 +55,6 @@ export function BrandArtifactsExplorer({
   const [customContent, setCustomContent] = useState<Record<string, string>>({});
   const [draftText, setDraftText] = useState('');
 
-  const mcpUrl = useMemo(() => buildMcpEndpointUrl(profile, origin), [profile, origin]);
-  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplink(profile, origin), [profile, origin]);
-  const claudeCmd = useMemo(() => buildClaudeMcpCommand(profile, origin), [profile, origin]);
-  const codexCmd = useMemo(() => buildCodexMcpCommand(profile, origin), [profile, origin]);
   const cliCmd = useMemo(() => buildAgentKitInstallCommand(profile, origin), [profile, origin]);
   const cursorRules = useMemo(() => buildCursorRulesMdc(profile), [profile]);
   const mcpJson = useMemo(() => buildMcpConfigJson(profile, origin), [profile, origin]);
@@ -180,73 +173,13 @@ export function BrandArtifactsExplorer({
           </div>
         </div>
 
-        {agentClient === 'mcp-json' && (
-          <div className="space-y-2.5">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
-              <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--foreground)] overflow-x-auto whitespace-nowrap">
-                {mcpUrl}
-              </code>
-              <div className="flex items-center gap-2 shrink-0">
-                <a
-                  href={cursorDeeplink}
-                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-[var(--foreground)] text-[var(--background)] text-[12px] font-medium hover:opacity-90 transition-opacity"
-                >
-                  <span>Add to Cursor</span>
-                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
-                </a>
-                <QButton
-                  variant="outline"
-                  size="sm"
-                  onClick={() => triggerCopy('mcp-url', mcpUrl, 'Hosted MCP URL')}
-                >
-                  {copiedId === 'mcp-url' ? (
-                    <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
-                  ) : (
-                    <Copy className="w-4 h-4" strokeWidth={1.5} />
-                  )}
-                  <span>{copiedId === 'mcp-url' ? 'Copied' : 'Copy URL'}</span>
-                </QButton>
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
-              <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--ink-secondary)] overflow-x-auto whitespace-nowrap">
-                {claudeCmd}
-              </code>
-              <QButton
-                variant="outline"
-                size="sm"
-                className="shrink-0"
-                onClick={() => triggerCopy('claude-cmd', claudeCmd, 'Claude Code MCP command')}
-              >
-                {copiedId === 'claude-cmd' ? (
-                  <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
-                ) : (
-                  <Copy className="w-4 h-4" strokeWidth={1.5} />
-                )}
-                <span>{copiedId === 'claude-cmd' ? 'Copied' : 'Claude Code'}</span>
-              </QButton>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
-              <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--ink-secondary)] overflow-x-auto whitespace-nowrap">
-                {codexCmd}
-              </code>
-              <QButton
-                variant="outline"
-                size="sm"
-                className="shrink-0"
-                onClick={() => triggerCopy('codex-cmd', codexCmd, 'Codex MCP command')}
-              >
-                {copiedId === 'codex-cmd' ? (
-                  <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
-                ) : (
-                  <Copy className="w-4 h-4" strokeWidth={1.5} />
-                )}
-                <span>{copiedId === 'codex-cmd' ? 'Copied' : 'Codex'}</span>
-              </QButton>
-            </div>
-          </div>
+        {agentClient === 'mcp' && (
+          <McpConnectCard
+            profile={profile}
+            showCliToggle={false}
+            hideHeader
+            onCopy={onCopy}
+          />
         )}
 
         {agentClient === 'cli' && (

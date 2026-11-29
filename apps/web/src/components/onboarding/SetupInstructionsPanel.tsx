@@ -1,20 +1,17 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Download, ExternalLink } from 'lucide-react';
+import { Check, Copy, Download } from 'lucide-react';
 import {
   buildAgentKitInstallCommand,
-  buildClaudeMcpCommand,
-  buildCodexMcpCommand,
-  buildCursorMcpDeeplink,
   buildCursorRulesMdc,
   buildDesignMd,
   buildDtcgTokensJson,
   buildMcpConfigJson,
-  buildMcpEndpointUrl,
   buildTailwindV4Css,
   buildVariablesCss,
 } from '../../lib/brandArtifacts';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { McpConnectCard } from './McpConnectCard';
 
 interface SetupInstructionsPanelProps {
   profile: BrandSystemProfile;
@@ -48,10 +45,6 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://qontext-core.run.app';
 
-  const mcpUrl = useMemo(() => buildMcpEndpointUrl(profile, origin), [profile, origin]);
-  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplink(profile, origin), [profile, origin]);
-  const claudeCmd = useMemo(() => buildClaudeMcpCommand(profile, origin), [profile, origin]);
-  const codexCmd = useMemo(() => buildCodexMcpCommand(profile, origin), [profile, origin]);
   const cliCmd = useMemo(() => buildAgentKitInstallCommand(profile, origin), [profile, origin]);
   const cursorRules = useMemo(() => buildCursorRulesMdc(profile), [profile]);
   const mcpJson = useMemo(() => buildMcpConfigJson(profile, origin), [profile, origin]);
@@ -98,89 +91,12 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
       </div>
 
       {kind === 'mcp' && (
-        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="text-[13px] font-medium text-[var(--foreground)]">
-                Hosted MCP endpoint (Recommended)
-              </span>
-              <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
-                Zero-install Streamable HTTP MCP scoped to {profile.master.brandName}.
-              </p>
-            </div>
-            <a
-              href={cursorDeeplink}
-              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-[var(--foreground)] text-[var(--background)] text-[12px] font-medium hover:opacity-90 transition-opacity shrink-0"
-            >
-              <span>Add to Cursor</span>
-              <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
-            </a>
-          </div>
-
-          <div className="space-y-2.5">
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] text-[var(--muted-foreground)]">Universal MCP URL</span>
-                <QButton
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleCopy('mcp-url', mcpUrl, 'Hosted MCP URL')}
-                >
-                  {copiedId === 'mcp-url' ? (
-                    <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-                  )}
-                  <span>{copiedId === 'mcp-url' ? 'Copied' : 'Copy URL'}</span>
-                </QButton>
-              </div>
-              <pre className="p-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
-                {mcpUrl}
-              </pre>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] text-[var(--muted-foreground)]">Claude Code</span>
-                <QButton
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleCopy('claude', claudeCmd, 'Claude Code MCP command')}
-                >
-                  {copiedId === 'claude' ? (
-                    <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-                  )}
-                  <span>{copiedId === 'claude' ? 'Copied' : 'Copy'}</span>
-                </QButton>
-              </div>
-              <pre className="p-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
-                {claudeCmd}
-              </pre>
-            </div>
-
-            <div className="space-y-1">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] text-[var(--muted-foreground)]">Codex CLI</span>
-                <QButton
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleCopy('codex', codexCmd, 'Codex MCP command')}
-                >
-                  {copiedId === 'codex' ? (
-                    <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
-                  ) : (
-                    <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-                  )}
-                  <span>{copiedId === 'codex' ? 'Copied' : 'Copy'}</span>
-                </QButton>
-              </div>
-              <pre className="p-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
-                {codexCmd}
-              </pre>
-            </div>
-          </div>
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5">
+          <McpConnectCard
+            profile={profile}
+            showCliToggle={false}
+            onCopy={onCopy}
+          />
         </div>
       )}
 

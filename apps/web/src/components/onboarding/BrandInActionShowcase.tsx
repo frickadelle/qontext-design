@@ -588,13 +588,6 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
           ))}
         </div>
       )}
-
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono-code text-[11px] text-[var(--muted-foreground)]">
-        <span>primary {primaryHex}</span>
-        <span>font {headingFamily}</span>
-        <span>radius {controlRadius}</span>
-        <span>{activePool.length} active assets</span>
-      </div>
     </section>
   );
 }

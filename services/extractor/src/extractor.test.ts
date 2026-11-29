@@ -1089,4 +1089,49 @@ describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resil
     expect(agg.brandName).toBe("Acme Cloud");
     expect(agg.images.length).toBeGreaterThan(0);
   });
+
+  it("promotes post-fetch chromatic SVG logo brand color (Leica #E20612) and blocks compliance badges (Railway)", () => {
+    expect(isNonBrandLogoAsset("railway compliance", ["railway"])).toBe(true);
+    expect(isNonBrandLogoAsset("soc2-badge.svg", ["railway"])).toBe(true);
+
+    const leica = aggregateExtractions(
+      new URL("https://leica-camera.com/"),
+      [
+        {
+          url: "https://leica-camera.com/",
+          title: "Leica Camera",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#F5F5F5", usage: "background", area: 800_000 },
+            { cssColor: "#222222", usage: "text", area: 120_000 },
+          ],
+          logos: [
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://leica-camera.com/themes/leica-logo.svg",
+              alt: "Leica",
+              width: 64,
+              height: 64,
+              bgCss: "rgb(245,245,245)",
+              score: 120,
+            },
+          ],
+          typography: [],
+          buttons: [],
+          radii: ["24px"],
+          images: [],
+        },
+      ],
+      [],
+      300
+    );
+    // Simulate post-fetch SVG inlining (as runBrandExtraction does via fetchSafeAsset)
+    if (leica.logos.onLight) {
+      leica.logos.onLight.svgMarkup = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#E20612"/><path fill="#FFFFFF" d="M10 32h44"/></svg>';
+    }
+    const canon = canonicalizeExtractedLogos(leica);
+    expect(canon.colors.find((c) => c.role === "primary")?.hex).toBe("#E20612");
+  });
 });

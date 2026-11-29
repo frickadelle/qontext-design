@@ -321,16 +321,26 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
     const rawPages = crawledPages.filter((p) => !isBlockedOrInterstitialPage(p));
     const usableCoverage = rawPages.length > 0 ? visualCoverage : null;
 
+    let baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+
+    // Only invoke optional dembrandt enrichment when explicitly requesting dark mode or when
+    // our Playwright crawl missed core colors/logos/typography (avoids 15-40s Chromium hangs
+    // on sites where Playwright + pixelCoverage already produced a complete extraction).
+    const needsDembrandt =
+      !req.auth &&
+      rawPages.length > 0 &&
+      (Boolean(req.includeDarkMode) ||
+        baseAggregated.colors.length < 2 ||
+        (!baseAggregated.logos.onLight && !baseAggregated.logos.onDark) ||
+        baseAggregated.typography.length === 0);
     const remainingDembrandtBudget = 24_000 - (Date.now() - startedAt);
     const dembrandtOut =
-      !req.auth && rawPages.length > 0 && remainingDembrandtBudget >= 8_500
+      needsDembrandt && remainingDembrandtBudget >= 8_500
         ? await runDembrandtOnBrowser(browser, rootUrl.toString(), {
             includeDarkMode: Boolean(req.includeDarkMode),
-            timeoutMs: Math.min(10_000, remainingDembrandtBudget - 2_000),
+            timeoutMs: Math.min(9_000, remainingDembrandtBudget - 2_000),
           }).catch(() => null)
         : null;
-
-    let baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
 
     // Fast SSR HTTP HTML fallback when Playwright fails, hits a WAF/interstitial, or misses header/JSON-LD brand logos
     const missingBrandLogo =
@@ -407,6 +417,10 @@ export async function runBrandExtraction(req: ExtractRequest): Promise<Extracted
 
     return canonicalizeExtractedLogos(aggregated);
   } finally {
-    await browser.close().catch(() => undefined);
+    await Promise.all(browser.contexts().map((ctx) => ctx.close().catch(() => undefined))).catch(() => undefined);
+    await Promise.race([
+      browser.close().catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 2_500)),
+    ]);
   }
 }

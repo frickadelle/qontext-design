@@ -151,6 +151,30 @@ export const MCP_TOOLS: McpToolSchema[] = [
     },
   },
   {
+    name: "get_brand_image",
+    description:
+      "Default tool when you need an image for a deliverable (social post, banner, email hero). Pass 'context' describing what you are building (e.g. 'Black Friday offer, Instagram 4:5'). Returns decision 'reused' with an existing Asset Library photo when one fits, otherwise decision 'generated' with a new Nano Banana image built from the brand's references that is also added to the Asset Library. Always includes 'reason' and 'promptUsed'.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        context: { type: "string", description: "What you are building and why, e.g. 'Black Friday offer, 20% off, Instagram feed post'." },
+        subject: { type: "string", description: "Optional concrete scene to render if a new image is needed." },
+        aspectRatio: { type: "string", description: "Optional aspect ratio, e.g. '1:1', '4:5', '16:9', '9:16'" },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+          description: "Optional target channel to select matching visual style cluster.",
+        },
+        includeImageContent: {
+          type: "boolean",
+          description: "When true (default), a generated image is also returned as an inline MCP image block.",
+        },
+      },
+      required: ["brandId", "context"],
+    },
+  },
+  {
     name: "generate_brand_image",
     description:
       "Generate a real on-brand PNG/JPEG image via Nano Banana (Gemini Image API) using the brand's matched visual style cluster, composed prompt, and curated productRef + styleRefs. Stores the image in Cloud Storage and returns a permanent HTTPS imageUrl plus an inline MCP image block. Call this ONLY when you want a rendered image back (use get_brand_photos if you only need prompts or existing reference photos).",
@@ -306,7 +330,8 @@ export function buildMcpInstructions(defaultBrandId?: string): string {
     `- Ready-to-use channel kits (slides, email, instagram, linkedin, tv, web, internal-app): get_brand_deliverable`,
     `- Official logos (onDark/onLight/mark), favicons, font URLs: get_brand_assets`,
     `- Image/video prompts & existing reference photos (read-only): get_brand_photos (pass subject)`,
-    `- Generate a real on-brand PNG image (Nano Banana): generate_brand_image (pass subject)`,
+    `- Image for a deliverable (reuse a fitting asset, else generate + add to Asset Library): get_brand_image (pass context)`,
+    `- Force a brand-new PNG image (Nano Banana): generate_brand_image (pass subject)`,
     `- Generate a real on-brand MP4 video (Veo): generate_brand_video (start with subject, poll with operationName)`,
     `- Open-ended / niche guideline search: retrieve_brand_assets`,
     `- Final verification before finishing: check_brand_compliance`,

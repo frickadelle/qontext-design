@@ -44,16 +44,36 @@ export function isBlockedOrInterstitialPage(page: RawPageExtraction): boolean {
   const hasOnlyFallbackFonts =
     page.typography.length === 0 ||
     page.typography.every((t) => /^(?:times|times new roman|arial|system-ui|-apple-system|sans-serif|serif)/i.test(t.family.trim()));
+  const distinctColors = new Set(page.colors.map((c) => c.cssColor.trim().toLowerCase())).size;
   if (
     nonFaviconLogos.length === 0 &&
     page.buttons.length === 0 &&
     page.images.length === 0 &&
-    page.colors.length <= 2 &&
+    distinctColors <= 2 &&
     hasOnlyFallbackFonts
   ) {
     return true;
   }
   return false;
+}
+
+const REGIONAL_TLD_RE = /\.(de|at|ch|fr|it|es|nl|be|pl|se|dk|no|fi|co\.uk|uk|eu)$/i;
+
+/**
+ * When a regional storefront (e.g. `www.mercedes-benz.de`) returns a datacenter WAF block,
+ * derive the sibling international `.com` brand site (`https://www.mercedes-benz.com/`).
+ */
+export function buildRegionalComFallbackUrl(rootUrl: URL): URL | null {
+  const host = rootUrl.hostname.toLowerCase();
+  if (!REGIONAL_TLD_RE.test(host)) return null;
+  const comHost = host.replace(REGIONAL_TLD_RE, ".com");
+  if (comHost === host) return null;
+  const candidateHost = comHost.startsWith("www.") ? comHost : `www.${comHost}`;
+  try {
+    return new URL(`https://${candidateHost}/`);
+  } catch {
+    return null;
+  }
 }
 
 const GENERIC_UI_ICON_RE =

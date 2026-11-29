@@ -11,6 +11,7 @@ import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
 import {
   BROWSER_ACCEPT_LANGUAGE,
   BROWSER_USER_AGENT,
+  buildRegionalComFallbackUrl,
   extractFastHttpHtmlFallback,
   isBlockedOrInterstitialPage,
   parseHtmlFallback,
@@ -444,10 +445,33 @@ export async function runBrandExtraction(
     } = await crawlSitePages(browser, rootUrl, maxPages, req.auth);
 
     // Drop WAF/challenge/interstitial/empty-shell pages so they never pollute brand tokens or name
-    const rawPages = crawledPages.filter((p) => !isBlockedOrInterstitialPage(p));
-    const usableCoverage = rawPages.length > 0 ? visualCoverage : null;
+    let rawPages = crawledPages.filter((p) => !isBlockedOrInterstitialPage(p));
+    let usableCoverage = rawPages.length > 0 ? visualCoverage : null;
+    let effectiveHeaderScreenshot = rawPages.length > 0 ? headerScreenshotBase64 : undefined;
+    let effectiveRootUrl = rootUrl;
 
-    let baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+    // If a regional domain (e.g. mercedes-benz.de) returned only a WAF/403 stub, retry the sibling .com brand site.
+    if (rawPages.length === 0 && !req.auth) {
+      const siblingCom = buildRegionalComFallbackUrl(rootUrl);
+      if (siblingCom) {
+        try {
+          await assertPublicHost(siblingCom);
+          const comCrawl = await crawlSitePages(browser, siblingCom, 1);
+          const validComPages = comCrawl.rawPages.filter((p) => !isBlockedOrInterstitialPage(p));
+          if (validComPages.length > 0) {
+            rawPages = validComPages;
+            summaries.push(...comCrawl.summaries);
+            usableCoverage = comCrawl.visualCoverage;
+            effectiveHeaderScreenshot = comCrawl.headerScreenshotBase64;
+            effectiveRootUrl = siblingCom;
+          }
+        } catch {
+          // Sibling .com unreachable or blocked; continue to HTTP fallback.
+        }
+      }
+    }
+
+    let baseAggregated = aggregateExtractions(effectiveRootUrl, rawPages, summaries, Date.now() - startedAt);
 
     // Only invoke optional dembrandt enrichment when explicitly requesting dark mode or when
     // our Playwright crawl missed core colors/logos/typography (avoids 15-40s Chromium hangs
@@ -473,7 +497,16 @@ export async function runBrandExtraction(
       baseAggregated.logos.all.length === 0 || (!baseAggregated.logos.onDark && !baseAggregated.logos.onLight);
     if (rawPages.length === 0 || missingBrandLogo) {
       const fallbackStartedAt = Date.now();
-      const fallbackPage = await extractFastHttpHtmlFallback(rootUrl);
+      let fallbackPage = await extractFastHttpHtmlFallback(effectiveRootUrl);
+      if ((!fallbackPage || isBlockedOrInterstitialPage(fallbackPage)) && rawPages.length === 0) {
+        const siblingCom = buildRegionalComFallbackUrl(effectiveRootUrl);
+        if (siblingCom) {
+          fallbackPage = await extractFastHttpHtmlFallback(siblingCom);
+          if (fallbackPage && !isBlockedOrInterstitialPage(fallbackPage)) {
+            effectiveRootUrl = siblingCom;
+          }
+        }
+      }
       if (fallbackPage && !isBlockedOrInterstitialPage(fallbackPage)) {
         if (rawPages.length === 0) {
           rawPages.push(fallbackPage);
@@ -497,7 +530,7 @@ export async function runBrandExtraction(
             images: rawPages[0].images.length === 0 ? fallbackPage.images : rawPages[0].images,
           };
         }
-        baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+        baseAggregated = aggregateExtractions(effectiveRootUrl, rawPages, summaries, Date.now() - startedAt);
       }
     }
     const enriched = dembrandtOut
@@ -555,7 +588,7 @@ export async function runBrandExtraction(
           domain: canonical.domain,
           pageTitle: rawPages[0]?.title,
           candidates: previews,
-          headerScreenshotBase64,
+          headerScreenshotBase64: effectiveHeaderScreenshot,
         },
         { apiKey: geminiKey }
       );

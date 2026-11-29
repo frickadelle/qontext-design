@@ -210,4 +210,50 @@ describe("photo context", () => {
     expect(brief).toContain("Editorial Lifestyle");
     expect(brief).toContain("qontext retrieve");
   });
+
+  test("falls back to deterministic separated style clusters when the Reduce call fails", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const profile = (await store.getBrand("finn")) as BrandSystemProfile;
+    profile.images = [
+      { id: "a1", url: "https://x.example/a1.jpg", dataUri: JPEG, kind: "hero", alt: "" },
+      { id: "a2", url: "https://x.example/a2.jpg", dataUri: JPEG, kind: "product", alt: "" },
+      { id: "a3", url: "https://x.example/a3.jpg", dataUri: JPEG, kind: "editorial", alt: "" },
+    ];
+    let step = 0;
+    const gemini = new GeminiClient({
+      apiKey: "test-key",
+      fetchImpl: (async () => {
+        step += 1;
+        if (step === 1) {
+          return new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: JSON.stringify({ photos: [
+                { index: 0, role: "lifestyle", referenceScore: 9, subject: "SUV on mountain road", lighting: "Golden hour" },
+                { index: 1, role: "product", referenceScore: 8, subject: "Studio convertible side view", lighting: "Neutral studio" },
+              ] }) }] } }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        if (step === 2) {
+          return new Response(
+            JSON.stringify({
+              candidates: [{ content: { parts: [{ text: JSON.stringify({ photos: [
+                { index: 0, role: "ui", referenceScore: 5, subject: "Dashboard screenshot" },
+              ] }) }] } }],
+            }),
+            { status: 200, headers: { "Content-Type": "application/json" } }
+          );
+        }
+        // Reduce call fails -> fallback clusters must still separate lifestyle vs product and exclude ui!
+        return new Response("{}", { status: 500 });
+      }) as typeof fetch,
+    });
+
+    const out = await analyzeBrandPhotos(profile, gemini, undefined, { batchSize: 2 });
+    expect(out.photoClusters?.map((c) => c.id)).toEqual(["editorial-lifestyle", "product-catalog"]);
+    expect(out.photoClusters?.[0].styleReferenceIds).toEqual(["a1"]);
+    expect(out.photoClusters?.[0].productReferenceIds).toEqual(["a2"]);
+    expect(out.photoStyle?.generationPrompt).toContain("FINN");
+  });
 });

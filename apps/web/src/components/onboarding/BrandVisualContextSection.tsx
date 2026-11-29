@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, FolderUp, Link2, Plus, Tag, Upload, X } from 'lucide-react';
 import { saveBrandProfile, uploadBrandSources } from '../../lib/brandApi';
 import { resolvePhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
@@ -44,6 +44,145 @@ export function resolveAssetTags(img: BrandImageAsset, profile: BrandSystemProfi
   if (img.kind === 'editorial' || img.role === 'lifestyle') derived.push('Style');
   if (derived.length === 0) derived.push('Asset');
   return Array.from(new Set(derived));
+}
+
+function AssetTagCombobox({
+  existingTags,
+  value,
+  onChange,
+  onSelect,
+  onCancel,
+}: {
+  existingTags: string[];
+  value: string;
+  onChange: (next: string) => void;
+  onSelect: (tag: string) => void;
+  onCancel: () => void;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const normalizedQuery = value.trim().toLowerCase();
+  const existingLower = useMemo(
+    () => new Set(existingTags.map((t) => t.toLowerCase())),
+    [existingTags],
+  );
+
+  const filteredSuggestions = useMemo(
+    () =>
+      SUGGESTED_TAGS.filter(
+        (tag) =>
+          !existingLower.has(tag.toLowerCase()) &&
+          (!normalizedQuery || tag.toLowerCase().includes(normalizedQuery)),
+      ),
+    [existingLower, normalizedQuery],
+  );
+
+  const customLabel = normalizeTagLabel(value);
+  const canCreateCustom =
+    Boolean(customLabel) &&
+    !existingLower.has(customLabel.toLowerCase()) &&
+    !filteredSuggestions.some((s) => s.toLowerCase() === customLabel.toLowerCase());
+
+  const options = useMemo(
+    () => [
+      ...filteredSuggestions.map((label) => ({ label, isCustom: false })),
+      ...(canCreateCustom ? [{ label: customLabel, isCustom: true }] : []),
+    ],
+    [filteredSuggestions, canCreateCustom, customLabel],
+  );
+
+  useEffect(() => {
+    setActiveIndex(0);
+  }, [value]);
+
+  useEffect(() => {
+    const handleOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        if (value.trim()) onSelect(value);
+        else onCancel();
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [value, onSelect, onCancel]);
+
+  return (
+    <div ref={containerRef} className="relative inline-flex items-center">
+      <input
+        type="text"
+        role="combobox"
+        aria-expanded={options.length > 0}
+        aria-autocomplete="list"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            onCancel();
+            return;
+          }
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (options.length > 0) setActiveIndex((i) => (i + 1) % options.length);
+            return;
+          }
+          if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (options.length > 0) setActiveIndex((i) => (i - 1 + options.length) % options.length);
+            return;
+          }
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const picked = options[activeIndex];
+            if (picked) onSelect(picked.label);
+            else if (value.trim()) onSelect(value);
+          }
+        }}
+        placeholder="Tag…"
+        className="w-28 h-6 px-2 rounded-[5px] bg-[var(--background)] border border-[var(--input)] focus:border-[var(--foreground)] text-[11px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none transition-colors"
+        autoFocus
+      />
+
+      {options.length > 0 && (
+        <div
+          role="listbox"
+          className="absolute left-0 top-full mt-1.5 z-30 min-w-[164px] max-h-[216px] overflow-y-auto rounded-[8px] bg-[var(--card)] border border-[var(--border)] shadow-lg p-1"
+        >
+          {options.map((option, idx) => {
+            const isActive = idx === activeIndex;
+            return (
+              <button
+                key={`${option.isCustom ? 'custom' : 'preset'}-${option.label}`}
+                type="button"
+                role="option"
+                aria-selected={isActive}
+                onMouseEnter={() => setActiveIndex(idx)}
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onSelect(option.label);
+                }}
+                className={`w-full flex items-center gap-1.5 px-2 py-1.5 rounded-[5px] text-left text-[12px] transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)]'
+                    : 'text-[var(--foreground)] hover:bg-[var(--secondary)]'
+                }`}
+              >
+                {option.isCustom ? (
+                  <>
+                    <Plus className="w-3 h-3 text-[var(--muted-foreground)] shrink-0" strokeWidth={2} />
+                    <span className="truncate">Create &ldquo;{option.label}&rdquo;</span>
+                  </>
+                ) : (
+                  <span className="truncate">{option.label}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function BrandVisualContextSection({
@@ -206,11 +345,11 @@ export function BrandVisualContextSection({
             return (
               <div
                 key={img.id}
-                className={`rounded-[10px] border overflow-hidden bg-[var(--card)] flex flex-col transition-opacity ${
+                className={`relative rounded-[10px] border bg-[var(--card)] flex flex-col transition-opacity ${
                   excluded ? 'border-[var(--border)] opacity-50' : 'border-[var(--border)]'
-                }`}
+                } ${isAdding ? 'z-20' : ''}`}
               >
-                <div className="relative h-[148px] bg-[var(--surface-subtle)]">
+                <div className="relative h-[148px] bg-[var(--surface-subtle)] overflow-hidden rounded-t-[9px]">
                   <img
                     src={thumb}
                     alt={img.subject || img.alt || 'Brand asset'}
@@ -263,38 +402,16 @@ export function BrandVisualContextSection({
                     ))}
 
                     {isAdding ? (
-                      <form
-                        className="inline-flex items-center gap-1"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          handleAddTag(img, tagDraft);
+                      <AssetTagCombobox
+                        existingTags={tags}
+                        value={tagDraft}
+                        onChange={setTagDraft}
+                        onSelect={(tag) => handleAddTag(img, tag)}
+                        onCancel={() => {
+                          setTagDraft('');
+                          setAddingTagForId(null);
                         }}
-                      >
-                        <input
-                          type="text"
-                          value={tagDraft}
-                          list={`suggested-tags-${img.id}`}
-                          onChange={(e) => setTagDraft(e.target.value)}
-                          onBlur={() => {
-                            if (tagDraft.trim()) handleAddTag(img, tagDraft);
-                            else setAddingTagForId(null);
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Escape') {
-                              setTagDraft('');
-                              setAddingTagForId(null);
-                            }
-                          }}
-                          placeholder="Tag…"
-                          className="w-24 h-6 px-2 rounded-[5px] bg-[var(--background)] border border-[var(--input)] text-[11px] text-[var(--foreground)] outline-none"
-                          autoFocus
-                        />
-                        <datalist id={`suggested-tags-${img.id}`}>
-                          {SUGGESTED_TAGS.filter((s) => !tags.includes(s)).map((s) => (
-                            <option key={s} value={s} />
-                          ))}
-                        </datalist>
-                      </form>
+                      />
                     ) : (
                       <button
                         type="button"

@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ritter Sport Winter-Edition 2026 — Quadratisch. Praktisch. Winter.</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #EEEEEE;
+      --fg: #150D98;
+      --primary: #182462;
+      --accent: #013063;
+      --surface: #D7DDE9;
+      --white: #FFFFFF;
+      --border: #DADADA;
+      --icon: #000000;
+      --radius: 1px;
+      --space: 8px;
+      --font: "FuturaRS20_el_light", "FuturaRS20_EL_Bold", "Jost", "Futura", sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--fg);
+      line-height: 1.45;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1248px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* Top Navigation */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background-color: var(--white);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .nav-inner {
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-logo img {
+      height: 52px;
+      width: auto;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--primary);
+      padding: 8px 0;
+      border-bottom: 2px solid transparent;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a[aria-current="page"] {
+      color: var(--fg);
+      border-bottom-color: var(--primary);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .cart-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--primary);
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-family: var(--font);
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 14px 24px;
+      border-radius: var(--radius);
+      border: 1px solid var(--primary);
+      background-color: var(--primary);
+      color: var(--white);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn:hover {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--fg);
+      outline-offset: 2px;
+    }
+
+    .btn-sm {
+      padding: 11px 20px;
+      font-size: 14px;
+    }
+
+    /* Hero Section */
+    .hero {
+      background-color: var(--white);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+      align-items: stretch;
+      min-height: 544px;
+    }
+
+    .hero-copy {
+      padding: 64px 48px 64px 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+    }
+
+    .hero-kicker {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 16px;
+    }
+
+    .hero-title {
+      font-size: clamp(44px, 6vw, 84px);
+      font-weight: 800;
+      line-height: 0.96;
+      letter-spacing: -0.02em;
+      text-transform: uppercase;
+      color: var(--primary);
+      margin-bottom: 24px;
+    }
+
+    .hero-subcopy {
+      font-size: clamp(18px, 2vw, 24px);
+      font-weight: 400;
+      line-height: 1.38;
+      color: var(--fg);
+      max-width: 520px;
+      margin-bottom: 36px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .hero-meta {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--accent);
+    }
+
+    .hero-media {
+      background-color: var(--white);
+      border-left: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px;
+    }
+
+    .hero-media img {
+      width: 100%;
+      max-width: 480px;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+    }
+
+    /* Edition Band */
+    .edition-section {
+      padding: 72px 0 88px;
+      flex: 1;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 40px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: clamp(28px, 3.6vw, 48px);
+      font-weight: 800;
+      line-height: 1.05;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    .section-note {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--fg);
+      text-align: right;
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+    }
+
+    .product-card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .product-stage {
+      background-color: var(--white);
+      aspect-ratio: 1 / 1;
+      padding: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .product-stage img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      transition: transform 0.2s ease;
+    }
+
+    .product-card:hover .product-stage img {
+      transform: scale(1.03);
+    }
+
+    .product-body {
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .product-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .product-name {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.15;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    .product-price {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .product-spec {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .product-notes {
+      font-size: 15px;
+      font-weight: 400;
+      line-height: 1.5;
+      color: var(--fg);
+      margin-bottom: 24px;
+      flex: 1;
+    }
+
+    .product-cta {
+      width: 100%;
+    }
+
+    .product-cta.is-added {
+      background-color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    /* Compact Footer */
+    .site-footer {
+      background-color: var(--white);
+      border-top: 1px solid var(--border);
+      padding: 32px 0;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .footer-brand img {
+      height: 36px;
+      width: auto;
+    }
+
+    .footer-copy {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--primary);
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 24px;
+      list-style: none;
+    }
+
+    .footer-links a {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--primary);
+    }
+
+    .footer-links a:hover {
+      color: var(--fg);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    /* Responsive */
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+        min-height: auto;
+      }
+
+      .hero-copy {
+        padding: 48px 0 32px;
+      }
+
+      .hero-media {
+        border-left: none;
+        border-top: 1px solid var(--border);
+        padding: 24px 0 40px;
+      }
+
+      .product-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 680px) {
+      .nav-inner {
+        height: auto;
+        padding: 14px 0;
+        flex-wrap: wrap;
+      }
+
+      .nav-links {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+        gap: 16px;
+        padding-top: 10px;
+        border-top: 1px solid var(--border);
+      }
+
+      .nav-links a {
+        font-size: 13px;
+      }
+
+      .section-header {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .section-note {
+        text-align: left;
+      }
+
+      .product-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand-logo" href="#top" aria-label="Ritter Sport Startseite">
+        <img
+          src="https://irp.cdn-website.com/6cb74a62/dms3rep/multi/2019_Ritter+Sport_Logo+4C.svg"
+          alt="Ritter Sport Logo"
+        />
+      </a>
+
+      <nav aria-label="Hauptnavigation">
+        <ul class="nav-links">
+          <li><a href="#sorten">Sorten</a></li>
+          <li><a href="#winter-edition" aria-current="page">Winter-Edition</a></li>
+          <li><a href="#schokoshop">SchokoShop</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <button type="button" class="cart-indicator" id="cart-button" aria-label="Warenkorb">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="#000000" aria-hidden="true">
+            <path d="M7 18c-1.1 0-1.99.9-1.99 2S5.9 22 7 22s2-.9 2-2-.9-2-2-2zm10 0c-1.1 0-1.99.9-1.99 2s.89 2 1.99 2 2-.9 2-2-.9-2-2-2zM7.17 14.75l.03-.12.9-1.63h7.45c.75 0 1.41-.41 1.75-1.03l3.58-6.49A1 1 0 0 0 20 4H5.21l-.94-2H1v2h2l3.6 7.59-1.35 2.44C4.52 15.37 5.48 17 7 17h12v-2H7.42c-.14 0-.25-.11-.25-.25z"/>
+          </svg>
+          <span id="cart-count">0</span>
+        </button>
+        <a class="btn btn-sm" href="#winter-edition">Jetzt entdecken</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-heading">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="hero-kicker">Winter-Edition 2026</p>
+          <h1 class="hero-title" id="hero-heading">
+            Quadratisch.<br />Praktisch.<br />Winter.
+          </h1>
+          <p class="hero-subcopy">
+            Drei limitierte Wintersorten — nur für kurze Zeit im SchokoShop.
+          </p>
+          <div class="hero-actions">
+            <a class="btn" href="#winter-edition">
+              Winter-Sorten entdecken
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="#FFFFFF" aria-hidden="true">
+                <path d="M12 4l-1.41 1.41L16.17 11H4v2h12.17l-5.58 5.59L12 20l8-8z"/>
+              </svg>
+            </a>
+            <span class="hero-meta">100 % zertifiziert nachhaltiger Kakao</span>
+          </div>
+        </div>
+
+        <div class="hero-media">
+          <img
+            src="https://irp.cdn-website.com/6cb74a62/dms3rep/multi/category_winter-685b0ff4.webp"
+            alt="Ritter Sport Winter-Edition 2026 — Spekulatius auf buntem Fächer"
+            width="480"
+            height="480"
+          />
+        </div>
+      </div>
+    </section>
+
+    <section class="edition-section" id="winter-edition" aria-labelledby="edition-heading">
+      <div class="container">
+        <div class="section-header" id="sorten">
+          <h2 class="section-title" id="edition-heading">Die drei Wintersorten</h2>
+          <p class="section-note">Limitierte Saison-Edition · 100 g Tafeln im SchokoShop</p>
+        </div>
+
+        <div class="product-grid" id="schokoshop">
+          <article class="product-card">
+            <div class="product-stage">
+              <img
+                src="https://irp.cdn-website.com/6cb74a62/dms3rep/multi/Colorful-Variety_productslider-DE-1bdb51d0.webp"
+                alt="Ritter Sport Gebrannte Mandel 100 g Tafel"
+                loading="lazy"
+              />
+            </div>
+            <div class="product-body">
+              <div class="product-top">
+                <h3 class="product-name">Gebrannte Mandel</h3>
+                <span class="product-price">1,69 €</span>
+              </div>
+              <p class="product-spec">100 g · Vollmilch &amp; karamellisierte Mandeln</p>
+              <p class="product-notes">
+                Knackig geröstete Mandelstückchen in feiner Karamellglasur, umhüllt von zartschmelzender Alpenvollmilchschokolade.
+              </p>
+              <button
+                type="button"
+                class="btn product-cta"
+                data-product="Gebrannte Mandel"
+              >
+                In den Warenkorb
+              </button>
+            </div>
+          </article>
+
+          <article class="product-card">
+            <div class="product-stage">
+              <img
+                src="https://irp.cdn-website.com/6cb74a62/dms3rep/multi/category_winter-685b0ff4.webp"
+                alt="Ritter Sport Spekulatius 100 g Tafel"
+                loading="lazy"
+              />
+            </div>
+            <div class="product-body">
+              <div class="product-top">
+                <h3 class="product-name">Spekulatius</h3>
+                <span class="product-price">1,69 €</span>
+              </div>
+              <p class="product-spec">100 g · Knusper-Gewürzkeks &amp; Wintercreme</p>
+              <p class="product-notes">
+                Ein ganzer knuspriger Gewürzspekulatius trifft auf aromatische Kakaocreme mit Zimt, Nelke und Kardamom.
+              </p>
+              <button
+                type="button"
+                class="btn product-cta"
+                data-product="Spekulatius"
+              >
+                In den Warenkorb
+              </button>
+            </div>
+          </article>
+
+          <article class="product-card">
+            <div class="product-stage">
+              <img
+                src="https://irp.cdn-website.com/6cb74a62/dms3rep/multi/category-edelkakaoklasse-405e3c30.webp"
+                alt="Ritter Sport Zimt &amp; Koriander 100 g Tafel"
+                loading="lazy"
+              />
+            </div>
+            <div class="product-body">
+              <div class="product-top">
+                <h3 class="product-name">Zimt &amp; Koriander</h3>
+                <span class="product-price">1,69 €</span>
+              </div>
+              <p class="product-spec">100 g · Kräftiger Kakao &amp; Wintergewürze</p>
+              <p class="product-notes">
+                Würziger Ceylon-Zimt und feine Koriandernoten in ausgewogener Schokolade — warm, klar und charakterstark.
+              </p>
+              <button
+                type="button"
+                class="btn product-cta"
+                data-product="Zimt &amp; Koriander"
+              >
+                In den Warenkorb
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img
+          src="https://irp.cdn-website.com/6cb74a62/dms3rep/multi/2019_Ritter+Sport_Logo+4C.svg"
+          alt="Ritter Sport"
+        />
+        <p class="footer-copy">© 2026 Alfred Ritter GmbH &amp; Co. KG · Waldenbuch</p>
+      </div>
+
+      <ul class="footer-links">
+        <li><a href="#sorten">Sorten</a></li>
+        <li><a href="#winter-edition">Winter-Edition</a></li>
+        <li><a href="#schokoshop">SchokoShop</a></li>
+        <li><a href="#top">Impressum</a></li>
+        <li><a href="#top">Datenschutz</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      let cartTotal = 0;
+      const countEl = document.getElementById("cart-count");
+      const buttons = document.querySelectorAll(".product-cta");
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          cartTotal += 1;
+          countEl.textContent = String(cartTotal);
+          const original = "In den Warenkorb";
+          btn.textContent = "Im Warenkorb";
+          btn.classList.add("is-added");
+          window.setTimeout(function () {
+            btn.textContent = original;
+            btn.classList.remove("is-added");
+          }, 1200);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

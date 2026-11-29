@@ -1,0 +1,995 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ritter Sport — Winter-Edition 2026 | Quadratisch. Praktisch. Winter.</title>
+  <style>
+    :root {
+      --ritter-blue: #004B93;
+      --ritter-blue-dark: #00356B;
+      --ritter-yellow: #FFD500;
+      --ritter-cream: #F8F5F0;
+      --ritter-white: #FFFFFF;
+      --cocoa-dark: #1E1612;
+      --cocoa-muted: #5C5048;
+      --border-soft: #E5DFD6;
+
+      /* Signature flavor wrapper colors */
+      --mandel-bg: #A81E2B;
+      --mandel-accent: #F4C47C;
+      --spekulatius-bg: #C85A17;
+      --spekulatius-accent: #F9D28B;
+      --zimt-bg: #1B5E3C;
+      --zimt-accent: #E6B566;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--cocoa-dark);
+      background-color: var(--ritter-cream);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    /* ==================== TOP NAV ==================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background-color: var(--ritter-white);
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .nav-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 76px;
+      gap: 24px;
+    }
+
+    .brand-logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--ritter-blue);
+    }
+
+    .brand-square {
+      width: 44px;
+      height: 44px;
+      background-color: var(--ritter-blue);
+      border: 3px solid var(--ritter-yellow);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 0.95;
+      color: var(--ritter-white);
+      box-shadow: 0 2px 6px rgba(0, 75, 147, 0.2);
+      flex-shrink: 0;
+    }
+
+    .brand-square .r-top {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      font-style: italic;
+    }
+
+    .brand-square .r-bottom {
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ritter-yellow);
+      margin-top: 1px;
+    }
+
+    .brand-wordmark {
+      font-size: 1.15rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--ritter-blue);
+    }
+
+    .brand-wordmark span {
+      font-weight: 600;
+      color: var(--cocoa-muted);
+      font-size: 0.85rem;
+      margin-left: 6px;
+      padding-left: 8px;
+      border-left: 1px solid var(--border-soft);
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--cocoa-dark);
+      padding: 6px 0;
+      position: relative;
+      transition: color 0.15s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: var(--ritter-blue);
+    }
+
+    .nav-links a.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -2px;
+      height: 3px;
+      background-color: var(--ritter-yellow);
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .cart-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--ritter-blue);
+      background-color: #EEF4FA;
+      padding: 8px 12px;
+      border-radius: 4px;
+    }
+
+    .cart-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      background-color: var(--ritter-blue);
+      color: var(--ritter-white);
+      font-size: 0.75rem;
+      font-weight: 800;
+      border-radius: 3px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-family: inherit;
+      font-weight: 800;
+      font-size: 0.95rem;
+      padding: 12px 22px;
+      border: 2px solid transparent;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease, color 0.15s ease;
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn-nav {
+      background-color: var(--ritter-blue);
+      color: var(--ritter-white);
+      padding: 10px 18px;
+      font-size: 0.9rem;
+    }
+
+    .btn-nav:hover {
+      background-color: var(--ritter-blue-dark);
+    }
+
+    .btn-primary {
+      background-color: var(--ritter-yellow);
+      color: var(--ritter-blue-dark);
+      padding: 15px 28px;
+      font-size: 1rem;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    }
+
+    .btn-primary:hover {
+      background-color: #FFE033;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22);
+    }
+
+    /* ==================== HERO ==================== */
+    .hero {
+      position: relative;
+      background: linear-gradient(135deg, var(--ritter-blue-dark) 0%, var(--ritter-blue) 60%, #0A5EAD 100%);
+      color: var(--ritter-white);
+      overflow: hidden;
+      padding: 76px 0 84px;
+    }
+
+    /* Subtle 4x4 chocolate square pattern in background */
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+    }
+
+    .hero-grid {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      align-items: center;
+      gap: 48px;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background-color: rgba(255, 213, 0, 0.16);
+      border: 1px solid rgba(255, 213, 0, 0.55);
+      color: var(--ritter-yellow);
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      padding: 6px 12px;
+      border-radius: 3px;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 4.8vw, 3.75rem);
+      font-weight: 900;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      margin-bottom: 20px;
+    }
+
+    .hero h1 .highlight {
+      color: var(--ritter-yellow);
+    }
+
+    .hero-subcopy {
+      font-size: 1.15rem;
+      line-height: 1.55;
+      color: rgba(255, 255, 255, 0.9);
+      max-width: 500px;
+      margin-bottom: 32px;
+    }
+
+    .hero-cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .hero-meta {
+      font-size: 0.85rem;
+      color: rgba(255, 255, 255, 0.78);
+      font-weight: 600;
+    }
+
+    /* Hero Visual: 3 fanned iconic square packs */
+    .hero-visual {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 320px;
+    }
+
+    .hero-pack-stack {
+      position: relative;
+      width: 340px;
+      height: 300px;
+    }
+
+    .mini-pack {
+      position: absolute;
+      width: 176px;
+      height: 176px;
+      border-radius: 6px;
+      box-shadow: 0 18px 36px rgba(0, 18, 42, 0.42);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      text-align: center;
+      border: 3px solid rgba(255, 255, 255, 0.16);
+      transition: transform 0.25s ease;
+    }
+
+    .mini-pack::before,
+    .mini-pack::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 10px;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.16) 0px,
+        rgba(255, 255, 255, 0.16) 4px,
+        transparent 4px,
+        transparent 8px
+      );
+    }
+    .mini-pack::before { left: 0; }
+    .mini-pack::after { right: 0; }
+
+    .mini-pack.left {
+      background: linear-gradient(145deg, #B82331, #8A1520);
+      left: 0;
+      top: 54px;
+      transform: rotate(-10deg);
+      z-index: 1;
+    }
+
+    .mini-pack.right {
+      background: linear-gradient(145deg, #216E47, #14472D);
+      right: 0;
+      top: 58px;
+      transform: rotate(10deg);
+      z-index: 1;
+    }
+
+    .mini-pack.center {
+      background: linear-gradient(145deg, #D9651E, #A8440B);
+      left: 50%;
+      top: 22px;
+      transform: translateX(-50%);
+      z-index: 3;
+      width: 192px;
+      height: 192px;
+    }
+
+    .pack-emblem {
+      background-color: var(--ritter-blue);
+      border: 2px solid var(--ritter-yellow);
+      color: var(--ritter-white);
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      line-height: 1;
+    }
+
+    .pack-emblem .pe-r {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 800;
+      font-style: italic;
+    }
+
+    .pack-emblem .pe-s {
+      display: block;
+      font-size: 0.65rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      color: var(--ritter-yellow);
+    }
+
+    .mini-pack .pack-name {
+      font-size: 0.9rem;
+      font-weight: 900;
+      color: var(--ritter-white);
+      line-height: 1.15;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .mini-pack .pack-edition {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: var(--ritter-yellow);
+      margin-top: 6px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* ==================== PRODUCTS SECTION ==================== */
+    .products-section {
+      padding: 72px 0 88px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 40px;
+      flex-wrap: wrap;
+    }
+
+    .section-eyebrow {
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ritter-blue);
+      margin-bottom: 8px;
+    }
+
+    .section-title {
+      font-size: clamp(1.75rem, 3vw, 2.35rem);
+      font-weight: 900;
+      letter-spacing: -0.025em;
+      color: var(--cocoa-dark);
+      line-height: 1.15;
+    }
+
+    .section-note {
+      font-size: 0.92rem;
+      color: var(--cocoa-muted);
+      font-weight: 600;
+    }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+    }
+
+    .product-card {
+      background-color: var(--ritter-white);
+      border: 1px solid var(--border-soft);
+      border-radius: 6px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .product-card:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 14px 30px rgba(30, 22, 18, 0.09);
+    }
+
+    /* Strict 1:1 square visual stage honoring the iconic Ritter Sport square */
+    .product-square-stage {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      overflow: hidden;
+    }
+
+    .stage-mandel {
+      background: radial-gradient(circle at 30% 25%, #C92A38 0%, var(--mandel-bg) 65%, #7E141E 100%);
+    }
+
+    .stage-spekulatius {
+      background: radial-gradient(circle at 30% 25%, #DE6B24 0%, var(--spekulatius-bg) 65%, #963E0B 100%);
+    }
+
+    .stage-zimt {
+      background: radial-gradient(circle at 30% 25%, #25754C 0%, var(--zimt-bg) 65%, #113D26 100%);
+    }
+
+    .stage-tag {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      background-color: rgba(255, 255, 255, 0.16);
+      backdrop-filter: blur(4px);
+      color: var(--ritter-white);
+      font-size: 0.7rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 5px 9px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .stage-weight {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      color: rgba(255, 255, 255, 0.85);
+      font-size: 0.75rem;
+      font-weight: 800;
+    }
+
+    .bar-svg {
+      width: 78%;
+      height: 78%;
+      filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.3));
+      transition: transform 0.25s ease;
+    }
+
+    .product-card:hover .bar-svg {
+      transform: scale(1.04) rotate(-1.5deg);
+    }
+
+    .product-body {
+      padding: 22px 22px 24px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    .product-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .product-title {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      color: var(--cocoa-dark);
+    }
+
+    .product-price {
+      font-size: 1.1rem;
+      font-weight: 900;
+      color: var(--ritter-blue);
+      white-space: nowrap;
+    }
+
+    .product-desc {
+      font-size: 0.92rem;
+      color: var(--cocoa-muted);
+      margin-bottom: 16px;
+      line-height: 1.5;
+    }
+
+    .flavor-notes {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 20px;
+      margin-top: auto;
+    }
+
+    .note-chip {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: var(--cocoa-dark);
+      background-color: var(--ritter-cream);
+      border: 1px solid var(--border-soft);
+      padding: 4px 9px;
+      border-radius: 3px;
+    }
+
+    .btn-cart {
+      width: 100%;
+      background-color: var(--ritter-blue);
+      color: var(--ritter-white);
+      padding: 13px 18px;
+      font-size: 0.92rem;
+    }
+
+    .btn-cart:hover {
+      background-color: var(--ritter-blue-dark);
+    }
+
+    .btn-cart.added {
+      background-color: #1B5E3C;
+      color: var(--ritter-white);
+    }
+
+    /* ==================== FOOTER ==================== */
+    .site-footer {
+      background-color: var(--ritter-blue-dark);
+      color: rgba(255, 255, 255, 0.82);
+      border-top: 4px solid var(--ritter-yellow);
+      padding: 32px 0;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .footer-brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.88rem;
+    }
+
+    .footer-brand strong {
+      color: var(--ritter-white);
+      font-weight: 800;
+    }
+
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 22px;
+      list-style: none;
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .footer-links a:hover {
+      color: var(--ritter-yellow);
+    }
+
+    /* ==================== RESPONSIVE ==================== */
+    @media (max-width: 960px) {
+      .hero-grid {
+        grid-template-columns: 1fr;
+        text-align: left;
+      }
+
+      .hero-visual {
+        min-height: 250px;
+      }
+
+      .product-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 680px) {
+      .nav-links {
+        display: none;
+      }
+
+      .brand-wordmark span {
+        display: none;
+      }
+
+      .hero {
+        padding: 52px 0 60px;
+      }
+
+      .hero-pack-stack {
+        transform: scale(0.86);
+      }
+
+      .product-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .footer-inner {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- TOP NAVIGATION -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a href="#top" class="brand-logo" aria-label="Ritter Sport Startseite">
+        <div class="brand-square" aria-hidden="true">
+          <span class="r-top">Ritter</span>
+          <span class="r-bottom">SPORT</span>
+        </div>
+        <span class="brand-wordmark">Ritter Sport<span>Winter-Edition 2026</span></span>
+      </a>
+
+      <nav aria-label="Hauptnavigation">
+        <ul class="nav-links">
+          <li><a href="#winter-sorten">Sorten</a></li>
+          <li><a href="#winter-sorten" class="active">Winter-Edition</a></li>
+          <li><a href="#schokoshop">SchokoShop</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="cart-pill" aria-live="polite" title="Warenkorb">
+          <span>Warenkorb</span>
+          <span class="cart-count" id="cart-count">0</span>
+        </div>
+        <a href="#winter-sorten" class="btn btn-nav">Jetzt entdecken</a>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <main id="top">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-badge">Limitierte Winter-Edition 2026</div>
+          <h1>
+            Quadratisch.<br />
+            Praktisch.<br />
+            <span class="highlight">Winter.</span>
+          </h1>
+          <p class="hero-subcopy">
+            Drei limitierte Wintersorten — nur für kurze Zeit im SchokoShop.
+          </p>
+          <div class="hero-cta-row">
+            <a href="#winter-sorten" class="btn btn-primary">Winter-Sorten entdecken</a>
+            <span class="hero-meta">100 % nachhaltiger Kakao · 100 g Quadrat</span>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-hidden="true">
+          <div class="hero-pack-stack">
+            <div class="mini-pack left">
+              <div class="pack-emblem">
+                <span class="pe-r">Ritter</span>
+                <span class="pe-s">SPORT</span>
+              </div>
+              <div class="pack-name">Gebrannte Mandel</div>
+              <div class="pack-edition">Winter-Edition</div>
+            </div>
+
+            <div class="mini-pack right">
+              <div class="pack-emblem">
+                <span class="pe-r">Ritter</span>
+                <span class="pe-s">SPORT</span>
+              </div>
+              <div class="pack-name">Zimt &amp; Koriander</div>
+              <div class="pack-edition">Winter-Edition</div>
+            </div>
+
+            <div class="mini-pack center">
+              <div class="pack-emblem">
+                <span class="pe-r">Ritter</span>
+                <span class="pe-s">SPORT</span>
+              </div>
+              <div class="pack-name">Spekulatius</div>
+              <div class="pack-edition">Winter-Edition</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 SQUARE PRODUCT CARDS -->
+    <section class="products-section" id="winter-sorten">
+      <div class="container">
+        <div class="section-header" id="schokoshop">
+          <div>
+            <div class="section-eyebrow">SchokoShop · Saison-Highlights</div>
+            <h2 class="section-title">Die drei Wintersorten 2026</h2>
+          </div>
+          <p class="section-note">Nur solange der Vorrat reicht · UVP inkl. MwSt.</p>
+        </div>
+
+        <div class="product-grid">
+          <!-- Card 1: Gebrannte Mandel -->
+          <article class="product-card">
+            <div class="product-square-stage stage-mandel">
+              <span class="stage-tag">Limitiert</span>
+              <span class="stage-weight">100 g</span>
+              <svg class="bar-svg" viewBox="0 0 220 220" role="img" aria-label="Ritter Sport Gebrannte Mandel Tafel">
+                <!-- Wrapper square -->
+                <rect x="14" y="14" width="192" height="192" rx="8" fill="#8E1622" stroke="#F4C47C" stroke-width="2.5" />
+                <!-- Knick-Pack side crimps -->
+                <rect x="14" y="14" width="12" height="192" rx="2" fill="rgba(255,255,255,0.12)" />
+                <rect x="194" y="14" width="12" height="192" rx="2" fill="rgba(255,255,255,0.12)" />
+                <!-- Subtle 4x4 embossed chocolate grid -->
+                <g fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="1.5">
+                  <rect x="34" y="34" width="36" height="36" rx="2" />
+                  <rect x="74" y="34" width="36" height="36" rx="2" />
+                  <rect x="114" y="34" width="36" height="36" rx="2" />
+                  <rect x="154" y="34" width="32" height="36" rx="2" />
+                  <rect x="34" y="150" width="36" height="36" rx="2" />
+                  <rect x="154" y="150" width="32" height="36" rx="2" />
+                </g>
+                <!-- Caramelized almond illustration -->
+                <ellipse cx="152" cy="158" rx="18" ry="11" transform="rotate(-24 152 158)" fill="#D98A3C" stroke="#5E2C0C" stroke-width="2" />
+                <ellipse cx="170" cy="172" rx="14" ry="9" transform="rotate(18 170 172)" fill="#C06C25" stroke="#5E2C0C" stroke-width="2" />
+                <circle cx="136" cy="176" r="4" fill="#F4C47C" />
+                <!-- Iconic Ritter Sport Emblem -->
+                <rect x="66" y="46" width="88" height="58" rx="2" fill="#004B93" stroke="#FFD500" stroke-width="3" />
+                <text x="110" y="72" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="18" font-weight="900" font-style="italic">Ritter</text>
+                <text x="110" y="92" text-anchor="middle" fill="#FFD500" font-family="sans-serif" font-size="13" font-weight="900" letter-spacing="2">SPORT</text>
+                <!-- Flavor Name -->
+                <text x="110" y="132" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="15" font-weight="900" letter-spacing="0.5">GEBRANNTE</text>
+                <text x="110" y="150" text-anchor="middle" fill="#F4C47C" font-family="sans-serif" font-size="15" font-weight="900" letter-spacing="0.8">MANDEL</text>
+                <text x="110" y="188" text-anchor="middle" fill="rgba(255,255,255,0.8)" font-family="sans-serif" font-size="9" font-weight="700" letter-spacing="1.4">WINTER-EDITION</text>
+              </svg>
+            </div>
+
+            <div class="product-body">
+              <div class="product-head">
+                <h3 class="product-title">Gebrannte Mandel</h3>
+                <span class="product-price">1,79 €</span>
+              </div>
+              <p class="product-desc">
+                Knackige Vollmilchschokolade mit fein karamellisierten, gerösteten Mandelstückchen — wie frisch vom Weihnachtsmarkt.
+              </p>
+              <div class="flavor-notes">
+                <span class="note-chip">Karamellisierte Mandeln</span>
+                <span class="note-chip">Alpenvollmilch</span>
+                <span class="note-chip">Röstaroma</span>
+              </div>
+              <button type="button" class="btn btn-cart" data-product="Gebrannte Mandel">
+                In den Warenkorb
+              </button>
+            </div>
+          </article>
+
+          <!-- Card 2: Spekulatius -->
+          <article class="product-card">
+            <div class="product-square-stage stage-spekulatius">
+              <span class="stage-tag">Bestseller</span>
+              <span class="stage-weight">100 g</span>
+              <svg class="bar-svg" viewBox="0 0 220 220" role="img" aria-label="Ritter Sport Spekulatius Tafel">
+                <!-- Wrapper square -->
+                <rect x="14" y="14" width="192" height="192" rx="8" fill="#B54B0E" stroke="#F9D28B" stroke-width="2.5" />
+                <rect x="14" y="14" width="12" height="192" rx="2" fill="rgba(255,255,255,0.12)" />
+                <rect x="194" y="14" width="12" height="192" rx="2" fill="rgba(255,255,255,0.12)" />
+                <!-- Spiced cookie motif -->
+                <rect x="144" y="146" width="38" height="44" rx="4" transform="rotate(-12 163 168)" fill="#E4A453" stroke="#7A3708" stroke-width="2" />
+                <line x1="152" y1="156" x2="174" y2="152" stroke="#7A3708" stroke-width="1.5" />
+                <line x1="154" y1="168" x2="176" y2="164" stroke="#7A3708" stroke-width="1.5" />
+                <line x1="156" y1="180" x2="178" y2="176" stroke="#7A3708" stroke-width="1.5" />
+                <!-- Iconic Ritter Sport Emblem -->
+                <rect x="66" y="46" width="88" height="58" rx="2" fill="#004B93" stroke="#FFD500" stroke-width="3" />
+                <text x="110" y="72" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="18" font-weight="900" font-style="italic">Ritter</text>
+                <text x="110" y="92" text-anchor="middle" fill="#FFD500" font-family="sans-serif" font-size="13" font-weight="900" letter-spacing="2">SPORT</text>
+                <!-- Flavor Name -->
+                <text x="110" y="138" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="16" font-weight="900" letter-spacing="0.6">SPEKULATIUS</text>
+                <text x="110" y="156" text-anchor="middle" fill="#F9D28B" font-family="sans-serif" font-size="10" font-weight="700" letter-spacing="0.4">Knuspriger Gewürzkeks</text>
+                <text x="110" y="188" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-family="sans-serif" font-size="9" font-weight="700" letter-spacing="1.4">WINTER-EDITION</text>
+              </svg>
+            </div>
+
+            <div class="product-body">
+              <div class="product-head">
+                <h3 class="product-title">Spekulatius</h3>
+                <span class="product-price">1,79 €</span>
+              </div>
+              <p class="product-desc">
+                Ein ganzer, knusprig gebackener Winter-Gewürzkeks in zarter Kakaocreme, umhüllt von cremiger Vollmilchschokolade.
+              </p>
+              <div class="flavor-notes">
+                <span class="note-chip">Knusper-Keks</span>
+                <span class="note-chip">Wintergewürze</span>
+                <span class="note-chip">Kakaocreme</span>
+              </div>
+              <button type="button" class="btn btn-cart" data-product="Spekulatius">
+                In den Warenkorb
+              </button>
+            </div>
+          </article>
+
+          <!-- Card 3: Zimt & Koriander -->
+          <article class="product-card">
+            <div class="product-square-stage stage-zimt">
+              <span class="stage-tag">Würzig-Fein</span>
+              <span class="stage-weight">100 g</span>
+              <svg class="bar-svg" viewBox="0 0 220 220" role="img" aria-label="Ritter Sport Zimt und Koriander Tafel">
+                <!-- Wrapper square -->
+                <rect x="14" y="14" width="192" height="192" rx="8" fill="#164E31" stroke="#E6B566" stroke-width="2.5" />
+                <rect x="14" y="14" width="12" height="192" rx="2" fill="rgba(255,255,255,0.12)" />
+                <rect x="194" y="14" width="12" height="192" rx="2" fill="rgba(255,255,255,0.12)" />
+                <!-- Cinnamon stick & coriander seed motif -->
+                <rect x="140" y="156" width="44" height="10" rx="4" transform="rotate(-22 162 161)" fill="#B56534" stroke="#5A2A0E" stroke-width="1.8" />
+                <rect x="146" y="168" width="40" height="9" rx="4" transform="rotate(-8 166 172)" fill="#9E5225" stroke="#5A2A0E" stroke-width="1.8" />
+                <circle cx="136" cy="176" r="5" fill="#E6B566" stroke="#5A2A0E" stroke-width="1.4" />
+                <circle cx="147" cy="184" r="4" fill="#D9A352" stroke="#5A2A0E" stroke-width="1.4" />
+                <!-- Iconic Ritter Sport Emblem -->
+                <rect x="66" y="46" width="88" height="58" rx="2" fill="#004B93" stroke="#FFD500" stroke-width="3" />
+                <text x="110" y="72" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="18" font-weight="900" font-style="italic">Ritter</text>
+                <text x="110" y="92" text-anchor="middle" fill="#FFD500" font-family="sans-serif" font-size="13" font-weight="900" letter-spacing="2">SPORT</text>
+                <!-- Flavor Name -->
+                <text x="110" y="132" text-anchor="middle" fill="#FFFFFF" font-family="sans-serif" font-size="15" font-weight="900" letter-spacing="0.6">ZIMT &amp;</text>
+                <text x="110" y="150" text-anchor="middle" fill="#E6B566" font-family="sans-serif" font-size="15" font-weight="900" letter-spacing="0.6">KORIANDER</text>
+                <text x="110" y="188" text-anchor="middle" fill="rgba(255,255,255,0.82)" font-family="sans-serif" font-size="9" font-weight="700" letter-spacing="1.4">WINTER-EDITION</text>
+              </svg>
+            </div>
+
+            <div class="product-body">
+              <div class="product-head">
+                <h3 class="product-title">Zimt &amp; Koriander</h3>
+                <span class="product-price">1,79 €</span>
+              </div>
+              <p class="product-desc">
+                Aromatischer Zimt trifft auf fein-würzige Koriandernoten und knusprige Mandelstückchen in zartschmelzender Schokolade.
+              </p>
+              <div class="flavor-notes">
+                <span class="note-chip">Feiner Zimt</span>
+                <span class="note-chip">Koriander-Note</span>
+                <span class="note-chip">Knusper-Mandeln</span>
+              </div>
+              <button type="button" class="btn btn-cart" data-product="Zimt &amp; Koriander">
+                In den Warenkorb
+              </button>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- COMPACT FOOTER -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <div class="brand-square" style="width: 32px; height: 32px; border-width: 2px;" aria-hidden="true">
+          <span class="r-top" style="font-size: 8px;">Ritter</span>
+          <span class="r-bottom" style="font-size: 6.5px;">SPORT</span>
+        </div>
+        <span><strong>Alfred Ritter GmbH &amp; Co. KG</strong> · Waldenbuch · Winter-Edition 2026</span>
+      </div>
+
+      <ul class="footer-links">
+        <li><a href="#winter-sorten">Sorten</a></li>
+        <li><a href="#schokoshop">SchokoShop</a></li>
+        <li><a href="#top">Impressum</a></li>
+        <li><a href="#top">Datenschutz</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      let cartCount = 0;
+      const countEl = document.getElementById("cart-count");
+      const buttons = document.querySelectorAll(".btn-cart");
+
+      buttons.forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          cartCount += 1;
+          countEl.textContent = String(cartCount);
+
+          const originalText = "In den Warenkorb";
+          btn.classList.add("added");
+          btn.textContent = "Im Warenkorb ✓";
+
+          clearTimeout(btn._resetTimer);
+          btn._resetTimer = setTimeout(function () {
+            btn.classList.remove("added");
+            btn.textContent = originalText;
+          }, 1400);
+        });
+      });
+    })();
+  </script>
+</body>
+</html>

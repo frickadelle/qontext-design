@@ -469,7 +469,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             )}
 
             {isCleanSetup ? (
-              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] animate-pulse" />}>
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.06)]" />}>
                 <SetupInstructionsPanel profile={profile} onCopy={copyText} />
               </Suspense>
             ) : isCleanBrandbook ? (
@@ -516,7 +516,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 }}
               />
             ) : (
-              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] animate-pulse" />}>
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.06)]" />}>
                 <BrandFolderPanel
                   activeSub={activeSub}
                   activeGap={activeGap}

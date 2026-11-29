@@ -60,7 +60,9 @@ const server = Bun.serve({
         return Response.json(data, { headers: HEADERS });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Extraction failed";
-        const isClientErr = /invalid url|blocked|required|only http/i.test(message);
+        const isClientErr = /invalid url|blocked|required|only http|could not resolve|enotfound|eai_noname|eai_again/i.test(
+          message
+        );
         return Response.json(
           { error: { code: isClientErr ? "bad_url" : "extract_failed", message } },
           { status: isClientErr ? 400 : 500, headers: HEADERS }

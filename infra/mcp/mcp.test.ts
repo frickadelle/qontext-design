@@ -558,4 +558,74 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     const filtered = JSON.parse(filteredRes.result.content[0].text);
     expect(filtered.photos.map((p: { id: string }) => p.id)).toEqual(["img-hero-1"]);
   });
+
+  test("generate_brand_image retries without invalid refs/config, falls back to gemini-3.1-flash-image, and resolves legacy brand aliases", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const assetStore = new GcsAssetStore({ projectId: "", bucket: "", accessToken: "" });
+    const fakePngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString("base64");
+    const requestedModels: string[] = [];
+
+    const mediaFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      const m = /\/models\/([^:]+):generateContent/.exec(url);
+      if (m) {
+        requestedModels.push(decodeURIComponent(m[1]));
+        if (m[1] === "gemini-2.5-flash-image") {
+          return Response.json({ error: { message: "Temporary 503" } }, { status: 503 });
+        }
+        return Response.json({
+          candidates: [
+            {
+              content: {
+                parts: [{ inlineData: { mimeType: "image/png", data: fakePngBase64 } }],
+              },
+            },
+          ],
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+
+    const deps = {
+      store,
+      rag,
+      assetStore,
+      defaultBrandId: "finn",
+      origin: "https://qontext.example",
+      geminiApiKey: "test-key",
+      mediaFetch,
+    };
+
+    const imgRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 80,
+        method: "tools/call",
+        params: {
+          name: "generate_brand_image",
+          arguments: { brandId: "finn-brand-book-2025", subject: "Hero banner", aspectRatio: "unsupported-ratio" },
+        },
+      },
+      deps
+    )) as { result: { isError: boolean; content: { text?: string }[] } };
+    expect(imgRes.result.isError).toBe(false);
+    expect(requestedModels).toEqual(["gemini-2.5-flash-image", "gemini-3.1-flash-image"]);
+    const imgMeta = JSON.parse(imgRes.result.content[0].text!);
+    expect(imgMeta.brandId).toBe("finn");
+    expect(imgMeta.model).toBe("gemini-3.1-flash-image");
+
+    const missingRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 81,
+        method: "tools/call",
+        params: { name: "get_brand_brief", arguments: { brandId: "does-not-exist" } },
+      },
+      deps
+    )) as { result: { isError: boolean; content: { text?: string }[] } };
+    expect(missingRes.result.isError).toBe(true);
+    expect(missingRes.result.content[0].text).toContain('Brand "does-not-exist" not found.');
+    expect(missingRes.result.content[0].text).toContain("Available brands: finn");
+  });
 });

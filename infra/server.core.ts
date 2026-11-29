@@ -1224,12 +1224,20 @@ const server = Bun.serve({
         if (idToken) upstreamHeaders.Authorization = `Bearer ${idToken}`;
         const overrideGeminiKey = req.headers.get("x-gemini-api-key");
         if (overrideGeminiKey) upstreamHeaders["x-gemini-api-key"] = overrideGeminiKey;
-        const upstream = await fetch(`${EXTRACTOR_URL}/extract`, {
-          method: "POST",
-          headers: upstreamHeaders,
-          body: rawBody,
-          signal: AbortSignal.timeout(115_000),
-        });
+        const callExtractor = () =>
+          fetch(`${EXTRACTOR_URL}/extract`, {
+            method: "POST",
+            headers: upstreamHeaders,
+            body: rawBody,
+            signal: AbortSignal.timeout(115_000),
+          });
+        let upstream = await callExtractor();
+        // Cloud Run extractor runs with concurrency=1; retry once on transient 502/503/504 cold-start/queue errors.
+        if ((upstream.status === 502 || upstream.status === 503 || upstream.status === 504) && Date.now() - startedAt < 30_000) {
+          await upstream.text().catch(() => "");
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+          upstream = await callExtractor();
+        }
         const text = await upstream.text();
         let parsedExtracted: ExtractedBrandData | null = null;
         if (upstream.ok) {
@@ -1263,7 +1271,13 @@ const server = Bun.serve({
           agent_client: "qontext-web",
           decision: !upstream.ok || isBotBlocked ? "error" : "ok",
           tool_name: "extract_web",
-          rule_key: !upstream.ok ? `http_${upstream.status}` : isBotBlocked ? "bot_protection_blocked" : "",
+          rule_key: !upstream.ok
+            ? upstream.status === 400
+              ? "bad_url"
+              : `http_${upstream.status}`
+            : isBotBlocked
+              ? "bot_protection_blocked"
+              : "",
           file_path: targetUrl,
           error_message: upstreamErrorMsg,
           latency_ms: Math.max(1, Date.now() - startedAt),

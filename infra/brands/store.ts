@@ -9,6 +9,10 @@ import { serializeProfileToDesignMd, slugifyBrandId } from "./bridge";
 const METADATA_TOKEN_URL =
   "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 
+const LEGACY_BRAND_ALIASES: Record<string, string> = {
+  "finn-brand-book-2025": "finn",
+};
+
 export interface BrandStoreOptions {
   projectId?: string;
   accessToken?: string;
@@ -199,7 +203,8 @@ export class BrandStore {
   }
 
   async getBrand(rawId: string): Promise<BrandSystemProfile | null> {
-    const id = slugifyBrandId(rawId);
+    const slug = slugifyBrandId(rawId);
+    const id = LEGACY_BRAND_ALIASES[slug] ?? slug;
     const local = this.brands.get(id);
     if (local) return local;
     const remote = await this.readJsonDoc<BrandSystemProfile>("brands", id);

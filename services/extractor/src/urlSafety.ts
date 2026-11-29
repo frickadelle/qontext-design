@@ -63,7 +63,8 @@ export function normalizeAndValidateUrl(raw: string): URL {
     (!isIP(host) && !host.includes(".")) ||
     BLOCKED_HOSTNAMES.has(host) ||
     host.endsWith(".local") ||
-    host.endsWith(".internal")
+    host.endsWith(".internal") ||
+    host.endsWith(".invalid")
   ) {
     throw new Error(`Blocked host: ${host}`);
   }
@@ -79,9 +80,19 @@ export async function assertPublicHost(url: URL): Promise<void> {
     if (isBlockedIp(host)) throw new Error(`Blocked private IP: ${host}`);
     return;
   }
-  const records = await lookup(host, { all: true });
+  let records: { address: string }[];
+  try {
+    records = await lookup(host, { all: true });
+  } catch (err) {
+    const code = (err as NodeJS.ErrnoException)?.code ?? "";
+    const rawMsg = err instanceof Error ? err.message : String(err);
+    if (/ENOTFOUND|EAI_NONAME|EAI_AGAIN/i.test(`${code} ${rawMsg}`)) {
+      throw new Error(`Could not resolve host "${host}" — check the URL and try again.`);
+    }
+    throw err;
+  }
   if (!records.length) {
-    throw new Error(`Could not resolve host: ${host}`);
+    throw new Error(`Could not resolve host "${host}" — check the URL and try again.`);
   }
   for (const rec of records) {
     if (isBlockedIp(rec.address)) {

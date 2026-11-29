@@ -86,6 +86,14 @@ function normalizeMcpChannel(raw: unknown): RagChannel | undefined {
   return (aliases[clean] ?? clean) as RagChannel;
 }
 
+async function brandNotFoundText(store: BrandStore, brandId: string): Promise<string> {
+  const brands = await store.listBrandsAsync().catch(() => store.listBrands());
+  const ids = brands.map((b) => b.id).slice(0, 12);
+  return ids.length > 0
+    ? `Brand "${brandId}" not found. Available brands: ${ids.join(", ")}.`
+    : `Brand "${brandId}" not found.`;
+}
+
 function formatScopedBrief(profile: BrandSystemProfile, treePath: string, origin?: string): string {
   const sub = profile.subLayers.find(
     (s) => s.treePath === treePath || treePath.startsWith(`${s.treePath}/`)
@@ -218,31 +226,31 @@ export async function handleMcpRequest(
     if (name === "get_brand_brief") {
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       return ok(id, textResult(formatScopedBrief(profile, treePath, deps.origin)));
     }
 
     if (name === "get_brand_tokens") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       return ok(id, jsonResult(fetchBrandTokens(profile, args, deps.origin)));
     }
 
     if (name === "get_brand_components") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       return ok(id, jsonResult(fetchBrandComponents(profile, args)));
     }
 
     if (name === "get_brand_voice") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       return ok(id, jsonResult(fetchBrandVoice(profile, args)));
     }
 
     if (name === "get_brand_deliverable") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       const ch = String(args.channel || "").trim().toLowerCase();
       if (!isDeliverableChannel(ch)) {
         return ok(
@@ -259,13 +267,13 @@ export async function handleMcpRequest(
 
     if (name === "get_brand_assets") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       return ok(id, jsonResult(fetchBrandAssets(profile, args, deps.origin)));
     }
 
     if (name === "get_brand_photos") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       const payload = await fetchBrandPhotos(profile, args, {
         rag: deps.rag,
         origin: deps.origin,
@@ -276,7 +284,7 @@ export async function handleMcpRequest(
 
     if (name === "generate_brand_image") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       const res = await handleGenerateBrandImage(profile, args, {
         store: deps.store,
         rag: deps.rag,
@@ -291,7 +299,7 @@ export async function handleMcpRequest(
 
     if (name === "generate_brand_video") {
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       const res = await handleGenerateBrandVideo(profile, args, {
         store: deps.store,
         rag: deps.rag,
@@ -324,7 +332,7 @@ export async function handleMcpRequest(
       const content = String(args.content || "");
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
-      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
       const report = checkText(content, profile, treePath);
       return ok(id, jsonResult(report, !report.ok));
     }

@@ -96,9 +96,12 @@ export interface AnalyticsResponse {
     webActions: number;
     extractJobs: number;
     extractErrors: number;
+    mcpErrors?: number;
     totalErrors: number;
     driftViolations: number;
     escalations: number;
+    legacyDriftOmitted?: number;
+    legacyErrorsOmitted?: number;
     injectionRatePct: number;
     hookP95Ms: number;
     selfHealRatePct: number | null;

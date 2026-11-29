@@ -17,7 +17,15 @@ import type { RagChannel } from "../rag/taxonomy";
 import { type GcsAssetStore, getGcsAssetStore } from "../storage/gcs";
 import { fetchBrandPhotos } from "./photoFetcher";
 
-const MAX_REF_BYTES = 4 * 1024 * 1024;
+const MAX_REF_BYTES = 3 * 1024 * 1024;
+const MAX_TOTAL_REF_BYTES = 6 * 1024 * 1024;
+const SUPPORTED_REF_MIMES = new Set(["image/jpeg", "image/jpg", "image/png", "image/webp", "image/gif"]);
+
+function normalizeGeminiImageMime(raw?: string | null): string | null {
+  const clean = (raw || "").split(";")[0]?.trim().toLowerCase() || "";
+  if (!SUPPORTED_REF_MIMES.has(clean)) return null;
+  return clean === "image/jpg" ? "image/jpeg" : clean;
+}
 
 export interface MediaToolDeps {
   store: BrandStore;
@@ -54,14 +62,21 @@ function isSafePublicHttpsUrl(raw?: string): boolean {
 async function loadRefImage(
   ref: { gcsUri?: string; url?: string },
   assetStore: GcsAssetStore,
-  fetchImpl: typeof fetch
-): Promise<InlineMediaInput | null> {
+  fetchImpl: typeof fetch,
+  maxBytes = MAX_REF_BYTES
+): Promise<{ input: InlineMediaInput; byteLength: number } | null> {
+  const limit = Math.min(MAX_REF_BYTES, maxBytes);
+  if (limit <= 0) return null;
   if (ref.gcsUri) {
     const obj = await assetStore.getObject(ref.gcsUri);
-    if (obj && obj.data.byteLength <= MAX_REF_BYTES) {
+    const mimeType = normalizeGeminiImageMime(obj?.contentType);
+    if (obj && mimeType && obj.data.byteLength > 0 && obj.data.byteLength <= limit) {
       return {
-        mimeType: obj.contentType || "image/jpeg",
-        base64: Buffer.from(obj.data).toString("base64"),
+        input: {
+          mimeType,
+          base64: Buffer.from(obj.data).toString("base64"),
+        },
+        byteLength: obj.data.byteLength,
       };
     }
   }
@@ -69,11 +84,16 @@ async function loadRefImage(
     try {
       const res = await fetchImpl(ref.url, { signal: AbortSignal.timeout(8_000) });
       if (!res.ok) return null;
+      const mimeType = normalizeGeminiImageMime(res.headers.get("content-type"));
+      if (!mimeType) return null;
       const buf = new Uint8Array(await res.arrayBuffer());
-      if (buf.byteLength === 0 || buf.byteLength > MAX_REF_BYTES) return null;
+      if (buf.byteLength === 0 || buf.byteLength > limit) return null;
       return {
-        mimeType: res.headers.get("content-type")?.split(";")[0] || "image/jpeg",
-        base64: Buffer.from(buf).toString("base64"),
+        input: {
+          mimeType,
+          base64: Buffer.from(buf).toString("base64"),
+        },
+        byteLength: buf.byteLength,
       };
     } catch {
       return null;
@@ -140,9 +160,15 @@ export async function handleGenerateBrandImage(
     ...photoKit.styleRefs.slice(0, 3),
   ];
   const references: InlineMediaInput[] = [];
+  let totalRefBytes = 0;
   for (const ref of selectedRefs) {
-    const loaded = await loadRefImage(ref, assetStore, fetchImpl);
-    if (loaded) references.push(loaded);
+    const remaining = MAX_TOTAL_REF_BYTES - totalRefBytes;
+    if (remaining <= 0) break;
+    const loaded = await loadRefImage(ref, assetStore, fetchImpl, remaining);
+    if (loaded) {
+      references.push(loaded.input);
+      totalRefBytes += loaded.byteLength;
+    }
   }
 
   try {
@@ -276,7 +302,8 @@ export async function handleGenerateBrandVideo(
     );
     const prompt = photoKit.composedVeoPrompt || subject;
     const leadRef = photoKit.productRefs[0] ?? photoKit.styleRefs[0];
-    const startFrame = leadRef ? await loadRefImage(leadRef, assetStore, fetchImpl) : null;
+    const loadedStartFrame = leadRef ? await loadRefImage(leadRef, assetStore, fetchImpl) : null;
+    const startFrame = loadedStartFrame?.input ?? null;
 
     const started = await startVeoVideo(
       { prompt, aspectRatio, durationSeconds, startFrame: startFrame ?? undefined },

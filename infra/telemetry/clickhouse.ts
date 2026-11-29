@@ -141,8 +141,11 @@ export interface AnalyticsResponse {
     webActions: number;
     extractJobs: number;
     extractErrors: number;
+    mcpErrors: number;
     totalErrors: number;
     driftViolations: number;
+    legacyDriftOmitted: number;
+    legacyErrorsOmitted: number;
     escalations: number;
     injectionRatePct: number;
     hookP95Ms: number;
@@ -265,6 +268,31 @@ function isLegacySimulatedRow(row: Pick<TelemetryEventRow, "is_simulated" | "rul
   if (row.tool_name && LEGACY_SIM_TOOL_SET.has(row.tool_name)) return true;
   return false;
 }
+
+/**
+ * Before PR #130 separated compliance blocks from tool failures, `check_brand_compliance`
+ * violations were logged with `decision = 'error'` and an empty `error_message`.
+ */
+function isLegacyComplianceBlockRow(
+  row: Pick<TelemetryEventRow, "event_type" | "tool_name" | "decision" | "error_message">
+): boolean {
+  return (
+    row.event_type === "mcp_tool_call" &&
+    row.tool_name === "check_brand_compliance" &&
+    row.decision === "error" &&
+    !row.error_message
+  );
+}
+
+function isRealErrorRow(
+  row: Pick<TelemetryEventRow, "event_type" | "tool_name" | "decision" | "error_message">
+): boolean {
+  return row.decision === "error" && !isLegacyComplianceBlockRow(row);
+}
+
+const LEGACY_COMPLIANCE_BLOCK_SQL =
+  "(event_type = 'mcp_tool_call' AND tool_name = 'check_brand_compliance' AND decision = 'error' AND error_message = '')";
+const REAL_ERROR_SQL = `(decision = 'error' AND NOT ${LEGACY_COMPLIANCE_BLOCK_SQL})`;
 
 function normalizeEvent(input: TelemetryEventInput): TelemetryEventRow {
   const companyId = cleanText(input.company_id || "unassigned", 64) || "unassigned";
@@ -578,8 +606,11 @@ export class ClickHouseTelemetry {
             web_actions: string | number;
             extract_jobs: string | number;
             extract_errors: string | number;
+            mcp_errors: string | number;
             total_errors: string | number;
             drift_violations: string | number;
+            legacy_drift_omitted: string | number;
+            legacy_errors_omitted: string | number;
             escalations: string | number;
             hook_injections: string | number;
             hook_p95_ms: string | number;
@@ -593,8 +624,11 @@ export class ClickHouseTelemetry {
               countIf(${simWhere} AND event_type = 'web_action') AS web_actions,
               countIf(${simWhere} AND event_type = 'extract_job') AS extract_jobs,
               countIf(${simWhere} AND event_type = 'extract_job' AND decision = 'error') AS extract_errors,
-              countIf(${simWhere} AND decision = 'error') AS total_errors,
+              countIf(${simWhere} AND event_type = 'mcp_tool_call' AND ${REAL_ERROR_SQL}) AS mcp_errors,
+              countIf(${simWhere} AND ${REAL_ERROR_SQL}) AS total_errors,
               countIf(${simWhere} AND event_type = 'drift_detected') AS drift_violations,
+              countIf(${simWhere} AND event_type = 'drift_detected' AND offending_value = '') AS legacy_drift_omitted,
+              countIf(${simWhere} AND ${REAL_ERROR_SQL} AND error_message = '') AS legacy_errors_omitted,
               countIf(${simWhere} AND event_type = 'stop_gate' AND decision = 'error') AS escalations,
               countIf(${simWhere} AND event_type = 'hook_classify' AND decision = 'inject_context') AS hook_injections,
               round(quantileIf(0.95)(latency_ms, ${simWhere} AND event_type = 'hook_classify')) AS hook_p95_ms
@@ -668,6 +702,7 @@ export class ClickHouseTelemetry {
             WHERE ${companyWhere}
               AND ${simWhere}
               AND event_type = 'drift_detected'
+              AND offending_value != ''
               AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
             GROUP BY rule_key, offending_value
             ORDER BY violations DESC
@@ -696,7 +731,8 @@ export class ClickHouseTelemetry {
             FROM ${t}
             WHERE ${companyWhere}
               AND ${simWhere}
-              AND decision = 'error'
+              AND ${REAL_ERROR_SQL}
+              AND error_message != ''
               AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
             GROUP BY event_type, tool_name, rule_key, error_message
             ORDER BY count DESC, last_seen DESC
@@ -714,12 +750,13 @@ export class ClickHouseTelemetry {
               tool_name,
               event_type,
               count() AS calls,
-              countIf(decision = 'error') AS errors,
+              countIf(${REAL_ERROR_SQL}) AS errors,
               round(quantile(0.95)(latency_ms)) AS p95_ms
             FROM ${t}
             WHERE ${companyWhere}
               AND ${simWhere}
               AND tool_name != ''
+              AND event_type != 'drift_detected'
               AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
             GROUP BY tool_name, event_type
             ORDER BY calls DESC
@@ -738,7 +775,7 @@ export class ClickHouseTelemetry {
               company_id,
               count() AS events,
               countIf(event_type = 'drift_detected') AS drift_violations,
-              countIf(decision = 'error') AS errors,
+              countIf(${REAL_ERROR_SQL}) AS errors,
               countIf(event_type = 'mcp_tool_call') AS mcp_calls,
               max(ts) AS last_seen
             FROM ${t}
@@ -763,8 +800,8 @@ export class ClickHouseTelemetry {
                 formatDateTime(toStartOfHour(ts), ${windowHours > 24 ? "'%m-%d %H:00'" : "'%H:00'"}) AS hour,
                 count() AS events,
                 countIf(decision = 'inject_context') AS injections,
-                countIf(decision = 'block') AS blocks,
-                countIf(decision = 'error') AS errors
+                countIf(decision = 'block' OR ${LEGACY_COMPLIANCE_BLOCK_SQL}) AS blocks,
+                countIf(${REAL_ERROR_SQL}) AS errors
               FROM ${t}
               WHERE ${companyWhere}
                 AND ${simWhere}
@@ -783,7 +820,7 @@ export class ClickHouseTelemetry {
               AND ${simWhere}
               AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
             ORDER BY ts DESC
-            LIMIT 40`,
+            LIMIT 150`,
             recentParams
           ),
           this.runQuery<{
@@ -834,9 +871,12 @@ export class ClickHouseTelemetry {
             webActions: Number(s?.web_actions ?? 0),
             extractJobs: Number(s?.extract_jobs ?? 0),
             extractErrors: Number(s?.extract_errors ?? 0),
+            mcpErrors: Number(s?.mcp_errors ?? 0),
             totalErrors: Number(s?.total_errors ?? 0),
             driftViolations: Number(s?.drift_violations ?? 0),
             escalations: Number(s?.escalations ?? 0),
+            legacyDriftOmitted: Number(s?.legacy_drift_omitted ?? 0),
+            legacyErrorsOmitted: Number(s?.legacy_errors_omitted ?? 0),
             injectionRatePct: hookCalls > 0 ? Math.round((hookInjections / hookCalls) * 100) : 0,
             hookP95Ms,
             selfHealRatePct:
@@ -899,6 +939,7 @@ export class ClickHouseTelemetry {
           })),
           recentEvents: recentRows.map((r) => ({
             ...r,
+            decision: isLegacyComplianceBlockRow(r) ? "block" : r.decision,
             latency_ms: Number(r.latency_ms) || 0,
             token_matches: Number(r.token_matches) || 0,
             offending_value: r.offending_value || "",
@@ -955,7 +996,9 @@ export class ClickHouseTelemetry {
     const webEvents = companyEvents.filter((e) => e.event_type === "web_action");
     const extractEvents = companyEvents.filter((e) => e.event_type === "extract_job");
     const driftEvents = companyEvents.filter((e) => e.event_type === "drift_detected");
-    const errorEvents = companyEvents.filter((e) => e.decision === "error");
+    const errorEvents = companyEvents.filter((e) => isRealErrorRow(e));
+    const legacyDriftOmitted = driftEvents.filter((e) => !e.offending_value).length;
+    const legacyErrorsOmitted = errorEvents.filter((e) => !e.error_message).length;
 
     const decisionMap = new Map<string, number[]>();
     for (const ev of [...hookEvents, ...stopGateEvents]) {
@@ -993,6 +1036,7 @@ export class ClickHouseTelemetry {
 
     const offenderMap = new Map<string, OffenderBreakdown>();
     for (const ev of driftEvents) {
+      if (!ev.offending_value) continue;
       const ruleKey = ev.rule_key || "brand-compliance";
       const key = `${ruleKey}\u0000${ev.offending_value}`;
       const existing = offenderMap.get(key) ?? {
@@ -1016,6 +1060,7 @@ export class ClickHouseTelemetry {
 
     const failureMap = new Map<string, FailureHotspot>();
     for (const ev of errorEvents) {
+      if (!ev.error_message) continue;
       const key = `${ev.event_type}\u0000${ev.tool_name}\u0000${ev.rule_key}\u0000${ev.error_message}`;
       const existing = failureMap.get(key) ?? {
         eventType: ev.event_type,
@@ -1038,7 +1083,7 @@ export class ClickHouseTelemetry {
 
     const toolMap = new Map<string, { eventType: string; toolName: string; latencies: number[]; errors: number }>();
     for (const ev of companyEvents) {
-      if (!ev.tool_name) continue;
+      if (!ev.tool_name || ev.event_type === "drift_detected") continue;
       const key = `${ev.event_type}\u0000${ev.tool_name}`;
       const existing = toolMap.get(key) ?? {
         eventType: ev.event_type,
@@ -1047,7 +1092,7 @@ export class ClickHouseTelemetry {
         errors: 0,
       };
       existing.latencies.push(ev.latency_ms);
-      if (ev.decision === "error") existing.errors += 1;
+      if (isRealErrorRow(ev)) existing.errors += 1;
       toolMap.set(key, existing);
     }
     const toolBreakdown: ToolBreakdown[] = [...toolMap.values()]
@@ -1073,7 +1118,7 @@ export class ClickHouseTelemetry {
       };
       existing.events += 1;
       if (ev.event_type === "drift_detected") existing.driftViolations += 1;
-      if (ev.decision === "error") existing.errors += 1;
+      if (isRealErrorRow(ev)) existing.errors += 1;
       if (ev.event_type === "mcp_tool_call") existing.mcpCalls += 1;
       if (ev.ts > existing.lastSeen) existing.lastSeen = ev.ts;
       brandMap.set(ev.company_id, existing);
@@ -1099,8 +1144,8 @@ export class ClickHouseTelemetry {
       };
       existing.bucket.events += 1;
       if (ev.decision === "inject_context") existing.bucket.injections += 1;
-      if (ev.decision === "block") existing.bucket.blocks += 1;
-      if (ev.decision === "error") existing.bucket.errors += 1;
+      if (ev.decision === "block" || isLegacyComplianceBlockRow(ev)) existing.bucket.blocks += 1;
+      if (isRealErrorRow(ev)) existing.bucket.errors += 1;
       hourMap.set(String(sortKey), existing);
     }
     const hourly = [...hourMap.values()]
@@ -1134,7 +1179,8 @@ export class ClickHouseTelemetry {
 
     const recentEvents = [...companyEvents]
       .sort((a, b) => b.ts.localeCompare(a.ts))
-      .slice(0, 40);
+      .slice(0, 150)
+      .map((ev) => (isLegacyComplianceBlockRow(ev) ? { ...ev, decision: "block" as const } : ev));
 
     const hookInjections = hookEvents.filter((e) => e.decision === "inject_context").length;
 
@@ -1153,10 +1199,13 @@ export class ClickHouseTelemetry {
         mcpCalls: mcpEvents.length,
         webActions: webEvents.length,
         extractJobs: extractEvents.length,
-        extractErrors: extractEvents.filter((e) => e.decision === "error").length,
+        extractErrors: extractEvents.filter((e) => isRealErrorRow(e)).length,
+        mcpErrors: mcpEvents.filter((e) => isRealErrorRow(e)).length,
         totalErrors: errorEvents.length,
         driftViolations: driftEvents.length,
         escalations: stopGateEvents.filter((e) => e.decision === "error").length,
+        legacyDriftOmitted,
+        legacyErrorsOmitted,
         injectionRatePct:
           hookEvents.length > 0 ? Math.round((hookInjections / hookEvents.length) * 100) : 0,
         hookP95Ms: percentile(

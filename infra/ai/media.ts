@@ -6,8 +6,27 @@
 import { GEMINI_DEFAULT_BASE_URL } from "./gemini";
 
 export const DEFAULT_IMAGE_MODEL = "gemini-2.5-flash-image";
-export const FALLBACK_IMAGE_MODEL = "gemini-2.0-flash-exp-image-generation";
+export const FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image";
 export const DEFAULT_VIDEO_MODEL = "veo-2.0-generate-001";
+
+const SUPPORTED_IMAGE_ASPECT_RATIOS = new Set([
+  "1:1",
+  "2:3",
+  "3:2",
+  "3:4",
+  "4:3",
+  "4:5",
+  "5:4",
+  "9:16",
+  "16:9",
+  "21:9",
+]);
+
+function normalizeAspectRatio(raw?: string): string | undefined {
+  const clean = raw?.trim();
+  if (!clean) return undefined;
+  return SUPPORTED_IMAGE_ASPECT_RATIOS.has(clean) ? clean : undefined;
+}
 
 export interface InlineMediaInput {
   mimeType: string;
@@ -67,60 +86,78 @@ export async function generateNanoBananaImage(
   const primaryModel = (opts.imageModel || process.env.GEMINI_IMAGE_MODEL || DEFAULT_IMAGE_MODEL).trim();
   const models = primaryModel === FALLBACK_IMAGE_MODEL ? [primaryModel] : [primaryModel, FALLBACK_IMAGE_MODEL];
 
-  const parts: Record<string, unknown>[] = [{ text: params.prompt }];
+  const validAspectRatio = normalizeAspectRatio(params.aspectRatio);
+  const fullParts: Record<string, unknown>[] = [{ text: params.prompt }];
   for (const ref of (params.references ?? []).slice(0, 4)) {
-    parts.push({ inlineData: { mimeType: ref.mimeType, data: ref.base64 } });
+    fullParts.push({ inlineData: { mimeType: ref.mimeType, data: ref.base64 } });
   }
+  const hasExtras = fullParts.length > 1 || Boolean(validAspectRatio);
 
+  const buildBody = (withExtras: boolean): Record<string, unknown> => ({
+    contents: [{ role: "user", parts: withExtras ? fullParts : [{ text: params.prompt }] }],
+    generationConfig: {
+      responseModalities: ["IMAGE", "TEXT"],
+      ...(withExtras && validAspectRatio ? { imageConfig: { aspectRatio: validAspectRatio } } : {}),
+    },
+  });
+
+  let primaryError = "";
   let lastError = "Image generation failed.";
   for (const model of models) {
     const endpoint = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const body: Record<string, unknown> = {
-      contents: [{ role: "user", parts }],
-      generationConfig: {
-        responseModalities: ["IMAGE", "TEXT"],
-        ...(params.aspectRatio ? { imageConfig: { aspectRatio: params.aspectRatio } } : {}),
-      },
-    };
-    const res = await fetchImpl(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(60_000),
-    });
-    const json = (await res.json().catch(() => ({}))) as {
-      candidates?: {
-        content?: {
-          parts?: {
-            text?: string;
-            inlineData?: { mimeType?: string; data?: string };
-            inline_data?: { mime_type?: string; data?: string };
-          }[];
-        };
-      }[];
-      error?: { message?: string };
-    };
-    if (!res.ok) {
-      lastError = json.error?.message || `Gemini image API error (${res.status})`;
-      if (res.status === 404 || res.status === 400) continue;
-      throw new Error(lastError);
-    }
+    const variants = hasExtras ? [true, false] : [false];
 
-    const resParts = json.candidates?.[0]?.content?.parts ?? [];
-    let caption: string | undefined;
-    for (const p of resParts) {
-      if (p.text && !caption) caption = p.text.trim();
-      const inline = p.inlineData ?? (p.inline_data ? { mimeType: p.inline_data.mime_type, data: p.inline_data.data } : undefined);
-      if (inline?.data) {
-        const mimeType = inline.mimeType || "image/png";
-        const bytes = new Uint8Array(Buffer.from(inline.data, "base64"));
-        return { bytes, base64: inline.data, mimeType, model, caption };
+    for (const withExtras of variants) {
+      const res = await fetchImpl(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(buildBody(withExtras)),
+        signal: AbortSignal.timeout(60_000),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        candidates?: {
+          content?: {
+            parts?: {
+              text?: string;
+              inlineData?: { mimeType?: string; data?: string };
+              inline_data?: { mime_type?: string; data?: string };
+            }[];
+          };
+        }[];
+        error?: { message?: string };
+      };
+      if (!res.ok) {
+        const msg = json.error?.message || `Gemini image API error (${res.status})`;
+        if (!primaryError) primaryError = msg;
+        lastError = msg;
+        // If references or imageConfig triggered HTTP 400, retry once on the same model without them.
+        if (res.status === 400 && withExtras) continue;
+        // Fall through to fallback model on model-level availability/transient errors.
+        if (res.status === 404 || res.status === 429 || res.status === 500 || res.status === 503 || res.status === 400) {
+          break;
+        }
+        throw new Error(msg);
       }
+
+      const resParts = json.candidates?.[0]?.content?.parts ?? [];
+      let caption: string | undefined;
+      for (const p of resParts) {
+        if (p.text && !caption) caption = p.text.trim();
+        const inline =
+          p.inlineData ??
+          (p.inline_data ? { mimeType: p.inline_data.mime_type, data: p.inline_data.data } : undefined);
+        if (inline?.data) {
+          const mimeType = inline.mimeType || "image/png";
+          const bytes = new Uint8Array(Buffer.from(inline.data, "base64"));
+          return { bytes, base64: inline.data, mimeType, model, caption };
+        }
+      }
+      lastError = `Model ${model} returned no image payload.`;
+      break;
     }
-    lastError = `Model ${model} returned no image payload.`;
   }
 
-  throw new Error(lastError);
+  throw new Error(primaryError || lastError);
 }
 
 export async function startVeoVideo(

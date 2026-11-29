@@ -91,7 +91,7 @@ All Gemini API calls execute **server-side** on `qontext-core` and `qontext-extr
 | Brand Chat, Onboarding, Structured Extraction & Taste Judge | `gemini-3.8-flash` | `gemini-flash-latest` | [`infra/ai/gemini.ts`](infra/ai/gemini.ts), [`infra/brands/playground.ts`](infra/brands/playground.ts) |
 | Multimodal Logo Verification (header screenshot + thumbnails) | `gemini-3.8-flash` | `gemini-flash-latest` | [`services/extractor/src/logoSelector.ts`](services/extractor/src/logoSelector.ts) |
 | Map-Reduce Visual Photo Clustering & Golden References | `gemini-3.8-flash` | `gemini-flash-latest` | [`infra/brands/photoContext.ts`](infra/brands/photoContext.ts) |
-| On-Brand Image Generation (Nano Banana) | `gemini-2.5-flash-image` | `gemini-2.0-flash-exp-image-generation` | [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/mcp/mediaTools.ts`](infra/mcp/mediaTools.ts) |
+| On-Brand Image Generation (Nano Banana) | `gemini-2.5-flash-image` | `gemini-3.1-flash-image` | [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/mcp/mediaTools.ts`](infra/mcp/mediaTools.ts) |
 | On-Brand Video Generation (Veo) | `veo-2.0-generate-001` | — | [`infra/ai/media.ts`](infra/ai/media.ts), [`infra/mcp/mediaTools.ts`](infra/mcp/mediaTools.ts) |
 | 768-dim Brand RAG Embeddings (Firestore `findNearest` COSINE) | `gemini-embedding-001` | `text-embedding-004` | [`infra/rag/firestore.ts`](infra/rag/firestore.ts) |
 | Automated PR Review Maintainer (GitHub Actions) | `gemini-3.8-flash` | `gemini-4-hydrogen` | [`scripts/gemini-pr-maintainer.mjs`](scripts/gemini-pr-maintainer.mjs) |

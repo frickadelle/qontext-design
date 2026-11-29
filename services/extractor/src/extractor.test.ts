@@ -42,6 +42,7 @@ describe("urlSafety (SSRF protection)", () => {
     expect(() => normalizeAndValidateUrl("http://metadata.google.internal")).toThrow();
     expect(() => normalizeAndValidateUrl("http://10.0.0.5")).toThrow();
     expect(() => normalizeAndValidateUrl("http://192.168.1.1")).toThrow();
+    expect(() => normalizeAndValidateUrl("https://not-a-valid-domain-xyz123456.invalid")).toThrow(/blocked host/i);
     expect(() => normalizeAndValidateUrl("file:///etc/passwd")).toThrow();
     expect(isBlockedIp("127.0.0.1")).toBe(true);
     expect(isBlockedIp("8.8.8.8")).toBe(false);

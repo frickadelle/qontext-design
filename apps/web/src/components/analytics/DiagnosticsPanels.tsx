@@ -21,6 +21,10 @@ export function DiagnosticsPanels({
   const maxOffender = Math.max(1, ...data.topOffenders.map((o) => o.violations));
   const maxHourly = Math.max(1, ...data.hourly.map((h) => h.events));
   const labelFor = (id: string) => brandNames[id] || id;
+  const legacyDriftOmitted = data.summary.legacyDriftOmitted ?? 0;
+  const legacyErrorsOmitted = data.summary.legacyErrorsOmitted ?? 0;
+  const hourCount = data.hourly.length;
+  const hourLabelStep = hourCount > 7 ? Math.ceil(hourCount / 6) : 1;
 
   return (
     <div className="space-y-5">
@@ -75,11 +79,6 @@ export function DiagnosticsPanels({
                         <span className="font-mono text-[12.5px] font-medium text-[var(--foreground)] truncate">
                           {hasValue ? item.offendingValue : item.ruleKey}
                         </span>
-                        {!hasValue && (
-                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-[var(--secondary)] text-[var(--muted-foreground)] shrink-0">
-                            legacy row · no value stored
-                          </span>
-                        )}
                       </div>
                       <span className="font-mono text-[12px] font-semibold text-[var(--destructive)] tabular-nums shrink-0">
                         {item.violations}×
@@ -112,15 +111,24 @@ export function DiagnosticsPanels({
                   </button>
                 );
               })}
+              {legacyDriftOmitted > 0 && (
+                <div className="pt-1 text-[11.5px] text-[var(--muted-foreground)]">
+                  +{legacyDriftOmitted.toLocaleString()} pre-upgrade drift rows without stored token values omitted
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-[9px] border border-dashed border-[var(--border)] py-8 px-4 text-center">
               <CheckCircle2 className="w-5 h-5 text-[var(--success)] mx-auto mb-2" strokeWidth={1.6} />
               <div className="text-[13px] font-medium text-[var(--foreground)]">
-                No design drift caught in this window
+                {legacyDriftOmitted > 0
+                  ? 'No token-level drift values captured in this window'
+                  : 'No design drift caught in this window'}
               </div>
               <p className="text-[12px] text-[var(--muted-foreground)] mt-1">
-                When an agent uses an off-brand color, font, or voice rule, the exact offending value and fix appear here.
+                {legacyDriftOmitted > 0
+                  ? `${legacyDriftOmitted.toLocaleString()} earlier rows were recorded before value-level drift logging.`
+                  : 'When an agent uses an off-brand color, font, or voice rule, the exact offending value and fix appear here.'}
               </p>
             </div>
           )}
@@ -177,7 +185,7 @@ export function DiagnosticsPanels({
                   </div>
 
                   <p className="text-[12.5px] text-[var(--ink-secondary)] line-clamp-2 mb-1.5">
-                    {err.errorMessage || 'No error message captured (legacy row before diagnostic upgrade)'}
+                    {err.errorMessage || err.ruleKey || 'Error recorded'}
                   </p>
 
                   <div className="flex items-center justify-between gap-2 text-[11.5px] text-[var(--muted-foreground)]">
@@ -191,6 +199,11 @@ export function DiagnosticsPanels({
                   </div>
                 </button>
               ))}
+              {legacyErrorsOmitted > 0 && (
+                <div className="pt-1 text-[11.5px] text-[var(--muted-foreground)]">
+                  +{legacyErrorsOmitted.toLocaleString()} pre-upgrade rows without error details omitted
+                </div>
+              )}
             </div>
           ) : (
             <div className="rounded-[9px] border border-dashed border-[var(--border)] py-8 px-4 text-center">
@@ -199,7 +212,9 @@ export function DiagnosticsPanels({
                 Zero failures in this window
               </div>
               <p className="text-[12px] text-[var(--muted-foreground)] mt-1">
-                All extraction jobs, MCP calls, and stop-gate checks completed without errors.
+                {legacyErrorsOmitted > 0
+                  ? `No diagnostic failures recorded (${legacyErrorsOmitted.toLocaleString()} pre-upgrade rows omitted).`
+                  : 'All extraction jobs, MCP calls, and stop-gate checks completed without errors.'}
               </p>
             </div>
           )}
@@ -274,11 +289,22 @@ export function DiagnosticsPanels({
                 })}
               </div>
               <div className="flex gap-1.5 mt-2 font-mono text-[11px] text-[var(--muted-foreground)] tabular-nums">
-                {data.hourly.map((bucket, idx) => (
-                  <div key={`${bucket.hour}-${idx}`} className="flex-1 text-center truncate">
-                    {bucket.hour}
-                  </div>
-                ))}
+                {data.hourly.map((bucket, idx) => {
+                  const isEdge = idx === 0 || idx === hourCount - 1;
+                  const nearEnd =
+                    hourCount > 7 &&
+                    idx >= hourCount - Math.max(1, Math.floor(hourLabelStep / 2)) &&
+                    idx !== hourCount - 1;
+                  const showLabel = isEdge || (!nearEnd && idx % hourLabelStep === 0);
+                  return (
+                    <div
+                      key={`${bucket.hour}-${idx}`}
+                      className="flex-1 text-center whitespace-nowrap overflow-visible"
+                    >
+                      {showLabel ? bucket.hour : ''}
+                    </div>
+                  );
+                })}
               </div>
             </>
           ) : (

@@ -262,8 +262,10 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
             </div>
             <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 truncate">
               {data?.topOffenders[0]
-                ? `Top: ${data.topOffenders[0].offendingValue || data.topOffenders[0].ruleKey} (${data.topOffenders[0].violations}×)`
-                : 'No off-brand tokens caught'}
+                ? `Top: ${data.topOffenders[0].offendingValue} (${data.topOffenders[0].violations}×)`
+                : data?.driftRules[0]
+                  ? `Top rule: ${data.driftRules[0].ruleKey} (${data.driftRules[0].violations}×)`
+                  : 'No off-brand tokens caught'}
             </div>
           </div>
 
@@ -280,9 +282,9 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
             >
               {summary ? summary.totalErrors.toLocaleString() : '—'}
             </div>
-            <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 tabular-nums">
+            <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 tabular-nums truncate">
               {summary
-                ? `${summary.extractErrors} extract · ${summary.escalations} stop-gate escalations`
+                ? `${summary.extractErrors} extract · ${summary.mcpErrors ?? 0} MCP · ${summary.escalations} stop-gate`
                 : 'Loading…'}
             </div>
           </div>
@@ -320,7 +322,17 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
             </div>
             <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 tabular-nums truncate">
               {summary
-                ? `${summary.mcpCalls} MCP · ${summary.hookCalls + summary.stopGateCalls} hooks · ${summary.extractJobs} extracts · ${summary.webActions} web`
+                ? [
+                    summary.mcpCalls > 0 ? `${summary.mcpCalls} MCP` : null,
+                    summary.driftViolations > 0 ? `${summary.driftViolations} drift` : null,
+                    summary.extractJobs > 0 ? `${summary.extractJobs} extracts` : null,
+                    summary.hookCalls + summary.stopGateCalls > 0
+                      ? `${summary.hookCalls + summary.stopGateCalls} hooks`
+                      : null,
+                    summary.webActions > 0 ? `${summary.webActions} web` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || 'No events recorded'
                 : 'Loading…'}
             </div>
           </div>

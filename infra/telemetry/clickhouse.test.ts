@@ -313,4 +313,86 @@ describe("ClickHouseTelemetry", () => {
     expect(second.lastError).toBeNull();
     expect(second.summary.totalEvents).toBe(4);
   });
+
+  test("omits legacy empty-value drift/errors from hotspots, reclassifies legacy compliance blocks, and excludes drift rows from toolBreakdown", async () => {
+    const telemetry = new ClickHouseTelemetry({ url: "", seedDemoData: false });
+
+    telemetry.trackBatch([
+      // Legacy drift row without offending_value
+      {
+        company_id: "meiller",
+        event_type: "drift_detected",
+        agent_client: "mcp-client",
+        decision: "block",
+        tool_name: "check_brand_compliance",
+        rule_key: "brand-palette-color",
+        latency_ms: 40,
+      },
+      // Real drift row with offending_value
+      {
+        company_id: "meiller",
+        event_type: "drift_detected",
+        agent_client: "mcp-client",
+        decision: "block",
+        tool_name: "check_brand_compliance",
+        rule_key: "brand-palette-color",
+        offending_value: "#4C1D95",
+        expected_value: "use #050505",
+        latency_ms: 42,
+      },
+      // Legacy check_brand_compliance violation mistakenly recorded as decision=error with empty error_message
+      {
+        company_id: "meiller",
+        event_type: "mcp_tool_call",
+        agent_client: "mcp-client",
+        decision: "error",
+        tool_name: "check_brand_compliance",
+        latency_ms: 50,
+      },
+      // Legacy extract error with empty error_message
+      {
+        company_id: "meiller",
+        event_type: "extract_job",
+        agent_client: "qontext-web",
+        decision: "error",
+        tool_name: "extract_web",
+        latency_ms: 900,
+      },
+      // Diagnostic MCP error with real error_message
+      {
+        company_id: "meiller",
+        event_type: "mcp_tool_call",
+        agent_client: "mcp-client",
+        decision: "error",
+        tool_name: "generate_brand_image",
+        error_message: "Model timeout",
+        latency_ms: 1200,
+      },
+    ]);
+
+    const res = await telemetry.getAnalytics("meiller", 24);
+    expect(res.summary.driftViolations).toBe(2);
+    expect(res.summary.legacyDriftOmitted).toBe(1);
+    expect(res.topOffenders).toHaveLength(1);
+    expect(res.topOffenders[0].offendingValue).toBe("#4C1D95");
+
+    // Legacy compliance block is NOT counted as an error (1 extract + 1 mcp = 2 real errors)
+    expect(res.summary.totalErrors).toBe(2);
+    expect(res.summary.mcpErrors).toBe(1);
+    expect(res.summary.legacyErrorsOmitted).toBe(1);
+    expect(res.failureHotspots).toHaveLength(1);
+    expect(res.failureHotspots[0].toolName).toBe("generate_brand_image");
+
+    // toolBreakdown must not duplicate check_brand_compliance as drift_detected, and its legacy block has 0 errors
+    expect(res.toolBreakdown.some((r) => r.eventType === "drift_detected")).toBe(false);
+    const complianceRow = res.toolBreakdown.find((r) => r.toolName === "check_brand_compliance");
+    expect(complianceRow?.calls).toBe(1);
+    expect(complianceRow?.errors).toBe(0);
+
+    // Recent events reclassify legacy compliance block to "block"
+    const complianceEvent = res.recentEvents.find(
+      (e) => e.event_type === "mcp_tool_call" && e.tool_name === "check_brand_compliance"
+    );
+    expect(complianceEvent?.decision).toBe("block");
+  });
 });

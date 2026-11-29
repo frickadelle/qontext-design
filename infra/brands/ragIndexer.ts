@@ -342,6 +342,8 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
       description: [
         img.description || img.subject || img.alt,
         displayTags.length ? `Design-system placement tags: ${displayTags.join(", ")}.` : "",
+        img.referencePrompt ? `Reference prompt: ${img.referencePrompt}` : "",
+        img.cameraAndOptics ? `Camera & optics: ${img.cameraAndOptics}.` : "",
         img.anchorObjects?.length ? `Anchor objects: ${img.anchorObjects.join(", ")}.` : "",
         img.lighting ? `Lighting: ${img.lighting}.` : "",
         img.colorMood ? `Color mood: ${img.colorMood}.` : "",
@@ -354,7 +356,7 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
         .filter(Boolean)
         .join(" "),
       gcsUri: img.gcsUri ?? img.url,
-      specCode: img.url || undefined,
+      specCode: img.referencePrompt || img.url || undefined,
     });
   }
 

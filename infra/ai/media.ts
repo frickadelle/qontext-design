@@ -6,7 +6,7 @@
 import { GEMINI_DEFAULT_BASE_URL } from "./gemini";
 
 export const DEFAULT_IMAGE_MODEL = "gemini-2.5-flash-image";
-export const FALLBACK_IMAGE_MODEL = "gemini-2.0-flash-exp-image-generation";
+export const FALLBACK_IMAGE_MODEL = "gemini-3.1-flash-image";
 export const DEFAULT_VIDEO_MODEL = "veo-2.0-generate-001";
 
 export interface InlineMediaInput {

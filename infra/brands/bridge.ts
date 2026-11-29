@@ -635,7 +635,7 @@ export function serializeProfileToDesignMd(
             .map((img) => {
               const tags = resolveAssetDisplayTags(img, profile);
               const tagLabel = tags.length ? `[${tags.join(", ")}]` : `[${img.role ?? img.kind}]`;
-              return `- **${tagLabel}**${img.refRole ? ` (${img.refRole} ref)` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : img.alt ? ` — ${img.alt}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`;
+              return `- **${tagLabel}**${img.refRole ? ` (${img.refRole} ref)` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : img.alt ? ` — ${img.alt}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}${img.referencePrompt ? `\n  - Reference prompt: ${img.referencePrompt}` : ""}`;
             }),
         ]
       : []),

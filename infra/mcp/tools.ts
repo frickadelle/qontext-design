@@ -111,7 +111,7 @@ export const MCP_TOOLS: McpToolSchema[] = [
   {
     name: "get_brand_photos",
     description:
-      "Fetch visual style clusters, reference photography, motion guidelines, and ready-to-use Nano Banana (image) + Veo (video) generation prompts. Call this whenever generating brand images or videos or picking authentic photography. Pass 'subject' (and optional 'aspectRatio', 'durationSeconds', 'mediaType') to compose scene-specific composedNanoBananaPrompt and composedVeoPrompt paired with curated productRefs (attach max 1), styleRefs (attach 2-3), videoDirectives, and logoUrls.",
+      "Fetch the brand's descriptive media visual identity (brandMediaContext), Higgsfield-style reverse-engineered per-asset referencePrompts, visual style clusters, reference photography, motion guidelines, and ready-to-use Nano Banana (image) + Veo (video) generation prompts. Call this whenever generating brand images or videos in any model (Nano Banana, Flux, Midjourney, Higgsfield, Veo) or picking authentic photography. Pass 'subject' (and optional 'aspectRatio', 'durationSeconds', 'mediaType') to compose scene-specific composedNanoBananaPrompt and composedVeoPrompt paired with curated productRefs (attach max 1), styleRefs (attach 2-3), videoDirectives, and logoUrls.",
     inputSchema: {
       type: "object",
       properties: {

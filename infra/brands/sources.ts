@@ -88,6 +88,14 @@ function cleanBaseName(name: string): string {
   return name.split("/").pop()?.replace(/\.[a-z0-9]+$/i, "").replace(/[_-]+/g, " ").trim() || "Brand asset";
 }
 
+function resolvePublicOrigin(req: Request, url: URL): string {
+  const fwdProto = req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const fwdHost = req.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  if (fwdProto && fwdHost) return `${fwdProto}://${fwdHost}`;
+  if (fwdProto) return `${fwdProto}://${url.host}`;
+  return url.origin;
+}
+
 function buildMediaUrl(origin: string, brandId: string, assetId: string): string {
   return `${origin.replace(/\/+$/, "")}/api/brands/${encodeURIComponent(brandId)}/media/${encodeURIComponent(assetId)}`;
 }
@@ -328,6 +336,7 @@ export async function handleBrandSourcesRoute(
     }
 
     await deps.store.hydrateSources();
+    const publicOrigin = resolvePublicOrigin(req, url);
     const working = structuredClone(profile);
     const created: BrandSourceRecord[] = [];
     const newImages: BrandImageAsset[] = [];
@@ -335,7 +344,7 @@ export async function handleBrandSourcesRoute(
     for (const file of files) {
       await ingestSingleBinary(file, {
         brandId,
-        origin: url.origin,
+        origin: publicOrigin,
         profile: working,
         store: deps.store,
         assetStore,
@@ -357,7 +366,7 @@ export async function handleBrandSourcesRoute(
             const urlName = new URL(rawUrl).pathname.split("/").pop() || "remote.jpg";
             await ingestSingleBinary(
               { name: urlName, mimeType: mime, bytes },
-              { brandId, origin: url.origin, profile: working, store: deps.store, assetStore, created, newImages }
+              { brandId, origin: publicOrigin, profile: working, store: deps.store, assetStore, created, newImages }
             );
             continue;
           }

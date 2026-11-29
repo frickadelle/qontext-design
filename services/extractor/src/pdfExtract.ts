@@ -314,7 +314,12 @@ export async function extractBrandFromPdf(
       durationMs: Date.now() - startedAt,
     };
   } finally {
-    await pdf.destroy().catch(() => undefined);
+    const closable = pdf as { destroy?: () => Promise<void>; cleanup?: () => Promise<void> };
+    if (typeof closable.destroy === "function") {
+      await closable.destroy().catch(() => undefined);
+    } else if (typeof closable.cleanup === "function") {
+      await closable.cleanup().catch(() => undefined);
+    }
   }
 }
 

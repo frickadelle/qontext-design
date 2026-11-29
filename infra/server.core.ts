@@ -20,7 +20,7 @@ import { getAuthStore } from "./auth/store";
 import { getVonageVerifyClient } from "./auth/vonage";
 import { extractedToBrandProfile } from "./brands/bridge";
 import { mergeDeepCrawlIntoProfile } from "./brands/deepCrawl";
-import { analyzeBrandPhotos } from "./brands/photoAnalyzer";
+import { analyzeBrandPhotos } from "./brands/photoContext";
 import { handleBrandRoute, saveAndEnrichBrand } from "./brands/routes";
 import { indexBrandProfileInRag } from "./brands/ragIndexer";
 import { resolvePublicOrigin } from "./brands/sources";

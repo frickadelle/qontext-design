@@ -10,7 +10,7 @@ import {
 } from "./logoFilter";
 import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
 
-export const HTTP_FALLBACK_TIMEOUT_MS = 15_000;
+export const HTTP_FALLBACK_TIMEOUT_MS = 60_000;
 const MAX_HTML_BYTES = 2_000_000;
 
 export const BROWSER_USER_AGENT =

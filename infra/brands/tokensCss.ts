@@ -36,8 +36,11 @@ const OSS_GOOGLE_FONTS: Record<string, string> = {
   manrope: "Manrope",
   outfit: "Outfit",
   "work sans": "Work Sans",
+  worksans: "Work Sans",
   "source sans 3": "Source Sans 3",
   "source sans pro": "Source Sans 3",
+  "source code pro": "Source Code Pro",
+  sourcecodepro: "Source Code Pro",
   "open sans": "Open Sans",
   nunito: "Nunito",
   "playfair display": "Playfair Display",
@@ -68,8 +71,12 @@ export function inferOpenSourceFontStylesheetUrl(profile: BrandSystemProfile): s
   const matched: string[] = [];
   const seen = new Set<string>();
   for (const t of profile.master.typography ?? []) {
-    const clean = (t.family || "").split(",")[0]?.replace(/["']/g, "").trim().toLowerCase() || "";
-    const canonical = OSS_GOOGLE_FONTS[clean];
+    const raw = (t.family || "").split(",")[0]?.replace(/["']/g, "").trim().toLowerCase() || "";
+    const normalized = raw
+      .replace(/\b(?:latin|variable|vf|wghtonly|bolditalic|bold|italic|regular|medium|semibold|light|extralight|black|heavy|webfont|data|woff2?)\b/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    const canonical = OSS_GOOGLE_FONTS[raw] ?? OSS_GOOGLE_FONTS[normalized] ?? OSS_GOOGLE_FONTS[normalized.replace(/\s+/g, "")];
     if (!canonical) continue;
     const key = canonical.toLowerCase();
     if (seen.has(key) || uploadedFamilies.has(key)) continue;

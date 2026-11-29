@@ -115,7 +115,7 @@ async function resolveImageInlineData(
     try {
       const res = await fetchFn(img.url, {
         headers: { Accept: "image/webp,image/jpeg,image/png,image/*;q=0.8" },
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.timeout(60_000),
       });
       if (!res.ok) return null;
       const contentType = (res.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();

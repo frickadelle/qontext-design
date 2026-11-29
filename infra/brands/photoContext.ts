@@ -250,6 +250,108 @@ function applyPhotoRow(base: BrandImageAsset, row: Record<string, unknown>): Bra
   };
 }
 
+function synthesizeFallbackClusters(
+  labeled: BrandImageAsset[],
+  brandName: string
+): { clusters: BrandPhotoCluster[]; style?: BrandPhotoStyle } {
+  const usable = labeled.filter((img) => !img.excluded && img.role !== "ui" && (img.referenceScore ?? 6) >= 5);
+  if (usable.length === 0) return { clusters: [] };
+
+  const byScore = (a: BrandImageAsset, b: BrandImageAsset) =>
+    (b.referenceScore ?? 5) - (a.referenceScore ?? 5);
+
+  const lifestyle = usable.filter((i) => i.role === "lifestyle" || i.role === "environment").sort(byScore);
+  const products = usable.filter((i) => i.role === "product").sort(byScore);
+  const people = usable.filter((i) => i.role === "people").sort(byScore);
+
+  const clusters: BrandPhotoCluster[] = [];
+  if (lifestyle.length > 0) {
+    const styleRefs = lifestyle.slice(0, 3).map((i) => i.id);
+    const prodRefs = products.slice(0, 1).map((i) => i.id);
+    const lights = lifestyle.map((i) => i.lighting).filter(Boolean).slice(0, 2).join("; ");
+    const colors = lifestyle.map((i) => i.colorMood).filter(Boolean).slice(0, 2).join("; ");
+    const settings = lifestyle.map((i) => i.setting).filter(Boolean).slice(0, 2).join(", ");
+    clusters.push({
+      id: "editorial-lifestyle",
+      name: "Editorial Lifestyle",
+      summary: `Natural outdoor and real-life ${brandName} scenes with grounded daylight and approachable people.`,
+      audience: "content",
+      channels: ["web", "instagram", "slides"],
+      goldenReferenceIds: styleRefs,
+      ...(prodRefs.length ? { productReferenceIds: prodRefs } : {}),
+      styleReferenceIds: styleRefs,
+      lighting: lights || "Natural outdoor daylight with soft directional shadows",
+      color: colors || "Warm neutral earth tones and natural skin tones",
+      composition: "Grounded 35mm–50mm editorial framing with negative space for headlines",
+      people: lifestyle.map((i) => i.peopleAndPose).find(Boolean) || "Authentic, approachable adults in everyday clothing",
+      settings: settings || "Real-world roads, architecture, and nature",
+      mood: "Effortless, trustworthy, authentic",
+      avoid: ["isolated studio cutouts", "low-res UGC selfies", "artificial HDR glow"],
+      nanoBananaPrompt: `Documentary editorial photograph for ${brandName}. ${lights || "Honest natural daylight"}, ${colors || "warm neutral palette"}, shot on 50mm lens in ${settings || "real-world surroundings"}, authentic candid posture, zero CGI gloss.`,
+    });
+  }
+
+  if (products.length > 0) {
+    const prodRefs = products.slice(0, 2).map((i) => i.id);
+    clusters.push({
+      id: "product-catalog",
+      name: "Product & Hardware Catalog",
+      summary: `Clean isolated ${brandName} product views preserving exact geometry and surface finish.`,
+      audience: "external",
+      channels: ["web", "slides"],
+      goldenReferenceIds: prodRefs,
+      productReferenceIds: prodRefs.slice(0, 1),
+      styleReferenceIds: prodRefs,
+      lighting: products[0].lighting || "Even neutral commercial lighting",
+      color: products[0].colorMood || "True-to-life product finish on neutral background",
+      composition: products[0].composition || "Clean three-quarter or side profile view",
+      people: "None",
+      settings: products[0].setting || "Clean neutral studio or minimal backdrop",
+      mood: "Clear, precise, reliable",
+      avoid: ["blended product geometry", "cluttered backgrounds", "exaggerated lens flares"],
+      nanoBananaPrompt: `Clean commercial product photograph for ${brandName}, true-to-life geometry matching the single product reference, even neutral lighting, sharp material detail, uncluttered background.`,
+    });
+  }
+
+  if (people.length > 0) {
+    const peopleRefs = people.slice(0, 3).map((i) => i.id);
+    clusters.push({
+      id: "people-portraits",
+      name: "People & Stories",
+      summary: `Candid ${brandName} portraits and human interactions in natural light.`,
+      audience: "content",
+      channels: ["instagram", "linkedin", "web"],
+      goldenReferenceIds: peopleRefs,
+      styleReferenceIds: peopleRefs,
+      lighting: people[0].lighting || "Soft natural daylight",
+      color: people[0].colorMood || "Warm, natural skin tones",
+      composition: people[0].composition || "Medium close-up with natural depth of field",
+      people: people[0].peopleAndPose || "Genuine smiles and relaxed posture",
+      settings: people[0].setting || "Real-world interior or outdoor setting",
+      mood: "Warm, human, unscripted",
+      avoid: ["stiff stock poses", "harsh on-camera flash"],
+      nanoBananaPrompt: `Authentic candid portrait for ${brandName} in natural daylight, natural skin tones, relaxed genuine expression, 50mm shallow depth of field.`,
+    });
+  }
+
+  const lead = clusters[0];
+  const style: BrandPhotoStyle | undefined = lead
+    ? {
+        summary: lead.summary,
+        lighting: lead.lighting,
+        color: lead.color,
+        composition: lead.composition,
+        people: lead.people,
+        settings: lead.settings,
+        mood: lead.mood,
+        avoid: lead.avoid,
+        generationPrompt: lead.nanoBananaPrompt,
+      }
+    : undefined;
+
+  return { clusters, style };
+}
+
 /**
  * Incrementally labels unlabeled raster photos in batches and synthesizes separated
  * visual style clusters + photoStyle. Never throws; routine PUT saves cost zero calls.
@@ -348,31 +450,29 @@ export async function analyzeBrandPhotos(
       id: img.id,
       role: img.role,
       score: img.referenceScore,
+      golden: img.goldenCandidate,
       subject: img.subject,
-      description: img.description,
-      anchorObjects: img.anchorObjects,
-      lighting: img.lighting,
-      colorMood: img.colorMood,
-      composition: img.composition,
-      peopleAndPose: img.peopleAndPose,
-      setting: img.setting,
-      caution: img.caution,
-      duplicateOrSimilarTo: img.duplicateOrSimilarTo,
+      anchorObjects: img.anchorObjects?.slice(0, 3),
+      lighting: img.lighting?.slice(0, 90),
+      colorMood: img.colorMood?.slice(0, 90),
+      setting: img.setting?.slice(0, 80),
+      caution: img.caution?.slice(0, 80),
     }));
+    const validIds = new Set(nextImages.map((img) => img.id));
+    const manuallyExcluded = new Set(images.filter((img) => img.excluded).map((img) => img.id));
+    let reducedClusters: BrandPhotoCluster[] = [];
     try {
       const { data } = await gemini.generateStructuredJson(
         {
           systemInstruction: REDUCE_SYSTEM_INSTRUCTION,
           userParts: [{ text: `Brand: ${profile.master.brandName}. Labeled photos (${digest.length}):\n${JSON.stringify(digest)}` }],
           temperature: 0.2,
-          maxOutputTokens: 4096,
+          maxOutputTokens: 8192,
         },
         overrideKey
       );
-      const validIds = new Set(nextImages.map((img) => img.id));
-      const manuallyExcluded = new Set(images.filter((img) => img.excluded).map((img) => img.id));
-      const parsedClusters = parseClusters(data.clusters, validIds, manuallyExcluded);
-      if (parsedClusters.length > 0) latestClusters = parsedClusters;
+      reducedClusters = parseClusters(data.clusters, validIds, manuallyExcluded);
+      if (reducedClusters.length > 0) latestClusters = reducedClusters;
       latestStyle = parseStyle(data.style) ?? latestStyle;
 
       for (const a of Array.isArray(data.assignments) ? data.assignments : []) {
@@ -388,7 +488,24 @@ export async function analyzeBrandPhotos(
         }
       }
     } catch {
-      // Keep mapped labels even if Reduce synthesis fails.
+      // Fall through to deterministic cluster synthesis below.
+    }
+
+    if (reducedClusters.length === 0 && latestClusters.length === 0) {
+      const fb = synthesizeFallbackClusters(labeled, profile.master.brandName);
+      if (fb.clusters.length > 0) {
+        latestClusters = fb.clusters;
+        for (const c of fb.clusters) {
+          for (const gid of c.goldenReferenceIds) {
+            const target = nextImages.find((img) => img.id === gid);
+            if (target && !manuallyExcluded.has(target.id)) {
+              target.clusterId = c.id;
+              target.goldenCandidate = true;
+            }
+          }
+        }
+      }
+      latestStyle = latestStyle ?? fb.style;
     }
   }
 

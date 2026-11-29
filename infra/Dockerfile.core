@@ -35,10 +35,9 @@ COPY --from=build /app/infra/storage ./infra/storage
 COPY --from=build /app/infra/telemetry ./infra/telemetry
 COPY --from=build /app/services ./services
 COPY --from=build /app/packages ./packages
-COPY --from=build /app/apps/web/src/types/brandSystem.ts ./apps/web/src/types/brandSystem.ts
-COPY --from=build /app/apps/web/src/data/onboardingPresets.ts ./apps/web/src/data/onboardingPresets.ts
-COPY --from=build /app/apps/web/src/lib/brandExports.ts ./apps/web/src/lib/brandExports.ts
-COPY --from=build /app/apps/web/src/lib/logoAsset.ts ./apps/web/src/lib/logoAsset.ts
+COPY --from=build /app/apps/web/src/types ./apps/web/src/types
+COPY --from=build /app/apps/web/src/data ./apps/web/src/data
+COPY --from=build /app/apps/web/src/lib ./apps/web/src/lib
 # Keep dist as the final layer so frontend-only edits push only ~300 KB
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 

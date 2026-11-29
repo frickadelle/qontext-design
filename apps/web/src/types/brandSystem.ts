@@ -234,7 +234,7 @@ export interface BrandPhotoCluster {
   videoDirectives?: BrandVideoDirectives;
 }
 
-export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note' | 'font';
+export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note' | 'font' | 'figma' | 'html' | 'office';
 export type BrandSourceStatus = 'queued' | 'processing' | 'ready' | 'deduped' | 'failed' | 'error';
 
 export interface BrandFontAsset {

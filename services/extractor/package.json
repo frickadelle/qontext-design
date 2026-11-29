@@ -12,6 +12,8 @@
     "@qontext/schema": "workspace:*",
     "culori": "^4.0.2",
     "dembrandt": "0.41.0",
+    "fzstd": "^0.1.1",
+    "kiwi-schema": "^0.5.0",
     "playwright-core": "1.52.0",
     "svgo": "^4.1.0",
     "unpdf": "^2.2.3"

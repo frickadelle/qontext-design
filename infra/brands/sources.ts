@@ -13,6 +13,7 @@ import type {
   BrandSourceRecord,
   BrandSystemProfile,
 } from "../../apps/web/src/types/brandSystem";
+import { extractBrandFromFigFile } from "../../services/extractor/src/figFileExtract";
 import {
   deriveRecoloredMonochromeSvg,
   ensureStandaloneSvg,
@@ -26,6 +27,7 @@ import type { BrandRagService } from "../rag/service";
 import { getGcsAssetStore, type GcsAssetStore } from "../storage/gcs";
 import { extractZipEntries } from "../storage/zip";
 import { slugifyBrandId } from "./bridge";
+import { extractBrandFromHtmlFile, extractBrandFromOfficeZip } from "./officeHtmlExtract";
 import { analyzeBrandPhotos } from "./photoContext";
 import type { BrandStore } from "./store";
 import { inferFontMetaFromFilename, isAllowedFontStylesheetUrl } from "./tokensCss";
@@ -90,6 +92,10 @@ function inferMime(name: string, declared: string): string {
   if (ext === "txt") return "text/plain";
   if (ext === "json") return "application/json";
   if (ext === "css") return "text/css";
+  if (ext === "html" || ext === "htm") return "text/html";
+  if (ext === "fig") return "application/x-figma";
+  if (ext === "pptx") return "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+  if (ext === "docx") return "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   if (FONT_EXT_MIME[ext]) return FONT_EXT_MIME[ext].mime;
   return clean || "application/octet-stream";
 }
@@ -104,6 +110,10 @@ function extForMime(mime: string, fallbackName: string): string {
   if (mime === "text/plain") return "txt";
   if (mime === "application/json") return "json";
   if (mime === "text/css") return "css";
+  if (mime === "text/html") return "html";
+  if (mime === "application/x-figma") return "fig";
+  if (mime === "application/vnd.openxmlformats-officedocument.presentationml.presentation") return "pptx";
+  if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") return "docx";
   if (mime === "font/woff2") return "woff2";
   if (mime === "font/woff") return "woff";
   if (mime === "font/ttf") return "ttf";
@@ -118,6 +128,26 @@ function fontFormatOf(mime: string, name: string): "woff2" | "woff" | "ttf" | "o
   if (mime === "font/woff") return "woff";
   if (mime === "font/ttf" || mime === "application/x-font-ttf") return "ttf";
   if (mime === "font/otf" || mime === "application/x-font-opentype") return "otf";
+  return null;
+}
+
+function isHtmlMime(mime: string, name: string): boolean {
+  const ext = extOf(name);
+  return mime === "text/html" || ext === "html" || ext === "htm";
+}
+
+function isFigMime(mime: string, name: string): boolean {
+  return mime === "application/x-figma" || extOf(name) === "fig";
+}
+
+function officeKindOf(mime: string, name: string): "pptx" | "docx" | null {
+  const ext = extOf(name);
+  if (ext === "pptx" || mime === "application/vnd.openxmlformats-officedocument.presentationml.presentation") {
+    return "pptx";
+  }
+  if (ext === "docx" || mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
+    return "docx";
+  }
   return null;
 }
 
@@ -291,6 +321,9 @@ async function ingestSingleBinary(
         innerMime === "image/svg+xml" ||
         isTextNoteMime(innerMime, entry.name) ||
         isTokensOrCssMime(innerMime, entry.name) ||
+        isHtmlMime(innerMime, entry.name) ||
+        isFigMime(innerMime, entry.name) ||
+        Boolean(officeKindOf(innerMime, entry.name)) ||
         Boolean(fontFormatOf(innerMime, entry.name))
       ) {
         await ingestSingleBinary({ name: entry.name, mimeType: innerMime, bytes: entry.data }, ctx);
@@ -563,6 +596,118 @@ async function ingestSingleBinary(
       brandId: ctx.brandId,
       name: file.name,
       kind: "pdf",
+      mimeType: mime,
+      sizeBytes: file.bytes.byteLength,
+      sha256: hash,
+      gcsUri: stored.gcsUri,
+      mediaUrl,
+      status: "ready",
+      extractedImageCount: extractedCount,
+    });
+    ctx.created.push(rec);
+    return true;
+  }
+
+  if (isFigMime(mime, file.name)) {
+    let extractedCount = 0;
+    try {
+      const fig = extractBrandFromFigFile(file.bytes, { sourceName: file.name });
+      mergeBrandTokensIntoProfile(ctx.profile, { colors: fig.colors, typography: fig.typography });
+      if (fig.guidelines.length > 0) ctx.newGuidelines.push(...fig.guidelines);
+      for (const img of fig.images) {
+        const added = await ingestSingleBinary(img, ctx);
+        if (added) extractedCount++;
+      }
+    } catch {
+      // Keep raw .fig binary stored cleanly in GCS even if Kiwi parsing fails.
+    }
+    const rec = await ctx.store.addSource({
+      id: assetId,
+      brandId: ctx.brandId,
+      name: file.name,
+      kind: "figma",
+      mimeType: "application/x-figma",
+      sizeBytes: file.bytes.byteLength,
+      sha256: hash,
+      gcsUri: stored.gcsUri,
+      mediaUrl,
+      status: "ready",
+      extractedImageCount: extractedCount,
+    });
+    ctx.created.push(rec);
+    return true;
+  }
+
+  if (isHtmlMime(mime, file.name)) {
+    let extractedCount = 0;
+    const htmlText = new TextDecoder("utf-8").decode(file.bytes);
+    const parsed = extractBrandFromHtmlFile(htmlText, file.name);
+    mergeBrandTokensIntoProfile(ctx.profile, { colors: parsed.colors, typography: parsed.typography });
+    if (parsed.fontStylesheetUrls.length > 0) {
+      const mergedSheets = Array.from(
+        new Set([...(ctx.profile.fontStylesheetUrls ?? []), ...parsed.fontStylesheetUrls.filter(isAllowedFontStylesheetUrl)])
+      ).slice(0, 6);
+      if (mergedSheets.length) ctx.profile.fontStylesheetUrls = mergedSheets;
+    }
+    if (parsed.svgLogo && !ctx.profile.logos?.onLight && !ctx.profile.logos?.onDark) {
+      const safeSvg = ensureStandaloneSvg(parsed.svgLogo);
+      const inferred = inferSurfaceFromSvg(safeSvg);
+      const surface: "dark" | "light" = inferred === "dark" ? "dark" : "light";
+      ctx.profile.logos = ctx.profile.logos ?? {};
+      const logoObj = { surface, svgMarkup: safeSvg, dataUri: svgToDataUri(safeSvg) };
+      if (surface === "dark") ctx.profile.logos.onDark = logoObj;
+      else ctx.profile.logos.onLight = logoObj;
+      if (!ctx.profile.logos.mark) ctx.profile.logos.mark = logoObj;
+    }
+    if (parsed.guidelines.length > 0) ctx.newGuidelines.push(...parsed.guidelines);
+    for (const img of parsed.images) {
+      const added = await ingestSingleBinary(img, ctx);
+      if (added) extractedCount++;
+    }
+    const rec = await ctx.store.addSource({
+      id: assetId,
+      brandId: ctx.brandId,
+      name: file.name,
+      kind: "html",
+      mimeType: "text/html",
+      sizeBytes: file.bytes.byteLength,
+      sha256: hash,
+      gcsUri: stored.gcsUri,
+      mediaUrl,
+      status: "ready",
+      extractedImageCount: extractedCount,
+    });
+    ctx.created.push(rec);
+    return true;
+  }
+
+  const officeKind = officeKindOf(mime, file.name);
+  if (officeKind) {
+    let extractedCount = 0;
+    try {
+      const parsed = extractBrandFromOfficeZip(file.bytes, officeKind, file.name);
+      mergeBrandTokensIntoProfile(ctx.profile, { colors: parsed.colors, typography: parsed.typography });
+      if (parsed.svgLogo && !ctx.profile.logos?.onLight && !ctx.profile.logos?.onDark) {
+        const safeSvg = ensureStandaloneSvg(parsed.svgLogo);
+        const surface: "dark" | "light" = inferSurfaceFromSvg(safeSvg) === "dark" ? "dark" : "light";
+        ctx.profile.logos = ctx.profile.logos ?? {};
+        const logoObj = { surface, svgMarkup: safeSvg, dataUri: svgToDataUri(safeSvg) };
+        if (surface === "dark") ctx.profile.logos.onDark = logoObj;
+        else ctx.profile.logos.onLight = logoObj;
+      }
+      if (parsed.guidelines.length > 0) ctx.newGuidelines.push(...parsed.guidelines);
+      for (const img of parsed.images) {
+        const added = await ingestSingleBinary(img, ctx);
+        if (added) extractedCount++;
+      }
+    } catch {
+      // Keep raw Office archive stored cleanly in GCS even if XML/media parsing fails.
+    }
+    const rec = await ctx.store.addSource({
+      id: assetId,
+      brandId: ctx.brandId,
+      name: file.name,
+      kind: "office",
       mimeType: mime,
       sizeBytes: file.bytes.byteLength,
       sha256: hash,

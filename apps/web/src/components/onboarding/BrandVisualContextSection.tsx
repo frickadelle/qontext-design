@@ -124,7 +124,7 @@ export function BrandVisualContextSection({
             Visual context &amp; brand sources
           </h2>
           <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
-            Drop images, folders, ZIPs, PDFs, SVGs, .md rules, or paste website / Drive URLs — distilled into Style &amp; Product refs for Nano Banana and MCP.
+            Drop images, folders, ZIPs, PDFs, .fig files, HTML, PPTX/DOCX decks, SVGs, JSON/CSS tokens, fonts, .md rules, or URLs — distilled into Style &amp; Product refs for Nano Banana and MCP.
           </p>
         </div>
         <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
@@ -157,13 +157,13 @@ export function BrandVisualContextSection({
             <span className="text-[13px] text-[var(--foreground)]">
               {isUploading
                 ? 'Harvesting assets, storing in bucket & distilling clusters…'
-                : 'Drop photos, a folder, ZIP, PDF, SVG, or .md/.txt guidelines'}
+                : 'Drop photos, folder, ZIP, PDF, .fig, HTML, PPTX/DOCX, SVG, JSON/CSS, fonts, or .md'}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => fileInputRef.current?.click()}>
               <Upload className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
-              <span>Files / ZIP / MD</span>
+              <span>Files / ZIP / .fig</span>
             </QButton>
             <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => folderInputRef.current?.click()}>
               <FolderUp className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
@@ -176,7 +176,7 @@ export function BrandVisualContextSection({
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/png,image/jpeg,image/webp,image/svg+xml,.zip,.pdf,.md,.txt,.woff2,.woff,.ttf,.otf"
+          accept="image/png,image/jpeg,image/webp,image/svg+xml,.zip,.pdf,.fig,.html,.htm,.pptx,.docx,.json,.css,.md,.txt,.woff2,.woff,.ttf,.otf"
           className="hidden"
           onChange={(e) => {
             const list = Array.from(e.target.files ?? []);

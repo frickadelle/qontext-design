@@ -142,7 +142,7 @@ describe('check', () => {
     const result = checkText(leaked, profile);
     expect(result.ok).toBe(false);
     expect(result.violations.some((v) => v.kind === 'meta-leak')).toBe(true);
-    const cleanFooter = '<footer>Mercedes-Benz Mobility AG · Impressum · Datenschutz</footer>';
+    const cleanFooter = '<footer>© 2026 Mercedes-Benz Mobility AG · Impressum · Datenschutz</footer>';
     expect(checkText(cleanFooter, profile).ok).toBe(true);
   });
 });

@@ -459,17 +459,6 @@ async function ingestSingleBinary(
       ...(ctx.profile.favicons ?? []).filter((f) => f.id !== assetId),
       { id: assetId, url: mediaUrl, rel: "icon", mimeType: mime },
     ];
-    ctx.newImages.push({
-      id: assetId,
-      url: mediaUrl,
-      gcsUri: stored.gcsUri,
-      sha256: hash,
-      sourceId: rec.id,
-      kind: "product",
-      alt: cleanBaseName(file.name),
-      subject: cleanBaseName(file.name),
-      tags: ["Favicon"],
-    });
     return true;
   }
 
@@ -502,18 +491,20 @@ async function ingestSingleBinary(
               height: 24,
             },
           ];
+        } else {
+          // Illustrations & standalone UI/Button specimens land in the visual Asset Library without duplicating favicons/icons.
+          ctx.newImages.push({
+            id: assetId,
+            url: mediaUrl,
+            gcsUri: stored.gcsUri,
+            sha256: hash,
+            sourceId: assetId,
+            kind: "product",
+            alt: cleanBaseName(file.name),
+            subject: cleanBaseName(file.name),
+            tags: [svgTagHint],
+          });
         }
-        ctx.newImages.push({
-          id: assetId,
-          url: mediaUrl,
-          gcsUri: stored.gcsUri,
-          sha256: hash,
-          sourceId: assetId,
-          kind: "product",
-          alt: cleanBaseName(file.name),
-          subject: cleanBaseName(file.name),
-          tags: [svgTagHint],
-        });
       } else {
         const lowerName = file.name.toLowerCase();
         const inferred = inferSurfaceFromSvg(safeSvg);

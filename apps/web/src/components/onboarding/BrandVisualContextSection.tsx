@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Eye, EyeOff, Loader2, Plus, Tag, X } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Loader2, Plus, Tag, Trash2, X } from 'lucide-react';
 import {
   ASSET_CATEGORIES,
   type AssetCategoryId,
@@ -284,6 +284,23 @@ export function BrandVisualContextSection({
     void updateImageTags(img.id, next, `Removed "${tagToRemove}"`);
   };
 
+  const handleDeleteImage = (img: BrandImageAsset) => {
+    const nextImages = images.filter((item) => item.id !== img.id);
+    const nextClusters = clusters.map((c) => ({
+      ...c,
+      goldenReferenceIds: c.goldenReferenceIds.filter((id) => id !== img.id),
+      ...(c.productReferenceIds ? { productReferenceIds: c.productReferenceIds.filter((id) => id !== img.id) } : {}),
+      ...(c.styleReferenceIds ? { styleReferenceIds: c.styleReferenceIds.filter((id) => id !== img.id) } : {}),
+    }));
+    const nextProfile: BrandSystemProfile = {
+      ...profile,
+      images: nextImages,
+      ...(profile.photoClusters ? { photoClusters: nextClusters } : {}),
+    };
+    onProfileUpdated(nextProfile, `Removed "${img.subject || img.alt || 'asset'}"`);
+    void saveBrandProfile(nextProfile);
+  };
+
   const ingestFilesOrUrls = async (files: File[], rawUrls?: string) => {
     const hasRawUrlText = Boolean(rawUrls?.trim());
     const { valid: parsedUrls, invalid } = parseHarvestUrlInput(rawUrls ?? '');
@@ -474,25 +491,36 @@ export function BrandVisualContextSection({
                     loading="lazy"
                     className={containFit ? 'max-h-[96px] max-w-[80%] object-contain p-3' : 'w-full h-full object-cover'}
                   />
-                  {/* Top-right Eye toggle for include / exclude */}
-                  <button
-                    type="button"
-                    title={excluded ? 'Include asset in Brandbook & agents' : 'Hide / exclude asset'}
-                    aria-label={excluded ? 'Include asset' : 'Exclude asset'}
-                    aria-pressed={!excluded}
-                    onClick={() => onSetImageRefState(img.id, excluded ? 'style' : 'exclude')}
-                    className={`absolute top-2 right-2 w-7 h-7 rounded-[6px] flex items-center justify-center backdrop-blur-sm border transition-colors cursor-pointer ${
-                      excluded
-                        ? 'bg-black/75 border-white/15 text-white/60 hover:text-white'
-                        : 'bg-black/60 border-white/15 text-white hover:bg-black/80'
-                    }`}
-                  >
-                    {excluded ? (
-                      <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    ) : (
-                      <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    )}
-                  </button>
+                  {/* Top-right Eye (include/exclude) + Trash (delete) actions */}
+                  <div className="absolute top-2 right-2 flex items-center gap-1">
+                    <button
+                      type="button"
+                      title={excluded ? 'Include asset in Brandbook & agents' : 'Hide / exclude asset'}
+                      aria-label={excluded ? 'Include asset' : 'Exclude asset'}
+                      aria-pressed={!excluded}
+                      onClick={() => onSetImageRefState(img.id, excluded ? 'style' : 'exclude')}
+                      className={`w-7 h-7 rounded-[6px] flex items-center justify-center backdrop-blur-sm border transition-colors cursor-pointer ${
+                        excluded
+                          ? 'bg-black/75 border-white/15 text-white/60 hover:text-white'
+                          : 'bg-black/60 border-white/15 text-white hover:bg-black/80'
+                      }`}
+                    >
+                      {excluded ? (
+                        <EyeOff className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      ) : (
+                        <Eye className="w-3.5 h-3.5" strokeWidth={1.75} />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete asset permanently"
+                      aria-label={`Delete ${img.subject || img.alt || 'asset'}`}
+                      onClick={() => handleDeleteImage(img)}
+                      className="w-7 h-7 rounded-[6px] flex items-center justify-center backdrop-blur-sm border bg-black/60 border-white/15 text-white/75 hover:bg-[#dc2626] hover:border-[#dc2626] hover:text-white transition-colors cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </button>
+                  </div>
                 </div>
 
                 <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">

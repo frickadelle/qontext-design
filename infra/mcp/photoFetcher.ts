@@ -236,6 +236,12 @@ export async function fetchBrandPhotos(
       const photoTags = (resolvedTagsById.get(img.id) ?? []).map((t) => t.toLowerCase());
       return requestedTags.some((wanted) => photoTags.some((pt) => pt === wanted || pt.includes(wanted)));
     });
+  } else {
+    // By default, keep get_brand_photos focused on real photography & visual artwork (not favicons/icons/buttons).
+    pool = pool.filter((img) => {
+      const photoTags = (resolvedTagsById.get(img.id) ?? []).map((t) => t.toLowerCase());
+      return !photoTags.every((t) => t === "favicon" || t === "icon" || t === "button");
+    });
   }
   if (clusterFilter && activeCluster) {
     pool = pool.filter(

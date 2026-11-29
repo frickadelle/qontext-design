@@ -93,7 +93,7 @@ function fontViolations(line, lineNo, families) {
     .map((first) => ({ line: lineNo, kind: 'font', value: first, fix: 'use a brand font family' }));
 }
 
-const EMOJI = /\p{Extended_Pictographic}/u;
+const EMOJI = /(?!©|®|™)\p{Extended_Pictographic}/u;
 const AI_SLOP_HYPE_RE = /\b(supercharge|revolutionize|game-changing|unlock the power|elevate your)\b/i;
 const META_AVOID_RE = /\b(no |zero |avoid |never |generic |unrelated |placeholder|exclamation|emoji|foreign|color|colour|palette|slop|jargon|hype)\b/i;
 

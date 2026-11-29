@@ -62,6 +62,10 @@ export function relativeLuminance([r, g, b]: [number, number, number]): number {
   return wcagLuminance({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
 }
 
+export function srgbLuminance([r, g, b]: [number, number, number]): number {
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
 export function colorSaturation([r, g, b]: [number, number, number]): number {
   const hsv = toHsv({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
   return hsv?.s ?? 0;
@@ -678,7 +682,7 @@ export function aggregateExtractions(
   };
 }
 
-function hexToRgb(hex: string): [number, number, number] {
+export function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");
   return [
     parseInt(clean.slice(0, 2), 16) || 0,

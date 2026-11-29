@@ -8,6 +8,7 @@ import type {
   ExtractedTypography,
   FigmaExtractRequest,
 } from "@qontext/schema";
+import { colorSaturation as rgbSaturation, hexToRgb, rgbToHex, srgbLuminance } from "./aggregate";
 import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
 
 interface FigmaColor {
@@ -98,25 +99,11 @@ export function parseFigmaNodeId(fileUrlOrKey: string): string | null {
 }
 
 function figmaColorToHex(c: FigmaColor): string {
-  const f = (n: number) => Math.max(0, Math.min(255, Math.round(n * 255))).toString(16).padStart(2, "0").toUpperCase();
-  return `#${f(c.r)}${f(c.g)}${f(c.b)}`;
+  return rgbToHex([c.r * 255, c.g * 255, c.b * 255]);
 }
 
-function colorSaturation(hex: string): number {
-  const clean = hex.replace("#", "");
-  const r = parseInt(clean.slice(0, 2), 16) / 255;
-  const g = parseInt(clean.slice(2, 4), 16) / 255;
-  const b = parseInt(clean.slice(4, 6), 16) / 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  return max === 0 ? 0 : (max - min) / max;
-}
-
-function colorLuminance(hex: string): number {
-  const clean = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-}
+const colorSaturation = (hex: string): number => rgbSaturation(hexToRgb(hex));
+const colorLuminance = (hex: string): number => srgbLuminance(hexToRgb(hex));
 
 function firstSolidHex(paints?: FigmaPaint[]): string | undefined {
   const p = paints?.find((x) => x.type === "SOLID" && x.visible !== false && x.color && (x.color.a ?? 1) >= 0.2);

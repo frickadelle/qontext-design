@@ -1,4 +1,5 @@
 import type { ExtractedBrandData, ExtractedColor, ExtractedTypography } from "@qontext/schema";
+import { colorSaturation, hexToRgb, srgbLuminance } from "./aggregate";
 
 interface FlatToken {
   path: string;
@@ -17,20 +18,6 @@ function normalizeHex(raw: unknown): string | null {
   }
   const full = s.match(/^#([0-9a-f]{6})(?:[0-9a-f]{2})?$/i);
   return full?.[1] ? `#${full[1].toUpperCase()}` : null;
-}
-
-function colorSaturation(hex: string): number {
-  const clean = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  return max === 0 ? 0 : (max - min) / max;
-}
-
-function colorLuminance(hex: string): number {
-  const clean = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 function flattenTokens(obj: Record<string, unknown>, prefix = "", inheritedType = "", out: FlatToken[] = []): FlatToken[] {
@@ -95,8 +82,9 @@ export function parseTokensJsonToBrandData(
     const hex = normalizeHex(resolved);
     if ((tok.type === "color" || hex) && hex && !seenHex.has(hex)) {
       seenHex.add(hex);
-      const sat = colorSaturation(hex);
-      const lum = colorLuminance(hex);
+      const rgb = hexToRgb(hex);
+      const sat = colorSaturation(rgb);
+      const lum = srgbLuminance(rgb);
       const role: ExtractedColor["role"] =
         /bg|background|canvas/.test(lowerPath) ? "background"
         : /surface|card/.test(lowerPath) ? "surface"

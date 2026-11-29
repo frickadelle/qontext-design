@@ -23,7 +23,13 @@ const LFH_SIG = 0x04034b50;
 function isSafeEntryPath(name: string): boolean {
   if (!name || name.endsWith("/")) return false;
   const normalized = name.replace(/\\/g, "/");
-  if (normalized.startsWith("/") || normalized.includes("../") || normalized.includes("\0")) return false;
+  if (
+    normalized.startsWith("/") ||
+    normalized.split("/").includes("..") ||
+    normalized.includes("\0")
+  ) {
+    return false;
+  }
   if (normalized.startsWith("__MACOSX/") || normalized.split("/").some((p) => p.startsWith("._"))) {
     return false;
   }

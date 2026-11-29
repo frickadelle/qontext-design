@@ -7,6 +7,7 @@ import { GcsAssetStore } from "../storage/gcs";
 import { extractZipEntries } from "../storage/zip";
 import { analyzeBrandPhotos, isSafePublicImageUrl } from "./photoContext";
 import { handleBrandRoute } from "./routes";
+import { resolvePublicOrigin } from "./sources";
 import { BrandStore } from "./store";
 
 const SAMPLE_JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
@@ -455,5 +456,82 @@ describe("GCS Asset Storage, ZIP extraction & Universal Brand Sources", () => {
     expect(body.profile.master.colors.some((c) => c.hex === "#FF5500")).toBe(true);
     expect(body.profile.master.colors.some((c) => c.hex === "#00A88F")).toBe(true);
     expect(body.profile.master.typography.some((t) => t.family === "Acme Sans")).toBe(true);
+  });
+
+  test("hardens forwarded origin headers, malformed route segments, non-image logo dataUris, and trailing-dotdot ZIP entries", async () => {
+    const baseUrl = new URL("http://internal.run.local/api/agent-kit/install.sh");
+    const goodReq = new Request(baseUrl, {
+      headers: { "x-forwarded-proto": "https", "x-forwarded-host": "qontext.example" },
+    });
+    expect(resolvePublicOrigin(goodReq, baseUrl)).toBe("https://qontext.example");
+
+    const evilReq = new Request(baseUrl, {
+      headers: { "x-forwarded-proto": "javascript", "x-forwarded-host": 'evil.com"$(whoami)' },
+    });
+    expect(resolvePublicOrigin(evilReq, baseUrl)).toBe("http://internal.run.local");
+
+    const store = new BrandStore();
+    const rag = new BrandRagService();
+    const baseProfile = structuredClone((await store.getBrand("finn"))!);
+    await store.saveBrand("xss-brand", {
+      ...baseProfile,
+      id: "xss-brand",
+      slug: "xss-brand",
+      logos: {
+        onLight: {
+          id: "bad-data",
+          kind: "img",
+          surface: "light",
+          placement: "header",
+          sourceUrl: "https://xss.example/logo.png",
+          dataUri: `data:text/html;base64,${Buffer.from("<script>alert(1)</script>").toString("base64")}`,
+        },
+        onDark: {
+          id: "raw-svg",
+          kind: "svg",
+          surface: "dark",
+          placement: "header",
+          sourceUrl: "https://xss.example/logo.svg",
+          svgMarkup: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><rect width="10" height="10"/></svg>',
+        },
+      },
+    });
+
+    const deps = {
+      store,
+      rag,
+      jsonHeaders: () => ({ "Content-Type": "application/json" }),
+      securityHeaders: { "X-Content-Type-Options": "nosniff" },
+    };
+
+    const badEncode = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/xss-brand/logos/%E0%A4%A"),
+      new URL("https://qontext.example/api/brands/xss-brand/logos/%E0%A4%A"),
+      deps
+    );
+    expect(badEncode?.status).toBe(400);
+
+    const htmlDataUriRes = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/xss-brand/logos/light"),
+      new URL("https://qontext.example/api/brands/xss-brand/logos/light"),
+      deps
+    );
+    expect(htmlDataUriRes?.status).toBe(404);
+
+    const svgRes = await handleBrandRoute(
+      new Request("https://qontext.example/api/brands/xss-brand/logos/dark"),
+      new URL("https://qontext.example/api/brands/xss-brand/logos/dark"),
+      deps
+    );
+    expect(svgRes?.status).toBe(200);
+    expect(svgRes?.headers.get("content-security-policy")).toBe("sandbox");
+
+    const badZip = buildTestZip([
+      { name: "sub/..", data: SAMPLE_PNG },
+      { name: "..", data: SAMPLE_PNG },
+      { name: "ok/logo.png", data: SAMPLE_PNG },
+    ]);
+    const extracted = extractZipEntries(badZip);
+    expect(extracted.map((e) => e.name)).toEqual(["ok/logo.png"]);
   });
 });

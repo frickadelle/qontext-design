@@ -29,8 +29,14 @@ export interface BrandRouteDeps {
   securityHeaders: Record<string, string>;
 }
 
-async function indexProfileInRag(rag: BrandRagService, profile: BrandSystemProfile, overrideKey?: string) {
-  await indexBrandProfileInRag(rag, profile, overrideKey);
+const SAFE_IMAGE_DATA_URI_MIME_RE = /^image\/(png|jpe?g|webp|gif|svg\+xml)$/i;
+
+function safeDecodeSegment(raw: string): string | null {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
 }
 
 export async function handleBrandRoute(
@@ -65,7 +71,7 @@ export async function handleBrandRoute(
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
       const withPhotos = await analyzeBrandPhotos(mapped, deps.gemini, overrideKey, { assetStore: deps.assetStore });
       const saved = await store.saveBrand(withPhotos.id, withPhotos);
-      await indexProfileInRag(rag, saved.profile, overrideKey);
+      await indexBrandProfileInRag(rag, saved.profile, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
       return Response.json(
@@ -111,7 +117,7 @@ export async function handleBrandRoute(
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
       const withPhotos = await analyzeBrandPhotos(profile, deps.gemini, overrideKey, { assetStore: deps.assetStore });
       const saved = await store.saveBrand(brandId, withPhotos);
-      await indexProfileInRag(rag, saved.profile, overrideKey);
+      await indexBrandProfileInRag(rag, saved.profile, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
       return Response.json(
@@ -129,7 +135,7 @@ export async function handleBrandRoute(
       assetStore: deps.assetStore,
       extractorUrl: deps.extractorUrl,
       fetchImpl: deps.fetchImpl,
-      onIndexProfile: (p, key) => indexProfileInRag(rag, p, key),
+      onIndexProfile: (p, key) => indexBrandProfileInRag(rag, p, key),
       jsonHeaders,
       securityHeaders,
     });
@@ -169,11 +175,15 @@ export async function handleBrandRoute(
   }
 
   if (sub === "logos" && subId && req.method === "GET") {
+    const decodedSubId = safeDecodeSegment(subId);
+    if (!decodedSubId) {
+      return Response.json({ error: { code: "bad_id", message: "Invalid logo variant." } }, { status: 400, headers: jsonHeaders() });
+    }
     const profile = await store.getBrand(brandId);
     if (!profile) {
       return new Response("Brand not found", { status: 404, headers: securityHeaders });
     }
-    const cleanVariant = decodeURIComponent(subId).replace(/\.(svg|png|webp|jpg|jpeg)$/i, "").toLowerCase();
+    const cleanVariant = decodedSubId.replace(/\.(svg|png|webp|jpg|jpeg)$/i, "").toLowerCase();
     const logo =
       cleanVariant === "dark"
         ? profile.logos?.onDark ?? profile.logos?.onLight
@@ -187,6 +197,7 @@ export async function handleBrandRoute(
       return new Response(logo.svgMarkup, {
         headers: {
           ...securityHeaders,
+          "Content-Security-Policy": "sandbox",
           "Content-Type": "image/svg+xml; charset=utf-8",
           "Cache-Control": "no-store",
         },
@@ -194,11 +205,13 @@ export async function handleBrandRoute(
     }
     if (logo.dataUri) {
       const m = logo.dataUri.match(/^data:([^;]+);base64,(.+)$/i);
-      if (m) {
+      if (m && SAFE_IMAGE_DATA_URI_MIME_RE.test(m[1])) {
+        const isSvg = m[1].toLowerCase() === "image/svg+xml";
         return new Response(Buffer.from(m[2], "base64"), {
           headers: {
             ...securityHeaders,
-            "Content-Type": m[1],
+            ...(isSvg ? { "Content-Security-Policy": "sandbox" } : {}),
+            "Content-Type": m[1].toLowerCase(),
             "Cache-Control": "no-store",
           },
         });
@@ -230,7 +243,7 @@ export async function handleBrandRoute(
           prompt,
           treePath: typeof body.treePath === "string" ? body.treePath : "/customer-web",
           overrideGeminiKey,
-          origin: url.origin,
+          origin: resolvePublicOrigin(req, url),
         },
         { store, rag, gemini: deps.gemini, telemetry: deps.telemetry }
       );
@@ -318,7 +331,14 @@ export async function handleBrandRoute(
           { status: 400, headers: jsonHeaders() }
         );
       }
-      const updated = await store.updateReviewStatus(decodeURIComponent(subId), body.status);
+      const reviewId = safeDecodeSegment(subId);
+      if (!reviewId) {
+        return Response.json(
+          { error: { code: "bad_id", message: "Invalid review id." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const updated = await store.updateReviewStatus(reviewId, body.status);
       if (!updated) {
         return Response.json(
           { error: { code: "not_found", message: "Review item not found." } },
@@ -348,7 +368,7 @@ export async function handleBrandRoute(
           if (changed) {
             const saved = await store.saveBrand(brandId, profile);
             const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
-            await indexProfileInRag(rag, saved.profile, overrideKey);
+            await indexBrandProfileInRag(rag, saved.profile, overrideKey);
           }
         }
       }

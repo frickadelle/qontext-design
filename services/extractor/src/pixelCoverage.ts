@@ -67,10 +67,10 @@ function hueDistanceDeg(h1: number, h2: number): number {
   return diff > 180 ? 360 - diff : diff;
 }
 
-/** True when a screenshot cluster is bright & vivid enough to represent an intentional brand fill rather than a dark/muddy photo shadow. */
+/** True when a screenshot cluster is vivid enough to represent an intentional brand fill rather than a dark/muddy photo shadow. */
 function isVividBrandCluster(rgb: [number, number, number]): boolean {
   const { s, v, chroma } = rgbHsv(rgb);
-  return chroma >= 0.32 && s >= 0.45 && v >= 0.50;
+  return chroma >= 0.32 && s >= 0.48 && v >= 0.40;
 }
 
 /**
@@ -192,11 +192,16 @@ export function applyVisualCoverage(
 
     // Hue-snap: if a hero photo overlay darkened a real brand hue (same hue <= 28deg, higher chroma),
     // credit the coverage to the pure CSS/DOM brand color instead of inventing a muddy shadow hex.
+    // Prefer recurring brand/CTA tokens over 1-2 occurrence neon outliers (e.g. Siemens #00CCCC vs #00FFB9).
     if (!domColor) {
       domColor = saturatedCandidates
         .map((c) => ({ c, hsv: rgbHsv(hexToRgb(c.hex)) }))
         .filter(({ hsv }) => hueDistanceDeg(hsv.h, domHsv.h) <= 28 && hsv.chroma >= domHsv.chroma)
-        .sort((a, b) => b.hsv.chroma - a.hsv.chroma)[0]?.c;
+        .sort((a, b) => {
+          const aScore = (a.c.occurrences >= 4 ? 10 : 0) + (a.c.role === "primary" ? 3 : 0) + a.hsv.chroma * 4;
+          const bScore = (b.c.occurrences >= 4 ? 10 : 0) + (b.c.role === "primary" ? 3 : 0) + b.hsv.chroma * 4;
+          return bScore - aScore;
+        })[0]?.c;
     }
 
     if (!domColor && isVividBrandCluster(domCluster.rgb)) {
@@ -224,28 +229,71 @@ export function applyVisualCoverage(
     }
   }
 
-  // Correct inverted background polarity when DOM areaWeight picked a 0%-viewport container
-  // that contradicts the actual rendered viewport (e.g. light site with 0% dark bg, or dark site with 0% white bg).
+  // Correct inverted background polarity when DOM areaWeight picked a low-coverage container
+  // that contradicts the actual rendered viewport (e.g. Cal.com 94% light with 1.9% #242424 bg,
+  // Tailscale 87% light with #2E2D2D bg, Viessmann 0% dark bg, or MEILLER 65% dark with 0% white bg).
   const currentBg = colors.find((c) => c.role === "background");
-  if (currentBg && (currentBg.coveragePct ?? 0) < 1) {
+  if (currentBg) {
     const bgLum = rgbLuminance(hexToRgb(currentBg.hex));
-    if (bgLum < 0.25 && report.darkPct <= 10 && report.lightPct >= 25) {
+    const bgCov = currentBg.coveragePct ?? 0;
+    const isLightMismatch =
+      bgLum < 0.25 &&
+      ((bgCov < 1 && report.darkPct <= 10 && report.lightPct >= 25) ||
+        (bgCov < 15 && report.lightPct >= 50 && report.lightPct > report.darkPct * 2));
+    const isDarkMismatch =
+      bgLum > 0.80 &&
+      ((bgCov < 1 && report.darkPct >= 60 && report.lightPct <= 10) ||
+        (bgCov < 15 && report.darkPct >= 55 && report.darkPct > report.lightPct * 2));
+
+    if (isLightMismatch) {
       const realLightBg = colors
         .filter((c) => c !== currentBg && rgbLuminance(hexToRgb(c.hex)) >= 0.80 && (c.coveragePct ?? 0) >= 15)
         .sort((a, b) => (b.coveragePct ?? 0) - (a.coveragePct ?? 0))[0];
       if (realLightBg) {
-        currentBg.role = "surface";
+        const wasForeground = realLightBg.role === "foreground";
+        currentBg.role = wasForeground ? "foreground" : "surface";
         realLightBg.role = "background";
         realLightBg.sampleUsage = `Primary page background (~${Math.round(realLightBg.coveragePct ?? 0)}% viewport)`;
+      } else {
+        const lightCluster = report.clusters
+          .filter((cl) => rgbLuminance(cl.rgb) >= 0.85 && cl.coveragePct >= 25)
+          .sort((a, b) => b.coveragePct - a.coveragePct)[0];
+        if (lightCluster) {
+          currentBg.role = colors.some((c) => c.role === "foreground") ? "surface" : "foreground";
+          colors.unshift({
+            hex: lightCluster.hex,
+            role: "background",
+            occurrences: 1,
+            areaWeight: Math.round(lightCluster.coveragePct * 10_000),
+            sampleUsage: `Primary page background (~${Math.round(lightCluster.coveragePct)}% viewport)`,
+            coveragePct: lightCluster.coveragePct,
+          });
+        }
       }
-    } else if (bgLum > 0.80 && report.darkPct >= 60 && report.lightPct <= 10) {
+    } else if (isDarkMismatch) {
       const realDarkBg = colors
-        .filter((c) => c !== currentBg && rgbLuminance(hexToRgb(c.hex)) <= 0.25 && (c.coveragePct ?? 0) >= 40)
+        .filter((c) => c !== currentBg && rgbLuminance(hexToRgb(c.hex)) <= 0.25 && (c.coveragePct ?? 0) >= 30)
         .sort((a, b) => (b.coveragePct ?? 0) - (a.coveragePct ?? 0))[0];
       if (realDarkBg) {
-        currentBg.role = "surface";
+        const wasForeground = realDarkBg.role === "foreground";
+        currentBg.role = wasForeground ? "foreground" : "surface";
         realDarkBg.role = "background";
         realDarkBg.sampleUsage = `Primary dark canvas (~${Math.round(realDarkBg.coveragePct ?? 0)}% viewport)`;
+      } else {
+        const darkCluster = report.clusters
+          .filter((cl) => rgbLuminance(cl.rgb) <= 0.22 && cl.coveragePct >= 35)
+          .sort((a, b) => b.coveragePct - a.coveragePct)[0];
+        if (darkCluster) {
+          currentBg.role = colors.some((c) => c.role === "foreground") ? "surface" : "foreground";
+          colors.unshift({
+            hex: darkCluster.hex,
+            role: "background",
+            occurrences: 1,
+            areaWeight: Math.round(darkCluster.coveragePct * 10_000),
+            sampleUsage: `Primary dark canvas (~${Math.round(darkCluster.coveragePct)}% viewport)`,
+            coveragePct: darkCluster.coveragePct,
+          });
+        }
       }
     }
   }

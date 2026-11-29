@@ -823,4 +823,223 @@ describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resil
     await expect(withHardTimeout(new Promise<string>(() => {}), 40)).rejects.toThrow("dembrandt timeout (40ms)");
     expect(Date.now() - started).toBeLessThan(400);
   });
+
+  it("elects true chromatic CTA/logo primary over near-black navy/slate, prevents saturated bg inversion, and guarantees monochrome primary", () => {
+    // 1. Stripe-like: #0D1738 near-black navy has high HSV sat (0.77) but low chroma; #533AFD is CTA + logo SVG
+    const stripe = aggregateExtractions(
+      new URL("https://stripe.com/"),
+      [
+        {
+          url: "https://stripe.com/",
+          title: "Stripe",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#FFFFFF", usage: "background", area: 900_000 },
+            { cssColor: "#0D1738", usage: "background", area: 300_000 },
+            { cssColor: "#50617A", usage: "text", area: 50_000 },
+            { cssColor: "#533AFD", usage: "background", area: 20_000 },
+          ],
+          logos: [
+            {
+              kind: "svg",
+              placement: "header",
+              svgMarkup: '<svg viewBox="0 0 80 24"><path fill="#533AFD" d="M0 0h80v24H0z"/></svg>',
+              alt: "Stripe",
+              width: 80,
+              height: 24,
+              bgCss: "rgb(255,255,255)",
+              score: 120,
+            },
+          ],
+          typography: [],
+          buttons: [
+            {
+              label: "Start now",
+              bgCss: "#533AFD",
+              textCss: "#FFFFFF",
+              borderCss: "",
+              borderRadius: "4px",
+              padding: "8px 16px",
+              fontSize: "15px",
+              fontWeight: "600",
+              placement: "hero",
+              heightPx: 40,
+            },
+          ],
+          radii: ["4px", "8px 20px 20px 8px"],
+          images: [],
+        },
+      ],
+      [],
+      400
+    );
+    expect(stripe.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(stripe.colors.find((c) => c.role === "primary")?.hex).toBe("#533AFD");
+    expect(stripe.spacing.borderRadii).toEqual(["4px"]);
+
+    // 2. BMW-like: saturated #1C69D4 hero wrapper must not steal background from neutral #FFFFFF
+    const bmw = aggregateExtractions(
+      new URL("https://www.bmw.de/"),
+      [
+        {
+          url: "https://www.bmw.de/",
+          title: "BMW",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#1C69D4", usage: "background", area: 1_200_000 },
+            { cssColor: "#FFFFFF", usage: "background", area: 800_000 },
+            { cssColor: "#262626", usage: "text", area: 100_000 },
+          ],
+          logos: [],
+          typography: [],
+          buttons: [
+            {
+              label: "Jetzt konfigurieren",
+              bgCss: "#1C69D4",
+              textCss: "#FFFFFF",
+              borderCss: "",
+              borderRadius: "3px",
+              padding: "10px 20px",
+              fontSize: "15px",
+              fontWeight: "600",
+              placement: "hero",
+            },
+          ],
+          radii: ["3px"],
+          images: [],
+        },
+      ],
+      [],
+      400
+    );
+    expect(bmw.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(bmw.colors.find((c) => c.role === "primary")?.hex).toBe("#1C69D4");
+
+    // 3. Polestar-like monochrome brand + 1-occ chromatic outlier: never returns null primary
+    const mono = aggregateExtractions(
+      new URL("https://www.polestar.com/"),
+      [
+        {
+          url: "https://www.polestar.com/",
+          title: "Polestar",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#FFFFFF", usage: "background", area: 900_000 },
+            { cssColor: "#111111", usage: "text", area: 100_000 },
+            { cssColor: "#E4F222", usage: "border", area: 500 },
+          ],
+          logos: [],
+          typography: [],
+          buttons: [],
+          radii: ["0px"],
+          images: [],
+        },
+      ],
+      [],
+      400
+    );
+    expect(mono.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(mono.colors.find((c) => c.role === "primary")?.hex).toBe("#111111");
+  });
+
+  it("blocks flags, app-store badges, partner logos, favicons, empty SVGs, and assigns white SVGs to onDark", () => {
+    const raw = aggregateExtractions(
+      new URL("https://www.examplebrand.com/"),
+      [
+        {
+          url: "https://www.examplebrand.com/",
+          title: "ExampleBrand",
+          description: "",
+          links: [],
+          colors: [{ cssColor: "#FFFFFF", usage: "background", area: 900_000 }],
+          logos: [
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://cdn.examplebrand.com/flags/de.b575e11.svg",
+              width: 32,
+              height: 24,
+              bgCss: "rgb(255,255,255)",
+              score: 100,
+            },
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://www.examplebrand.com/shared/store-badges/app_store_black_en.svg",
+              width: 120,
+              height: 40,
+              bgCss: "rgb(0,0,0)",
+              score: 100,
+            },
+            {
+              kind: "image",
+              placement: "footer",
+              imageUrl: "https://www.examplebrand.com/images/PAYBACK_Logo_RGB.svg",
+              alt: "PAYBACK",
+              width: 120,
+              height: 36,
+              bgCss: "rgb(0,0,0)",
+              score: 90,
+            },
+            {
+              kind: "image",
+              placement: "footer",
+              imageUrl: "https://www.examplebrand.com/files/logo_Chrisbox.svg",
+              alt: "ExampleBrand",
+              width: 120,
+              height: 36,
+              bgCss: "rgb(0,0,0)",
+              score: 90,
+            },
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://www.examplebrand.com/favicon.png",
+              width: 48,
+              height: 48,
+              bgCss: "rgb(0,0,0)",
+              score: 90,
+            },
+            {
+              kind: "svg",
+              placement: "header",
+              svgMarkup: '<svg viewBox="0 0 120 32"></svg>',
+              width: 120,
+              height: 32,
+              bgCss: "rgb(255,255,255)",
+              score: 120,
+            },
+            {
+              kind: "svg",
+              placement: "header",
+              svgMarkup: '<svg viewBox="0 0 120 32"><path fill="#FFFFFF" d="M0 0h120v32H0z"/></svg>',
+              alt: "ExampleBrand",
+              width: 120,
+              height: 32,
+              bgCss: "rgb(255,255,255)", // transparent header inherited white body bg!
+              score: 110,
+            },
+          ],
+          typography: [],
+          buttons: [],
+          radii: [],
+          images: [],
+        },
+      ],
+      [],
+      300
+    );
+    const canon = canonicalizeExtractedLogos(raw);
+    expect(canon.logos.onDark?.svgMarkup).toMatch(/#fff(?:fff)?/i);
+    expect(canon.logos.onLight?.svgMarkup).toContain("#1A1A1A");
+    const allUrls = canon.logos.all.map((l) => l.imageUrl ?? "").join(" ");
+    expect(allUrls).not.toContain("flags/de");
+    expect(allUrls).not.toContain("app_store");
+    expect(allUrls).not.toContain("PAYBACK");
+    expect(allUrls).not.toContain("Chrisbox");
+    expect(allUrls).not.toContain("favicon.png");
+  });
 });

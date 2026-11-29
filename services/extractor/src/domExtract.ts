@@ -193,11 +193,13 @@ export function evaluatePageDom(): RawPageExtraction {
     try {
       const u = new URL(anchor.href, location.href);
       if (u.origin !== location.origin) return false;
+      const curPath = location.pathname.replace(/\/+$/, "");
+      const targetPath = u.pathname.replace(/\/+$/, "");
       return (
-        u.pathname === "/" ||
-        u.pathname === "" ||
-        u.pathname === "/home" ||
-        /^\/[a-z]{2}([-_][a-z]{2})?\/?$/i.test(u.pathname)
+        targetPath === "" ||
+        targetPath === "/home" ||
+        targetPath === curPath ||
+        /^\/[a-z]{2}([-_][a-z]{2})?(?:\/(?:home|homepage|start|index)(?:\.html)?)?$/i.test(targetPath)
       );
     } catch {
       return false;
@@ -221,15 +223,23 @@ export function evaluatePageDom(): RawPageExtraction {
       siteStems.some((stem) => attrBlob.includes(stem)) ||
       /\b(logo|wordmark|brandmark|logotype|crest)\b/i.test(attrBlob);
     if (hasOwnBrandSignal) return false;
+    const longEdge = Math.max(rect.width, rect.height);
+    const shortEdge = Math.max(1, Math.min(rect.width, rect.height));
+    const aspect = longEdge / shortEdge;
     if (el.tagName.toLowerCase() === "svg") {
       const vb = (el.getAttribute("viewBox") || "").trim();
-      if (/^0\s+0\s+(16|18|20|24)\s+(16|18|20|24)$/.test(vb) && rect.width <= 28 && rect.height <= 28) {
+      const shapeCount = el.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, text").length;
+      if (shapeCount === 0 && !el.querySelector("use, image")) return true;
+      if (/^0\s+0\s+(16|18|20|24)\s+(16|18|20|24)$/.test(vb) && longEdge <= 28) {
+        return true;
+      }
+      // Even inside a home link, reject tiny square 1-2 path navigation icons (e.g. back-to-home arrow)
+      if (longEdge <= 28 && aspect <= 1.35 && shapeCount <= 2) {
         return true;
       }
     }
     if (inHomeLink) return false;
-    const longEdge = Math.max(rect.width, rect.height);
-    if (longEdge < 28) return true;
+    if (longEdge < 32) return true;
     return false;
   }
 
@@ -294,7 +304,7 @@ export function evaluatePageDom(): RawPageExtraction {
   }
 
   const NON_BRAND_LOGO_RE =
-    /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|flag[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
+    /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa|flags?|payback|dhl|dpd|hermes|gls|amex|sepa|sofort|giropay)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|app[-_]?store|store[-_]?badges?|play[-_]?store|download[-_]?on|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
 
   function isNonBrandLogoBlob(blob: string): boolean {
     if (!blob) return false;
@@ -506,12 +516,21 @@ export function evaluatePageDom(): RawPageExtraction {
   for (const f of queryAllDeep(document, "footer, [role='contentinfo']")) {
     regions.push({ root: f, placement: "footer" });
   }
-  // Fallback for sites without semantic <header>/<nav>: top-of-page home links (including inside Web Components)
+  // Fallback for sites without semantic <header>/<nav>: top-of-page home links & header containers
   for (const a of queryAllDeep(document, "a[href]")) {
     if (!isHomeAnchor(a as HTMLAnchorElement)) continue;
     const r = a.getBoundingClientRect();
     if (r.top < 220 && r.width > 12 && r.height > 12 && !closestComposed(a, "header, nav, [role='banner']")) {
       regions.push({ root: a, placement: "header" });
+    }
+  }
+  if (regions.filter((r) => r.placement === "header").length === 0) {
+    for (const el of document.querySelectorAll("[class*='header' i], [id*='header' i], [data-testid*='header' i]")) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 160 && r.height > 24 && r.height <= 220 && r.width >= vw * 0.5) {
+        regions.push({ root: el, placement: "header" });
+        if (regions.length >= 4) break;
+      }
     }
   }
 
@@ -562,6 +581,41 @@ export function evaluatePageDom(): RawPageExtraction {
         });
       }
     }
+
+    // CSS background-image logos inside header regions (e.g. <a class="logo" style="background-image:url(...)">)
+    if (placement === "header") {
+      for (const el of queryAllDeep(root, "a, span, div")) {
+        if (!isVisible(el)) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 28 || rect.height < 14 || rect.width > 360 || rect.height > 120) continue;
+        const bgImg = getComputedStyle(el).backgroundImage;
+        if (!bgImg || !bgImg.includes("url(")) continue;
+        const m = bgImg.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
+        if (!m?.[1]) continue;
+        const src = m[1];
+        const isSvgUrl = /\.svg(?:[?#]|$)/i.test(src);
+        const anchor = (el.tagName === "A" ? el : closestComposed(el, "a")) as HTMLAnchorElement | null;
+        const inHomeLink = isHomeAnchor(anchor);
+        const blob = `${src} ${el.getAttribute("class") || ""} ${el.getAttribute("aria-label") || ""} ${anchor?.getAttribute("aria-label") || ""}`.toLowerCase();
+        if (isNonBrandLogoBlob(blob)) continue;
+        const hasSignal = inHomeLink || siteStems.some((s) => blob.includes(s)) || /\blogo\b/i.test(blob);
+        if (!hasSignal || (!isSvgUrl && !/\.(?:png|webp)(?:[?#]|$)/i.test(src))) continue;
+        const bgCss = findOpaqueBg(getComposedParent(el));
+        const key = `img:header:${src}:${bgCss}`;
+        if (seenLogoKeys.has(key)) continue;
+        seenLogoKeys.add(key);
+        logos.push({
+          kind: "image",
+          placement: "header",
+          imageUrl: src,
+          alt: el.getAttribute("aria-label") || anchor?.getAttribute("aria-label") || "",
+          width: Math.round(rect.width),
+          height: Math.round(rect.height),
+          bgCss,
+          score: (inHomeLink ? 95 : 70) + (isSvgUrl ? 20 : 0),
+        });
+      }
+    }
   }
 
   // Favicon fallback
@@ -601,7 +655,11 @@ export function evaluatePageDom(): RawPageExtraction {
     const rect = el.getBoundingClientRect();
     const area = Math.min(rect.width * rect.height, vw * vh);
     const st = getComputedStyle(el);
-    const isBtn = el.tagName === "BUTTON" || el.getAttribute("role") === "button";
+    const cls = typeof el.className === "string" ? el.className : "";
+    const isBtn =
+      el.tagName === "BUTTON" ||
+      el.getAttribute("role") === "button" ||
+      (el.tagName === "A" && /(?:^|[\s_-])(?:btn|button|cta)(?:$|[\s_-])/i.test(cls));
     if (st.backgroundColor && st.backgroundColor !== "transparent" && !st.backgroundColor.endsWith(", 0)")) {
       colors.push({ cssColor: st.backgroundColor, usage: isBtn ? "button-bg" : "background", area });
     }
@@ -656,11 +714,23 @@ export function evaluatePageDom(): RawPageExtraction {
     return "main";
   }
 
+  const COOKIE_BUTTON_LABEL_RE =
+    /^(?:accept|accept all|allow all|reject all|decline|deny|alle akzeptieren|alles akzeptieren|alle ablehnen|nur notwendige|cookie|cookies|consent|datenschutz|einstellungen speichern|save preferences|manage cookies)$/i;
+
   for (const el of document.querySelectorAll("button, a[role='button'], a[class*='btn' i], a[class*='button' i]")) {
     if (buttons.length >= 36) break;
     if (!isVisible(el)) continue;
+    if (
+      closestComposed(
+        el,
+        "#onetrust-banner-sdk, #CybotCookiebotDialog, #usercentrics-root, [id*='cookie' i], [class*='cookie-banner' i], [id*='consent' i], [class*='consent-banner' i], [id*='didomi' i]"
+      )
+    ) {
+      continue;
+    }
     const rect = el.getBoundingClientRect();
     const textLabel = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    if (textLabel && COOKIE_BUTTON_LABEL_RE.test(textLabel)) continue;
     const hasIcon = Boolean(el.querySelector("svg"));
     const iconOnly = !textLabel && hasIcon;
     const label = textLabel || (iconOnly ? (el.getAttribute("aria-label") || "icon-button").slice(0, 40) : "");

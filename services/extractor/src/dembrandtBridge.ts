@@ -73,7 +73,10 @@ function isSinglePxRadius(raw: string | undefined): boolean {
   return /^\d+(?:\.\d+)?\s*px$/i.test(raw.trim());
 }
 
+const BROWSER_DEFAULT_LINK_HEXES = new Set(["#0000EE", "#551A8B"]);
+
 function isSaturatedBrandColor(hex: string): boolean {
+  if (BROWSER_DEFAULT_LINK_HEXES.has(hex.toUpperCase())) return false;
   const clean = hex.replace("#", "");
   if (clean.length !== 6) return false;
   const r = parseInt(clean.slice(0, 2), 16) / 255;
@@ -83,7 +86,8 @@ function isSaturatedBrandColor(hex: string): boolean {
   const min = Math.min(r, g, b);
   const chroma = max - min;
   const sat = max === 0 ? 0 : chroma / max;
-  return chroma >= 0.14 && sat >= 0.28;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return chroma >= 0.18 && sat >= 0.30 && lum >= 0.03 && lum <= 0.88;
 }
 
 function hexLuminance(hex: string): number {
@@ -113,7 +117,7 @@ function mapDembrandtColors(result: BrandingResult): ExtractedColor[] {
 
   for (const [key, role, usage] of roleMap) {
     const hex = normalizeHex(semantic[key]);
-    if (!hex || seen.has(hex)) continue;
+    if (!hex || seen.has(hex) || BROWSER_DEFAULT_LINK_HEXES.has(hex)) continue;
     seen.add(hex);
     const match = palette.find((p) => normalizeHex(p.normalized) === hex);
     out.push({
@@ -128,7 +132,7 @@ function mapDembrandtColors(result: BrandingResult): ExtractedColor[] {
   for (const p of palette) {
     if (out.length >= 8) break;
     const hex = normalizeHex(p.normalized);
-    if (!hex || seen.has(hex)) continue;
+    if (!hex || seen.has(hex) || BROWSER_DEFAULT_LINK_HEXES.has(hex)) continue;
     seen.add(hex);
     const role: ExtractedColor["role"] =
       p.role === "accent"
@@ -250,11 +254,14 @@ function summarizeWcag(result: BrandingResult): WcagSummary | undefined {
 
 function classifyDembrandtLogoSurface(logo: Logo, cleanedSvg?: string): { surface: LogoSurface; backgroundHex?: string } {
   const bgHex = normalizeHex(logo.background ?? undefined);
+  if (cleanedSvg) {
+    const inferred = inferSurfaceFromSvg(cleanedSvg);
+    if (inferred !== "unknown") {
+      return { surface: inferred, backgroundHex: bgHex ?? undefined };
+    }
+  }
   if (bgHex) {
     return { surface: hexLuminance(bgHex) < 0.32 ? "dark" : "light", backgroundHex: bgHex };
-  }
-  if (cleanedSvg) {
-    return { surface: inferSurfaceFromSvg(cleanedSvg) };
   }
   const colorHex = normalizeHex(logo.color ?? undefined);
   if (colorHex) {

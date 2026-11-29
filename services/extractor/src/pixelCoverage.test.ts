@@ -185,4 +185,60 @@ describe("pixelCoverage (rendered viewport % election)", () => {
     expect(viessmannApplied.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
     expect(viessmannApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#CC2C08");
   });
+
+  it("flips inverted dark background with 1.9% coverage on a 94% light site (Cal.com) and preserves dark foreground", () => {
+    const report = {
+      clusters: [
+        { hex: "#FFFFFF", rgb: [255, 255, 255] as [number, number, number], coveragePct: 89.8 },
+        { hex: "#242424", rgb: [36, 36, 36] as [number, number, number], coveragePct: 1.9 },
+      ],
+      lightPct: 94,
+      darkPct: 2,
+    };
+    const base = aggregateExtractions(new URL("https://cal.com/"), [], [], 300);
+    base.colors = [
+      { hex: "#242424", role: "background", occurrences: 160, areaWeight: 900_000, sampleUsage: "Primary page background" },
+      { hex: "#FFFFFF", role: "foreground", occurrences: 82, areaWeight: 100_000, sampleUsage: "Primary body text" },
+      { hex: "#374151", role: "primary", occurrences: 6, areaWeight: 20_000, sampleUsage: "Primary brand & CTA accent" },
+    ];
+    const applied = applyVisualCoverage(base, report);
+    expect(applied.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(applied.colors.find((c) => c.role === "foreground")?.hex).toBe("#242424");
+  });
+
+  it("promotes rich brand forest green (#057C46) and prefers recurring CTA hue (#00CCCC) over 2-occ neon (#00FFB9)", () => {
+    const hfReport = {
+      clusters: [
+        { hex: "#FAF8F3", rgb: [250, 248, 243] as [number, number, number], coveragePct: 72 },
+        { hex: "#057C46", rgb: [5, 124, 70] as [number, number, number], coveragePct: 11.5 },
+      ],
+      lightPct: 78,
+      darkPct: 4,
+      dominantBrandHex: "#057C46",
+      dominantBrandPct: 11.5,
+    };
+    const hf = aggregateExtractions(new URL("https://www.hellofresh.de/"), [], [], 300);
+    hf.colors = [
+      { hex: "#FAF8F3", role: "background", occurrences: 20, areaWeight: 500_000, sampleUsage: "bg" },
+      { hex: "#242424", role: "foreground", occurrences: 50, areaWeight: 100_000, sampleUsage: "fg" },
+    ];
+    const hfApplied = applyVisualCoverage(hf, hfReport);
+    expect(hfApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#057C46");
+
+    const siemensReport = {
+      clusters: [{ hex: "#01AD8C", rgb: [1, 173, 140] as [number, number, number], coveragePct: 4.8 }],
+      lightPct: 16,
+      darkPct: 63,
+      dominantBrandHex: "#01AD8C",
+      dominantBrandPct: 4.8,
+    };
+    const siemens = aggregateExtractions(new URL("https://www.siemens.com/"), [], [], 300);
+    siemens.colors = [
+      { hex: "#FFFFFF", role: "background", occurrences: 59, areaWeight: 500_000, sampleUsage: "bg" },
+      { hex: "#00CCCC", role: "primary", occurrences: 8, areaWeight: 50_000, sampleUsage: "CTA" },
+      { hex: "#00FFB9", role: "accent", occurrences: 2, areaWeight: 10_000, sampleUsage: "highlight" },
+    ];
+    const siemensApplied = applyVisualCoverage(siemens, siemensReport);
+    expect(siemensApplied.colors.find((c) => c.role === "primary")?.hex).toBe("#00CCCC");
+  });
 });

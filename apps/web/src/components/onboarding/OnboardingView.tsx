@@ -1,7 +1,16 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { BookOpen, Check, Download, Plus, Terminal } from 'lucide-react';
+import {
+  BookOpen,
+  Check,
+  Download,
+  Folder,
+  FolderOpen,
+  Plus,
+  Terminal,
+} from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../lib/brandApi';
+import { DEFAULT_FINN_SUMMARY } from '../../lib/brandCatalog';
 import { renderBrandBookHtml } from '../../lib/brandExports';
 import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
 import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
@@ -19,14 +28,10 @@ const OnboardingIntake = lazy(() =>
 
 type HubSection = 'brandbook' | 'setup';
 
-const HUB_SECTIONS: { id: HubSection; label: string; icon: typeof BookOpen }[] = [
-  { id: 'brandbook', label: 'Brandbook', icon: BookOpen },
-  { id: 'setup', label: 'Setup Instructions', icon: Terminal },
-];
-
 interface OnboardingViewProps {
   workspaceId: string;
   brands?: BrandSummary[];
+  brandsLoading?: boolean;
   onSelectWorkspace?: (workspaceId: string) => void;
   onPublishToContext: (fileName: string, markdown: string) => void;
 }
@@ -34,6 +39,7 @@ interface OnboardingViewProps {
 export default function OnboardingView({
   workspaceId,
   brands = [],
+  brandsLoading = false,
   onSelectWorkspace,
   onPublishToContext,
 }: OnboardingViewProps) {
@@ -44,11 +50,15 @@ export default function OnboardingView({
   const [section, setSection] = useState<HubSection>('brandbook');
   const [logoMode, setLogoMode] = useState<'dark' | 'light'>('dark');
   const [statusText, setStatusText] = useState<string | null>(null);
+  const [isLoadingBrand, setIsLoadingBrand] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const visibleBrands = brands.length > 0 ? brands : [DEFAULT_FINN_SUMMARY];
 
   useEffect(() => {
     let active = true;
     setError(null);
+    setIsLoadingBrand(true);
     setStatusText('Loading brand…');
     void fetchBrandProfile(workspaceId).then((loaded) => {
       if (!active) return;
@@ -61,7 +71,10 @@ export default function OnboardingView({
         setProfile(SAMPLE_BRAND_PROFILES['existing-brand']);
         setLogoMode('dark');
         setSection('brandbook');
+      } else {
+        setError(`Could not load brand "${workspaceId}".`);
       }
+      setIsLoadingBrand(false);
       setStatusText(null);
     });
     return () => {
@@ -86,6 +99,13 @@ export default function OnboardingView({
   const copyText = (value: string, label: string) => {
     navigator.clipboard?.writeText(value);
     flashStatus(`Copied ${label}`);
+  };
+
+  const handleSelectBrand = (brandId: string) => {
+    setError(null);
+    setSection('brandbook');
+    setMode('hub');
+    onSelectWorkspace?.(brandId);
   };
 
   const handleCompleteImport = (extracted: BrandSystemProfile) => {
@@ -237,39 +257,72 @@ export default function OnboardingView({
   }
 
   const brandSlug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
+  const countLabel = brandsLoading && visibleBrands.length <= 1 ? '…' : String(visibleBrands.length);
 
   return (
     <div className="flex-1 flex min-w-0 h-full bg-[var(--background)]">
-      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[var(--surface-subtle)] border-r border-[var(--border)] flex-col p-4 gap-6 select-none">
-        <div className="flex items-baseline justify-between px-2">
-          <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)] truncate">
-            {master.brandName}
+      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[var(--surface-subtle)] border-r border-[var(--border)] flex-col p-4 gap-5 select-none">
+        <div className="flex items-center justify-between px-2">
+          <span className="flex items-baseline gap-2">
+            <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">Brands</span>
+            <span
+              className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] tabular-nums"
+              title={`${visibleBrands.length} saved brands`}
+            >
+              {countLabel}
+            </span>
           </span>
-          <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] tabular-nums">
-            {HUB_SECTIONS.length}
-          </span>
+          <button
+            type="button"
+            onClick={() => setMode('import')}
+            title="Import brand"
+            aria-label="Import brand"
+            className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+          </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto space-y-1" aria-label="Brand sections">
-          {HUB_SECTIONS.map((item) => {
-            const active = section === item.id;
-            const ItemIcon = item.icon;
+        <nav className="flex-1 min-h-0 overflow-y-auto space-y-1" aria-label="Brands">
+          {visibleBrands.map((brand) => {
+            const active = workspaceId === brand.id && section === 'brandbook';
+            const isSelectedBrand = workspaceId === brand.id;
+            const Icon = isSelectedBrand ? FolderOpen : Folder;
             return (
               <button
-                key={item.id}
+                key={brand.id}
                 type="button"
-                onClick={() => setSection(item.id)}
+                onClick={() => handleSelectBrand(brand.id)}
+                title={brand.sourceSummary ? `${brand.brandName} · ${brand.sourceSummary}` : brand.brandName}
+                aria-current={active ? 'page' : undefined}
                 className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
                   active
                     ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
+                    : isSelectedBrand
+                      ? 'text-[var(--foreground)] hover:bg-[var(--secondary)]/60'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
                 }`}
               >
-                <ItemIcon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
-                <span className="text-[14px] truncate">{item.label}</span>
+                <Icon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+                <span className="text-[14px] truncate">{brand.brandName}</span>
               </button>
             );
           })}
+
+          <div className="pt-4 mt-4 border-t border-[var(--border)] space-y-1">
+            <button
+              type="button"
+              onClick={() => setSection('setup')}
+              className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
+                section === 'setup'
+                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
+              }`}
+            >
+              <Terminal className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+              <span className="text-[14px] truncate">Setup Instructions</span>
+            </button>
+          </div>
         </nav>
 
         <div className="pt-4 border-t border-[var(--border)] space-y-1">
@@ -299,38 +352,36 @@ export default function OnboardingView({
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <div className="lg:hidden border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 flex items-center gap-2 shrink-0">
-          {brands.length > 1 && onSelectWorkspace && (
-            <select
-              aria-label="Select brand extract"
-              value={workspaceId}
-              onChange={(e) => onSelectWorkspace(e.target.value)}
-              className="h-7 max-w-[150px] px-2 rounded-[6px] bg-[var(--card)] border border-[var(--border)] text-[12px] text-[var(--foreground)] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-            >
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.brandName}
-                </option>
-              ))}
-            </select>
-          )}
           <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
-            {HUB_SECTIONS.map((item) => {
-              const active = section === item.id;
+            {visibleBrands.map((brand) => {
+              const active = workspaceId === brand.id && section === 'brandbook';
               return (
                 <button
-                  key={item.id}
+                  key={brand.id}
                   type="button"
-                  onClick={() => setSection(item.id)}
+                  onClick={() => handleSelectBrand(brand.id)}
                   className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
-                  {item.label}
+                  {brand.brandName}
                 </button>
               );
             })}
+            <span className="w-px h-4 bg-[var(--border)] mx-1 shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setSection('setup')}
+              className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                section === 'setup'
+                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+              }`}
+            >
+              Setup
+            </button>
           </div>
           <QButton variant="outline" size="sm" className="shrink-0" onClick={() => setMode('import')}>
             <Plus className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
@@ -339,7 +390,11 @@ export default function OnboardingView({
         </div>
 
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 pb-10 sm:pb-12">
-          <div className="max-w-[1040px] mx-auto">
+          <div
+            className={`max-w-[1040px] mx-auto transition-opacity duration-150 ${
+              isLoadingBrand ? 'opacity-60' : 'opacity-100'
+            }`}
+          >
             <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[var(--border)]">
               <div className="flex items-baseline gap-3 flex-wrap">
                 <h1 className="text-[24px] leading-[28px] font-medium text-[var(--foreground)]">
@@ -371,6 +426,7 @@ export default function OnboardingView({
             {section === 'setup' ? (
               <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
                 <BrandArtifactsExplorer
+                  key={profile.id}
                   profile={profile}
                   onCopy={copyText}
                   onPublishFile={(filename, content) => {
@@ -381,6 +437,7 @@ export default function OnboardingView({
               </Suspense>
             ) : (
               <BrandSpecimenRoot
+                key={profile.id}
                 profile={profile}
                 logoMode={logoMode}
                 onChangeLogoMode={setLogoMode}

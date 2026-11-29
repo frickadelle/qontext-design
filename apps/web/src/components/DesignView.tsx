@@ -8,6 +8,7 @@ const OnboardingView = lazyWithRetry(() => import('./onboarding/OnboardingView')
 interface DesignViewProps {
   workspaceId: string;
   brands: BrandSummary[];
+  brandsLoading: boolean;
   onSelectWorkspace: (workspaceId: string) => void;
   onPublishBrandToContext: (fileName: string, content: string) => void;
 }
@@ -15,6 +16,7 @@ interface DesignViewProps {
 export function DesignView({
   workspaceId,
   brands,
+  brandsLoading,
   onSelectWorkspace,
   onPublishBrandToContext,
 }: DesignViewProps) {
@@ -30,6 +32,7 @@ export function DesignView({
         <OnboardingView
           workspaceId={workspaceId}
           brands={brands}
+          brandsLoading={brandsLoading}
           onSelectWorkspace={onSelectWorkspace}
           onPublishToContext={onPublishBrandToContext}
         />

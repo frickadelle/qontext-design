@@ -250,6 +250,30 @@ export default function OnboardingView({
     );
   };
 
+  const handleUpdateVoiceAxis = (axisId: string, value: number) => {
+    const clamped = Math.max(1, Math.min(5, Math.round(value)));
+    const existingAxes = profile.master.intent.signals?.axes ?? [];
+    const nextAxes = existingAxes.map((ax) => (ax.id === axisId ? { ...ax, value: clamped } : ax));
+    void persistProfile(
+      {
+        ...profile,
+        master: {
+          ...profile.master,
+          intent: {
+            ...profile.master.intent,
+            toneStatus: 'ready',
+            toneSource: 'manual',
+            signals: {
+              ...(profile.master.intent.signals ?? {}),
+              axes: nextAxes,
+            },
+          },
+        },
+      },
+      'Updated tone of voice'
+    );
+  };
+
   const handleUpdateTypography = (role: 'heading' | 'body', family: string) => {
     const nextTypo = [...profile.master.typography];
     if (role === 'heading') {
@@ -609,6 +633,7 @@ export default function OnboardingView({
                 onUpdateTypography={handleUpdateTypography}
                 onUpdateScaleSize={handleUpdateScaleSize}
                 onUpdateRadius={handleUpdateRadius}
+                onUpdateVoiceAxis={handleUpdateVoiceAxis}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
               />

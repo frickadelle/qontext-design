@@ -89,6 +89,7 @@ steps:
         SECRET_PAIRS=()
         for entry in \
           "GEMINI_API_KEY:gemini-api-key" \
+          "TAVILY_API_KEY:tavily-api-key" \
           "CLICKHOUSE_URL:clickhouse-url" \
           "CLICKHOUSE_USER:clickhouse-user" \
           "CLICKHOUSE_PASSWORD:clickhouse-password" \

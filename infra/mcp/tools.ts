@@ -197,6 +197,28 @@ export const MCP_TOOLS: McpToolSchema[] = [
     },
   },
   {
+    name: "get_brand_deliverable",
+    description:
+      "Fetch a ready-to-use channel deliverable kit for slides, email, instagram, linkedin, tv, web, or internal-app: includes resolved hex palette, typography + fallback stack, layout/safe-zone rules, channel-adapted tone & wording, logo URLs, and a drop-in starter snippet. Call this when creating a presentation deck, email, social post, video spot, or app screen.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        channel: {
+          type: "string",
+          enum: ["slides", "email", "instagram", "linkedin", "tv", "web", "internal-app"],
+          description: "Target deliverable channel.",
+        },
+        format: {
+          type: "string",
+          enum: ["json", "markdown"],
+          description: "Output format (default 'json').",
+        },
+      },
+      required: ["brandId", "channel"],
+    },
+  },
+  {
     name: "retrieve_brand_assets",
     description:
       "Semantic + scoped RAG search across all indexed brand rules, guidelines, sub-layers, and assets. Use for open-ended or channel-specific questions not covered by the structured fetch tools above.",
@@ -280,14 +302,15 @@ export function buildMcpInstructions(defaultBrandId?: string): string {
     `- Full overview / surface rules: get_brand_brief`,
     `- Colors, typography, spacing, tokens.css, DTCG: get_brand_tokens`,
     `- Button CSS, UI patterns, control constraints, icons: get_brand_components`,
-    `- Tone of voice, pronoun (Du/Sie), CTA verbs, Do/Don't copy: get_brand_voice`,
+    `- Tone of voice, pronoun (Du/Sie), CTA verbs, channel wording, Do/Don't copy: get_brand_voice`,
+    `- Ready-to-use channel kits (slides, email, instagram, linkedin, tv, web, internal-app): get_brand_deliverable`,
     `- Official logos (onDark/onLight/mark), favicons, font URLs: get_brand_assets`,
     `- Image/video prompts & existing reference photos (read-only): get_brand_photos (pass subject)`,
     `- Generate a real on-brand PNG image (Nano Banana): generate_brand_image (pass subject)`,
     `- Generate a real on-brand MP4 video (Veo): generate_brand_video (start with subject, poll with operationName)`,
     `- Open-ended / niche guideline search: retrieve_brand_assets`,
     `- Final verification before finishing: check_brand_compliance`,
-    `Static files are also exposed as MCP resources (qontext://brand/{id}/design.md, tokens.css, tokens.dtcg.json).`,
+    `Static files and channel kits are also exposed as MCP resources (qontext://brand/{id}/design.md, tokens.css, tokens.dtcg.json, channel/{channel}).`,
     `Follow the Unslop craft rules in get_brand_brief and NEVER print Qontext, extracted CI metadata, hex codes, or token specs in end-user copy or footers.`,
   ].join("\n");
 }

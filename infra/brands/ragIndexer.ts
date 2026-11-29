@@ -175,6 +175,11 @@ export function buildProfileRagAssets(profile: BrandSystemProfile): RagAssetInpu
         sig?.ctaVerbs?.length ? `CTA verbs: ${sig.ctaVerbs.join(", ")}.` : "",
         sig?.avoid?.length ? `Avoid: ${sig.avoid.join(", ")}.` : "",
         intent.voiceRules.length ? `Rules: ${intent.voiceRules.join(" | ")}.` : "",
+        sig?.channelVoice && Object.keys(sig.channelVoice).length > 0
+          ? `Channel wording: ${Object.entries(sig.channelVoice)
+              .map(([ch, v]) => `${ch}: ${v.tone}`)
+              .join(" | ")}.`
+          : "",
       ]
         .filter(Boolean)
         .join(" "),

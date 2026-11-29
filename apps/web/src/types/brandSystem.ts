@@ -88,6 +88,15 @@ export interface BrandVoiceExample {
   avoid: string;
 }
 
+export interface BrandChannelVoice {
+  /** Short channel-specific tone direction (e.g. "Concise, founder-led, data-backed") */
+  tone: string;
+  /** Concrete wording & phrasing cues for this channel */
+  wording: string[];
+  /** Channel-specific anti-patterns to avoid */
+  avoid?: string[];
+}
+
 export interface BrandVoiceSignals {
   /** Pronoun stance, e.g. "Du (informal)" | "Sie (formal)" | "You-focused" */
   pronoun?: string;
@@ -101,6 +110,8 @@ export interface BrandVoiceSignals {
   axes?: BrandVoiceAxis[];
   /** Concise on-brand vs off-brand copy pairs */
   examples?: BrandVoiceExample[];
+  /** Channel-specific tone & wording adaptations (web, linkedin, instagram, email, slides, tv, internal-app) */
+  channelVoice?: Record<string, BrandChannelVoice>;
 }
 
 export type BrandToneStatus = 'extracting' | 'ready' | 'failed';

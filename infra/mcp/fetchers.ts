@@ -124,6 +124,10 @@ export function fetchBrandVoice(profile: BrandSystemProfile, args: Record<string
   const { intent, brandName, tagline } = profile.master;
   const sig = intent.signals;
 
+  const channelVoiceAll = sig?.channelVoice ?? {};
+  const activeChannelVoice =
+    channel && channel !== "all" ? channelVoiceAll[channel.toLowerCase()] ?? null : null;
+
   return {
     brandId: profile.id,
     brandName,
@@ -140,6 +144,8 @@ export function fetchBrandVoice(profile: BrandSystemProfile, args: Record<string
     axes: sig?.axes ?? [],
     examples: sig?.examples ?? [],
     voiceRules: intent.voiceRules,
+    ...(activeChannelVoice ? { channelGuidance: activeChannelVoice } : {}),
+    ...(Object.keys(channelVoiceAll).length > 0 ? { channelVoice: channelVoiceAll } : {}),
     ...(sub ? { activeScope: { name: sub.name, treePath: sub.treePath, goal: sub.goal, rules: sub.rules } } : {}),
   };
 }

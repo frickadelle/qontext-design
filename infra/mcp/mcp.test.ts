@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { BrandStore } from "../brands/store";
 import { BrandRagService } from "../rag/service";
+import { GcsAssetStore } from "../storage/gcs";
 import { handleMcpRequest, parseMcpRoute } from "./handler";
 
 describe("Stateless MCP endpoint (POST /mcp)", () => {
@@ -24,6 +25,8 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
       "get_brand_voice",
       "get_brand_assets",
       "get_brand_photos",
+      "generate_brand_image",
+      "generate_brand_video",
       "retrieve_brand_assets",
       "check_brand_compliance",
       "propose_brand_update",
@@ -376,5 +379,127 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     expect(veoOnly.composedVeoPrompt).toContain("Electric SUV cruising along Isar river");
     expect(veoOnly.composedVeoPrompt).toContain("Target duration: 6s");
     expect(veoOnly.composedVeoPrompt).toContain("9:16");
+  });
+
+  test("generate_brand_image and generate_brand_video return persisted media URLs (offline mocked)", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const assetStore = new GcsAssetStore({ projectId: "", bucket: "", accessToken: "" });
+    const fakePngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]).toString("base64");
+    const fakeMp4Base64 = Buffer.from("ftypisom-mock-mp4").toString("base64");
+    let pollCalls = 0;
+
+    const mediaFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes(":generateContent")) {
+        return Response.json({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { text: "Generated editorial shot." },
+                  { inlineData: { mimeType: "image/png", data: fakePngBase64 } },
+                ],
+              },
+            },
+          ],
+        });
+      }
+      if (url.includes(":predictLongRunning")) {
+        return Response.json({ name: "models/veo-2.0-generate-001/operations/op-123" });
+      }
+      if (url.includes("operations/op-123")) {
+        pollCalls += 1;
+        if (pollCalls === 1) {
+          return Response.json({ done: false });
+        }
+        return Response.json({
+          done: true,
+          response: {
+            generateVideoResponse: {
+              generatedSamples: [{ video: { bytesBase64Encoded: fakeMp4Base64, mimeType: "video/mp4" } }],
+            },
+          },
+        });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+
+    const deps = {
+      store,
+      rag,
+      assetStore,
+      defaultBrandId: "finn",
+      origin: "https://qontext.example",
+      geminiApiKey: "test-key",
+      mediaFetch,
+    };
+
+    // 1. generate_brand_image returns HTTPS URL + inline MCP image block + persists in assetStore
+    const imgRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 60,
+        method: "tools/call",
+        params: {
+          name: "generate_brand_image",
+          arguments: { subject: "Electric SUV in Munich", aspectRatio: "4:5" },
+        },
+      },
+      deps
+    )) as { result: { isError: boolean; content: { type: string; text?: string; data?: string; mimeType?: string }[] } };
+    expect(imgRes.result.isError).toBe(false);
+    const imgMeta = JSON.parse(imgRes.result.content[0].text!);
+    expect(imgMeta.imageUrl).toContain("https://qontext.example/api/brands/finn/media/gen-image-");
+    expect(imgMeta.mimeType).toBe("image/png");
+    expect(imgRes.result.content[1]).toEqual({ type: "image", data: fakePngBase64, mimeType: "image/png" });
+    expect(await assetStore.getObject(imgMeta.gcsUri)).not.toBeNull();
+
+    // 2. generate_brand_video starts job -> returns pending + operationName
+    const vidStartRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 61,
+        method: "tools/call",
+        params: {
+          name: "generate_brand_video",
+          arguments: { subject: "Electric SUV cruising in Munich", durationSeconds: 6, aspectRatio: "16:9" },
+        },
+      },
+      deps
+    )) as { result: { isError: boolean; content: { text: string }[] } };
+    expect(vidStartRes.result.isError).toBe(false);
+    const vidStart = JSON.parse(vidStartRes.result.content[0].text);
+    expect(vidStart.status).toBe("pending");
+    expect(vidStart.operationName).toBe("models/veo-2.0-generate-001/operations/op-123");
+
+    // 3. First poll -> still pending
+    const vidPoll1Res = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 62,
+        method: "tools/call",
+        params: { name: "generate_brand_video", arguments: { operationName: vidStart.operationName } },
+      },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    expect(JSON.parse(vidPoll1Res.result.content[0].text).status).toBe("pending");
+
+    // 4. Second poll -> ready with persisted MP4 URL
+    const vidPoll2Res = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 63,
+        method: "tools/call",
+        params: { name: "generate_brand_video", arguments: { operationName: vidStart.operationName } },
+      },
+      deps
+    )) as { result: { isError: boolean; content: { text: string }[] } };
+    expect(vidPoll2Res.result.isError).toBe(false);
+    const vidReady = JSON.parse(vidPoll2Res.result.content[0].text);
+    expect(vidReady.status).toBe("ready");
+    expect(vidReady.videoUrl).toContain("https://qontext.example/api/brands/finn/media/gen-video-");
+    expect(vidReady.mimeType).toBe("video/mp4");
+    expect(await assetStore.getObject(vidReady.gcsUri)).not.toBeNull();
   });
 });

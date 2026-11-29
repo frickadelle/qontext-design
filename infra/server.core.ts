@@ -340,8 +340,10 @@ const server = Bun.serve({
         const mcpDeps = {
           store: brandStore,
           rag,
+          assetStore,
           defaultBrandId,
           origin: resolvePublicOrigin(req, url),
+          geminiApiKey: req.headers.get("x-gemini-api-key")?.trim() || undefined,
         };
 
         // Handle JSON-RPC batch payloads per Streamable HTTP spec.

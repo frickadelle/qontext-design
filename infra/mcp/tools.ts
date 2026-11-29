@@ -145,6 +145,52 @@ export const MCP_TOOLS: McpToolSchema[] = [
     },
   },
   {
+    name: "generate_brand_image",
+    description:
+      "Generate a real on-brand PNG/JPEG image via Nano Banana (Gemini Image API) using the brand's matched visual style cluster, composed prompt, and curated productRef + styleRefs. Stores the image in Cloud Storage and returns a permanent HTTPS imageUrl plus an inline MCP image block. Call this ONLY when you want a rendered image back (use get_brand_photos if you only need prompts or existing reference photos).",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        subject: { type: "string", description: "Concrete scene or subject to render, e.g. 'Electric SUV parked in front of modern Munich architecture'" },
+        cluster: { type: "string", description: "Optional visual style cluster id or name" },
+        aspectRatio: { type: "string", description: "Optional aspect ratio, e.g. '1:1', '4:5', '16:9', '9:16'" },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+          description: "Optional target channel to select matching visual style cluster.",
+        },
+        includeImageContent: {
+          type: "boolean",
+          description: "When true (default), also return an inline MCP image content block alongside imageUrl.",
+        },
+      },
+      required: ["brandId", "subject"],
+    },
+  },
+  {
+    name: "generate_brand_video",
+    description:
+      "Generate a real on-brand MP4 video via Veo using the brand's composedVeoPrompt, videoDirectives, and lead reference frame. Because video rendering takes ~45-120s, first call with 'subject' to start the job (returns status 'pending' + operationName), then call again with 'operationName' to collect the permanent Cloud Storage videoUrl once ready.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        subject: { type: "string", description: "Scene/action to render when starting a new Veo video job." },
+        operationName: { type: "string", description: "Operation name returned by a previous call to check status and retrieve the finished MP4 videoUrl." },
+        cluster: { type: "string", description: "Optional visual style cluster id or name" },
+        aspectRatio: { type: "string", description: "Optional aspect ratio, e.g. '16:9' or '9:16'" },
+        durationSeconds: { type: "number", description: "Optional clip length in seconds (2-60, e.g. 5 or 8)." },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+          description: "Optional target channel.",
+        },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
     name: "retrieve_brand_assets",
     description:
       "Semantic + scoped RAG search across all indexed brand rules, guidelines, sub-layers, and assets. Use for open-ended or channel-specific questions not covered by the structured fetch tools above.",
@@ -230,7 +276,9 @@ export function buildMcpInstructions(defaultBrandId?: string): string {
     `- Button CSS, UI patterns, control constraints, icons: get_brand_components`,
     `- Tone of voice, pronoun (Du/Sie), CTA verbs, Do/Don't copy: get_brand_voice`,
     `- Official logos (onDark/onLight/mark), favicons, font URLs: get_brand_assets`,
-    `- Image/video generation (Nano Banana / Veo prompt + reference photos): get_brand_photos (pass subject)`,
+    `- Image/video prompts & existing reference photos (read-only): get_brand_photos (pass subject)`,
+    `- Generate a real on-brand PNG image (Nano Banana): generate_brand_image (pass subject)`,
+    `- Generate a real on-brand MP4 video (Veo): generate_brand_video (start with subject, poll with operationName)`,
     `- Open-ended / niche guideline search: retrieve_brand_assets`,
     `- Final verification before finishing: check_brand_compliance`,
     `Static files are also exposed as MCP resources (qontext://brand/{id}/design.md, tokens.css, tokens.dtcg.json).`,

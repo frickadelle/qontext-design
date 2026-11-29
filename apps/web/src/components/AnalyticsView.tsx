@@ -95,7 +95,7 @@ function decisionBadgeStyle(decision: string): string {
   if (decision === 'allow' || decision === 'ok') {
     return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
   }
-  return 'bg-white/[0.06] text-[var(--ink-secondary)] border-[var(--border)]';
+  return 'bg-[var(--secondary)] text-[var(--ink-secondary)] border-[var(--border)]';
 }
 
 export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
@@ -563,9 +563,9 @@ export function AnalyticsView({ workspaceId }: AnalyticsViewProps) {
                   <th className="py-2.5 px-5 font-medium text-right">Latency</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-white/5">
+              <tbody className="divide-y divide-[var(--border)]">
                 {filteredEvents.map((ev, idx) => (
-                  <tr key={`${ev.ts}-${idx}`} className="hover:bg-white/[0.02]">
+                  <tr key={`${ev.ts}-${idx}`} className="hover:bg-[var(--secondary)]/50">
                     <td className="py-2.5 px-5 font-mono text-[12px] text-[var(--muted-foreground)] whitespace-nowrap">
                       {ev.ts}
                     </td>

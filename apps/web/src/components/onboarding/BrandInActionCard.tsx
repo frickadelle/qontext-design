@@ -125,20 +125,20 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
   return (
     <section
       aria-labelledby="brand-in-action-heading"
-      className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-4"
+      className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-4"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 id="brand-in-action-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+          <h2 id="brand-in-action-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
             Brand in action — same prompt, before and after Qontext
           </h2>
-          <p className="text-[12px] text-[#85858b] mt-0.5">
+          <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
             Prompt: &ldquo;Build a launch card for {master.brandName}&rdquo; · verified via <span className="font-mono-code">POST /mcp</span>
           </p>
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]">
+          <div className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]">
             {(
               [
                 ['customer', 'Customer Web'],
@@ -151,8 +151,8 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
                 onClick={() => setSurface(id)}
                 className={`px-2 py-1 rounded-[4px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
                   surface === id
-                    ? 'bg-[#232325] text-[#ededed]'
-                    : 'text-[#85858b] hover:text-[#ededed]'
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)]'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                 }`}
               >
                 {label}
@@ -164,7 +164,7 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
             {checking ? (
               <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
             ) : (
-              <Play className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+              <Play className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
             )}
             <span>Run MCP check</span>
           </QButton>
@@ -173,9 +173,9 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* LEFT: Without Qontext */}
-        <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 flex flex-col gap-3">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="inline-flex items-center gap-1.5 text-[#a1a1a6] font-medium">
+            <span className="inline-flex items-center gap-1.5 text-[var(--ink-secondary)] font-medium">
               <ShieldAlert className="w-4 h-4 text-[#e5484d]" strokeWidth={1.5} />
               <span>Without Qontext</span>
             </span>
@@ -207,7 +207,7 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
             </button>
           </div>
 
-          <div className="space-y-1 font-mono-code text-[11.5px] text-[#85858b]">
+          <div className="space-y-1 font-mono-code text-[11.5px] text-[var(--muted-foreground)]">
             {shownViolations.map((v, idx) => (
               <div key={idx} className="truncate">
                 <span className="text-[#e5484d]">×</span> {v.kind} {v.value} → {v.fix}
@@ -217,9 +217,9 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
         </div>
 
         {/* RIGHT: With Qontext */}
-        <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 flex flex-col gap-3">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between text-[12px]">
-            <span className="inline-flex items-center gap-1.5 text-[#ededed] font-medium">
+            <span className="inline-flex items-center gap-1.5 text-[var(--foreground)] font-medium">
               <ShieldCheck className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
               <span>With Qontext hooks + MCP</span>
             </span>
@@ -229,7 +229,7 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
           </div>
 
           <div
-            className="rounded-[8px] p-4 border border-[rgba(237,237,237,0.12)] space-y-3"
+            className="rounded-[8px] p-4 border border-[var(--input)] space-y-3"
             style={{
               backgroundColor: canvasHex,
               color: textOnCanvas,
@@ -271,7 +271,7 @@ export function BrandInActionCard({ profile }: BrandInActionCardProps) {
             </button>
           </div>
 
-          <div className="space-y-1 font-mono-code text-[11.5px] text-[#85858b]">
+          <div className="space-y-1 font-mono-code text-[11.5px] text-[var(--muted-foreground)]">
             <div className="flex items-center gap-1.5">
               <Check className="w-3.5 h-3.5 text-[#4cc38a] shrink-0" strokeWidth={1.5} />
               <span className="truncate">

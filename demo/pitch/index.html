@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Qontext Design — Visual Pitch Presentation (Qontext CI)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Geist:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --sidebar: #0f0f10;
+    --background: #141415;
+    --card: #19191b;
+    --secondary: #232325;
+    --foreground: #ededed;
+    --prose: #d4d4d8;
+    --muted: #85858b;
+    --primary: #412bcf;
+    --primary-hover: #4b35dc;
+    --primary-text: #8b96fd;
+    --success: #4cc38a;
+    --warning: #e5a93c;
+    --destructive: #e5484d;
+    --border: rgba(237, 237, 237, 0.08);
+    --input: rgba(237, 237, 237, 0.14);
+    --radius: 10px;
+    --radius-md: 8px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-mono: 'Geist Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; height: 100%; background: var(--sidebar); color: var(--foreground); font-family: var(--font-sans); font-feature-settings: 'liga' 1, 'calt' 1; -webkit-font-smoothing: antialiased; overflow: hidden; }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+
+  .deck-shell { height: 100%; display: flex; flex-direction: column; }
+
+  .chrome-top { height: 48px; padding: 0 24px; background: var(--sidebar); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-shrink: 0; }
+  .q-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 600; }
+  .q-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--primary); color: var(--foreground); box-shadow: inset 0 1px 0 rgba(255,255,255,0.18); display: inline-grid; place-items: center; font-family: var(--font-mono); font-size: 12px; font-weight: 500; }
+  .q-tag { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; }
+  .q-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+  .chrome-actions { display: flex; align-items: center; gap: 8px; }
+
+  .q-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--radius-md); font-size: 12.5px; font-weight: 500; cursor: pointer; border: 1px solid var(--input); background: rgba(255,255,255,0.045); color: var(--foreground); transition: background-color 140ms var(--ease), border-color 140ms var(--ease); }
+  .q-btn:hover { background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.2); }
+  .q-btn-primary { background: var(--primary); border-color: var(--primary); box-shadow: inset 0 1px 0 rgba(255,255,255,0.15), 0 1px 2px rgba(0,0,0,0.25); }
+  .q-btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+
+  .stage { flex: 1; position: relative; background: var(--background); overflow: hidden; }
+  .slide { position: absolute; inset: 0; padding: 28px 48px 24px; display: flex; flex-direction: column; justify-content: center; opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity 220ms var(--ease), transform 220ms var(--ease); }
+  .slide.active { opacity: 1; pointer-events: auto; transform: translateY(0); }
+  .slide-inner { width: 100%; max-width: 1320px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .eyebrow { font-family: var(--font-mono); font-size: 12px; color: var(--primary-text); display: inline-flex; align-items: center; gap: 8px; }
+  h1 { margin: 0; font-size: 52px; line-height: 1.04; font-weight: 500; letter-spacing: -0.03em; max-width: 22ch; }
+  h2 { margin: 0; font-size: 32px; line-height: 1.1; font-weight: 500; letter-spacing: -0.02em; }
+  .lead { margin: 0; font-size: 16.5px; line-height: 1.48; color: var(--prose); max-width: 72ch; }
+  .muted { color: var(--muted); }
+  .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 11.5px; }
+  .good { color: var(--success); }
+  .warn { color: var(--warning); }
+  .bad { color: var(--destructive); }
+  .indigo { color: var(--primary-text); }
+
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .card.hi { border-color: rgba(139, 150, 253, 0.42); box-shadow: inset 0 1px 0 rgba(139, 150, 253, 0.14); }
+  .card.ok { border-color: rgba(76, 195, 138, 0.38); }
+  .card-title { font-size: 14px; font-weight: 500; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .cap { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+  .shot { width: 100%; border-radius: 6px; border: 1px solid var(--border); display: block; object-fit: cover; object-position: top; background: var(--sidebar); }
+  .shot-16-10 { aspect-ratio: 16 / 10; }
+  .shot-4-5 { aspect-ratio: 4 / 5; }
+  .shot-contain { object-fit: contain; background: #0f0f10; }
+
+  .token-strip { display: flex; flex-wrap: wrap; gap: 8px; }
+  .token-pill { display: inline-flex; align-items: center; gap: 7px; background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 5px 10px; font-family: var(--font-mono); font-size: 11.5px; color: var(--prose); }
+  .swatch { width: 11px; height: 11px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2); flex-shrink: 0; }
+
+  /* 4-row visual model comparison on Slide 4 */
+  .vs-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .vs-col { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .vs-col-head { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; font-weight: 500; }
+
+  .chrome-bottom { height: 44px; padding: 0 24px; background: var(--sidebar); border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-shrink: 0; }
+  .progress-dots { display: flex; align-items: center; gap: 6px; }
+  .p-dot { width: 24px; height: 4px; border-radius: 2px; background: var(--secondary); border: 0; padding: 0; cursor: pointer; transition: background-color 150ms var(--ease); }
+  .p-dot.active { background: var(--primary-text); }
+  .keycap { display: inline-flex; align-items: center; justify-content: center; height: 20px; min-width: 20px; padding: 0 5px; border-radius: 4px; background: var(--secondary); border: 1px solid var(--input); font-family: var(--font-mono); font-size: 10.5px; color: var(--prose); }
+  .nav-hint { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+
+  @media print {
+    html, body { overflow: visible; height: auto; }
+    .chrome-top, .chrome-bottom { display: none; }
+    .stage { overflow: visible; }
+    .slide { position: relative; opacity: 1; pointer-events: auto; transform: none; page-break-after: always; min-height: 100vh; }
+  }
+</style>
+</head>
+<body>
+<div class="deck-shell">
+  <header class="chrome-top">
+    <div class="q-brand">
+      <span class="q-mark">Q</span>
+      <span>Qontext Design</span>
+      <span class="q-tag"><span class="q-dot"></span>Self-Extracted CI · #412BCF · Geist</span>
+    </div>
+    <div class="chrome-actions">
+      <a class="q-btn" href="./QONTEXT-DESIGN.md" target="_blank">QONTEXT-DESIGN.md</a>
+      <a class="q-btn" href="../index.html" target="_blank">Live Demo Hub</a>
+      <button type="button" class="q-btn q-btn-primary" id="fsBtn">Fullscreen</button>
+    </div>
+  </header>
+
+  <main class="stage" id="stage">
+    <!-- SLIDE 1: VISUAL TITLE & META DOGFOODING -->
+    <section class="slide active" data-title="Intro">
+      <div class="slide-inner">
+        <span class="eyebrow">Dogfooding Pitch · Dieses Deck nutzt Qontexts eigene extrahierte CI (#412BCF · #141415 · Geist)</span>
+        <h1>Brand Context for AI Agents</h1>
+        <p class="lead">
+          Einmal extrahiert — sofort konsistente Websites, Kampagnen, HTML-Newsletter und Social Ads über jedes Modell. Hier sieht man den visuellen Unterschied direkt im Vergleich.
+        </p>
+
+        <div class="grid-3">
+          <div class="card hi">
+            <div class="card-title"><span>Web &amp; Kampagnen</span><span class="mono good">86.9/100</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-fair/thumbs/qontext-postfix.jpg" alt="MEILLER Black Friday Qontext"/>
+            <span class="cap">MEILLER Black Friday · #FEE54B + #343338 + Teko + 0px</span>
+          </div>
+          <div class="card hi">
+            <div class="card-title"><span>Generative Social Ads</span><span class="mono good">4/4 On-Brand</span></div>
+            <img class="shot shot-16-10 shot-contain" src="../ab-testing/social-ads/ads/ig-feed-qontext.jpg" alt="MEILLER IG Feed Qontext"/>
+            <span class="cap">Nano Banana + /social Spec · Null Fremdfarben oder Slop</span>
+          </div>
+          <div class="card hi">
+            <div class="card-title"><span>Multi-Brand (VfB &amp; Bayern)</span><span class="mono indigo">1 Engine</span></div>
+            <img class="shot shot-16-10 shot-contain" src="../football/vfb/matchday-ad.jpg" alt="VfB Matchday Ad"/>
+            <span class="cap">VfB #D30029 Brustring vs. FC Bayern #ED0037 Allianz Arena</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 2: THE 4-STAGE VISUAL PROGRESSION (NO-SEARCH -> DEFAULT -> FAIR DIY -> QONTEXT) -->
+    <section class="slide" data-title="4-Stufen-Vergleich">
+      <div class="slide-inner">
+        <span class="eyebrow">01 · Der ehrliche 4-Stufen-Vergleich · Gleiche Aufgabe: MEILLER Black Friday Kampagne</span>
+        <h2>Ohne Search → Default → Fair DIY-Prompt → Qontext</h2>
+        <p class="lead">
+          Was passiert in der Realität, wenn ein Engineer eine neue Kampagnenseite baut — von „Websearch aus“ über „Default“ bis hin zum fairen Prompt „Schau dir erst meiller.com an!“?
+        </p>
+
+        <div class="grid-4">
+          <div class="card">
+            <div class="card-title"><span>1. Websearch OFF</span><span class="mono bad">0–15/100</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-novel/thumbs/black-friday__gemini-flash-lite__no-search.jpg" alt="No Search"/>
+            <span class="cap bad">Komplett halluziniert: Blau/Rot, generische Font, Fake-Logo</span>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>2. Default (Agent wählt)</span><span class="mono bad">20.6/100 Ø</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-opus-5-5__default.jpg" alt="Opus Default"/>
+            <span class="cap bad">Opus 5.5 recherchiert gar nicht → halluziniert Rot #E2001A</span>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>3. Fair DIY („Crawl erst!“)</span><span class="mono warn">~90s / Prompt</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-fair/thumbs/gemini-3.8-flash.jpg" alt="Fair DIY Flash"/>
+            <span class="cap warn">Flash invertiert Logo zu weißem Fleck · Popup überdeckt Text</span>
+          </div>
+          <div class="card ok">
+            <div class="card-title"><span>4. Mit Qontext</span><span class="mono good">0ms Crawl · MCP</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-fair/thumbs/qontext-postfix.jpg" alt="Qontext Post-Fix"/>
+            <span class="cap good">Sofort echtes Logo, #FEE54B, #343338, Teko &amp; 0px-Buttons</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: WHY EVEN FAIR DIY PROMPTING IS NOT ENOUGH -->
+    <section class="slide" data-title="Fair DIY vs. Qontext">
+      <div class="slide-inner">
+        <span class="eyebrow">02 · Fairer Realitätscheck · Wann reicht „Schau dir die Website an“ nicht?</span>
+        <h2>Fair DIY schafft nur statische Sites — und kostet jedes Mal 90s</h2>
+        <p class="lead">
+          Selbst wenn man starke Coding-Agents explizit zum Scrapen zwingt, scheitert DIY bei Konsistenz, Brand-Regeln und vor allem bei Generative Media.
+        </p>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-title"><span>DIY · Opus 5.5 („Crawl meiller.com“)</span><span class="mono warn">~90s · 15k Tokens</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-fair/thumbs/claude-opus-5-5.jpg" alt="Fair DIY Opus"/>
+            <span class="cap">Trifft Farben &amp; Teko, setzt aber weißen Header statt #343338 · null MCP-Governance</span>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>DIY · Sonnet 5.5 („Crawl meiller.com“)</span><span class="mono warn">~80s · kein Brandbook</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-fair/thumbs/claude-sonnet-5-5.jpg" alt="Fair DIY Sonnet"/>
+            <span class="cap">Funktioniert nur bei offener SSR-Site · bricht bei SPA/Consent-Walls &amp; internen PDFs</span>
+          </div>
+          <div class="card hi">
+            <div class="card-title"><span>Image-Models haben kein curl</span><span class="mono good">Nur mit Qontext</span></div>
+            <div class="grid-2" style="gap:8px">
+              <img class="shot shot-16-10 shot-contain" src="../ab-testing/social-ads/ads/blackfriday-baseline.jpg" alt="Nano Baseline"/>
+              <img class="shot shot-16-10 shot-contain" src="../ab-testing/social-ads/ads/blackfriday-qontext.jpg" alt="Nano Qontext"/>
+            </div>
+            <span class="cap good">Links: Cyan + Neon-Slop · Rechts: Qontext /social Spec in 1 Shot</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 4: VISUAL 4-MODEL COMPARISON (DEFAULT vs QONTEXT) -->
+    <section class="slide" data-title="Modelle im Vergleich">
+      <div class="slide-inner">
+        <span class="eyebrow">03 · 8-Modelle Benchmark · Oben: Default (Agent wählt) · Unten: Mit Qontext</span>
+        <h2>Von Haiku bis Fable: Aus Chaos wird eine einheitliche Marke</h2>
+
+        <div class="vs-grid">
+          <div class="vs-col">
+            <div class="vs-col-head"><span>Claude Haiku 5.5</span><span class="mono good">0 → 85</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-haiku-5-5__default.jpg" alt="Haiku Default"/>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-haiku-5-5__qontext.jpg" alt="Haiku Qontext"/>
+            <span class="cap">Default: Rot #C8102E · Qontext: 0 Verstöße</span>
+          </div>
+          <div class="vs-col">
+            <div class="vs-col-head"><span>Claude Sonnet 5.5</span><span class="mono good">25 → 85</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-sonnet-5-5__default.jpg" alt="Sonnet Default"/>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-sonnet-5-5__qontext.jpg" alt="Sonnet Qontext"/>
+            <span class="cap">Default: Rot #A80015 · Qontext: 0 Verstöße</span>
+          </div>
+          <div class="vs-col">
+            <div class="vs-col-head"><span>Claude Opus 5.5</span><span class="mono good">15 → 85</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-opus-5-5__default.jpg" alt="Opus Default"/>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-opus-5-5__qontext.jpg" alt="Opus Qontext"/>
+            <span class="cap">Default: Rot #E2001A · Qontext: Echtes Logo</span>
+          </div>
+          <div class="vs-col" style="border-color:rgba(139,150,253,0.42)">
+            <div class="vs-col-head"><span>Claude Fable 5.2</span><span class="mono good">20 → 100</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-fable-5-2__default.jpg" alt="Fable Default"/>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/claude-fable-5-2__qontext.jpg" alt="Fable Qontext"/>
+            <span class="cap">Default: Blau #002B5C · Qontext: 100/100</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 5: OUT-OF-DISTRIBUTION (BLACK FRIDAY + NEWSLETTER) -->
+    <section class="slide" data-title="Neue Formate">
+      <div class="slide-inner">
+        <span class="eyebrow">04 · Komplett ungescrapte Formate · Black Friday Sale &amp; 600px HTML-Newsletter</span>
+        <h2>Kein Homepage-Nachbau — echte Übertragung auf neue Medien</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title"><span>Black Friday Sale (25 % + VIP-Popup)</span><span class="mono good">Ø 22.5 → 85.0</span></div>
+            <div class="grid-2" style="gap:10px">
+              <div>
+                <span class="cap bad">Default · Gemini Flash-Lite (0/100)</span>
+                <img class="shot shot-16-10" style="margin-top:6px" src="../ab-testing/meiller-novel/thumbs/black-friday__gemini-flash-lite__default.jpg" alt="BF Default"/>
+              </div>
+              <div>
+                <span class="cap good">Mit Qontext · Flash-Lite (100/100)</span>
+                <img class="shot shot-16-10" style="margin-top:6px" src="../ab-testing/meiller-novel/thumbs/black-friday__gemini-flash-lite__qontext.jpg" alt="BF Qontext"/>
+              </div>
+            </div>
+          </div>
+
+          <div class="card hi">
+            <div class="card-title"><span>600px Ultra-Fanboy HTML-Newsletter</span><span class="mono good">Ø 28.8 → 96.3</span></div>
+            <div class="grid-2" style="gap:10px">
+              <div>
+                <span class="cap bad">Default · Gemini Flash (25/100 · Rot)</span>
+                <img class="shot shot-16-10" style="margin-top:6px" src="../ab-testing/meiller-novel/thumbs/newsletter__gemini-flash__default.jpg" alt="Email Default"/>
+              </div>
+              <div>
+                <span class="cap good">Mit Qontext · Flash (100/100 · 0 Verst.)</span>
+                <img class="shot shot-16-10" style="margin-top:6px" src="../ab-testing/meiller-novel/thumbs/newsletter__gemini-flash__qontext.jpg" alt="Email Qontext"/>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 6: SOCIAL MEDIA ADS (ALL 4 CAMPAIGNS UNCROPPED) -->
+    <section class="slide" data-title="Social Ads">
+      <div class="slide-inner">
+        <span class="eyebrow">05 · Generative Media · Nano Banana Baseline vs. Qontext /social Spec</span>
+        <h2>Ohne Qontext: 4 Fake-Firmen. Mit Qontext: 1 Agentur-Kampagne.</h2>
+
+        <div class="grid-4">
+          <div class="card">
+            <div class="card-title"><span>IG Feed · Baseline</span><span class="mono bad">Off-Brand</span></div>
+            <img class="shot shot-4-5" src="../ab-testing/social-ads/ads/ig-feed-baseline.jpg" alt="IG Baseline"/>
+            <span class="cap bad">Rotes Fake-Logo · Blauer LKW</span>
+          </div>
+          <div class="card ok">
+            <div class="card-title"><span>IG Feed · Qontext</span><span class="mono good">On-Brand</span></div>
+            <img class="shot shot-4-5" src="../ab-testing/social-ads/ads/ig-feed-qontext.jpg" alt="IG Qontext"/>
+            <span class="cap good">Oktagon · #343338 · #FEE54B</span>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>LinkedIn · Baseline</span><span class="mono bad">Off-Brand</span></div>
+            <img class="shot shot-4-5 shot-contain" src="../ab-testing/social-ads/ads/linkedin-baseline.jpg" alt="LI Baseline"/>
+            <span class="cap bad">Fake „Sponsored“-Bar · Volvo</span>
+          </div>
+          <div class="card ok">
+            <div class="card-title"><span>LinkedIn · Qontext</span><span class="mono good">On-Brand</span></div>
+            <img class="shot shot-4-5 shot-contain" src="../ab-testing/social-ads/ads/linkedin-qontext.jpg" alt="LI Qontext"/>
+            <span class="cap good">Leica-Hydraulik · 0px Tag</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 7: FRAMEWORK & REAL BUG-FIX LOOP (PR #89) -->
+    <section class="slide" data-title="Framework & PR #89">
+      <div class="slide-inner">
+        <span class="eyebrow">06 · Architektur &amp; 50-Company-Audit (Gemini 4 Neon)</span>
+        <h2>Extract → DESIGN.md → MCP · und live selbst verbessert (PR #89)</h2>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-title"><span>Vor PR #89: Hero-Foto-Schatten (#8C8138)</span><span class="mono warn">Extractor-Bug</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-8-models/thumbs/gemini-4-neon__qontext.jpg" alt="Vor Fix"/>
+            <span class="cap">Abgedunkeltes Foto überstimmte das echte Gelb → olivgrüne Buttons</span>
+          </div>
+          <div class="card ok">
+            <div class="card-title"><span>Nach PR #89: Hue-Snap &amp; Polarity-Guard</span><span class="mono good">Live auf main</span></div>
+            <img class="shot shot-16-10" src="../ab-testing/meiller-fair/thumbs/qontext-postfix.jpg" alt="Nach Fix"/>
+            <span class="cap good">Echtes #FEE54B Gelb + #343338 Canvas · fixt auch Vorwerk, Rittal &amp; Viessmann</span>
+          </div>
+        </div>
+
+        <div class="token-strip">
+          <span class="token-pill"><span class="swatch" style="background:#FFED00"></span>Kärcher 100</span>
+          <span class="token-pill"><span class="swatch" style="background:#007BC0"></span>Bosch 98</span>
+          <span class="token-pill"><span class="swatch" style="background:#5CFE50"></span>Celonis 98</span>
+          <span class="token-pill"><span class="swatch" style="background:#0F2B46"></span>DeepL 98</span>
+          <span class="token-pill"><span class="swatch" style="background:#91D106"></span>FlixBus 98</span>
+          <span class="token-pill"><span class="swatch" style="background:#171717"></span>Vercel 98</span>
+          <span class="token-pill"><span class="swatch" style="background:#003B39"></span>N26 96</span>
+          <span class="token-pill">Ø 73.2/100 auf 34 gecrawlten Sites</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: MULTI-BRAND LIVE DEMO LAUNCHPAD -->
+    <section class="slide" data-title="Live Demo">
+      <div class="slide-inner">
+        <span class="eyebrow">07 · Live Demo Launchpad · 4 Marken aus derselben Engine</span>
+        <h2>Einmal extrahiert — sofort live für jede Marke</h2>
+
+        <div class="grid-3">
+          <div class="card hi">
+            <div class="card-title"><span>MEILLER Kipper</span><span class="mono muted">#FEE54B · #343338</span></div>
+            <img class="shot shot-16-10" src="../assets/bauma-banner-qontext.jpg" alt="MEILLER Bauma"/>
+            <a class="q-btn q-btn-primary" href="../index.html" target="_blank">MEILLER Demo Hub öffnen ↗</a>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>VfB Stuttgart</span><span class="mono muted">#D30029 · Brustring</span></div>
+            <img class="shot shot-16-10 shot-contain" src="../football/vfb/matchday-ad.jpg" alt="VfB Ad"/>
+            <a class="q-btn" href="../football/index.html" target="_blank">Bundesliga Showcase öffnen ↗</a>
+          </div>
+          <div class="card">
+            <div class="card-title"><span>FC Bayern München</span><span class="mono muted">#ED0037 · Allianz Arena</span></div>
+            <img class="shot shot-16-10 shot-contain" src="../football/fcbayern/matchday-ad.jpg" alt="Bayern Ad"/>
+            <a class="q-btn" href="../ab-testing/social-ads/report.html" target="_blank">Alle Social-Ad-Vergleiche ↗</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="chrome-bottom">
+    <div class="progress-dots" id="dots" role="tablist" aria-label="Folien"></div>
+    <div class="nav-hint">
+      <span class="mono" id="counter">1 / 8</span>
+      <span class="keycap">←</span>
+      <span class="keycap">→</span>
+      <span>Navigation</span>
+      <span class="keycap">F</span>
+      <span>Fullscreen</span>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="q-btn" id="prevBtn">Zurück</button>
+      <button type="button" class="q-btn q-btn-primary" id="nextBtn">Weiter</button>
+    </div>
+  </footer>
+</div>
+
+<script>
+const slides = [...document.querySelectorAll('.slide')];
+const dotsWrap = document.getElementById('dots');
+const counter = document.getElementById('counter');
+let cur = 0;
+
+slides.forEach((s, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'p-dot' + (i === 0 ? ' active' : '');
+  b.title = `${i + 1}. ${s.dataset.title || ''}`;
+  b.addEventListener('click', () => go(i));
+  dotsWrap.appendChild(b);
+});
+
+const dots = [...dotsWrap.querySelectorAll('.p-dot')];
+
+function go(n) {
+  cur = Math.max(0, Math.min(slides.length - 1, n));
+  slides.forEach((s, i) => s.classList.toggle('active', i === cur));
+  dots.forEach((d, i) => d.classList.toggle('active', i === cur));
+  counter.textContent = `${cur + 1} / ${slides.length}`;
+  history.replaceState(null, '', `#slide-${cur + 1}`);
+}
+
+const hashMatch = location.hash.match(/^#slide-(\d+)$/);
+if (hashMatch) go(parseInt(hashMatch[1], 10) - 1);
+
+document.getElementById('prevBtn').addEventListener('click', () => go(cur - 1));
+document.getElementById('nextBtn').addEventListener('click', () => go(cur + 1));
+document.getElementById('fsBtn').addEventListener('click', () => {
+  if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+  else document.exitFullscreen?.();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); go(cur + 1); }
+  else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(cur - 1); }
+  else if (e.key === 'f' || e.key === 'F') {
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  } else if (e.key >= '1' && e.key <= '8') {
+    go(parseInt(e.key, 10) - 1);
+  }
+});
+</script>
+</body>
+</html>

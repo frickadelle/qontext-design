@@ -86,12 +86,12 @@ export function ChatKeyDrawer({
   return (
     <form
       onSubmit={handleSave}
-      className="mx-3 mb-2 p-3 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] space-y-3"
+      className="mx-3 mb-2 p-3 rounded-[10px] bg-[var(--card)] border border-[var(--border)] space-y-3"
     >
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[12px]">
-          <span className="font-medium text-[#ededed]">F13 Espresso key</span>
-          <span className="text-[#85858b]">
+          <span className="font-medium text-[var(--foreground)]">F13 Espresso key</span>
+          <span className="text-[var(--muted-foreground)]">
             {f13ServerConfigured
               ? 'Server secret active'
               : getStoredEspressoApiKey()
@@ -105,7 +105,7 @@ export function ChatKeyDrawer({
             value={espressoDraft}
             onChange={(e) => setEspressoDraft(e.target.value)}
             placeholder="ESPRESSO_API_KEY (proxied via server)"
-            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[#141415] border border-[rgba(237,237,237,0.14)] text-[12px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-white/30"
+            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[var(--background)] border border-[var(--input)] text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-white/30"
           />
           <QButton
             variant="outline"
@@ -116,15 +116,15 @@ export function ChatKeyDrawer({
             {verifying ? '…' : 'Test'}
           </QButton>
         </div>
-        {verifyNotice && <div className="text-[11px] text-[#85858b]">{verifyNotice}</div>}
+        {verifyNotice && <div className="text-[11px] text-[var(--muted-foreground)]">{verifyNotice}</div>}
       </div>
 
       <div className="h-px bg-white/[0.08]" />
 
       <div className="space-y-1.5">
         <div className="flex items-center justify-between text-[12px]">
-          <span className="font-medium text-[#ededed]">Gemini API key</span>
-          <span className="text-[#85858b]">
+          <span className="font-medium text-[var(--foreground)]">Gemini API key</span>
+          <span className="text-[var(--muted-foreground)]">
             {geminiServerConfigured
               ? 'Server secret active'
               : hasEnvGeminiKey()
@@ -140,7 +140,7 @@ export function ChatKeyDrawer({
             value={geminiDraft}
             onChange={(e) => setGeminiDraft(e.target.value)}
             placeholder="AIza... (optional override)"
-            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[#141415] border border-[rgba(237,237,237,0.14)] text-[12px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-white/30"
+            className="flex-1 min-w-0 h-8 px-2.5 rounded-[7px] bg-[var(--background)] border border-[var(--input)] text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-white/30"
           />
           <QButton
             variant="outline"
@@ -152,7 +152,7 @@ export function ChatKeyDrawer({
           </QButton>
         </div>
         {geminiVerifyNotice && (
-          <div className="text-[11px] text-[#85858b]">{geminiVerifyNotice}</div>
+          <div className="text-[11px] text-[var(--muted-foreground)]">{geminiVerifyNotice}</div>
         )}
       </div>
 

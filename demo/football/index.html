@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Qontext Bundesliga Showcase — VfB Stuttgart vs. FC Bayern München</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg-deep: #0f0f10;
+    --bg-page: #141415;
+    --bg-card: #19191b;
+    --bg-raised: #232325;
+    --hairline: rgba(237, 237, 237, 0.08);
+    --hairline-strong: rgba(237, 237, 237, 0.14);
+    --text-primary: #ededed;
+    --text-secondary: #a1a1a6;
+    --text-muted: #85858b;
+    --vfb: #D30029;
+    --fcb: #ED0037;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: 'IBM Plex Sans', -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg-page); color: var(--text-primary); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg-page); }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  .container { max-width: 1360px; margin: 0 auto; padding: 0 32px; }
+  .mono { font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-muted); }
+
+  .topbar { position: sticky; top: 0; z-index: 40; height: 56px; background: rgba(20,20,21,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--hairline); }
+  .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+  .brand-mark { width: 18px; height: 18px; border-radius: 4px; background: #ededed; color: #141415; display: inline-grid; place-items: center; font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 500; border: 1px solid var(--hairline-strong); background: var(--bg-raised); color: var(--text-primary); cursor: pointer; transition: background-color 150ms var(--ease); }
+  .btn:hover { background: #2c2c2f; }
+
+  .hero { padding: 48px 0 36px; border-bottom: 1px solid var(--hairline); }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+  h1 { margin: 0 0 10px; font-size: 40px; line-height: 1.08; font-weight: 500; letter-spacing: -0.025em; }
+  .hero-sub { margin: 0 0 28px; font-size: 16px; color: var(--text-secondary); max-width: 52rem; }
+
+  .club-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .club-card { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .club-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .club-name { font-size: 18px; font-weight: 500; }
+  .swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+  .sw { display: inline-flex; align-items: center; gap: 6px; background: var(--bg-deep); border: 1px solid var(--hairline); border-radius: 6px; padding: 4px 8px; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-secondary); }
+  .sw i { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.16); display: inline-block; }
+  .club-meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); line-height: 1.5; }
+
+  .section { padding: 48px 0; border-bottom: 1px solid var(--hairline); }
+  .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+  h2 { margin: 0 0 4px; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; }
+  .sec-sub { margin: 0; font-size: 14.5px; color: var(--text-secondary); }
+
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tab { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--hairline); background: transparent; color: var(--text-secondary); font-size: 13px; cursor: pointer; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+  .tab:hover { color: var(--text-primary); background: var(--bg-card); }
+  .tab.active { background: #ededed; color: #141415; border-color: transparent; font-weight: 500; }
+
+  .stage { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 16px; overflow: hidden; }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); }
+  .stage-frame-wrap { background: #0b0b0c; display: flex; justify-content: center; }
+  .stage-iframe { width: 100%; height: 680px; border: 0; background: #FFFFFF; transition: width 220ms var(--ease); }
+  .stage-iframe.email-mode { width: 680px; border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); }
+
+  .ads-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+  .ad-card { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .ad-card img { width: 100%; max-height: 620px; object-fit: contain; border-radius: 8px; border: 1px solid var(--hairline); background: var(--bg-deep); cursor: pointer; display: block; }
+
+  @media (max-width: 960px) { .club-grid, .ads-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand"><span class="brand-mark">Q</span><span>Qontext Bundesliga Showcase · VfB vs. FC Bayern</span></div>
+      <div style="display:flex;gap:10px">
+        <a class="btn" href="../index.html">Zum MEILLER &amp; 50-Company Hub</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <div class="eyebrow"><span>Live-Extraktion via qontext-core · Zwei Rot-Weiß-Clubs im direkten Marken-Stresstest</span></div>
+      <h1>VfB Stuttgart vs. FC Bayern München</h1>
+      <p class="hero-sub">
+        Beide Vereine sind rot-weiß — Qontext trennt ihre Marken-DNA trotzdem sauber über exakte Primärtöne (#D30029 vs. #ED0037), Kontrastfarben (#0D1A26 vs. #050505), Custom-Fonts (ziontrain_probold vs. FCBayernSans) und Layouts.
+      </p>
+
+      <div class="club-grid">
+        <div class="club-card">
+          <div class="club-head">
+            <span class="club-name">VfB Stuttgart (`vfb.de`)</span>
+            <a class="btn" href="./vfb/DESIGN.md" target="_blank">DESIGN.md</a>
+          </div>
+          <div class="swatches">
+            <span class="sw"><i style="background:#D30029"></i>#D30029 Primary (6.4%)</span>
+            <span class="sw"><i style="background:#FFFFFF"></i>#FFFFFF Canvas (57.9%)</span>
+            <span class="sw"><i style="background:#0D1A26"></i>#0D1A26 Accent</span>
+            <span class="sw"><i style="background:#DAE0E3"></i>#DAE0E3 Surface</span>
+          </div>
+          <div class="club-meta">
+            Fonts: ziontrain_probold · ziontrain_prolight · Logos: 5 (vfb-logo-facelift.png) · Echte Bundesliga-Fotos extrahiert
+          </div>
+        </div>
+
+        <div class="club-card">
+          <div class="club-head">
+            <span class="club-name">FC Bayern München (`fcbayern.com/de`)</span>
+            <a class="btn" href="./fcbayern/DESIGN.md" target="_blank">DESIGN.md</a>
+          </div>
+          <div class="swatches">
+            <span class="sw"><i style="background:#ED0037"></i>#ED0037 Primary</span>
+            <span class="sw"><i style="background:#FFFFFF"></i>#FFFFFF Canvas</span>
+            <span class="sw"><i style="background:#050505"></i>#050505 Foreground</span>
+          </div>
+          <div class="club-meta">
+            Font: FCBayernSans (Display, Body, Button) · Hinweis: Cookie-Consent-Wall auf fcbayern.com blockte Logo/Fotos
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>Interaktive Matchday-Landingpages &amp; 600px Fan-Newsletter</h2>
+          <p class="sec-sub">Direkt durchschalten — alle vier HTML-Assets basieren auf den live extrahierten Qontext-Tokens.</p>
+        </div>
+        <div class="tabs" id="clubTabs">
+          <button type="button" class="tab active" data-src="./vfb/landing.html" data-mode="web">VfB · Matchday Landingpage</button>
+          <button type="button" class="tab" data-src="./vfb/newsletter.html" data-mode="email">VfB · 600px Fan-Newsletter</button>
+          <button type="button" class="tab" data-src="./fcbayern/landing.html" data-mode="web">FC Bayern · Matchday Landingpage</button>
+          <button type="button" class="tab" data-src="./fcbayern/newsletter.html" data-mode="email">FC Bayern · 600px Fan-Newsletter</button>
+        </div>
+      </div>
+      <div class="stage">
+        <div class="stage-bar">
+          <span class="mono muted" id="stageUrl">./vfb/landing.html</span>
+          <a id="stageOpen" class="btn" href="./vfb/landing.html" target="_blank">In neuem Tab öffnen ↗</a>
+        </div>
+        <div class="stage-frame-wrap">
+          <iframe id="stageFrame" class="stage-iframe" src="./vfb/landing.html" title="Club Preview"></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>Instagram 4:5 Matchday Social Ads (Nano Banana + Qontext)</h2>
+          <p class="sec-sub">Links der VfB mit weißem Architektur-Frame &amp; rotem Brustring (#D30029), rechts der FC Bayern mit vollflächigem #ED0037-Header &amp; rot leuchtender Allianz Arena.</p>
+        </div>
+      </div>
+      <div class="ads-grid">
+        <div class="ad-card">
+          <div class="club-head"><strong>VfB Stuttgart · Heimspiel in Cannstatt</strong><span class="mono muted">#D30029 · Brustring · 4:5</span></div>
+          <img src="./vfb/matchday-ad.jpg" alt="VfB Stuttgart Matchday Ad"/>
+        </div>
+        <div class="ad-card">
+          <div class="club-head"><strong>FC Bayern München · Mia san mia Spieltag</strong><span class="mono muted">#ED0037 · Allianz Arena · 4:5</span></div>
+          <img src="./fcbayern/matchday-ad.jpg" alt="FC Bayern München Matchday Ad"/>
+        </div>
+      </div>
+    </div>
+  </section>
+
+<script>
+const frame = document.getElementById('stageFrame');
+const urlEl = document.getElementById('stageUrl');
+const openEl = document.getElementById('stageOpen');
+document.querySelectorAll('#clubTabs .tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#clubTabs .tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    frame.src = btn.dataset.src;
+    urlEl.textContent = btn.dataset.src;
+    openEl.href = btn.dataset.src;
+    frame.classList.toggle('email-mode', btn.dataset.mode === 'email');
+  });
+});
+</script>
+</body>
+</html>

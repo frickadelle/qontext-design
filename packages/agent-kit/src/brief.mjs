@@ -37,11 +37,19 @@ export function renderBrief(profile, treePath = '/') {
   const { master } = profile;
   const sub = findSubLayer(profile, path);
   const assets = profile.assets.filter((a) => isInScope(a.treePath, path));
+  const signals = master.intent.signals;
+  const axesLine = signals?.axes?.length
+    ? signals.axes.map((a) => `${a.left}↔${a.right} ${a.value}/5`).join(' · ')
+    : '';
   const lines = [
     `# ${master.brandName} design system — scope \`${path}\`${sub ? ` (${sub.name})` : ''}`,
     '',
     `Audience: ${master.intent.targetAudience}`,
     `Values: ${master.intent.brandValues.join(', ')} · Tone: ${master.intent.toneKeywords.join(', ')}`,
+    ...(axesLine ? [`Voice spectrum: ${axesLine}`] : []),
+    ...(signals?.pronoun ? [`Pronoun: ${signals.pronoun}${signals.headingCase ? ` · Headings: ${signals.headingCase}` : ''}`] : []),
+    ...(signals?.ctaVerbs?.length ? [`CTA verbs: ${signals.ctaVerbs.join(' · ')}`] : []),
+    ...(signals?.avoid?.length ? [`Avoid: ${signals.avoid.join(' · ')}`] : []),
     '',
     '## Brand Palette (anchor primary actions & identity here; whites, blacks, neutral grays, opacity variants, and soft surface tints are always allowed for hierarchy and contrast)',
     ...master.colors.map((c) => `- ${c.hex} ${c.name}: ${c.usage}`),
@@ -68,9 +76,25 @@ export function renderBrief(profile, treePath = '/') {
   if (logoLines.length) {
     lines.push('', '## Brand Logo (use real logo, never a text placeholder)', ...logoLines);
   }
-  if (profile.images?.length) {
-    lines.push('', '## Brand Imagery',
-      ...profile.images.slice(0, 3).map(describeImage));
+  const activeImages = (profile.images || []).filter((img) => !img.excluded);
+  if (activeImages.length || profile.photoClusters?.length || profile.photoStyle) {
+    const imgLines = ['', '## Brand Imagery & Visual Clusters (query more with `qontext retrieve "<visual intent>"`)'];
+    if (profile.photoClusters?.length) {
+      for (const c of profile.photoClusters.slice(0, 4)) {
+        imgLines.push(`- Cluster **${c.name}** (\`${c.id}\`): ${c.summary}`);
+        if (c.nanoBananaPrompt) imgLines.push(`  Prompt: ${c.nanoBananaPrompt}`);
+        if (c.avoid?.length) imgLines.push(`  Avoid: ${c.avoid.join(' · ')}`);
+      }
+    } else if (profile.photoStyle?.summary) {
+      imgLines.push(`- Photo style: ${profile.photoStyle.summary}`);
+      if (profile.photoStyle.generationPrompt) imgLines.push(`  Prompt: ${profile.photoStyle.generationPrompt}`);
+    }
+    const prioritized = [
+      ...activeImages.filter((i) => i.goldenCandidate),
+      ...activeImages.filter((i) => !i.goldenCandidate),
+    ];
+    imgLines.push(...prioritized.slice(0, 4).map(describeImage));
+    lines.push(...imgLines);
   }
   if (sub) {
     lines.push('', `## This surface: ${sub.name}`, `Goal: ${sub.goal}`);

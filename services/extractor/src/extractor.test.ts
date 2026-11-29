@@ -1,9 +1,18 @@
 import { describe, expect, it } from "bun:test";
 import type { BrandingResult } from "dembrandt/types";
-import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg, parseCssColorToRgb, rgbToHex } from "./aggregate";
+import { aggregateExtractions, areColorsPerceptuallyClose, classifySurfaceFromBg, deriveBrandName, parseCssColorToRgb, rgbToHex } from "./aggregate";
 import { parseSitemapUrls, selectRepresentativeSubpages } from "./archetypes";
-import { deriveControlConstraints, enrichBrandDataWithDembrandt } from "./dembrandtBridge";
+import {
+  computeDembrandtHardCapMs,
+  DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS,
+  deriveControlConstraints,
+  enrichBrandDataWithDembrandt,
+  MAX_DEMBRANDT_HARD_CAP_MS,
+  runDembrandtOnBrowser,
+  withHardTimeout,
+} from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
+import { isBlockedOrInterstitialPage, isInterstitialTitle, parseHtmlFallback } from "./httpFallback";
 import {
   canonicalizeExtractedLogos,
   extractJsonLdLogoCandidates,
@@ -12,7 +21,7 @@ import {
 } from "./logoFilter";
 import { deriveRecoloredMonochromeSvg, ensureStandaloneSvg, inferSurfaceFromSvg } from "./logoSvg";
 import { encodeRawPixelsToPng, extractHexColorsFromText, pdfExtractionToBrandData } from "./pdfExtract";
-import { isBlockedIp, normalizeAndValidateUrl } from "./urlSafety";
+import { buildWwwFallbackUrl, isBlockedIp, normalizeAndValidateUrl, resolveReachableRootUrl } from "./urlSafety";
 
 describe("urlSafety (SSRF protection)", () => {
   it("normalizes bare domains to https", () => {
@@ -29,6 +38,39 @@ describe("urlSafety (SSRF protection)", () => {
     expect(() => normalizeAndValidateUrl("file:///etc/passwd")).toThrow();
     expect(isBlockedIp("127.0.0.1")).toBe(true);
     expect(isBlockedIp("8.8.8.8")).toBe(false);
+  });
+
+  it("falls back from bare apex domain to www.<host> on TLS/network failure while enforcing SSRF checks", async () => {
+    expect(buildWwwFallbackUrl(new URL("https://frosta.com/"))?.toString()).toBe("https://www.frosta.com/");
+    expect(buildWwwFallbackUrl(new URL("https://www.frosta.com/"))).toBeNull();
+    expect(buildWwwFallbackUrl(new URL("https://shop.frosta.com/"))).toBeNull();
+
+    const checkedHosts: string[] = [];
+    const mockHostCheck = async (u: URL) => {
+      checkedHosts.push(u.hostname);
+    };
+    const mockFetch = (async (input: RequestInfo | URL) => {
+      const target = String(input);
+      if (target.startsWith("https://frosta.com/")) {
+        throw new Error("ERR_SSL_UNRECOGNIZED_NAME_ALERT");
+      }
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+
+    const resolved = await resolveReachableRootUrl(new URL("https://frosta.com/"), mockFetch, mockHostCheck);
+    expect(resolved.toString()).toBe("https://www.frosta.com/");
+    expect(checkedHosts).toEqual(["frosta.com", "www.frosta.com"]);
+
+    // Never bypass blocked host errors via www fallback
+    await expect(
+      resolveReachableRootUrl(
+        new URL("https://internal.test/"),
+        mockFetch,
+        async () => {
+          throw new Error("Host resolves to blocked IP: 10.0.0.5");
+        }
+      )
+    ).rejects.toThrow(/blocked IP/i);
   });
 });
 
@@ -680,5 +722,416 @@ describe("canonical logo pipeline (filtering, JSON-LD, dembrandt hygiene, surfac
     expect(candidates[0]?.score).toBe(125); // 95 + 15 (.svg) + 15 (same origin / stem)
     expect(candidates[1]?.imageUrl).toBe("https://www.meiller.com/assets/images/logo/logo-meiller-alt.png");
     expect(candidates.some((c) => c.imageUrl.includes("facebook"))).toBe(false);
+  });
+});
+
+describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resilience)", () => {
+  it("parses OBI-style SSR HTML to extract obi-logo-orange.svg, ObiSans font, theme color, favicon, and zero badges", () => {
+    const obiHtml = `<!doctype html>
+<html lang="de">
+<head>
+  <title>OBI Baumarkt &amp; Online-Shop — Alles für Heim &amp; Garten</title>
+  <meta name="description" content="Alles für Heim, Haus, Garten und Bau im OBI Online-Shop.">
+  <meta name="theme-color" content="#ff6600">
+  <link rel="preload" as="font" href="/assets/fonts/ObiSans-Regular.woff2" type="font/woff2" crossorigin>
+  <link rel="preload" as="font" href="/assets/fonts/ObiSans-Bold.woff2" type="font/woff2" crossorigin>
+  <link rel="apple-touch-icon" sizes="120x120" href="/assets/icons/apple-touch-icon-120.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/icons/apple-touch-icon-180.png">
+  <link rel="icon" sizes="32x32" href="/assets/icons/favicon-32.png">
+  <style>
+    :root { --brand-primary: #ff6600; --surface-bg: #ffffff; --ink-text: #1c1c1c; }
+    body { background: #ffffff; color: #1c1c1c; }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "HardwareStore",
+    "name": "OBI",
+    "logo": {
+      "@type": "ImageObject",
+      "contentUrl": "/assets/icons/logos/obi-logo-orange.svg",
+      "url": "/assets/icons/logos/obi-logo-orange.svg"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <a href="/"><img src="/assets/icons/logos/obi-logo-orange.svg" alt="OBI Logo"></a>
+    <img src="/assets/icons/trusted-shops-badge.svg" alt="Trusted Shops Logo">
+    <img src="/assets/icons/social-facebook.svg" alt="Facebook">
+    <img src="/assets/icons/tuev-zertifikat.png" alt="TÜV Zertifikat">
+  </header>
+  <footer>
+    <img src="/assets/icons/paypal-badge.svg" alt="PayPal Logo">
+  </footer>
+</body>
+</html>`;
+
+    const rootUrl = new URL("https://www.obi.de/");
+    const parsed = parseHtmlFallback(obiHtml, rootUrl);
+
+    expect(parsed.title).toBe("OBI Baumarkt & Online-Shop — Alles für Heim & Garten");
+    expect(parsed.description).toContain("OBI Online-Shop");
+
+    const brandLogos = parsed.logos.filter((l) => l.kind !== "favicon");
+    expect(brandLogos.length).toBe(1);
+    expect(brandLogos[0]?.imageUrl).toBe("https://www.obi.de/assets/icons/logos/obi-logo-orange.svg");
+    expect(brandLogos[0]?.score).toBeGreaterThanOrEqual(120);
+    expect(brandLogos[0]?.alt).toBe("OBI Logo");
+
+    // Zero third-party trust badges or social icons
+    const allLogoUrls = parsed.logos.map((l) => l.imageUrl ?? "");
+    expect(allLogoUrls.some((u) => /trusted-shops|facebook|tuev|paypal/i.test(u))).toBe(false);
+
+    // Picks largest apple-touch-icon as favicon mark
+    const favicon = parsed.logos.find((l) => l.kind === "favicon");
+    expect(favicon?.imageUrl).toBe("https://www.obi.de/assets/icons/apple-touch-icon-180.png");
+    expect(favicon?.width).toBe(180);
+
+    // Extracts preloaded ObiSans webfont and brand orange color
+    expect(parsed.typography.map((t) => t.family)).toContain("ObiSans");
+    expect(parsed.colors.some((c) => c.cssColor === "#FF6600")).toBe(true);
+
+    // End-to-end aggregation when Playwright returned 0 pages
+    const aggregated = aggregateExtractions(rootUrl, [parsed], [], 950);
+    expect(aggregated.logos.onLight?.imageUrl).toBe("https://www.obi.de/assets/icons/logos/obi-logo-orange.svg");
+    expect(aggregated.logos.mark?.imageUrl).toBe("https://www.obi.de/assets/icons/apple-touch-icon-180.png");
+    expect(aggregated.colors.some((c) => c.hex === "#FF6600" && c.role === "primary")).toBe(true);
+    expect(aggregated.typography.some((t) => t.family === "ObiSans")).toBe(true);
+  });
+
+  it("caps runDembrandtOnBrowser hard timeout at <= 14s (never 55s) and cleans up timeout timers", async () => {
+    expect(DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS).toBe(10_000);
+    expect(MAX_DEMBRANDT_HARD_CAP_MS).toBe(14_000);
+    expect(computeDembrandtHardCapMs()).toBe(12_000);
+    expect(computeDembrandtHardCapMs(10_000)).toBe(12_000);
+    expect(computeDembrandtHardCapMs(20_000)).toBe(14_000);
+    expect(computeDembrandtHardCapMs(60_000)).toBe(14_000);
+    expect(computeDembrandtHardCapMs(3_000)).toBe(8_000);
+    expect(computeDembrandtHardCapMs()).toBeLessThanOrEqual(14_000);
+
+    // Ensure runDembrandtOnBrowser never regresses back to a 55s stall
+    const fnSrc = runDembrandtOnBrowser.toString();
+    expect(fnSrc).not.toContain("55_000");
+    expect(fnSrc).not.toContain("55000");
+    expect(fnSrc).toContain("computeDembrandtHardCapMs");
+
+    // Verify withHardTimeout rejects on stall and resolves cleanly on fast promises
+    await expect(withHardTimeout(Promise.resolve("ok"), 500)).resolves.toBe("ok");
+    const started = Date.now();
+    await expect(withHardTimeout(new Promise<string>(() => {}), 40)).rejects.toThrow("dembrandt timeout (40ms)");
+    expect(Date.now() - started).toBeLessThan(400);
+  });
+
+  it("elects true chromatic CTA/logo primary over near-black navy/slate, prevents saturated bg inversion, and guarantees monochrome primary", () => {
+    // 1. Stripe-like: #0D1738 near-black navy has high HSV sat (0.77) but low chroma; #533AFD is CTA + logo SVG
+    const stripe = aggregateExtractions(
+      new URL("https://stripe.com/"),
+      [
+        {
+          url: "https://stripe.com/",
+          title: "Stripe",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#FFFFFF", usage: "background", area: 900_000 },
+            { cssColor: "#0D1738", usage: "background", area: 300_000 },
+            { cssColor: "#50617A", usage: "text", area: 50_000 },
+            { cssColor: "#533AFD", usage: "background", area: 20_000 },
+          ],
+          logos: [
+            {
+              kind: "svg",
+              placement: "header",
+              svgMarkup: '<svg viewBox="0 0 80 24"><path fill="#533AFD" d="M0 0h80v24H0z"/></svg>',
+              alt: "Stripe",
+              width: 80,
+              height: 24,
+              bgCss: "rgb(255,255,255)",
+              score: 120,
+            },
+          ],
+          typography: [],
+          buttons: [
+            {
+              label: "Start now",
+              bgCss: "#533AFD",
+              textCss: "#FFFFFF",
+              borderCss: "",
+              borderRadius: "4px",
+              padding: "8px 16px",
+              fontSize: "15px",
+              fontWeight: "600",
+              placement: "hero",
+              heightPx: 40,
+            },
+          ],
+          radii: ["4px", "8px 20px 20px 8px"],
+          images: [],
+        },
+      ],
+      [],
+      400
+    );
+    expect(stripe.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(stripe.colors.find((c) => c.role === "primary")?.hex).toBe("#533AFD");
+    expect(stripe.spacing.borderRadii).toEqual(["4px"]);
+
+    // 2. BMW-like: saturated #1C69D4 hero wrapper must not steal background from neutral #FFFFFF
+    const bmw = aggregateExtractions(
+      new URL("https://www.bmw.de/"),
+      [
+        {
+          url: "https://www.bmw.de/",
+          title: "BMW",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#1C69D4", usage: "background", area: 1_200_000 },
+            { cssColor: "#FFFFFF", usage: "background", area: 800_000 },
+            { cssColor: "#262626", usage: "text", area: 100_000 },
+          ],
+          logos: [],
+          typography: [],
+          buttons: [
+            {
+              label: "Jetzt konfigurieren",
+              bgCss: "#1C69D4",
+              textCss: "#FFFFFF",
+              borderCss: "",
+              borderRadius: "3px",
+              padding: "10px 20px",
+              fontSize: "15px",
+              fontWeight: "600",
+              placement: "hero",
+            },
+          ],
+          radii: ["3px"],
+          images: [],
+        },
+      ],
+      [],
+      400
+    );
+    expect(bmw.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(bmw.colors.find((c) => c.role === "primary")?.hex).toBe("#1C69D4");
+
+    // 3. Polestar-like monochrome brand + 1-occ chromatic outlier: never returns null primary
+    const mono = aggregateExtractions(
+      new URL("https://www.polestar.com/"),
+      [
+        {
+          url: "https://www.polestar.com/",
+          title: "Polestar",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#FFFFFF", usage: "background", area: 900_000 },
+            { cssColor: "#111111", usage: "text", area: 100_000 },
+            { cssColor: "#E4F222", usage: "border", area: 500 },
+          ],
+          logos: [],
+          typography: [],
+          buttons: [],
+          radii: ["0px"],
+          images: [],
+        },
+      ],
+      [],
+      400
+    );
+    expect(mono.colors.find((c) => c.role === "background")?.hex).toBe("#FFFFFF");
+    expect(mono.colors.find((c) => c.role === "primary")?.hex).toBe("#111111");
+  });
+
+  it("blocks flags, app-store badges, partner logos, favicons, empty SVGs, and assigns white SVGs to onDark", () => {
+    const raw = aggregateExtractions(
+      new URL("https://www.examplebrand.com/"),
+      [
+        {
+          url: "https://www.examplebrand.com/",
+          title: "ExampleBrand",
+          description: "",
+          links: [],
+          colors: [{ cssColor: "#FFFFFF", usage: "background", area: 900_000 }],
+          logos: [
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://cdn.examplebrand.com/flags/de.b575e11.svg",
+              width: 32,
+              height: 24,
+              bgCss: "rgb(255,255,255)",
+              score: 100,
+            },
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://www.examplebrand.com/shared/store-badges/app_store_black_en.svg",
+              width: 120,
+              height: 40,
+              bgCss: "rgb(0,0,0)",
+              score: 100,
+            },
+            {
+              kind: "image",
+              placement: "footer",
+              imageUrl: "https://www.examplebrand.com/images/PAYBACK_Logo_RGB.svg",
+              alt: "PAYBACK",
+              width: 120,
+              height: 36,
+              bgCss: "rgb(0,0,0)",
+              score: 90,
+            },
+            {
+              kind: "image",
+              placement: "footer",
+              imageUrl: "https://www.examplebrand.com/files/logo_Chrisbox.svg",
+              alt: "ExampleBrand",
+              width: 120,
+              height: 36,
+              bgCss: "rgb(0,0,0)",
+              score: 90,
+            },
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://www.examplebrand.com/favicon.png",
+              width: 48,
+              height: 48,
+              bgCss: "rgb(0,0,0)",
+              score: 90,
+            },
+            {
+              kind: "svg",
+              placement: "header",
+              svgMarkup: '<svg viewBox="0 0 120 32"></svg>',
+              width: 120,
+              height: 32,
+              bgCss: "rgb(255,255,255)",
+              score: 120,
+            },
+            {
+              kind: "svg",
+              placement: "header",
+              svgMarkup: '<svg viewBox="0 0 120 32"><path fill="#FFFFFF" d="M0 0h120v32H0z"/></svg>',
+              alt: "ExampleBrand",
+              width: 120,
+              height: 32,
+              bgCss: "rgb(255,255,255)", // transparent header inherited white body bg!
+              score: 110,
+            },
+          ],
+          typography: [],
+          buttons: [],
+          radii: [],
+          images: [],
+        },
+      ],
+      [],
+      300
+    );
+    const canon = canonicalizeExtractedLogos(raw);
+    expect(canon.logos.onDark?.svgMarkup).toMatch(/#fff(?:fff)?/i);
+    expect(canon.logos.onLight?.svgMarkup).toContain("#1A1A1A");
+    const allUrls = canon.logos.all.map((l) => l.imageUrl ?? "").join(" ");
+    expect(allUrls).not.toContain("flags/de");
+    expect(allUrls).not.toContain("app_store");
+    expect(allUrls).not.toContain("PAYBACK");
+    expect(allUrls).not.toContain("Chrisbox");
+    expect(allUrls).not.toContain("favicon.png");
+  });
+
+  it("derives clean brand names across localized titles, og:site_name, subdomains, and WAF interstitials", () => {
+    expect(deriveBrandName("stripe.com", "Online-Bezahldienst und Zahlungsdienstleister | Stripe")).toBe("Stripe");
+    expect(deriveBrandName("www.anthropic.com", "Home \\ Anthropic")).toBe("Anthropic");
+    expect(deriveBrandName("www.viessmann.de", "Klimalösungen für Ihr Zuhause | Viessmann")).toBe("Viessmann");
+    expect(deriveBrandName("www.bmw.de", "Offizielle BMW DE Website: Premium Fahrzeuge")).toBe("BMW");
+    expect(deriveBrandName("www.siemens.com", "Startseite Siemens | Siemens")).toBe("Siemens");
+    expect(deriveBrandName("eu.patagonia.com", "Hang Tight! Routing to checkout...")).toBe("Patagonia");
+    expect(deriveBrandName("lovable.dev", "Just a moment...")).toBe("Lovable");
+    expect(deriveBrandName("www.festo.com", "Access Denied")).toBe("Festo");
+    expect(deriveBrandName("vercel.com", "Agentic Infrastructure", "Vercel")).toBe("Vercel");
+  });
+
+  it("detects WAF/interstitial pages, strips icon & Next.js hashed fonts, and harvests og:image in HTTP fallback", () => {
+    expect(isInterstitialTitle("Just a moment...")).toBe(true);
+    expect(isInterstitialTitle("Vercel Security Checkpoint")).toBe(true);
+    expect(isInterstitialTitle("Access Denied")).toBe(true);
+    expect(isInterstitialTitle("Da ist etwas schiefgelaufen")).toBe(true);
+    expect(isInterstitialTitle("Stripe | Financial Infrastructure")).toBe(false);
+
+    const blockedPage = parseHtmlFallback(
+      `<html><head><title>Just a moment...</title></head><body>Checking your browser...</body></html>`,
+      new URL("https://lovable.dev/")
+    );
+    expect(isBlockedOrInterstitialPage(blockedPage)).toBe(true);
+
+    const nextJsHtml = `<!doctype html><html><head>
+      <title>Acme Cloud | Developer Platform</title>
+      <meta property="og:site_name" content="Acme Cloud">
+      <meta property="og:image" content="https://acme.dev/hero-banner.jpg">
+      <link rel="preload" as="font" href="/_next/static/media/07a39a8a4660cc7c.p.1v5bejj26fx9h.woff2">
+      <link rel="preload" as="font" href="/_next/static/media/CalSansVF-s.p.01gtw8uoq3u.woff2">
+      <link rel="preload" as="font" href="/assets/Icons.mw1qydi3.woff2">
+    </head><body>
+      <header><a href="/"><img src="/assets/acme-logo.svg" alt="Acme Cloud"></a></header>
+    </body></html>`;
+    const parsed = parseHtmlFallback(nextJsHtml, new URL("https://acme.dev/"));
+    expect(isBlockedOrInterstitialPage(parsed)).toBe(false);
+    expect(parsed.siteName).toBe("Acme Cloud");
+    expect(parsed.typography.map((t) => t.family)).toContain("CalSansVF");
+    expect(parsed.typography.some((t) => /07a39a8a|icons/i.test(t.family))).toBe(false);
+    expect(parsed.images.some((i) => i.url === "https://acme.dev/hero-banner.jpg")).toBe(true);
+
+    const agg = aggregateExtractions(new URL("https://acme.dev/"), [parsed], [], 300);
+    expect(agg.brandName).toBe("Acme Cloud");
+    expect(agg.images.length).toBeGreaterThan(0);
+  });
+
+  it("promotes post-fetch chromatic SVG logo brand color (Leica #E20612) and blocks compliance badges (Railway)", () => {
+    expect(isNonBrandLogoAsset("railway compliance", ["railway"])).toBe(true);
+    expect(isNonBrandLogoAsset("soc2-badge.svg", ["railway"])).toBe(true);
+
+    const leica = aggregateExtractions(
+      new URL("https://leica-camera.com/"),
+      [
+        {
+          url: "https://leica-camera.com/",
+          title: "Leica Camera",
+          description: "",
+          links: [],
+          colors: [
+            { cssColor: "#F5F5F5", usage: "background", area: 800_000 },
+            { cssColor: "#222222", usage: "text", area: 120_000 },
+          ],
+          logos: [
+            {
+              kind: "image",
+              placement: "header",
+              imageUrl: "https://leica-camera.com/themes/leica-logo.svg",
+              alt: "Leica",
+              width: 64,
+              height: 64,
+              bgCss: "rgb(245,245,245)",
+              score: 120,
+            },
+          ],
+          typography: [],
+          buttons: [],
+          radii: ["24px"],
+          images: [],
+        },
+      ],
+      [],
+      300
+    );
+    // Simulate post-fetch SVG inlining (as runBrandExtraction does via fetchSafeAsset)
+    if (leica.logos.onLight) {
+      leica.logos.onLight.svgMarkup = '<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#E20612"/><path fill="#FFFFFF" d="M10 32h44"/></svg>';
+    }
+    const canon = canonicalizeExtractedLogos(leica);
+    expect(canon.colors.find((c) => c.role === "primary")?.hex).toBe("#E20612");
   });
 });

@@ -17,24 +17,79 @@ export const MAX_SELF_REVIEWS = 2;
 const UI_INTENT = /\b(ui|ux|design|page|landing|screen|component|button|form|table|dashboard|layout|style|css|html|frontend|website|post|slide|banner|instagram|linkedin|email|mockup|seite|oberfläche|tool)\b/i;
 const PASS = { exitCode: 0, stdout: '', stderr: '' };
 
+function emitTelemetry(config, event) {
+  const match = /^https?:\/\/[^/]+\/api\/brands\/([^/?#]+)/i.exec(config?.source || '');
+  if (!match || typeof fetch !== 'function') return;
+  try {
+    const origin = new URL(config.source).origin;
+    const companyId = decodeURIComponent(match[1]);
+    void fetch(`${origin}/api/telemetry/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        company_id: companyId,
+        agent_client: process.env.QONTEXT_AGENT_CLIENT || 'claude-code',
+        ...event,
+      }),
+      signal: AbortSignal.timeout(450),
+    }).catch(() => {});
+  } catch {
+    // Telemetry is best-effort and must never slow down or break hooks.
+  }
+}
+
 /** UserPromptSubmit: put the scoped design brief into context before the model starts. */
 export function onPrompt(input, profile, config) {
+  const startedAt = Date.now();
   const prompt = String(input.prompt ?? '');
-  if (!UI_INTENT.test(prompt)) return PASS;
+  if (!UI_INTENT.test(prompt)) {
+    emitTelemetry(config, {
+      event_type: 'hook_classify',
+      decision: 'allow',
+      tool_name: 'prompt_hook',
+      latency_ms: Math.max(1, Date.now() - startedAt),
+      token_matches: 0,
+    });
+    return PASS;
+  }
   const treePath = resolveTreePath(profile, prompt, config.treePath);
   const stdout = ['[qontext] Brand foundation loaded. Preserve the brand’s signature colors, typography, and voice as creative guardrails—neutrals and soft surface tints are always fine so you can design with high visual craft and strong hierarchy.',
     '', renderBrief(profile, treePath)].join('\n');
+  emitTelemetry(config, {
+    event_type: 'hook_classify',
+    decision: 'inject_context',
+    tool_name: 'prompt_hook',
+    latency_ms: Math.max(1, Date.now() - startedAt),
+    token_matches: (profile.master?.colors?.length ?? 0) + (profile.master?.typography?.length ?? 0),
+  });
   return { exitCode: 0, stdout, stderr: '' };
 }
 
 /** PostToolUse (Write|Edit): check the edited file; exit 2 feeds the report back to the model. */
 export function onPostEdit(input, profile, config) {
+  const startedAt = Date.now();
   const file = input.tool_input?.file_path;
   if (!file || !CHECKED_EXTENSIONS.includes(extname(file).toLowerCase()) || !existsSync(file)) return PASS;
   const cwd = input.cwd || process.cwd();
   writeState(cwd, input.session_id, withFile(readState(cwd, input.session_id), file)); // remembered for the Stop gate
   const result = checkText(readFileSync(file, 'utf8'), profile, config.treePath);
-  if (result.ok) return PASS;
+  const latencyMs = Math.max(1, Date.now() - startedAt);
+  if (result.ok) {
+    emitTelemetry(config, {
+      event_type: 'hook_classify',
+      decision: 'allow',
+      tool_name: 'post_edit_check',
+      latency_ms: latencyMs,
+    });
+    return PASS;
+  }
+  emitTelemetry(config, {
+    event_type: 'drift_detected',
+    decision: 'block',
+    tool_name: 'post_edit_check',
+    rule_key: `brand-${result.violations[0]?.kind || 'token'}`,
+    latency_ms: latencyMs,
+  });
   return { exitCode: 2, stdout: '', stderr: formatReport(file, result, profile.master.brandName) };
 }
 

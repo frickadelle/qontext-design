@@ -1,11 +1,18 @@
 import { deflateSync } from "node:zlib";
-import type { ExtractedBrandData, ExtractedColor, ExtractedImage } from "@qontext/schema";
+import type {
+  ExtractedBrandData,
+  ExtractedColor,
+  ExtractedImage,
+  ExtractedLogo,
+  ExtractedTypography,
+} from "@qontext/schema";
 import { extractImages, extractText, getDocumentProxy, getMeta } from "unpdf";
 import {
   areColorsPerceptuallyClose,
   colorSaturation,
   parseCssColorToRgb,
   relativeLuminance,
+  rgbToHex,
 } from "./aggregate";
 
 export interface PdfExtractedImage {
@@ -24,6 +31,7 @@ export interface PdfBrandExtraction {
   totalPages: number;
   text: string;
   colors: string[];
+  fonts?: string[];
   images: PdfExtractedImage[];
   durationMs: number;
 }
@@ -126,12 +134,69 @@ export function encodeRawPixelsToPng(
   return out;
 }
 
+const GENERIC_PDF_FONT_RE =
+  /^(?:sans-serif|serif|monospace|cursive|fantasy|helvetica|arial|times|times new roman|courier|symbol|zapfdingbats|wingdings|g_d\d+_f\d+|f\d+)$/i;
+
+function cleanPdfFontFamily(raw: string): string | null {
+  let name = raw
+    .replace(/^[A-Z]{6}\+/, "") // Strip embedded PDF font subset prefix (e.g. ABCDEF+PorscheNext-Bold)
+    .replace(/["']/g, "")
+    .trim();
+  if (!name || name.length < 2 || name.length > 60) return null;
+  // Strip common weight/style suffixes and PostScript MT/PS markers
+  for (let i = 0; i < 3; i++) {
+    const next = name.replace(
+      /[-_,\s]*(?:regular|bold|semibold|demibold|extrabold|ultrabold|medium|light|extralight|ultralight|thin|black|heavy|italic|oblique|roman|book|condensed|extended|mt|ps|std|pro|lt|w\d{2})$/i,
+      ""
+    );
+    if (next === name) break;
+    name = next;
+  }
+  name = name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim();
+  if (name.length < 2 || name.length > 48 || GENERIC_PDF_FONT_RE.test(name)) return null;
+  return name;
+}
+
 export function extractHexColorsFromText(text: string, maxColors = 12): string[] {
   const counts = new Map<string, number>();
+  const bump = (hex: string, weight = 1) => {
+    const up = hex.toUpperCase();
+    counts.set(up, (counts.get(up) ?? 0) + weight);
+  };
+
+  // 1. Explicit #RRGGBB hex tokens
   for (const m of text.matchAll(/#([0-9a-fA-F]{6})\b/g)) {
-    const hex = `#${m[1]!.toUpperCase()}`;
-    counts.set(hex, (counts.get(hex) ?? 0) + 1);
+    bump(`#${m[1]!}`, 2);
   }
+
+  // 2. Explicit RGB specs: rgb(0, 81, 134), R: 0 G: 81 B: 134, R 0 / G 81 / B 134
+  for (const m of text.matchAll(
+    /(?:rgba?\s*\(\s*(\d{1,3})\s*[,/\s]\s*(\d{1,3})\s*[,/\s]\s*(\d{1,3})|\bR\s*[:=]?\s*(\d{1,3})\s*[,/\s]+\s*G\s*[:=]?\s*(\d{1,3})\s*[,/\s]+\s*B\s*[:=]?\s*(\d{1,3})\b)/gi
+  )) {
+    const r = Number(m[1] ?? m[4]);
+    const g = Number(m[2] ?? m[5]);
+    const b = Number(m[3] ?? m[6]);
+    if (r <= 255 && g <= 255 && b <= 255) {
+      bump(rgbToHex([r, g, b]), 2);
+    }
+  }
+
+  // 3. Explicit CMYK specs: CMYK(100, 60, 0, 10) or C: 100 M: 60 Y: 0 K: 10 or C100 M60 Y0 K10
+  for (const m of text.matchAll(
+    /(?:cmyk\s*\(\s*(\d{1,3})\s*[,/\s]\s*(\d{1,3})\s*[,/\s]\s*(\d{1,3})\s*[,/\s]\s*(\d{1,3})|\bC\s*[:=]?\s*(\d{1,3})%?\s*[,/\s]+\s*M\s*[:=]?\s*(\d{1,3})%?\s*[,/\s]+\s*Y\s*[:=]?\s*(\d{1,3})%?\s*[,/\s]+\s*K\s*[:=]?\s*(\d{1,3})%?\b)/gi
+  )) {
+    const c = Number(m[1] ?? m[5]);
+    const mag = Number(m[2] ?? m[6]);
+    const y = Number(m[3] ?? m[7]);
+    const k = Number(m[4] ?? m[8]);
+    if (c <= 100 && mag <= 100 && y <= 100 && k <= 100) {
+      const r = Math.round(255 * (1 - c / 100) * (1 - k / 100));
+      const g = Math.round(255 * (1 - mag / 100) * (1 - k / 100));
+      const b = Math.round(255 * (1 - y / 100) * (1 - k / 100));
+      bump(rgbToHex([r, g, b]), 1);
+    }
+  }
+
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]);
   const deduped: string[] = [];
   for (const [hex] of ranked) {
@@ -140,6 +205,31 @@ export function extractHexColorsFromText(text: string, maxColors = 12): string[]
     if (deduped.length >= maxColors) break;
   }
   return deduped;
+}
+
+export function extractFontsFromPdfText(text: string, maxFonts = 6): string[] {
+  const fonts: string[] = [];
+  const seen = new Set<string>();
+  const add = (raw: string | undefined) => {
+    if (!raw) return;
+    const cleaned = cleanPdfFontFamily(raw);
+    if (!cleaned) return;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    fonts.push(cleaned);
+  };
+
+  for (const m of text.matchAll(
+    /(?:primary\s+font|brand\s+font|heading\s+font|body\s+font|display\s+font|typeface|font\s*family|typography|schriftart|hausschrift)\s*[:–—-]\s*([A-Za-z][A-Za-z0-9 \t-]{1,36})/gi
+  )) {
+    const candidate = (m[1] || "").split(/[.,;|\n(]/)[0]?.trim();
+    if (candidate && candidate.split(/\s+/).length <= 4) {
+      add(candidate);
+    }
+    if (fonts.length >= maxFonts) break;
+  }
+  return fonts;
 }
 
 export async function extractBrandFromPdf(
@@ -168,7 +258,23 @@ export async function extractBrandFromPdf(
     const brandName = opts.brandName?.trim() || metaTitle || "Uploaded Brand PDF";
 
     const images: PdfExtractedImage[] = [];
-    for (let page = 1; page <= pagesToScan && images.length < maxImages; page++) {
+    const embeddedFonts = new Set<string>();
+    for (let page = 1; page <= pagesToScan; page++) {
+      // Harvest embedded PDF font family names from page text styles
+      if (embeddedFonts.size < 6) {
+        try {
+          const pdfPage = await pdf.getPage(page);
+          const content = await pdfPage.getTextContent();
+          const styles = (content as { styles?: Record<string, { fontFamily?: string }> }).styles ?? {};
+          for (const st of Object.values(styles)) {
+            const fam = st?.fontFamily ? cleanPdfFontFamily(st.fontFamily) : null;
+            if (fam) embeddedFonts.add(fam);
+          }
+        } catch {
+          // Non-fatal: keep text-extracted fonts
+        }
+      }
+      if (images.length >= maxImages) continue;
       const pageImages = await extractImages(pdf, page).catch(() => []);
       for (const img of pageImages) {
         if (images.length >= maxImages) break;
@@ -196,16 +302,24 @@ export async function extractBrandFromPdf(
       }
     }
 
+    const fonts = Array.from(new Set([...extractFontsFromPdfText(rawText), ...embeddedFonts])).slice(0, 6);
+
     return {
       brandName,
       totalPages,
       text: rawText.slice(0, 60_000),
       colors: extractHexColorsFromText(rawText),
+      fonts,
       images,
       durationMs: Date.now() - startedAt,
     };
   } finally {
-    await pdf.destroy().catch(() => undefined);
+    const closable = pdf as { destroy?: () => Promise<void>; cleanup?: () => Promise<void> };
+    if (typeof closable.destroy === "function") {
+      await closable.destroy().catch(() => undefined);
+    } else if (typeof closable.cleanup === "function") {
+      await closable.cleanup().catch(() => undefined);
+    }
   }
 }
 
@@ -241,17 +355,69 @@ export function pdfExtractionToBrandData(
     };
   });
 
-  const images: ExtractedImage[] = extracted.images.slice(0, 8).map((img, idx) => ({
-    id: img.id,
-    url: `pdf://${slug}/${img.id}.png`,
-    dataUri: img.dataUri,
-    kind: idx === 0 ? "hero" : "editorial",
-    alt: `${extracted.brandName} brandbook page ${img.page} visual`,
-    width: img.width,
-    height: img.height,
-    area: img.width * img.height,
-    aboveFold: img.page === 1,
-  }));
+  // Detect compact transparent / wide cover logo candidates from early PDF pages
+  const logoCandidate = extracted.images.find(
+    (img) =>
+      img.page <= 2 &&
+      img.width <= 800 &&
+      img.height <= 360 &&
+      (img.channels === 4 || img.width / Math.max(1, img.height) >= 1.6)
+  );
+  const pdfLogo: ExtractedLogo | undefined = logoCandidate
+    ? {
+        id: `pdf-logo-${logoCandidate.id}`,
+        kind: "image",
+        surface: "light",
+        placement: "header",
+        sourceUrl: `pdf://${slug}/${logoCandidate.id}.png`,
+        pageUrl: `pdf://${sourceName}`,
+        dataUri: logoCandidate.dataUri,
+        width: logoCandidate.width,
+        height: logoCandidate.height,
+        alt: `${extracted.brandName} logo`,
+      }
+    : undefined;
+
+  const fontFamilies = Array.from(
+    new Set([...(extracted.fonts ?? []), ...extractFontsFromPdfText(extracted.text)])
+  ).slice(0, 4);
+  const typography: ExtractedTypography[] = [];
+  if (fontFamilies[0]) {
+    typography.push({
+      role: "heading",
+      family: fontFamilies[0],
+      weight: "700",
+      size: "36px",
+      lineHeight: "42px",
+      letterSpacing: "normal",
+      sample: extracted.brandName,
+    });
+    const bodyFam = fontFamilies[1] ?? fontFamilies[0];
+    typography.push({
+      role: "body",
+      family: bodyFam,
+      weight: "400",
+      size: "16px",
+      lineHeight: "24px",
+      letterSpacing: "normal",
+      sample: bodyFam,
+    });
+  }
+
+  const images: ExtractedImage[] = extracted.images
+    .filter((img) => img !== logoCandidate)
+    .slice(0, 8)
+    .map((img, idx) => ({
+      id: img.id,
+      url: `pdf://${slug}/${img.id}.png`,
+      dataUri: img.dataUri,
+      kind: idx === 0 ? "hero" : "editorial",
+      alt: `${extracted.brandName} brandbook page ${img.page} visual`,
+      width: img.width,
+      height: img.height,
+      area: img.width * img.height,
+      aboveFold: img.page === 1,
+    }));
 
   const firstLine = extracted.text
     .split(/\r?\n/)
@@ -267,6 +433,7 @@ export function pdfExtractionToBrandData(
     ``,
     `- **Source:** \`${sourceName}\` (${extracted.totalPages} pages)`,
     `- **Extracted Colors:** ${colors.map((c) => `\`${c.hex}\` (${c.role})`).join(", ") || "None detected"}`,
+    ...(typography.length ? [`- **Typography:** ${typography.map((t) => `${t.role}: ${t.family}`).join(" · ")}`] : []),
     `- **Reference Images:** ${images.length} embedded PNG visuals extracted`,
     ...(excerpt ? ["", "## Brandbook Excerpt", "", excerpt] : []),
   ].join("\n");
@@ -286,13 +453,16 @@ export function pdfExtractionToBrandData(
         status: "ok",
         durationMs: extracted.durationMs,
         colorCount: colors.length,
-        logoCount: 0,
+        logoCount: pdfLogo ? 1 : 0,
         imageCount: images.length,
       },
     ],
     colors,
-    logos: { all: [] },
-    typography: [],
+    logos: {
+      onLight: pdfLogo,
+      all: pdfLogo ? [pdfLogo] : [],
+    },
+    typography,
     buttons: [],
     spacing: { baseUnitPx: 8, borderRadii: ["8px"] },
     images,

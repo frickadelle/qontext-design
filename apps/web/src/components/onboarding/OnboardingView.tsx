@@ -1,16 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   Check,
-  CornerDownLeft,
   Download,
   Folder,
   FolderOpen,
-  Loader2,
   Plus,
+  Terminal,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile } from '../../lib/brandApi';
+import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
 import { renderBrandBookHtml, resolveVoiceSignals } from '../../lib/brandExports';
 import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
 import {
@@ -29,9 +29,20 @@ import type {
   BrandTreeNode,
 } from '../../types/brandSystem';
 import { QButton } from '../QButton';
-import { BrandFolderPanel } from './BrandFolderPanel';
 import { BrandSpecimenRoot } from './BrandSpecimenRoot';
-import { OnboardingIntake } from './OnboardingIntake';
+
+const BrandFolderPanel = lazy(() =>
+  import('./BrandFolderPanel').then((m) => ({ default: m.BrandFolderPanel }))
+);
+const SetupInstructionsPanel = lazy(() =>
+  import('./SetupInstructionsPanel').then((m) => ({ default: m.SetupInstructionsPanel }))
+);
+const OnboardingIntake = lazy(() =>
+  import('./OnboardingIntake').then((m) => ({ default: m.OnboardingIntake }))
+);
+
+const CLEAN_BRANDBOOK_PATH = '/__v2/brandbook';
+const CLEAN_SETUP_PATH = '/__v2/setup';
 
 interface OnboardingViewProps {
   workspaceId: string;
@@ -50,7 +61,6 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
   const [isRefining, setIsRefining] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [refineDraft, setRefineDraft] = useState('');
 
   // Load persisted brand profile for the active workspace (falls back cleanly to FINN preset).
   useEffect(() => {
@@ -109,9 +119,9 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     flashStatus(`Copied ${label}`);
   };
 
-  const handleCompleteImport = async (extracted: BrandSystemProfile) => {
+  const handleCompleteImport = (extracted: BrandSystemProfile) => {
     setError(null);
-    await persistProfile(extracted, `Imported ${extracted.master.brandName}`);
+    setProfile(extracted);
     if (extracted.logos?.onLight && !extracted.logos?.onDark) {
       setLogoMode('light');
     } else {
@@ -119,6 +129,12 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     }
     setSelectedPath('/');
     setMode('hub');
+    flashStatus(`Imported ${extracted.master.brandName}`);
+    void saveBrandProfile(extracted).then((saved) => {
+      if (saved) {
+        flashStatus(`Imported ${extracted.master.brandName} · synced`);
+      }
+    });
   };
 
   const handleRefine = async (instruction: string) => {
@@ -128,7 +144,6 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
     try {
       const updated = await refineBrandProfileWithGemini(profile, instruction);
       await persistProfile(updated, 'Updated');
-      setRefineDraft('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update design system');
     } finally {
@@ -147,6 +162,17 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       { ...profile, master: { ...profile.master, intent: { ...profile.master.intent, voiceRules } } },
       'Added rule'
     );
+  };
+
+  const handleSetImageRefState = (imageId: string, nextState: PhotoRefState) => {
+    const next = applyPhotoRefState(profile, imageId, nextState);
+    const label =
+      nextState === 'product'
+        ? 'Locked as Product Ref'
+        : nextState === 'style'
+          ? 'Marked as Style Ref'
+          : 'Excluded reference photo';
+    void persistProfile(next, label);
   };
 
   const handleUpdateVoiceAxis = (axisId: string, value: number) => {
@@ -254,10 +280,12 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
   if (mode === 'import') {
     return (
-      <OnboardingIntake
-        onCompleteProfile={handleCompleteImport}
-        onBack={() => setMode('hub')}
-      />
+      <Suspense fallback={<div className="flex-1 bg-[var(--background)]" />}>
+        <OnboardingIntake
+          onCompleteProfile={handleCompleteImport}
+          onBack={() => setMode('hub')}
+        />
+      </Suspense>
     );
   }
 
@@ -275,12 +303,12 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             onClick={() => setSelectedPath(node.path)}
             className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               active
-                ? 'bg-[#232325] text-[#ededed] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                : 'text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/50'
+                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Icon className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
+              <Icon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
               <span className="text-[14px] truncate">{node.label}</span>
             </span>
             {hasGap && (
@@ -288,7 +316,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             )}
           </button>
           {node.children && node.children.length > 0 && (
-            <div className="ml-3 pl-2 mt-1 space-y-1 border-l border-[rgba(237,237,237,0.08)]">
+            <div className="ml-3 pl-2 mt-1 space-y-1 border-l border-[var(--border)]">
               {renderFolderTree(node.children)}
             </div>
           )}
@@ -296,49 +324,84 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
       );
     });
 
+  const isCleanBrandbook = selectedPath === CLEAN_BRANDBOOK_PATH;
+  const isCleanSetup = selectedPath === CLEAN_SETUP_PATH;
+
   return (
-    <div className="flex-1 flex min-w-0 h-full bg-[#141415]">
-      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex-col p-4 gap-6 select-none">
+    <div className="flex-1 flex min-w-0 h-full bg-[var(--background)]">
+      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[var(--surface-subtle)] border-r border-[var(--border)] flex-col p-4 gap-6 select-none">
         <div className="flex items-baseline justify-between px-2">
-          <span className="text-[12px] leading-[16px] text-[#85858b]">Folders</span>
-          <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b] tabular-nums">
-            {flatNodes.length}
+          <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">Folders</span>
+          <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] tabular-nums">
+            {flatNodes.length + 2}
           </span>
         </div>
 
         <nav className="flex-1 overflow-y-auto space-y-1" aria-label="Brand folders">
           {renderFolderTree(profile.contextTree)}
+
+          <div className="pt-4 mt-4 border-t border-[var(--border)] space-y-1">
+            <div className="px-2 pb-1 text-[11px] font-mono-code text-[var(--muted-foreground)]">
+              Clean v2 (Compare)
+            </div>
+            {[
+              { path: CLEAN_BRANDBOOK_PATH, label: 'Brandbook', icon: BookOpen },
+              { path: CLEAN_SETUP_PATH, label: 'Setup Instructions', icon: Terminal },
+            ].map((item) => {
+              const active = selectedPath === item.path;
+              const ItemIcon = item.icon;
+              return (
+                <button
+                  key={item.path}
+                  type="button"
+                  onClick={() => setSelectedPath(item.path)}
+                  className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
+                    active
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
+                  }`}
+                >
+                  <ItemIcon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+                  <span className="text-[14px] truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </nav>
 
-        <div className="pt-4 border-t border-[rgba(237,237,237,0.08)] space-y-1">
+        <div className="pt-4 border-t border-[var(--border)] space-y-1">
           <QButton variant="outline" className="w-full justify-center" onClick={() => setMode('import')}>
-            <Plus className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+            <Plus className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
             <span>Import brand</span>
           </QButton>
           <button
             type="button"
             onClick={handleOpenBrandBook}
-            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <BookOpen className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+            <BookOpen className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
             <span>Open Brand Book</span>
           </button>
           <a
             href={`/api/brands/${encodeURIComponent(brandSlug)}/design.md`}
             target="_blank"
             rel="noreferrer"
-            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 flex items-center justify-center gap-2 transition-colors"
           >
-            <Download className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+            <Download className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
             <span>Open DESIGN.md</span>
           </a>
         </div>
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <div className="lg:hidden border-b border-[rgba(237,237,237,0.08)] bg-[#121213] px-3 py-2 flex items-center gap-2 shrink-0">
+        <div className="lg:hidden border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 flex items-center gap-2 shrink-0">
           <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
-            {flatNodes.map((node) => {
+            {[
+              ...flatNodes.map((n) => ({ id: n.id, path: n.path, label: n.label })),
+              { id: 'v2-brandbook', path: CLEAN_BRANDBOOK_PATH, label: 'Brandbook (v2)' },
+              { id: 'v2-setup', path: CLEAN_SETUP_PATH, label: 'Setup Instructions' },
+            ].map((node) => {
               const active = selectedPath === node.path;
               return (
                 <button
@@ -347,8 +410,8 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                   onClick={() => setSelectedPath(node.path)}
                   className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#232325] text-[#ededed] font-medium'
-                      : 'text-[#85858b] hover:text-[#ededed]'
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {node.label}
@@ -357,26 +420,39 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             })}
           </div>
           <QButton variant="outline" size="sm" className="shrink-0" onClick={() => setMode('import')}>
-            <Plus className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+            <Plus className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
             <span>Import</span>
           </QButton>
         </div>
 
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 pb-10 sm:pb-12">
           <div className="max-w-[1040px] mx-auto">
-            <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[rgba(237,237,237,0.08)]">
+            <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[var(--border)]">
               <div className="flex items-baseline gap-3 flex-wrap">
-                <h1 className="text-[24px] leading-[28px] font-medium text-[#ededed]">
-                  {isRoot ? master.brandName : selectedNode.label}
+                <h1 className="text-[24px] leading-[28px] font-medium text-[var(--foreground)]">
+                  {isCleanBrandbook
+                    ? `${master.brandName} · Brandbook`
+                    : isCleanSetup
+                      ? 'Setup Instructions'
+                      : isRoot
+                        ? master.brandName
+                        : selectedNode.label}
                 </h1>
-                <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b]">
-                  {statusText ?? (isRoot ? `/api/brands/${brandSlug}` : selectedNode.path)}
+                <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
+                  {statusText ??
+                    (isCleanBrandbook
+                      ? `/api/brands/${brandSlug}`
+                      : isCleanSetup
+                        ? `${brandSlug} · agent setup`
+                        : isRoot
+                          ? `/api/brands/${brandSlug}`
+                          : selectedNode.path)}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
                 <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
-                  <BookOpen className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                  <BookOpen className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
                   <span>Brand book</span>
                 </QButton>
                 <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
@@ -386,35 +462,39 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
               </div>
             </header>
 
-            {isRoot && (
-              <nav
-                aria-label="On this page"
-                className="flex flex-wrap items-center gap-1 pb-6 -mt-4 text-[12px]"
-              >
-                {[
-                  { href: '#tokens', label: 'Base tokens' },
-                  { href: '#space', label: 'Space & corners' },
-                  { href: '#files', label: 'DESIGN.md & Connect agents' },
-                  { href: '#voice', label: 'Voice & copy' },
-                ].map((item) => (
-                  <a
-                    key={item.href}
-                    href={item.href}
-                    className="px-2.5 py-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/60 transition-colors"
-                  >
-                    {item.label}
-                  </a>
-                ))}
-              </nav>
-            )}
-
             {error && (
               <div className="mb-6 text-[13px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-4 py-3">
                 {error}
               </div>
             )}
 
-            {isRoot ? (
+            {isCleanSetup ? (
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
+                <SetupInstructionsPanel profile={profile} onCopy={copyText} />
+              </Suspense>
+            ) : isCleanBrandbook ? (
+              <BrandSpecimenRoot
+                profile={profile}
+                variant="clean"
+                logoMode={logoMode}
+                onChangeLogoMode={setLogoMode}
+                onCopy={copyText}
+                onUpdateColor={handleUpdateColor}
+                onUpdateVoiceAxis={handleUpdateVoiceAxis}
+                onAddVoiceRule={handleAddVoiceRule}
+                onResolveQuestion={handleResolveQuestion}
+                onUploadLogo={handleUploadLogo}
+                onProfileUpdated={(next, msg) => {
+                  setProfile(next);
+                  flashStatus(msg);
+                }}
+                onSetImageRefState={handleSetImageRefState}
+                onPublishFile={(filename, content) => {
+                  onPublishToContext(filename, content);
+                  flashStatus(`Saved /design-system/${filename} to Context`);
+                }}
+              />
+            ) : isRoot ? (
               <BrandSpecimenRoot
                 profile={profile}
                 logoMode={logoMode}
@@ -425,61 +505,35 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
+                onProfileUpdated={(next, msg) => {
+                  setProfile(next);
+                  flashStatus(msg);
+                }}
+                onSetImageRefState={handleSetImageRefState}
                 onPublishFile={(filename, content) => {
                   onPublishToContext(filename, content);
                   flashStatus(`Saved /design-system/${filename} to Context`);
                 }}
               />
             ) : (
-              <BrandFolderPanel
-                activeSub={activeSub}
-                activeGap={activeGap}
-                scopedAssets={scopedAssets}
-                openCodeId={openCodeId}
-                isRefining={isRefining}
-                onToggleCode={setOpenCodeId}
-                onCopy={copyText}
-                onDeriveGap={(gap: BrandReadinessGap) =>
-                  void handleRefine(
-                    `Resolve gap "${gap.title}" at "${gap.targetPath}": ${gap.suggestion}. Add concrete overrides and one asset, then remove this gap.`
-                  )
-                }
-              />
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
+                <BrandFolderPanel
+                  activeSub={activeSub}
+                  activeGap={activeGap}
+                  scopedAssets={scopedAssets}
+                  openCodeId={openCodeId}
+                  isRefining={isRefining}
+                  onToggleCode={setOpenCodeId}
+                  onCopy={copyText}
+                  onDeriveGap={(gap: BrandReadinessGap) =>
+                    void handleRefine(
+                      `Resolve gap "${gap.title}" at "${gap.targetPath}": ${gap.suggestion}. Add concrete overrides and one asset, then remove this gap.`
+                    )
+                  }
+                />
+              </Suspense>
             )}
           </div>
-        </div>
-
-        <div className="border-t border-[rgba(237,237,237,0.08)] bg-[#141415] px-4 sm:px-6 lg:px-10 shrink-0">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleRefine(refineDraft);
-            }}
-            className="h-14 max-w-[1040px] mx-auto flex items-center gap-3"
-          >
-            <input
-              type="text"
-              value={refineDraft}
-              onChange={(e) => setRefineDraft(e.target.value)}
-              placeholder={`Update ${master.brandName} rules or add a folder`}
-              className="flex-1 min-w-0 bg-transparent text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none"
-            />
-            <QButton
-              variant="outline"
-              size="sm"
-              type="submit"
-              className="shrink-0"
-              disabled={isRefining || !refineDraft.trim()}
-              shortcut={['↵']}
-            >
-              {isRefining ? (
-                <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
-              ) : (
-                <CornerDownLeft className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
-              )}
-              <span>Apply</span>
-            </QButton>
-          </form>
         </div>
       </div>
     </div>

@@ -1,7 +1,10 @@
 import type { ExtractedBrandData, ExtractedLogo, LogoSurface } from "@qontext/schema";
+import { isChromaticBrandColor, parseCssColorToRgb } from "./aggregate";
 import {
   deriveRecoloredMonochromeSvg,
   ensureStandaloneSvg,
+  extractPaintedSvgHexes,
+  hasDrawableSvgShapes,
   inferSurfaceFromSvg,
   isMonochromeSvg,
   svgToDataUri,
@@ -10,11 +13,12 @@ import {
 const COMMON_TLDS = /^(com|net|org|edu|gov|io|de|uk|co|app|dev|ai|ch|at|eu|fr|es|it|nl|biz|info)$/;
 
 /**
- * Matches social icons, certification/trust seals, awards, partner badges,
- * payment icons, cookie icons, and country flags that must never pollute brand logo slots.
+ * Matches social icons, certification/trust seals, compliance badges, awards, partner badges,
+ * payment/loyalty/shipping icons, app-store download badges, cookie icons, and country flags
+ * that must never pollute brand logo slots.
  */
 export const NON_BRAND_LOGO_RE =
-  /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|flag[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
+  /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa|flags?|payback|dhl|dpd|hermes|gls|amex|sepa|sofort|giropay|compliance|gdpr|hipaa|soc[-_]?2)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|app[-_]?store|store[-_]?badges?|play[-_]?store|download[-_]?on|security[-_]?badge|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
 
 export function extractSiteStems(urlOrDomain: string): string[] {
   let hostname = urlOrDomain.trim();
@@ -105,13 +109,48 @@ export function buildLogoAssetBlob(logo: {
   return [assetPath, logo.alt, extractSvgMetaText(logo.svgMarkup)].filter(Boolean).join(" ").toLowerCase();
 }
 
+export function isLikelyThirdPartyLogoFilename(assetPath: string, siteStems: string[]): boolean {
+  if (!assetPath || siteStems.length === 0) return false;
+  const filename = (assetPath.split(/[?#]/)[0] || "").split("/").pop() || "";
+  if (!filename || !/logo/i.test(filename)) return false;
+  // Never reject a filename that already carries one of the site's own brand stems (e.g. obi-logo-orange.svg)
+  if (matchesSiteStems(filename, siteStems)) return false;
+  const stemPart = filename
+    .replace(/\.(?:svg|png|webp|jpe?g|gif)$/i, "")
+    .replace(
+      /\b(?:logo|logotype|wordmark|brandmark|mark|brand|icon|rgb|cmyk|dark|light|white|black|inv|inverted|color|colour|mono|primary|secondary|header|footer|small|medium|large|min|new|main|site|web|desktop|mobile|full|horizontal|vertical|stacked|orange|red|blue|green|yellow|gold|silver|grey|gray|purple|pink|cyan|teal|navy|v\d+)\b/gi,
+      " "
+    )
+    .replace(/[^a-z0-9]+/gi, " ")
+    .trim()
+    .toLowerCase();
+  const tokens = stemPart.split(/\s+/).filter((t) => t.length >= 4 && !/^\d+$/.test(t) && !/^[0-9a-f]{6,}$/.test(t));
+  if (tokens.length === 0) return false;
+  if (tokens.some((tok) => siteStems.some((s) => tok.includes(s) || s.includes(tok)))) return false;
+  return true;
+}
+
 export function isLogoAssetBlocked(
   logo: { imageUrl?: string; sourceUrl?: string; pageUrl?: string; alt?: string; svgMarkup?: string },
   siteStems: string[]
 ): boolean {
+  if (logo.svgMarkup && !hasDrawableSvgShapes(logo.svgMarkup)) return true;
+  const rawAssetUrl =
+    logo.imageUrl || (logo.sourceUrl && logo.sourceUrl !== logo.pageUrl ? logo.sourceUrl : "");
+  const assetPath = extractUrlPathForMatching(rawAssetUrl);
+  // Favicons belong strictly in `mark`, never in primary `onLight`/`onDark` header logo slots.
+  if (assetPath && /\bfavicon\b/i.test(assetPath)) return true;
+  // Reject non-logo JPEG/JPG photos (e.g. creator avatars or hero thumbnails) unless explicitly branded.
+  if (assetPath && /\.jpe?g(?:[?#]|$)/i.test(assetPath)) {
+    const labelBlob = `${assetPath} ${logo.alt || ""}`.toLowerCase();
+    if (!matchesSiteStems(labelBlob, siteStems) && !/\b(?:logo|wordmark|brandmark|logotype)\b/i.test(labelBlob)) {
+      return true;
+    }
+  }
   const blob = buildLogoAssetBlob(logo);
   if (isNonBrandLogoAsset(blob, siteStems)) return true;
   if (logo.alt && isLikelyThirdPartyBrandAlt(logo.alt, siteStems)) return true;
+  if (assetPath && isLikelyThirdPartyLogoFilename(assetPath, siteStems)) return true;
   return false;
 }
 
@@ -124,7 +163,7 @@ export interface JsonLdLogoCandidate {
 }
 
 const ORG_TYPE_RE =
-  /^(organization|corporation|localbusiness|brand|onlinebusiness|store|airline|automotivebusiness|newsmediaorganization|ngo|educationalorganization|governmentorganization|performinggroup|sportsorganization)$/i;
+  /^(?:.*(?:organization|business|store)|corporation|brand|airline|ngo|performinggroup)$/i;
 
 function hasOrgType(typeField: unknown): boolean {
   if (typeof typeField === "string") return ORG_TYPE_RE.test(typeField.trim());
@@ -321,8 +360,11 @@ export function canonicalizeExtractedLogos(brand: ExtractedBrandData): Extracted
       next.svgMarkup = ensureStandaloneSvg(next.svgMarkup);
       next.kind = "svg";
       if (!next.dataUri) next.dataUri = svgToDataUri(next.svgMarkup);
-      if (next.surface === "unknown") {
-        next.surface = inferSurfaceFromSvg(next.svgMarkup);
+      const inferred = inferSurfaceFromSvg(next.svgMarkup);
+      // Always trust explicit vector paint luminance (e.g. pure white SVG belongs on dark surfaces,
+      // never onLight even if its transparent header inherited document.body's white background).
+      if (inferred !== "unknown") {
+        next.surface = inferred;
       }
     }
     return next;
@@ -342,13 +384,28 @@ export function canonicalizeExtractedLogos(brand: ExtractedBrandData): Extracted
   let onLight = keepClean(brand.logos.onLight);
   const mark = brand.logos.mark;
 
-  // If a logo placed into onLight turned out to be a dark-surface SVG (e.g. white JSON-LD SVG), move it
-  if (onLight && !onDark && onLight.surface === "dark") {
-    onDark = onLight;
+  // Reconcile surface mismatches after SVG paint luminance normalization
+  if (onLight && onLight.surface === "dark") {
+    if (!onDark) onDark = onLight;
+    onLight = cleanedAll.find((l) => l.kind !== "favicon" && l.placement !== "meta" && l.surface === "light");
+  }
+  if (onDark && onDark.surface === "light") {
+    if (!onLight) onLight = onDark;
+    onDark = cleanedAll.find((l) => l.kind !== "favicon" && l.placement !== "meta" && l.surface === "dark");
+  }
+
+  // Infer dark vs light site canvas luminance for unknown-surface raster logos (e.g. Railway dark site)
+  const bgHex = brand.colors.find((c) => c.role === "background")?.hex;
+  const siteIsDark = (() => {
+    if (!bgHex || !/^#[0-9a-f]{6}$/i.test(bgHex)) return false;
+    const clean = bgHex.slice(1);
+    const [r, g, b] = [0, 2, 4].map((i) => parseInt(clean.slice(i, i + 2), 16) / 255);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.32;
+  })();
+
+  if (onLight && !onDark && onLight.surface === "unknown" && siteIsDark) {
+    onDark = { ...onLight, surface: "dark" };
     onLight = undefined;
-  } else if (onDark && !onLight && onDark.surface === "light") {
-    onLight = onDark;
-    onDark = undefined;
   }
 
   // If both slots are empty, promote the highest-ranked clean non-favicon logo
@@ -358,8 +415,11 @@ export function canonicalizeExtractedLogos(brand: ExtractedBrandData): Extracted
       .sort((a, b) => rankLogoCandidate(b, siteStems) - rankLogoCandidate(a, siteStems));
     const best = ranked[0];
     if (best) {
-      if (best.surface === "dark") onDark = best;
-      else onLight = best;
+      if (best.surface === "dark" || (best.surface === "unknown" && siteIsDark)) {
+        onDark = best.surface === "unknown" ? { ...best, surface: "dark" } : best;
+      } else {
+        onLight = best;
+      }
     }
   }
 
@@ -406,8 +466,48 @@ export function canonicalizeExtractedLogos(brand: ExtractedBrandData): Extracted
     return true;
   });
 
+  // Post-fetch brand color promotion: when `<img src="*.svg">` logos were fetched after
+  // aggregateExtractions (e.g. Leica #E20612, Festool #23AA08, Shopify #95BF47), promote their
+  // chromatic vector brand hue to `primary` if `primary` is currently missing or monochrome.
+  const nextColors = brand.colors.map((c) => ({ ...c }));
+  const currentPrimary = nextColors.find((c) => c.role === "primary");
+  const currentPrimaryRgb = currentPrimary ? parseCssColorToRgb(currentPrimary.hex) : null;
+  const hasChromaticPrimary = Boolean(currentPrimaryRgb && isChromaticBrandColor(currentPrimaryRgb));
+  if (!hasChromaticPrimary) {
+    const logoSvgColors: string[] = [];
+    for (const l of [onLight, onDark]) {
+      if (!l?.svgMarkup) continue;
+      for (const hex of extractPaintedSvgHexes(l.svgMarkup)) {
+        const rgb = parseCssColorToRgb(hex);
+        if (rgb && isChromaticBrandColor(rgb) && !logoSvgColors.includes(hex)) {
+          logoSvgColors.push(hex);
+        }
+      }
+    }
+    const brandSvgHex = logoSvgColors[0];
+    if (brandSvgHex) {
+      if (currentPrimary && currentPrimary.hex.toUpperCase() !== brandSvgHex) {
+        currentPrimary.role = "secondary";
+      }
+      const existing = nextColors.find((c) => c.hex.toUpperCase() === brandSvgHex);
+      if (existing) {
+        existing.role = "primary";
+        existing.sampleUsage = "Brand logo vector signature color";
+      } else {
+        nextColors.splice(Math.min(2, nextColors.length), 0, {
+          hex: brandSvgHex,
+          role: "primary",
+          occurrences: 2,
+          areaWeight: 120_000,
+          sampleUsage: "Brand logo vector signature color",
+        });
+      }
+    }
+  }
+
   return {
     ...brand,
+    colors: nextColors.slice(0, 8),
     logos: {
       onDark,
       onLight,

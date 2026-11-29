@@ -13,6 +13,8 @@ import type {
   LogoSurface,
   WcagSummary,
 } from "@qontext/schema";
+import { deriveBrandName } from "./aggregate";
+import { isInterstitialTitle } from "./httpFallback";
 import {
   buildLogoAssetBlob,
   extractSiteStems,
@@ -73,7 +75,10 @@ function isSinglePxRadius(raw: string | undefined): boolean {
   return /^\d+(?:\.\d+)?\s*px$/i.test(raw.trim());
 }
 
+const BROWSER_DEFAULT_LINK_HEXES = new Set(["#0000EE", "#551A8B"]);
+
 function isSaturatedBrandColor(hex: string): boolean {
+  if (BROWSER_DEFAULT_LINK_HEXES.has(hex.toUpperCase())) return false;
   const clean = hex.replace("#", "");
   if (clean.length !== 6) return false;
   const r = parseInt(clean.slice(0, 2), 16) / 255;
@@ -83,7 +88,8 @@ function isSaturatedBrandColor(hex: string): boolean {
   const min = Math.min(r, g, b);
   const chroma = max - min;
   const sat = max === 0 ? 0 : chroma / max;
-  return chroma >= 0.14 && sat >= 0.28;
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return chroma >= 0.18 && sat >= 0.30 && lum >= 0.03 && lum <= 0.88;
 }
 
 function hexLuminance(hex: string): number {
@@ -113,7 +119,7 @@ function mapDembrandtColors(result: BrandingResult): ExtractedColor[] {
 
   for (const [key, role, usage] of roleMap) {
     const hex = normalizeHex(semantic[key]);
-    if (!hex || seen.has(hex)) continue;
+    if (!hex || seen.has(hex) || BROWSER_DEFAULT_LINK_HEXES.has(hex)) continue;
     seen.add(hex);
     const match = palette.find((p) => normalizeHex(p.normalized) === hex);
     out.push({
@@ -128,7 +134,7 @@ function mapDembrandtColors(result: BrandingResult): ExtractedColor[] {
   for (const p of palette) {
     if (out.length >= 8) break;
     const hex = normalizeHex(p.normalized);
-    if (!hex || seen.has(hex)) continue;
+    if (!hex || seen.has(hex) || BROWSER_DEFAULT_LINK_HEXES.has(hex)) continue;
     seen.add(hex);
     const role: ExtractedColor["role"] =
       p.role === "accent"
@@ -250,11 +256,14 @@ function summarizeWcag(result: BrandingResult): WcagSummary | undefined {
 
 function classifyDembrandtLogoSurface(logo: Logo, cleanedSvg?: string): { surface: LogoSurface; backgroundHex?: string } {
   const bgHex = normalizeHex(logo.background ?? undefined);
+  if (cleanedSvg) {
+    const inferred = inferSurfaceFromSvg(cleanedSvg);
+    if (inferred !== "unknown") {
+      return { surface: inferred, backgroundHex: bgHex ?? undefined };
+    }
+  }
   if (bgHex) {
     return { surface: hexLuminance(bgHex) < 0.32 ? "dark" : "light", backgroundHex: bgHex };
-  }
-  if (cleanedSvg) {
-    return { surface: inferSurfaceFromSvg(cleanedSvg) };
   }
   const colorHex = normalizeHex(logo.color ?? undefined);
   if (colorHex) {
@@ -527,9 +536,15 @@ export function enrichBrandDataWithDembrandt(
   }
   const darkModeColors = opts.darkModeResult ? mapDembrandtColors(opts.darkModeResult) : undefined;
 
+  const demSiteName = dembrandt.siteName?.trim();
+  const safeBrandName =
+    demSiteName && !isInterstitialTitle(demSiteName)
+      ? deriveBrandName(base.domain, demSiteName, demSiteName)
+      : base.brandName;
+
   return {
     ...base,
-    brandName: dembrandt.siteName?.trim() || base.brandName,
+    brandName: safeBrandName || base.brandName,
     logos: mergedLogos,
     colors: mergedColors.length > 0 ? mergedColors : base.colors,
     typography: mergedTypography,
@@ -545,11 +560,23 @@ export function enrichBrandDataWithDembrandt(
   };
 }
 
-function withHardTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`dembrandt timeout (${ms}ms)`)), ms)),
-  ]);
+export const DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS = 10_000;
+export const MAX_DEMBRANDT_HARD_CAP_MS = 14_000;
+
+export function computeDembrandtHardCapMs(timeoutMs = DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS): number {
+  return Math.min(MAX_DEMBRANDT_HARD_CAP_MS, Math.max(8_000, timeoutMs + 2_000));
+}
+
+export function withHardTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`dembrandt timeout (${ms}ms)`)), ms);
+  });
+  // Suppress late unhandled rejections if the underlying promise rejects after timeout
+  promise.catch(() => undefined);
+  return Promise.race([promise, timeoutPromise]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer);
+  });
 }
 
 export async function runDembrandtOnBrowser(
@@ -557,21 +584,36 @@ export async function runDembrandtOnBrowser(
   url: string,
   opts: { includeDarkMode?: boolean; timeoutMs?: number } = {}
 ): Promise<DembrandtRunOutput | null> {
-  const timeoutMs = opts.timeoutMs ?? 20_000;
-  const hardCapMs = Math.max(55_000, timeoutMs + 35_000);
+  const timeoutMs = opts.timeoutMs ?? DEFAULT_DEMBRANDT_NAV_TIMEOUT_MS;
+  const hardCapMs = computeDembrandtHardCapMs(timeoutMs);
+  const startedAt = Date.now();
+  const existingContexts = new Set(browser.contexts());
+  const cleanupLeakedContexts = async () => {
+    const leaked = browser.contexts().filter((ctx) => !existingContexts.has(ctx));
+    await Promise.all(leaked.map((ctx) => ctx.close().catch(() => undefined)));
+  };
   try {
     const primary = await withHardTimeout(
       extractBranding(url, NOOP_SPINNER, browser as never, { wcag: true, reveal: false, navigationTimeout: timeoutMs }),
       hardCapMs
     );
-    const darkMode = opts.includeDarkMode
-      ? await withHardTimeout(
-          extractBranding(url, NOOP_SPINNER, browser as never, { darkMode: true, reveal: false, navigationTimeout: timeoutMs }),
-          hardCapMs
-        ).catch(() => null)
-      : null;
+    const remainingMs = hardCapMs - (Date.now() - startedAt);
+    const darkMode =
+      opts.includeDarkMode && remainingMs >= 3_000
+        ? await withHardTimeout(
+            extractBranding(url, NOOP_SPINNER, browser as never, {
+              darkMode: true,
+              reveal: false,
+              navigationTimeout: Math.min(timeoutMs, remainingMs),
+            }),
+            remainingMs
+          ).catch(() => null)
+        : null;
     return { primary, darkMode };
   } catch {
+    await cleanupLeakedContexts();
     return null;
+  } finally {
+    await cleanupLeakedContexts();
   }
 }

@@ -19,6 +19,7 @@ import {
   normalizeRadiusToken,
 } from "./components";
 import type { RawPageExtraction } from "./domExtract";
+import { isInterstitialTitle } from "./httpFallback";
 import {
   extractSiteStems,
   isLogoAssetBlocked,
@@ -26,7 +27,12 @@ import {
   isVerifiedSecondaryBrandLogo,
   rankLogoCandidate,
 } from "./logoFilter";
-import { ensureStandaloneSvg, inferSurfaceFromSvg, svgToDataUri } from "./logoSvg";
+import {
+  ensureStandaloneSvg,
+  extractPaintedSvgHexes,
+  inferSurfaceFromSvg,
+  svgToDataUri,
+} from "./logoSvg";
 
 const toRgb = converter("rgb");
 const toHsv = converter("hsv");
@@ -56,9 +62,33 @@ export function relativeLuminance([r, g, b]: [number, number, number]): number {
   return wcagLuminance({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
 }
 
+export function srgbLuminance([r, g, b]: [number, number, number]): number {
+  return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+}
+
 export function colorSaturation([r, g, b]: [number, number, number]): number {
   const hsv = toHsv({ mode: "rgb", r: r / 255, g: g / 255, b: b / 255 });
   return hsv?.s ?? 0;
+}
+
+export function colorChroma([r, g, b]: [number, number, number]): number {
+  return (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+}
+
+/**
+ * True when a color has sufficient perceptual chroma and saturation to be a real
+ * chromatic brand accent — rejects near-black navies (#0D1738, #041E18), muted slates
+ * (#536877, #3C464B), and warm off-whites (#E8E6DC) that have misleadingly high HSV saturation.
+ */
+export function isChromaticBrandColor(rgb: [number, number, number]): boolean {
+  const chroma = colorChroma(rgb);
+  const sat = colorSaturation(rgb);
+  const lum = relativeLuminance(rgb);
+  return chroma >= 0.18 && sat >= 0.30 && lum >= 0.03 && lum <= 0.88;
+}
+
+function isSingleRadiusToken(raw: string): boolean {
+  return /^\d+(?:\.\d+)?(?:px|rem|em|%)$/i.test(raw.trim());
 }
 
 export function areColorsPerceptuallyClose(hexA: string, hexB: string, maxDeltaE = 3.5): boolean {
@@ -79,18 +109,89 @@ export function classifySurfaceFromBg(bgCss: string): { surface: LogoSurface; ba
   };
 }
 
+const ICON_OR_HASH_FONT_RE =
+  /(?:^|[\s._-])(?:icons?|icomoon|fontawesome|font\s*awesome|material\s*(?:icons?|symbols)|glyphicons|bootstrap-icons|lucide|feather|remixicon|tabler|heroicons?|phosphor|slick|swiper|dashicons|geistnumbers)(?:$|[\s._-])|^[0-9a-f]{8,}(?:$|[._\s-])/i;
+
 function cleanFontFamily(raw: string): string {
-  const first = raw.split(",")[0] ?? raw;
-  return first.replace(/["']/g, "").trim() || "sans-serif";
+  for (const part of raw.split(",")) {
+    const cleaned = part.replace(/["']/g, "").trim();
+    if (!cleaned || ICON_OR_HASH_FONT_RE.test(cleaned)) continue;
+    return cleaned;
+  }
+  return "sans-serif";
 }
 
-function deriveBrandName(domain: string, title: string): string {
-  const cleanTitle = title.split(/[|\-–—·:]/)[0]?.trim();
-  if (cleanTitle && cleanTitle.length >= 2 && cleanTitle.length <= 28) {
-    return cleanTitle;
+function isUsableFontFamily(raw: string): boolean {
+  const cleaned = cleanFontFamily(raw);
+  return cleaned !== "sans-serif" && !ICON_OR_HASH_FONT_RE.test(cleaned);
+}
+
+const GENERIC_SUBDOMAINS = new Set(["www", "eu", "de", "en", "us", "uk", "fr", "about", "shop", "store", "app", "my", "m", "web", "global"]);
+
+function domainBrandFallback(domain: string): string {
+  const labels = domain
+    .replace(/^www\./i, "")
+    .split(".")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const meaningful =
+    labels.find((l) => !GENERIC_SUBDOMAINS.has(l.toLowerCase()) && l.length >= 2 && !/^(com|net|org|io|de|uk|co|app|dev|ai|eu|ch|at|tech|so|hq)$/i.test(l)) ??
+    labels[0] ??
+    domain;
+  return meaningful.charAt(0).toUpperCase() + meaningful.slice(1);
+}
+
+function cleanBrandSegment(raw: string): string {
+  return raw
+    .replace(/^(?:startseite|home|homepage|offizielle|official|welcome to|willkommen bei)\s+/i, "")
+    .replace(/\s+(?:de\s+website|website|homepage|deutschland|germany|online-?shop|official\s+site|official\s+website|se\s*\+\s*co\.?\s*kg|gmbh|ag|inc\.?)$/i, "")
+    .replace(/\s+black\s+friday.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function deriveBrandName(domain: string, title: string, siteName?: string): string {
+  const siteStems = extractSiteStems(domain);
+  const fallback = domainBrandFallback(domain);
+
+  // 1. Prefer structured og:site_name / JSON-LD Organization.name when clean & non-generic
+  const cleanSite = cleanBrandSegment(siteName || "");
+  if (
+    cleanSite.length >= 2 &&
+    cleanSite.length <= 32 &&
+    !isInterstitialTitle(cleanSite) &&
+    !/^(?:home|startseite|welcome|index|default|website)$/i.test(cleanSite)
+  ) {
+    return cleanSite;
   }
-  const stem = domain.replace(/^www\./, "").split(".")[0] ?? domain;
-  return stem.charAt(0).toUpperCase() + stem.slice(1);
+
+  // 2. Reject WAF / error / interstitial titles immediately
+  if (!title.trim() || isInterstitialTitle(title)) {
+    return fallback;
+  }
+
+  // 3. Split title on spaced separators or colon-space (never mid-word hyphens like "Online-Bezahldienst")
+  const rawSegments = title
+    .split(/\s*[|–—·\\]\s*|\s+-\s+|:\s+/)
+    .map((s) => cleanBrandSegment(s))
+    .filter((s) => s.length >= 2 && s.length <= 36 && !isInterstitialTitle(s));
+
+  // Prefer the segment explicitly containing one of the site's domain stems (e.g. "... | Stripe" -> "Stripe")
+  const stemMatch = rawSegments
+    .filter((seg) => {
+      const compact = seg.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      return siteStems.some((stem) => compact.includes(stem));
+    })
+    .sort((a, b) => a.length - b.length)[0];
+  if (stemMatch) return stemMatch;
+
+  // Otherwise use first concise segment only if it looks like a real brand name (<= 3 words, <= 24 chars)
+  const first = rawSegments[0];
+  if (first && first.length <= 24 && first.split(/\s+/).length <= 3 && !/^(?:online|home|startseite|welcome|agentic|klimalösungen)/i.test(first)) {
+    return first;
+  }
+
+  return fallback;
 }
 
 export function aggregateExtractions(
@@ -101,82 +202,10 @@ export function aggregateExtractions(
 ): ExtractedBrandData {
   const domain = rootUrl.hostname.replace(/^www\./, "");
   const landing = rawPages[0];
-  const brandName = deriveBrandName(domain, landing?.title ?? "");
+  const brandName = deriveBrandName(domain, landing?.title ?? "", landing?.siteName);
   const tagline = landing?.description ?? "";
 
-  // 1. Aggregate Colors across all pages
-  const colorMap = new Map<
-    string,
-    { rgb: [number, number, number]; occurrences: number; areaWeight: number; usages: Set<string>; btnScore: number }
-  >();
-
-  for (const page of rawPages) {
-    for (const sample of page.colors) {
-      const rgb = parseCssColorToRgb(sample.cssColor);
-      if (!rgb) continue;
-      const hex = rgbToHex(rgb);
-      const entry = colorMap.get(hex) ?? {
-        rgb,
-        occurrences: 0,
-        areaWeight: 0,
-        usages: new Set<string>(),
-        btnScore: 0,
-      };
-      entry.occurrences += 1;
-      entry.areaWeight += Math.max(1, sample.area);
-      entry.usages.add(sample.usage);
-      if (sample.usage === "button-bg") entry.btnScore += 5;
-      colorMap.set(hex, entry);
-    }
-  }
-
-  const allEntries = [...colorMap.entries()];
-  const bgSorted = [...allEntries]
-    .filter(([, v]) => v.usages.has("background"))
-    .sort((a, b) => b[1].areaWeight - a[1].areaWeight);
-  const textSorted = [...allEntries]
-    .filter(([, v]) => v.usages.has("text"))
-    .sort((a, b) => b[1].occurrences - a[1].occurrences);
-  const BROWSER_DEFAULT_LINKS = new Set(["#0000EE", "#551A8B"]);
-  const accentSorted = [...allEntries]
-    .filter(([hex, v]) => !BROWSER_DEFAULT_LINKS.has(hex) && (colorSaturation(v.rgb) >= 0.28 || v.btnScore > 0))
-    .sort((a, b) => {
-      const aScore = (a[1].btnScore > 0 && colorSaturation(a[1].rgb) >= 0.25 ? 10_000_000 : 0) + a[1].btnScore * 100_000 + a[1].areaWeight;
-      const bScore = (b[1].btnScore > 0 && colorSaturation(b[1].rgb) >= 0.25 ? 10_000_000 : 0) + b[1].btnScore * 100_000 + b[1].areaWeight;
-      return bScore - aScore;
-    });
-
-  const colors: ExtractedColor[] = [];
-  const usedHex: string[] = [];
-  const isUsedOrClose = (hex: string) =>
-    usedHex.some((existing) => areColorsPerceptuallyClose(existing, hex));
-  const pushColor = (
-    item: (typeof allEntries)[number] | undefined,
-    role: ExtractedColor["role"],
-    sampleUsage: string
-  ) => {
-    if (!item || isUsedOrClose(item[0])) return;
-    usedHex.push(item[0]);
-    colors.push({
-      hex: item[0],
-      role,
-      occurrences: item[1].occurrences,
-      areaWeight: Math.round(item[1].areaWeight),
-      sampleUsage,
-    });
-  };
-
-  pushColor(bgSorted[0], "background", "Primary page background");
-  pushColor(textSorted.find(([h]) => !isUsedOrClose(h)), "foreground", "Primary body text");
-  pushColor(accentSorted.find(([h]) => !isUsedOrClose(h)), "primary", "Primary brand & CTA accent");
-  pushColor(accentSorted.find(([h]) => !isUsedOrClose(h)), "accent", "Secondary brand highlight");
-  pushColor(bgSorted.find(([h]) => !isUsedOrClose(h)), "surface", "Card / section surface");
-  const borderCandidate = allEntries
-    .filter(([h, v]) => !isUsedOrClose(h) && v.usages.has("border"))
-    .sort((a, b) => b[1].occurrences - a[1].occurrences)[0];
-  pushColor(borderCandidate, "border", "Hairline dividers & inputs");
-
-  // 2. Deduplicate, Rank & Safely Pair Canonical Brand Logos (Dark vs Light Surface)
+  // 1. Deduplicate, Rank & Safely Pair Canonical Brand Logos first (so logo SVG brand colors inform palette election)
   const siteStems = extractSiteStems(rootUrl.toString());
   const rankedLogos: Array<{ logo: ExtractedLogo; rawScore: number; canonicalRank: number }> = [];
   const seenLogoKey = new Set<string>();
@@ -190,11 +219,13 @@ export function aggregateExtractions(
     .map(({ pageUrl, raw }) => {
       const cleanedSvg = raw.svgMarkup ? ensureStandaloneSvg(raw.svgMarkup) : undefined;
       const bgClassified = classifySurfaceFromBg(raw.bgCss);
+      const svgInferred = cleanedSvg ? inferSurfaceFromSvg(cleanedSvg) : "unknown";
+      // Trust explicit vector paint luminance (e.g. white SVG -> dark surface) over inherited body background
       const surface: LogoSurface =
-        bgClassified.surface !== "unknown"
-          ? bgClassified.surface
-          : cleanedSvg
-            ? inferSurfaceFromSvg(cleanedSvg)
+        svgInferred !== "unknown"
+          ? svgInferred
+          : bgClassified.surface !== "unknown"
+            ? bgClassified.surface
             : "unknown";
       const candidate: ExtractedLogo = {
         id: "",
@@ -267,12 +298,196 @@ export function aggregateExtractions(
   }
   const mark = logoList.find((l) => l.kind === "favicon");
 
-  // 3. Aggregate Typography
+  // 2. Aggregate Buttons (with semantic roles, placement & sizes) so filled CTA fills inform primary color election
+  const colorHelpers = { parseCssColorToRgb, rgbToHex, colorSaturation };
+  const buttons = aggregateButtons(rawPages, colorHelpers);
+
+  // 3. Aggregate Colors across all pages + canonical logo SVGs + filled CTA buttons
+  const colorMap = new Map<
+    string,
+    {
+      rgb: [number, number, number];
+      occurrences: number;
+      areaWeight: number;
+      usages: Set<string>;
+      btnScore: number;
+      logoScore: number;
+      ctaScore: number;
+    }
+  >();
+
+  const ensureColorEntry = (rgb: [number, number, number]) => {
+    const hex = rgbToHex(rgb);
+    let entry = colorMap.get(hex);
+    if (!entry) {
+      entry = {
+        rgb,
+        occurrences: 0,
+        areaWeight: 0,
+        usages: new Set<string>(),
+        btnScore: 0,
+        logoScore: 0,
+        ctaScore: 0,
+      };
+      colorMap.set(hex, entry);
+    }
+    return { hex, entry };
+  };
+
+  for (const page of rawPages) {
+    for (const sample of page.colors) {
+      const rgb = parseCssColorToRgb(sample.cssColor);
+      if (!rgb) continue;
+      const { entry } = ensureColorEntry(rgb);
+      entry.occurrences += 1;
+      entry.areaWeight += Math.max(1, sample.area);
+      entry.usages.add(sample.usage);
+      if (sample.usage === "button-bg") entry.btnScore += 5;
+    }
+  }
+
+  // Feed chromatic brand colors painted inside canonical brand SVGs (e.g. Stripe #533AFD, Leica #E20612, Festool #23AA08)
+  for (const logo of [onLight, onDark, mark]) {
+    if (!logo?.svgMarkup) continue;
+    for (const hex of extractPaintedSvgHexes(logo.svgMarkup)) {
+      const rgb = parseCssColorToRgb(hex);
+      if (!rgb || !isChromaticBrandColor(rgb)) continue;
+      const { entry } = ensureColorEntry(rgb);
+      entry.occurrences = Math.max(entry.occurrences, 2);
+      entry.logoScore += logo === mark ? 3 : 8;
+    }
+  }
+
+  // Feed filled primary CTA buttons (e.g. SIXT #FF5000, Liebherr #FFD000, Monocle #FFC500, Stripe #533AFD)
+  for (const btn of buttons) {
+    if (!btn.backgroundHex || btn.backgroundHex === "transparent") continue;
+    const rgb = parseCssColorToRgb(btn.backgroundHex);
+    if (!rgb) continue;
+    const isPrimaryCta = btn.role === "primary-cta" || btn.variant === "primary";
+    if (!isPrimaryCta) continue;
+    const { entry } = ensureColorEntry(rgb);
+    entry.occurrences = Math.max(entry.occurrences, btn.count);
+    entry.ctaScore += Math.max(1, btn.count) * 4;
+    entry.btnScore += Math.max(1, btn.count) * 5;
+    entry.usages.add("button-bg");
+  }
+
+  const allEntries = [...colorMap.entries()];
+  const bgCandidates = [...allEntries].filter(([, v]) => v.usages.has("background"));
+  // Prefer neutral canvas backgrounds over saturated brand hero banners (prevents BMW #1C69D4 / Substack #FF6719 as bg)
+  const neutralBgSorted = bgCandidates
+    .filter(([, v]) => colorChroma(v.rgb) < 0.16)
+    .sort((a, b) => b[1].areaWeight - a[1].areaWeight);
+  const bgSorted =
+    neutralBgSorted.length > 0
+      ? [
+          ...neutralBgSorted,
+          ...bgCandidates
+            .filter(([, v]) => colorChroma(v.rgb) >= 0.16)
+            .sort((a, b) => b[1].areaWeight - a[1].areaWeight),
+        ]
+      : [...bgCandidates].sort((a, b) => b[1].areaWeight - a[1].areaWeight);
+
+  const textSorted = [...allEntries]
+    .filter(([, v]) => v.usages.has("text"))
+    .sort((a, b) => b[1].occurrences - a[1].occurrences);
+  const BROWSER_DEFAULT_LINKS = new Set(["#0000EE", "#551A8B"]);
+  const accentSorted = [...allEntries]
+    .filter(([hex, v]) => {
+      if (BROWSER_DEFAULT_LINKS.has(hex)) return false;
+      const chromatic = isChromaticBrandColor(v.rgb);
+      if (chromatic) {
+        // Ignore isolated 1-2 occurrence chromatic outliers unless backed by a logo, CTA button, or large area
+        if (v.occurrences <= 2 && v.logoScore === 0 && v.ctaScore === 0 && v.btnScore === 0 && v.areaWeight < 80_000) {
+          return false;
+        }
+        return true;
+      }
+      return v.ctaScore > 0 || v.btnScore > 0;
+    })
+    .sort((a, b) => {
+      const scoreOf = (v: (typeof allEntries)[number][1]) => {
+        const chromatic = isChromaticBrandColor(v.rgb);
+        const hasCta = v.ctaScore > 0 || v.btnScore > 0;
+        const hasLogo = v.logoScore > 0;
+        const tier =
+          chromatic && hasLogo && (hasCta || v.occurrences >= 3)
+            ? 45_000_000
+            : chromatic && hasCta
+              ? 35_000_000
+              : chromatic && hasLogo
+                ? 25_000_000
+                : chromatic
+                  ? 15_000_000
+                  : 0;
+        return tier + v.ctaScore * 200_000 + v.logoScore * 150_000 + v.btnScore * 100_000 + Math.min(v.areaWeight, 2_000_000) + v.occurrences * 2_000;
+      };
+      return scoreOf(b[1]) - scoreOf(a[1]);
+    });
+
+  const colors: ExtractedColor[] = [];
+  const usedHex: string[] = [];
+  const isUsedOrClose = (hex: string) =>
+    usedHex.some((existing) => areColorsPerceptuallyClose(existing, hex));
+  const pushColor = (
+    item: (typeof allEntries)[number] | undefined,
+    role: ExtractedColor["role"],
+    sampleUsage: string
+  ) => {
+    if (!item || isUsedOrClose(item[0])) return;
+    usedHex.push(item[0]);
+    colors.push({
+      hex: item[0],
+      role,
+      occurrences: item[1].occurrences,
+      areaWeight: Math.round(item[1].areaWeight),
+      sampleUsage,
+    });
+  };
+
+  pushColor(bgSorted[0], "background", "Primary page background");
+  pushColor(textSorted.find(([h]) => !isUsedOrClose(h)), "foreground", "Primary body text");
+  pushColor(accentSorted.find(([h]) => !isUsedOrClose(h)), "primary", "Primary brand & CTA accent");
+
+  // Monochrome brand fallback: never leave `primary` null when real canvas + foreground/CTA tones exist
+  if (!colors.some((c) => c.role === "primary") && colors.length > 0) {
+    const bgEntry = colors.find((c) => c.role === "background");
+    const bgLum = bgEntry ? relativeLuminance(hexToRgb(bgEntry.hex)) : 0.9;
+    const monoCta = buttons.find(
+      (b) =>
+        b.backgroundHex &&
+        b.backgroundHex !== "transparent" &&
+        (!bgEntry || !areColorsPerceptuallyClose(b.backgroundHex, bgEntry.hex, 8))
+    );
+    const monoHex =
+      monoCta?.backgroundHex ??
+      colors.find((c) => c.role === "foreground")?.hex ??
+      (bgLum >= 0.5 ? "#111111" : "#FFFFFF");
+    if (monoHex && (!bgEntry || !areColorsPerceptuallyClose(monoHex, bgEntry.hex, 8))) {
+      colors.push({
+        hex: monoHex.toUpperCase(),
+        role: "primary",
+        occurrences: monoCta?.count ?? 1,
+        areaWeight: 50_000,
+        sampleUsage: monoCta ? "Primary monochrome CTA tone" : "Primary monochrome brand tone",
+      });
+    }
+  }
+
+  pushColor(accentSorted.find(([h]) => !isUsedOrClose(h)), "accent", "Secondary brand highlight");
+  pushColor(bgSorted.find(([h]) => !isUsedOrClose(h)), "surface", "Card / section surface");
+  const borderCandidate = allEntries
+    .filter(([h, v]) => !isUsedOrClose(h) && v.usages.has("border"))
+    .sort((a, b) => b[1].occurrences - a[1].occurrences)[0];
+  pushColor(borderCandidate, "border", "Hairline dividers & inputs");
+
+  // 4. Aggregate Typography (filtering out icon fonts & Next.js hash artifacts)
   const typography: ExtractedTypography[] = [];
   const seenRoles = new Set<string>();
   for (const page of rawPages) {
     for (const t of page.typography) {
       if (seenRoles.has(t.role)) continue;
+      if (!isUsableFontFamily(t.family)) continue;
       seenRoles.add(t.role);
       typography.push({
         role: t.role,
@@ -286,15 +501,12 @@ export function aggregateExtractions(
     }
   }
 
-  // 4. Aggregate Buttons (with semantic roles, placement & sizes)
-  const colorHelpers = { parseCssColorToRgb, rgbToHex, colorSaturation };
-  const buttons = aggregateButtons(rawPages, colorHelpers);
-
-  // 5. Radii (global top-4 + component-scoped radii, components & :root CSS variables)
+  // 5. Radii (global top-4 clean single tokens + component-scoped radii, components & :root CSS variables)
   const radiusCount = new Map<string, number>();
   for (const page of rawPages) {
     for (const r of page.radii) {
       const normalized = normalizeRadiusToken(r);
+      if (!isSingleRadiusToken(normalized)) continue;
       radiusCount.set(normalized, (radiusCount.get(normalized) ?? 0) + 1);
     }
   }
@@ -433,6 +645,10 @@ export function aggregateExtractions(
         }
       : undefined;
 
+  const fontStylesheetUrls = Array.from(
+    new Set(rawPages.flatMap((p) => p.fontStylesheetUrls ?? []))
+  ).slice(0, 6);
+
   return {
     url: rootUrl.toString(),
     domain,
@@ -460,12 +676,13 @@ export function aggregateExtractions(
     componentRadii,
     components,
     cssVariables,
+    ...(fontStylesheetUrls.length ? { fontStylesheetUrls } : {}),
     confidence: Math.min(100, confidence),
     questions,
   };
 }
 
-function hexToRgb(hex: string): [number, number, number] {
+export function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace("#", "");
   return [
     parseInt(clean.slice(0, 2), 16) || 0,

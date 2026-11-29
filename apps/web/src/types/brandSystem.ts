@@ -161,10 +161,127 @@ export interface BrandImageAsset {
   id: string;
   url: string;
   dataUri?: string;
+  /** Cloud Storage URI (`gs://<bucket>/brands/<id>/raw/<sha256>.<ext>`) so Firestore stays under 1 MiB. */
+  gcsUri?: string;
+  sha256?: string;
+  sourceId?: string;
   kind: 'hero' | 'product' | 'background' | 'editorial';
   alt: string;
   width?: number;
   height?: number;
+  /** Vision-classified role, so generators can ask for "a lifestyle shot" or "a product shot". */
+  role?: BrandPhotoRole;
+  /** What is in the photo, e.g. "SUV parked on a forest road". */
+  subject?: string;
+  description?: string;
+  tags?: string[];
+  /** Suitability score (1–10) as a visual reference for image/video generation. */
+  referenceScore?: number;
+  /** Whether this photo is selected as a Golden Reference for its visual style cluster. */
+  goldenCandidate?: boolean;
+  /** Assigned visual style cluster id (e.g. "editorial-lifestyle", "b2b-fleet"). */
+  clusterId?: string;
+  /** Existing photo id if this asset is a near-duplicate or same-shoot variant. */
+  duplicateOrSimilarTo?: string;
+  /** Recurring brand objects/products visible in the image (e.g. "BMW iX", "FINN license plate"). */
+  anchorObjects?: string[];
+  lighting?: string;
+  colorMood?: string;
+  composition?: string;
+  peopleAndPose?: string;
+  setting?: string;
+  useFor?: string[];
+  caution?: string;
+  /** Human or automated exclusion from style/generation references. */
+  excluded?: boolean;
+  /** Explicit curated reference role overriding automated classification (`style` = lighting/mood, `product` = exact object geometry). */
+  refRole?: 'style' | 'product';
+}
+
+export interface BrandVideoDirectives {
+  cameraMotion: string;
+  pacing: string;
+  transitions: string;
+  avoid: string;
+}
+
+/** A cohesive visual sub-world (e.g. Editorial Lifestyle vs. Studio Cutout) with curated Golden References. */
+export interface BrandPhotoCluster {
+  id: string;
+  name: string;
+  summary: string;
+  audience?: 'global' | 'external' | 'internal' | 'content';
+  channels?: string[];
+  goldenReferenceIds: string[];
+  /** Exact product/object anchor references (pick max 1 per generation to avoid blended geometry). */
+  productReferenceIds?: string[];
+  /** Lighting, color grading, framing, and environment references (pick 2–3 per generation). */
+  styleReferenceIds?: string[];
+  /** Concrete hex palette swatches defining this cluster's photographic color grading. */
+  signaturePalette?: string[];
+  /** Camera lens, film/sensor optics, and surface realism specification. */
+  mediumAndOptics?: string;
+  /** Concrete brand-specific anti-CGI / anti-slop guardrails for generation. */
+  antiSlopDonts?: string[];
+  lighting: string;
+  color: string;
+  composition: string;
+  people: string;
+  settings: string;
+  mood: string;
+  avoid: string[];
+  nanoBananaPrompt: string;
+  videoDirectives?: BrandVideoDirectives;
+}
+
+export type BrandSourceKind = 'image' | 'pdf' | 'svg' | 'zip' | 'url' | 'note' | 'font';
+export type BrandSourceStatus = 'queued' | 'processing' | 'ready' | 'deduped' | 'failed' | 'error';
+
+export interface BrandFontAsset {
+  id: string;
+  family: string;
+  weight: string;
+  style: 'normal' | 'italic';
+  format: 'woff2' | 'woff' | 'ttf' | 'otf';
+  mediaUrl: string;
+  gcsUri?: string;
+}
+
+export interface BrandSourceRecord {
+  id: string;
+  brandId: string;
+  name: string;
+  kind: BrandSourceKind;
+  mimeType: string;
+  sizeBytes: number;
+  sha256?: string;
+  gcsUri?: string;
+  mediaUrl?: string;
+  sourceUrl?: string;
+  status: BrandSourceStatus;
+  extractedImageCount?: number;
+  note?: string;
+  error?: string;
+  createdAt: string;
+}
+
+export type BrandPhotoRole = 'product' | 'lifestyle' | 'people' | 'environment' | 'texture' | 'ui' | 'other';
+
+/** Shared look across a brand's photos; feeds image generators (e.g. Nano Banana) as a style reference. */
+export interface BrandPhotoStyle {
+  summary: string;
+  lighting: string;
+  color: string;
+  composition: string;
+  people: string;
+  settings: string;
+  mood: string;
+  avoid: string[];
+  /** Ready-to-prepend prompt prefix for image generation. */
+  generationPrompt: string;
+  recurringSimilarities?: { pattern: string; evidence: string }[];
+  anchorSubjects?: string[];
+  videoDirectives?: BrandVideoDirectives;
 }
 
 export interface BrandReviewItem {
@@ -179,6 +296,8 @@ export interface BrandReviewItem {
   file?: string;
   violations?: string[];
   proposedRule?: string;
+  previewHtml?: string;
+  score?: number;
   createdAt: string;
 }
 
@@ -232,6 +351,14 @@ export interface BrandSystemProfile {
     verification?: BrandLogoVerification;
   };
   images?: BrandImageAsset[];
+  photoStyle?: BrandPhotoStyle;
+  photoClusters?: BrandPhotoCluster[];
+  /** Concise visual art-direction guidelines distilled from ingested notes and markdown files. */
+  visualGuidelines?: string[];
+  /** Allowlisted public HTTPS font stylesheet URLs (Google Fonts, Bunny, Fontshare, Typekit). */
+  fontStylesheetUrls?: string[];
+  /** User-uploaded font binaries stored in GCS and served via /api/brands/:id/media/:assetId. */
+  fontAssets?: BrandFontAsset[];
   questions?: BrandQuestion[];
   constraints?: BrandConstraints;
   designMd?: string;

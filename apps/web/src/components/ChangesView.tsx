@@ -44,14 +44,14 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
     <SplitPane>
       <SplitSidebar>
         <SplitHeader>
-          <span className="text-[13px] font-medium text-[#ededed]">Human review</span>
-          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+          <span className="text-[13px] font-medium text-[var(--foreground)]">Human review</span>
+          <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
             {reviews.filter((r) => r.status === 'pending').length} open
           </span>
         </SplitHeader>
 
         {reviews.length === 0 ? (
-          <div className="px-4 pt-10 flex flex-col items-center text-center text-[#85858b]">
+          <div className="px-4 pt-10 flex flex-col items-center text-center text-[var(--muted-foreground)]">
             <span className="text-[13px]">No escalations or proposals</span>
           </div>
         ) : (
@@ -64,7 +64,7 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
                   type="button"
                   onClick={() => setSelectedId(item.id)}
                   className={`w-full text-left px-3 py-2.5 rounded-[8px] transition-colors cursor-pointer ${
-                    active ? 'bg-[#232325] text-[#ededed]' : 'text-[#a1a1a6] hover:bg-[#232325]/50'
+                    active ? 'bg-[var(--secondary)] text-[var(--foreground)]' : 'text-[var(--ink-secondary)] hover:bg-[var(--secondary)]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
@@ -79,7 +79,7 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
                       }`}
                     />
                   </div>
-                  <div className="font-mono-code text-[11px] text-[#85858b] mt-1 truncate">
+                  <div className="font-mono-code text-[11px] text-[var(--muted-foreground)] mt-1 truncate">
                     {item.kind} · {item.treePath}
                   </div>
                 </button>
@@ -91,7 +91,7 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
 
       <SplitMain>
         <SplitHeader className="px-6">
-          <span className="font-mono-code text-[12px] text-[#85858b]">
+          <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
             {selected ? `${selected.sourceAgent} · ${selected.status}` : 'Escalations from agent hooks and MCP'}
           </span>
           <QButton
@@ -99,7 +99,7 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
             size="icon"
             onClick={onToggleChat}
             title="Toggle chat"
-            className={chatOpen ? 'bg-[#232325] text-[#ededed]' : ''}
+            className={chatOpen ? 'bg-[var(--secondary)] text-[var(--foreground)]' : ''}
           >
             <MessageCircle className="w-4 h-4" strokeWidth={1.5} />
           </QButton>
@@ -115,23 +115,23 @@ export function ChangesView({ workspaceId, chatOpen, onToggleChat }: ChangesView
           <div className="flex-1 overflow-y-auto p-8">
             <div className="max-w-[720px] space-y-6">
               <div className="space-y-2">
-                <div className="font-mono-code text-[12px] text-[#85858b]">
+                <div className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
                   {selected.kind} · {selected.treePath}
                 </div>
-                <h1 className="text-[20px] leading-[26px] font-medium text-[#ededed]">
+                <h1 className="text-[20px] leading-[26px] font-medium text-[var(--foreground)]">
                   {selected.title}
                 </h1>
               </div>
 
-              <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-3">
-                <div className="text-[12px] font-medium text-[#85858b]">Details</div>
-                <pre className="whitespace-pre-wrap font-mono-code text-[12px] leading-[18px] text-[#a1a1a6]">
+              <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
+                <div className="text-[12px] font-medium text-[var(--muted-foreground)]">Details</div>
+                <pre className="whitespace-pre-wrap font-mono-code text-[12px] leading-[18px] text-[var(--ink-secondary)]">
                   {selected.summary}
                 </pre>
                 {selected.proposedRule && (
-                  <div className="pt-3 border-t border-[rgba(237,237,237,0.08)]">
-                    <div className="text-[12px] text-[#85858b] mb-1">Proposed rule</div>
-                    <div className="text-[13px] text-[#ededed]">{selected.proposedRule}</div>
+                  <div className="pt-3 border-t border-[var(--border)]">
+                    <div className="text-[12px] text-[var(--muted-foreground)] mb-1">Proposed rule</div>
+                    <div className="text-[13px] text-[var(--foreground)]">{selected.proposedRule}</div>
                   </div>
                 )}
               </div>

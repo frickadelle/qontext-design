@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Check, Copy } from 'lucide-react';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import {
@@ -11,7 +10,7 @@ import {
 interface LivePreviewReadyCardProps {
   profile: BrandSystemProfile;
   domain: string;
-  initCommand: string;
+  initCommand?: string;
   onBack: () => void;
   onOpenHub: () => void;
 }
@@ -19,12 +18,10 @@ interface LivePreviewReadyCardProps {
 export function LivePreviewReadyCard({
   profile,
   domain,
-  initCommand,
   onBack,
   onOpenHub,
 }: LivePreviewReadyCardProps) {
   const [previewSurface, setPreviewSurface] = useState<'customer' | 'compact'>('customer');
-  const [copiedCmd, setCopiedCmd] = useState(false);
 
   const { master } = profile;
   const primaryHex =
@@ -50,21 +47,19 @@ export function LivePreviewReadyCard({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[#ededed]">
+        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
           {master.brandName} is ready in Qontext
         </h1>
-        <p className="text-[13px] text-[#a1a1a6]">
+        <p className="text-[13px] text-[var(--ink-secondary)]">
           Live preview using your confirmed colors, logo, and typography.
         </p>
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-4 sm:p-5 space-y-4">
-        <span className="q-laser-edge" aria-hidden="true" />
-        {/* Live Agent Output Preview */}
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] text-[#85858b]">Agent output preview</span>
-            <div className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]">
+            <span className="text-[12px] text-[var(--muted-foreground)]">Preview</span>
+            <div className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]">
               {(
                 [
                   ['customer', 'Customer'],
@@ -77,8 +72,8 @@ export function LivePreviewReadyCard({
                   onClick={() => setPreviewSurface(id)}
                   className={`px-2 py-0.5 rounded-[4px] text-[11.5px] transition-colors cursor-pointer ${
                     previewSurface === id
-                      ? 'bg-[#232325] text-[#ededed]'
-                      : 'text-[#85858b] hover:text-[#ededed]'
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)]'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {label}
@@ -88,7 +83,7 @@ export function LivePreviewReadyCard({
           </div>
 
           <div
-            className="rounded-[8px] border border-[rgba(237,237,237,0.10)] transition-colors"
+            className="rounded-[8px] border border-[var(--border)] transition-colors"
             style={{
               backgroundColor: canvasHex,
               color: textOnCanvas,
@@ -96,27 +91,18 @@ export function LivePreviewReadyCard({
               fontFamily: `${headingFont}, -apple-system, BlinkMacSystemFont, Inter, sans-serif`,
             }}
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+            <div className="flex items-center mb-3">
               <img
                 src={activeLogoSrc}
                 alt={master.brandName}
-                className="h-5 max-w-[110px] object-contain"
+                className="h-5 max-w-[120px] object-contain"
               />
-              <span className="font-mono-code text-[10.5px] opacity-60">
-                {headingFont} · {primaryHex} · {radius}
-              </span>
             </div>
 
             {previewSurface === 'customer' ? (
-              <div className="space-y-2.5">
-                <div>
-                  <div className="text-[15px] font-semibold tracking-[-0.015em] leading-snug">
-                    {master.tagline}
-                  </div>
-                  <div className="text-[12px] opacity-70 mt-0.5">
-                    {master.intent.signals?.pronoun ?? 'You-focused'} ·{' '}
-                    {master.intent.toneKeywords.slice(0, 2).join(' · ') || 'Clear'}
-                  </div>
+              <div className="space-y-3">
+                <div className="text-[15px] font-semibold tracking-[-0.015em] leading-snug">
+                  {master.tagline}
                 </div>
                 <span
                   className="inline-flex items-center h-9 px-4 text-[12.5px] font-medium"
@@ -131,7 +117,7 @@ export function LivePreviewReadyCard({
               </div>
             ) : (
               <div className="flex items-center justify-between gap-3 pt-1 border-t border-current/10 text-[12px]">
-                <span className="font-medium truncate">{master.brandName} Ops · 28px controls</span>
+                <span className="font-medium truncate">{master.brandName} Workspace</span>
                 <span
                   className="inline-flex items-center h-7 px-2.5 text-[11.5px] font-medium shrink-0"
                   style={{
@@ -147,42 +133,10 @@ export function LivePreviewReadyCard({
           </div>
         </div>
 
-        {/* Connect coding agents */}
-        <div className="pt-3 border-t border-[rgba(237,237,237,0.08)] space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] font-medium text-[#ededed]">Connect coding agents</span>
-            <span className="font-mono-code text-[11.5px] text-[#85858b]">
-              CLI hook · MCP · DESIGN.md
-            </span>
-          </div>
-
-          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] px-3 py-2 font-mono-code text-[11.5px] text-[#cad5e2] overflow-x-auto whitespace-nowrap">
-            {initCommand}
-          </div>
-        </div>
-
         <div className="flex items-center justify-between gap-2 pt-1">
-          <div className="flex items-center gap-2">
-            <QButton variant="ghost" size="sm" onClick={onBack}>
-              <span>Back</span>
-            </QButton>
-            <QButton
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                navigator.clipboard?.writeText(initCommand);
-                setCopiedCmd(true);
-                setTimeout(() => setCopiedCmd(false), 1600);
-              }}
-            >
-              {copiedCmd ? (
-                <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.8} />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
-              )}
-              <span>{copiedCmd ? 'Copied' : 'Copy command'}</span>
-            </QButton>
-          </div>
+          <QButton variant="ghost" size="sm" onClick={onBack}>
+            <span>Back</span>
+          </QButton>
 
           <QButton variant="primary" size="sm" onClick={onOpenHub}>
             <span>Open brand hub</span>

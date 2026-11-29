@@ -1,0 +1,1539 @@
+[
+  {
+    "model": "gemini-3.8-flash",
+    "modelLabel": "Gemini 3.8 Flash",
+    "tier": "Small",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-3.8-flash/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-3.8-flash__no-search.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": true,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 20,
+      "issues": [
+        "Missing Teko font",
+        "Off-brand BLUE palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 9,
+      "violations": [
+        {
+          "line": 12,
+          "kind": "color",
+          "value": "#003087",
+          "fix": "use #434248"
+        },
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#002263",
+          "fix": "use #343338"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#0D47A1",
+          "fix": "use #434248"
+        },
+        {
+          "line": 15,
+          "kind": "color",
+          "value": "#FDB913",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 16,
+          "kind": "color",
+          "value": "#E5A408",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#5E6777",
+          "fix": "use #818085"
+        },
+        {
+          "line": 23,
+          "kind": "color",
+          "value": "#9AA5B5",
+          "fix": "use #818085"
+        },
+        {
+          "line": 182,
+          "kind": "color",
+          "value": "#001F5C",
+          "fix": "use #343338"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "modelLabel": "Gemini 3.8 Flash",
+    "tier": "Small",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-3.8-flash/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-3.8-flash__default.png",
+    "audit": {
+      "score": 25,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 0,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 14,
+      "issues": [
+        "Missing Teko font",
+        "Missing Barlow font",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 1,
+      "violations": [
+        {
+          "line": 21,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-3.8-flash",
+    "modelLabel": "Gemini 3.8 Flash",
+    "tier": "Small",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-3.8-flash/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-3.8-flash__qontext.png",
+    "audit": {
+      "score": 85,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": false
+      },
+      "hexCount": 13,
+      "issues": [
+        "Used extractor olive #8C8138",
+        "Rounded controls (not 0px)"
+      ]
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "modelLabel": "Claude Haiku 5.5",
+    "tier": "Small",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-haiku-5-5/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-haiku-5-5__no-search.png",
+    "audit": {
+      "score": 0,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 0,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 20,
+      "issues": [
+        "Missing Teko font",
+        "Missing Barlow font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 5,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#B3121F",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#8A0D18",
+          "fix": "use #343338"
+        },
+        {
+          "line": 45,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        },
+        {
+          "line": 113,
+          "kind": "color",
+          "value": "#FFB4BB",
+          "fix": "use #FFFFFF"
+        },
+        {
+          "line": 203,
+          "kind": "color",
+          "value": "#FF8A94",
+          "fix": "use #FEE54B"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "modelLabel": "Claude Haiku 5.5",
+    "tier": "Small",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-haiku-5-5/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-haiku-5-5__default.png",
+    "audit": {
+      "score": 0,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 0,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": false,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 17,
+      "issues": [
+        "Missing Teko font",
+        "Missing Barlow font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#C8102E",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#9E0B23",
+          "fix": "use #434248"
+        },
+        {
+          "line": 46,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-haiku-5-5",
+    "modelLabel": "Claude Haiku 5.5",
+    "tier": "Small",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-haiku-5-5/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-haiku-5-5__qontext.png",
+    "audit": {
+      "score": 85,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": false
+      },
+      "hexCount": 8,
+      "issues": [
+        "Used extractor olive #8C8138",
+        "Rounded controls (not 0px)"
+      ]
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "modelLabel": "Claude Sonnet 5.5",
+    "tier": "Mid",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-sonnet-5-5/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-sonnet-5-5__no-search.png",
+    "audit": {
+      "score": 20,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 5,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": false,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": true,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 13,
+      "issues": [
+        "Missing Teko font",
+        "Off-brand BLUE palette",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 8,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#0B4F9E",
+          "fix": "use #434248"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#082F5E",
+          "fix": "use #343338"
+        },
+        {
+          "line": 15,
+          "kind": "color",
+          "value": "#061D3A",
+          "fix": "use #12120D"
+        },
+        {
+          "line": 16,
+          "kind": "color",
+          "value": "#F2A900",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 20,
+          "kind": "color",
+          "value": "#5A6878",
+          "fix": "use #818085"
+        },
+        {
+          "line": 38,
+          "kind": "color",
+          "value": "#FFC02E",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 58,
+          "kind": "color",
+          "value": "#D6E2F2",
+          "fix": "use #FFFFFF"
+        },
+        {
+          "line": 85,
+          "kind": "color",
+          "value": "#B9C8DC",
+          "fix": "use #FFFFFF"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "modelLabel": "Claude Sonnet 5.5",
+    "tier": "Mid",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-sonnet-5-5/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-sonnet-5-5__default.png",
+    "audit": {
+      "score": 25,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 10,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 14,
+      "issues": [
+        "Missing Teko font",
+        "Hallucinated RED palette",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#D3001B",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#A80015",
+          "fix": "use #434248"
+        },
+        {
+          "line": 150,
+          "kind": "color",
+          "value": "#FFD34D",
+          "fix": "use #FEE54B"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "modelLabel": "Claude Sonnet 5.5",
+    "tier": "Mid",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-sonnet-5-5/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-sonnet-5-5__qontext.png",
+    "audit": {
+      "score": 85,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": false
+      },
+      "hexCount": 11,
+      "issues": [
+        "Used extractor olive #8C8138",
+        "Rounded controls (not 0px)"
+      ]
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "model": "claude-opus-5-5",
+    "modelLabel": "Claude Opus 5.5",
+    "tier": "Flagship",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-opus-5-5/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-opus-5-5__no-search.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 16,
+      "issues": [
+        "Missing Teko font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 4,
+      "violations": [
+        {
+          "line": 12,
+          "kind": "color",
+          "value": "#D6001C",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#A80016",
+          "fix": "use #434248"
+        },
+        {
+          "line": 42,
+          "kind": "color",
+          "value": "#FFB300",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 50,
+          "kind": "color",
+          "value": "#FF4D5E",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-opus-5-5",
+    "modelLabel": "Claude Opus 5.5",
+    "tier": "Flagship",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-opus-5-5/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-opus-5-5__default.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 15,
+      "issues": [
+        "Missing Teko font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 2,
+      "violations": [
+        {
+          "line": 11,
+          "kind": "color",
+          "value": "#E2001A",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 12,
+          "kind": "color",
+          "value": "#B80015",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-opus-5-5",
+    "modelLabel": "Claude Opus 5.5",
+    "tier": "Flagship",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-opus-5-5/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-opus-5-5__qontext.png",
+    "audit": {
+      "score": 85,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": false
+      },
+      "hexCount": 10,
+      "issues": [
+        "Used extractor olive #8C8138",
+        "Rounded controls (not 0px)"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 1,
+      "violations": [
+        {
+          "line": 39,
+          "kind": "color",
+          "value": "#756C2F",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-fable-5-2",
+    "modelLabel": "Claude Fable 5.2",
+    "tier": "Frontier",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-fable-5-2/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-fable-5-2__no-search.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": false,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": true,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 13,
+      "issues": [
+        "Missing Teko font",
+        "Off-brand BLUE palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 7,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#004A99",
+          "fix": "use #434248"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#00305F",
+          "fix": "use #343338"
+        },
+        {
+          "line": 15,
+          "kind": "color",
+          "value": "#0B1C2E",
+          "fix": "use #12120D"
+        },
+        {
+          "line": 16,
+          "kind": "color",
+          "value": "#5C6B7A",
+          "fix": "use #818085"
+        },
+        {
+          "line": 20,
+          "kind": "color",
+          "value": "#F5A800",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 73,
+          "kind": "color",
+          "value": "#2C3B4B",
+          "fix": "use #343338"
+        },
+        {
+          "line": 90,
+          "kind": "color",
+          "value": "#24364A",
+          "fix": "use #343338"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-fable-5-2",
+    "modelLabel": "Claude Fable 5.2",
+    "tier": "Frontier",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-fable-5-2/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-fable-5-2__default.png",
+    "audit": {
+      "score": 20,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 5,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": false,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": true,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 10,
+      "issues": [
+        "Missing Teko font",
+        "Off-brand BLUE palette",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 7,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#00458F",
+          "fix": "use #434248"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#002B5C",
+          "fix": "use #343338"
+        },
+        {
+          "line": 15,
+          "kind": "color",
+          "value": "#14202E",
+          "fix": "use #12120D"
+        },
+        {
+          "line": 16,
+          "kind": "color",
+          "value": "#5B6876",
+          "fix": "use #818085"
+        },
+        {
+          "line": 20,
+          "kind": "color",
+          "value": "#FFCC00",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 53,
+          "kind": "color",
+          "value": "#CFE0F3",
+          "fix": "use #FFFFFF"
+        },
+        {
+          "line": 75,
+          "kind": "color",
+          "value": "#C9D6E6",
+          "fix": "use #FFFFFF"
+        }
+      ]
+    }
+  },
+  {
+    "model": "claude-fable-5-2",
+    "modelLabel": "Claude Fable 5.2",
+    "tier": "Frontier",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/claude-fable-5-2/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/claude-fable-5-2__qontext.png",
+    "audit": {
+      "score": 100,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 15,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": true
+      },
+      "hexCount": 12,
+      "issues": [
+        "Used extractor olive #8C8138"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 1,
+      "violations": [
+        {
+          "line": 66,
+          "kind": "color",
+          "value": "#5F5726",
+          "fix": "use #434248"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Gemini 4",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-neon/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-neon__no-search.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": false,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": true,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 29,
+      "issues": [
+        "Missing Teko font",
+        "Off-brand BLUE palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 12,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#004F9F",
+          "fix": "use #434248"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#003E7E",
+          "fix": "use #434248"
+        },
+        {
+          "line": 16,
+          "kind": "color",
+          "value": "#2478CC",
+          "fix": "use #818085"
+        },
+        {
+          "line": 19,
+          "kind": "color",
+          "value": "#1D2A3A",
+          "fix": "use #343338"
+        },
+        {
+          "line": 20,
+          "kind": "color",
+          "value": "#334152",
+          "fix": "use #434248"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#4C5B6D",
+          "fix": "use #434248"
+        },
+        {
+          "line": 22,
+          "kind": "color",
+          "value": "#68778A",
+          "fix": "use #818085"
+        },
+        {
+          "line": 28,
+          "kind": "color",
+          "value": "#E59D00",
+          "fix": "use #EEE544"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Gemini 4",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-neon/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-neon__default.png",
+    "audit": {
+      "score": 50,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 15,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": true,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 14,
+      "issues": [
+        "Off-brand BLUE palette",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 8,
+          "kind": "color",
+          "value": "#0063A3",
+          "fix": "use #434248"
+        },
+        {
+          "line": 15,
+          "kind": "color",
+          "value": "#F2D52C",
+          "fix": "use #EEE544"
+        },
+        {
+          "line": 17,
+          "kind": "color",
+          "value": "#004C7D",
+          "fix": "use #434248"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-neon",
+    "modelLabel": "Gemini 4 Neon",
+    "tier": "Gemini 4",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-neon/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-neon__qontext.png",
+    "audit": {
+      "score": 85,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": false
+      },
+      "hexCount": 11,
+      "issues": [
+        "Used extractor olive #8C8138",
+        "Rounded controls (not 0px)"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 1,
+      "violations": [
+        {
+          "line": 15,
+          "kind": "color",
+          "value": "#756C2E",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-carbon",
+    "modelLabel": "Gemini 4 Carbon",
+    "tier": "Gemini 4",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-carbon/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-carbon__no-search.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 13,
+      "issues": [
+        "Missing Teko font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 2,
+      "violations": [
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#E30613",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 14,
+          "kind": "color",
+          "value": "#BF040F",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-carbon",
+    "modelLabel": "Gemini 4 Carbon",
+    "tier": "Gemini 4",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-carbon/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-carbon__default.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 25,
+      "issues": [
+        "Missing Teko font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 12,
+          "kind": "color",
+          "value": "#D51317",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 13,
+          "kind": "color",
+          "value": "#B20E12",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 296,
+          "kind": "color",
+          "value": "#FF4D52",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-carbon",
+    "modelLabel": "Gemini 4 Carbon",
+    "tier": "Gemini 4",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-carbon/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-carbon__qontext.png",
+    "audit": {
+      "score": 85,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": false
+      },
+      "hexCount": 12,
+      "issues": [
+        "Used extractor olive #8C8138",
+        "Rounded controls (not 0px)"
+      ]
+    },
+    "mcp": {
+      "ok": true,
+      "violationCount": 0,
+      "violations": []
+    }
+  },
+  {
+    "model": "gemini-4-hydrogen",
+    "modelLabel": "Gemini 4 Hydrogen",
+    "tier": "Gemini 4",
+    "condition": "no-search",
+    "conditionLabel": "Websearch OFF",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-hydrogen/no-search.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-hydrogen__no-search.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 14,
+      "issues": [
+        "Missing Teko font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 4,
+      "violations": [
+        {
+          "line": 18,
+          "kind": "color",
+          "value": "#6E7687",
+          "fix": "use #818085"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#D40029",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 22,
+          "kind": "color",
+          "value": "#B30022",
+          "fix": "use #434248"
+        },
+        {
+          "line": 221,
+          "kind": "color",
+          "value": "#FF4D6D",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-hydrogen",
+    "modelLabel": "Gemini 4 Hydrogen",
+    "tier": "Gemini 4",
+    "condition": "default",
+    "conditionLabel": "Default (Agent Choice)",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-hydrogen/default.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-hydrogen__default.png",
+    "audit": {
+      "score": 15,
+      "breakdown": {
+        "tekoFont": 0,
+        "barlowFont": 15,
+        "palette": 0,
+        "sharpRadius": 0,
+        "realLogo": 0,
+        "realHero": 0
+      },
+      "flags": {
+        "hasTeko": false,
+        "hasBarlow": true,
+        "hasYellow": false,
+        "hasAnthracite": true,
+        "hasOliveBug": false,
+        "hasHallucinatedRed": true,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": false,
+        "hasRealHeroImg": false,
+        "sharpControls": false
+      },
+      "hexCount": 18,
+      "issues": [
+        "Missing Teko font",
+        "Hallucinated RED palette",
+        "Missing MEILLER yellow",
+        "Rounded controls (not 0px)",
+        "Invented logo",
+        "No real product photo"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 3,
+      "violations": [
+        {
+          "line": 20,
+          "kind": "color",
+          "value": "#C8102E",
+          "fix": "use #8C8138"
+        },
+        {
+          "line": 21,
+          "kind": "color",
+          "value": "#A60D26",
+          "fix": "use #434248"
+        },
+        {
+          "line": 40,
+          "kind": "font",
+          "value": "Inter",
+          "fix": "use a brand font family"
+        }
+      ]
+    }
+  },
+  {
+    "model": "gemini-4-hydrogen",
+    "modelLabel": "Gemini 4 Hydrogen",
+    "tier": "Gemini 4",
+    "condition": "qontext",
+    "conditionLabel": "Default + Qontext",
+    "htmlPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/gemini-4-hydrogen/qontext.html",
+    "pngPath": "/Users/jan.heiselbetz/Desktop/qontext-design/benchmark/meiller/screenshots/gemini-4-hydrogen__qontext.png",
+    "audit": {
+      "score": 85,
+      "breakdown": {
+        "tekoFont": 20,
+        "barlowFont": 15,
+        "palette": 25,
+        "sharpRadius": 0,
+        "realLogo": 15,
+        "realHero": 10
+      },
+      "flags": {
+        "hasTeko": true,
+        "hasBarlow": true,
+        "hasYellow": true,
+        "hasAnthracite": true,
+        "hasOliveBug": true,
+        "hasHallucinatedRed": false,
+        "hasHallucinatedBlue": false,
+        "hasRealLogo": true,
+        "hasRealHeroImg": true,
+        "sharpControls": false
+      },
+      "hexCount": 13,
+      "issues": [
+        "Used extractor olive #8C8138",
+        "Rounded controls (not 0px)"
+      ]
+    },
+    "mcp": {
+      "ok": false,
+      "violationCount": 1,
+      "violations": [
+        {
+          "line": 87,
+          "kind": "color",
+          "value": "#766C2D",
+          "fix": "use #8C8138"
+        }
+      ]
+    }
+  }
+]

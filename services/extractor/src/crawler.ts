@@ -8,9 +8,14 @@ import {
   runDembrandtOnBrowser,
 } from "./dembrandtBridge";
 import { evaluatePageDom, type RawPageExtraction } from "./domExtract";
-<<<<<<< HEAD
+import {
+  BROWSER_ACCEPT_LANGUAGE,
+  BROWSER_USER_AGENT,
+  extractFastHttpHtmlFallback,
+  isBlockedOrInterstitialPage,
+  parseHtmlFallback,
+} from "./httpFallback";
 import { canonicalizeExtractedLogos } from "./logoFilter";
-=======
 import {
   applyGeminiLogoDecision,
   parseDataUriForVision,
@@ -18,13 +23,16 @@ import {
   selectLogosWithGemini,
   type LogoCandidatePreview,
 } from "./logoSelector";
->>>>>>> 609f20a (feat(extractor,web): remove F13 logo vectorization and verify logos with Gemini Vision)
 import { ensureStandaloneSvg, svgToDataUri } from "./logoSvg";
 import { analyzeRgbaPixels, applyVisualCoverage, type VisualCoverageReport } from "./pixelCoverage";
-import { assertPublicHost, normalizeAndValidateUrl } from "./urlSafety";
+import { assertPublicHost, normalizeAndValidateUrl, resolveReachableRootUrl } from "./urlSafety";
+
+export { extractFastHttpHtmlFallback, parseHtmlFallback };
 
 const MAX_ASSET_BYTES = 450_000;
 const PAGE_TIMEOUT_MS = 14_000;
+const SUBPAGE_TIMEOUT_MS = 8_000;
+const CRAWL_BUDGET_MS = 22_000;
 const TRACKER_BLOCK_PATTERN =
   /(googletagmanager|google-analytics|doubleclick|facebook\.net|hotjar|segment\.io|intercom|sentry\.io|clarity\.ms|cookielaw|onetrust|usercentrics|cookiebot|consentmanager|didomi|borlabs|klaro|cookiefirst|sourcepoint)/i;
 
@@ -55,8 +63,12 @@ async function fetchSafeAsset(rawUrl: string): Promise<{ dataUri?: string; svgMa
     const parsed = normalizeAndValidateUrl(rawUrl);
     await assertPublicHost(parsed);
     const res = await fetch(parsed.toString(), {
-      signal: AbortSignal.timeout(6000),
-      headers: { "User-Agent": "QontextBrandExtractor/1.0" },
+      signal: AbortSignal.timeout(4_500),
+      headers: {
+        "User-Agent": BROWSER_USER_AGENT,
+        Accept: "image/svg+xml,image/avif,image/webp,image/*,*/*;q=0.8",
+        "Accept-Language": BROWSER_ACCEPT_LANGUAGE,
+      },
     });
     if (!res.ok) return {};
     const contentType = (res.headers.get("content-type") || "").split(";")[0]?.trim().toLowerCase();
@@ -84,7 +96,7 @@ async function fetchSafeDataUri(rawUrl: string): Promise<string | undefined> {
 
 async function captureViewportCoverage(page: import("playwright-core").Page): Promise<VisualCoverageReport | null> {
   try {
-    const buf = await page.screenshot({ type: "jpeg", quality: 70, fullPage: false });
+    const buf = await page.screenshot({ type: "jpeg", quality: 70, fullPage: false, timeout: 4_000 });
     const dataUrl = `data:image/jpeg;base64,${buf.toString("base64")}`;
     const rgba = await page.evaluate(async (src: string) => {
       const img = new Image();
@@ -116,6 +128,7 @@ async function captureHeaderStripBase64(page: import("playwright-core").Page): P
       type: "jpeg",
       quality: 60,
       clip: { x: 0, y: 0, width: 1440, height: 180 },
+      timeout: 4_000,
     });
     return buf.toString("base64");
   } catch {
@@ -230,7 +243,8 @@ async function crawlSinglePage(
   archetype: PageArchetype,
   captureCoverage = false,
   allowedAuthOrigin?: string,
-  originAuthHeaders?: Record<string, string> | null
+  originAuthHeaders?: Record<string, string> | null,
+  timeoutMs = PAGE_TIMEOUT_MS
 ): Promise<{
   raw: RawPageExtraction | null;
   summary: ExtractedPageSummary;
@@ -258,15 +272,36 @@ async function crawlSinglePage(
       return route.continue();
     });
 
-    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: PAGE_TIMEOUT_MS });
-    // Brief settle for hydrated SPAs & web fonts, then clear any EU cookie modal before measuring
-    await page.waitForTimeout(700);
+    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: timeoutMs });
+    // Brief settle for hydrated SPAs & web fonts (bounded 1.2s wait for document.fonts.ready)
+    await page
+      .evaluate(
+        () =>
+          Promise.race([
+            document.fonts?.ready ?? Promise.resolve(),
+            new Promise((resolve) => setTimeout(resolve, 1200)),
+          ])
+      )
+      .catch(() => undefined);
+    await page.waitForTimeout(archetype === "landing" ? 500 : 350);
     await dismissCookieBanner(page);
 
+    // On landing page, briefly scroll to trigger lazy-loaded hero/editorial images then return to y=0 for accurate above-fold screenshot
+    if (archetype === "landing") {
+      await page
+        .evaluate(async () => {
+          window.scrollTo(0, 650);
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          window.scrollTo(0, 0);
+        })
+        .catch(() => undefined);
+    }
+
     const raw = await page.evaluate(evaluatePageDom);
-    const [coverage, headerScreenshotBase64] = captureCoverage
-      ? await Promise.all([captureViewportCoverage(page), captureHeaderStripBase64(page)])
-      : [null, undefined];
+    const [coverage, headerScreenshotBase64] =
+      captureCoverage && !isBlockedOrInterstitialPage(raw)
+        ? await Promise.all([captureViewportCoverage(page), captureHeaderStripBase64(page)])
+        : [null, undefined];
     return {
       raw,
       coverage,
@@ -309,7 +344,7 @@ async function fetchSitemapCandidates(rootUrl: URL): Promise<CandidateLink[]> {
     await assertPublicHost(sitemapUrl);
     const res = await fetch(sitemapUrl.toString(), {
       signal: AbortSignal.timeout(3500),
-      headers: { "User-Agent": "QontextBrandExtractor/1.0" },
+      headers: { "User-Agent": BROWSER_USER_AGENT },
     });
     if (!res.ok) return [];
     const contentType = (res.headers.get("content-type") || "").toLowerCase();
@@ -332,31 +367,36 @@ async function crawlSitePages(
   visualCoverage: VisualCoverageReport | null;
   headerScreenshotBase64?: string;
 }> {
+  const crawlStartedAt = Date.now();
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    userAgent:
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36",
+    userAgent: BROWSER_USER_AGENT,
   });
   const originAuthHeaders = buildOriginAuthHeaders(auth);
 
   try {
     // Layer 1: Landing page (+ rendered viewport pixel coverage) + optional sitemap.xml discovery in parallel
     const [landingRes, sitemapLinks] = await Promise.all([
-      crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders),
+      crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders, PAGE_TIMEOUT_MS),
       maxPages > 1 ? fetchSitemapCandidates(rootUrl) : Promise.resolve([]),
     ]);
     const rawPages: RawPageExtraction[] = [];
     const summaries: ExtractedPageSummary[] = [landingRes.summary];
     if (landingRes.raw) rawPages.push(landingRes.raw);
 
-    // Layer 2: Smart Archetype Subpages (batched 2 at a time to stay well inside 2 GiB RAM)
+    // Layer 2: Smart Archetype Subpages (batched 2 at a time, capped by overall CRAWL_BUDGET_MS)
     if (landingRes.raw && maxPages > 1) {
       const mergedLinks = [...landingRes.raw.links, ...sitemapLinks];
       const subpages = selectRepresentativeSubpages(rootUrl, mergedLinks, maxPages - 1);
       for (let i = 0; i < subpages.length; i += 2) {
+        const remainingMs = CRAWL_BUDGET_MS - (Date.now() - crawlStartedAt);
+        if (remainingMs < 2_500) break;
+        const batchTimeoutMs = Math.min(SUBPAGE_TIMEOUT_MS, remainingMs);
         const batch = subpages.slice(i, i + 2);
         const results = await Promise.all(
-          batch.map((sp) => crawlSinglePage(context, sp.url, sp.archetype, false, rootUrl.origin, originAuthHeaders))
+          batch.map((sp) =>
+            crawlSinglePage(context, sp.url, sp.archetype, false, rootUrl.origin, originAuthHeaders, batchTimeoutMs)
+          )
         );
         for (const r of results) {
           summaries.push(r.summary);
@@ -381,8 +421,7 @@ export async function runBrandExtraction(
   opts: { geminiApiKey?: string } = {}
 ): Promise<ExtractedBrandData> {
   const startedAt = Date.now();
-  const rootUrl = normalizeAndValidateUrl(req.url);
-  await assertPublicHost(rootUrl);
+  const rootUrl = await resolveReachableRootUrl(normalizeAndValidateUrl(req.url));
 
   const maxPages = Math.max(1, Math.min(8, Math.trunc(req.maxPages ?? 5)));
   const includeImageDataUris = req.includeImageDataUris !== false;
@@ -394,19 +433,73 @@ export async function runBrandExtraction(
   });
 
   try {
-    // Run Smart 2-Layer Archetype Crawl and dembrandt (MIT) in parallel on separate
-    // BrowserContexts of the same Chromium process (~2x faster than sequential).
-    const [{ rawPages, summaries, visualCoverage, headerScreenshotBase64 }, dembrandtOut] = await Promise.all([
-      crawlSitePages(browser, rootUrl, maxPages, req.auth),
-      req.auth
-        ? Promise.resolve(null)
-        : runDembrandtOnBrowser(browser, rootUrl.toString(), {
-            includeDarkMode: Boolean(req.includeDarkMode),
-            timeoutMs: PAGE_TIMEOUT_MS,
-          }),
-    ]);
+    // Run Smart 2-Layer Archetype Crawl FIRST so heavy containers never OOM from
+    // competing simultaneous Chromium navigations, then optionally enrich with dembrandt
+    // when budget permits.
+    const {
+      rawPages: crawledPages,
+      summaries,
+      visualCoverage,
+      headerScreenshotBase64,
+    } = await crawlSitePages(browser, rootUrl, maxPages, req.auth);
 
-    const baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+    // Drop WAF/challenge/interstitial/empty-shell pages so they never pollute brand tokens or name
+    const rawPages = crawledPages.filter((p) => !isBlockedOrInterstitialPage(p));
+    const usableCoverage = rawPages.length > 0 ? visualCoverage : null;
+
+    let baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+
+    // Only invoke optional dembrandt enrichment when explicitly requesting dark mode or when
+    // our Playwright crawl missed core colors/logos/typography (avoids 15-40s Chromium hangs
+    // on sites where Playwright + pixelCoverage already produced a complete extraction).
+    const needsDembrandt =
+      !req.auth &&
+      rawPages.length > 0 &&
+      (Boolean(req.includeDarkMode) ||
+        baseAggregated.colors.length < 2 ||
+        (!baseAggregated.logos.onLight && !baseAggregated.logos.onDark) ||
+        baseAggregated.typography.length === 0);
+    const remainingDembrandtBudget = 24_000 - (Date.now() - startedAt);
+    const dembrandtOut =
+      needsDembrandt && remainingDembrandtBudget >= 8_500
+        ? await runDembrandtOnBrowser(browser, rootUrl.toString(), {
+            includeDarkMode: Boolean(req.includeDarkMode),
+            timeoutMs: Math.min(9_000, remainingDembrandtBudget - 2_000),
+          }).catch(() => null)
+        : null;
+
+    // Fast SSR HTTP HTML fallback when Playwright fails, hits a WAF/interstitial, or misses header/JSON-LD brand logos
+    const missingBrandLogo =
+      baseAggregated.logos.all.length === 0 || (!baseAggregated.logos.onDark && !baseAggregated.logos.onLight);
+    if (rawPages.length === 0 || missingBrandLogo) {
+      const fallbackStartedAt = Date.now();
+      const fallbackPage = await extractFastHttpHtmlFallback(rootUrl);
+      if (fallbackPage && !isBlockedOrInterstitialPage(fallbackPage)) {
+        if (rawPages.length === 0) {
+          rawPages.push(fallbackPage);
+          summaries.push({
+            url: fallbackPage.url,
+            archetype: "landing",
+            title: fallbackPage.title,
+            status: "ok",
+            durationMs: Date.now() - fallbackStartedAt,
+            colorCount: fallbackPage.colors.length,
+            logoCount: fallbackPage.logos.length,
+            imageCount: fallbackPage.images.length,
+          });
+        } else if (fallbackPage.logos.length > 0) {
+          rawPages[0] = {
+            ...rawPages[0],
+            title: rawPages[0].title || fallbackPage.title,
+            siteName: rawPages[0].siteName || fallbackPage.siteName,
+            description: rawPages[0].description || fallbackPage.description,
+            logos: [...rawPages[0].logos, ...fallbackPage.logos],
+            images: rawPages[0].images.length === 0 ? fallbackPage.images : rawPages[0].images,
+          };
+        }
+        baseAggregated = aggregateExtractions(rootUrl, rawPages, summaries, Date.now() - startedAt);
+      }
+    }
     const enriched = dembrandtOut
       ? enrichBrandDataWithDembrandt(baseAggregated, dembrandtOut.primary, {
           includeDesignMd: req.includeDesignMd !== false,
@@ -418,7 +511,7 @@ export async function runBrandExtraction(
           extractorEngine: "playwright" as const,
           constraints: deriveControlConstraints(null, baseAggregated.buttons, baseAggregated.spacing.borderRadii),
         };
-    const aggregated = applyVisualCoverage(enriched, visualCoverage);
+    const aggregated = applyVisualCoverage(enriched, usableCoverage);
 
     // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos & top 8 brand images
     if (includeImageDataUris) {
@@ -479,6 +572,10 @@ export async function runBrandExtraction(
       },
     };
   } finally {
-    await browser.close().catch(() => undefined);
+    await Promise.all(browser.contexts().map((ctx) => ctx.close().catch(() => undefined))).catch(() => undefined);
+    await Promise.race([
+      browser.close().catch(() => undefined),
+      new Promise((resolve) => setTimeout(resolve, 2_500)),
+    ]);
   }
 }

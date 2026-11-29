@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Qontext Design — Live Demo & Benchmark Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg-deep: #0f0f10;
+    --bg-page: #141415;
+    --bg-card: #19191b;
+    --bg-raised: #232325;
+    --hairline: rgba(237, 237, 237, 0.08);
+    --hairline-strong: rgba(237, 237, 237, 0.14);
+    --text-primary: #ededed;
+    --text-secondary: #a1a1a6;
+    --text-muted: #85858b;
+    --accent: #FEE54B;
+    --accent-ink: #141415;
+    --positive: #4cc38a;
+    --negative: #e5484d;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: 'IBM Plex Sans', -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg-page); color: var(--text-primary); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg-page); }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  .container { max-width: 1380px; margin: 0 auto; padding: 0 32px; }
+  .mono { font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .muted { color: var(--text-muted); }
+  .good { color: var(--positive); }
+  .mid { color: var(--accent); }
+  .low { color: var(--negative); }
+
+  .topbar { position: sticky; top: 0; z-index: 40; height: 56px; background: rgba(20,20,21,0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--hairline); }
+  .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+  .brand-mark { width: 18px; height: 18px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); display: inline-grid; place-items: center; font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
+  .nav-links { display: flex; gap: 22px; font-size: 14px; color: var(--text-secondary); }
+  .nav-links a:hover { color: var(--text-primary); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 8px; font-size: 13px; font-weight: 500; border: 1px solid var(--hairline-strong); background: var(--bg-raised); color: var(--text-primary); cursor: pointer; transition: background-color 150ms var(--ease); }
+  .btn:hover { background: #2c2c2f; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .btn-primary:hover { background: #f2d93d; }
+
+  .hero { padding: 48px 0 36px; border-bottom: 1px solid var(--hairline); }
+  .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: 12px; }
+  .calib-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+  h1 { margin: 0 0 10px; font-size: 40px; line-height: 1.08; font-weight: 500; letter-spacing: -0.025em; }
+  .hero-sub { margin: 0 0 24px; font-size: 16px; color: var(--text-secondary); max-width: 52rem; }
+
+  /* Quick links to all 4 dedicated benchmark reports */
+  .report-links { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .report-tile { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 12px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
+  .report-tile:hover { border-color: rgba(254,229,75,0.35); background: #1d1d20; }
+  .report-tile strong { font-size: 15px; font-weight: 500; display: flex; justify-content: space-between; align-items: center; }
+  .report-tile span { font-size: 13px; color: var(--text-secondary); }
+
+  .section { padding: 48px 0; border-bottom: 1px solid var(--hairline); }
+  .sec-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; flex-wrap: wrap; }
+  h2 { margin: 0 0 4px; font-size: 26px; font-weight: 500; letter-spacing: -0.015em; }
+  .sec-sub { margin: 0; font-size: 14.5px; color: var(--text-secondary); }
+
+  /* Live Interactive Browser Frame */
+  .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tab { height: 34px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--hairline); background: transparent; color: var(--text-secondary); font-size: 13px; cursor: pointer; transition: background-color 150ms var(--ease), color 150ms var(--ease); }
+  .tab:hover { color: var(--text-primary); background: var(--bg-card); }
+  .tab.active { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 500; }
+
+  .stage { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 16px; overflow: hidden; }
+  .stage-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 16px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); flex-wrap: wrap; }
+  .stage-url { font-family: var(--font-mono); font-size: 12px; color: var(--text-secondary); }
+  .stage-frame-wrap { background: #0b0b0c; display: flex; justify-content: center; }
+  .stage-iframe { width: 100%; height: 680px; border: 0; background: #141415; transition: width 220ms var(--ease); }
+  .stage-iframe.email-mode { width: 680px; border-left: 1px solid var(--hairline); border-right: 1px solid var(--hairline); }
+
+  /* Demo Assets Gallery */
+  .gallery-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; margin-bottom: 16px; }
+  .gallery-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .asset-card { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .asset-card img { width: 100%; border-radius: 6px; border: 1px solid var(--hairline); cursor: pointer; display: block; object-fit: cover; background: var(--bg-deep); }
+  .asset-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+  .asset-head strong { font-weight: 500; }
+
+  /* 50-Company Table */
+  .table-wrap { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 400; color: var(--text-muted); padding: 12px 14px; border-bottom: 1px solid var(--hairline); background: var(--bg-deep); font-size: 12px; }
+  th:last-child, td.num { text-align: right; }
+  td { padding: 10px 14px; border-bottom: 1px solid var(--hairline); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(237,237,237,0.025); }
+  tr.hidden { display: none; }
+  .swatch-pair { display: inline-flex; align-items: center; gap: 6px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.16); display: inline-block; }
+
+  .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(15,15,16,0.9); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 24px; }
+  .lightbox.open { display: flex; }
+  .lightbox-frame { width: min(1040px, 100%); background: var(--bg-card); border: 1px solid var(--hairline-strong); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .lightbox-head { display: flex; justify-content: space-between; align-items: center; }
+  .lightbox-img { width: 100%; max-height: 80vh; object-fit: contain; border-radius: 8px; background: var(--bg-deep); }
+
+  @media (max-width: 1020px) { .report-links, .gallery-top, .gallery-4 { grid-template-columns: 1fr; } .nav-links { display: none; } }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand"><span class="brand-mark">Q</span><span>Qontext Design · Demo &amp; Benchmark Hub</span></div>
+      <nav class="nav-links">
+        <a href="#live-demos">Live HTML-Demos</a>
+        <a href="#demo-assets">Campaign &amp; Social Assets</a>
+        <a href="#sweep-50">50-Company Neon Audit</a>
+        <a href="./football/index.html">VfB vs. FC Bayern</a>
+      </nav>
+      <div style="display:flex;gap:8px;align-items:center">
+        <a class="btn" href="./pitch/index.html" target="_blank">Pitch Deck (Qontext CI)</a>
+        <a class="btn btn-primary" href="./ab-testing/meiller-8-models/report.html" target="_blank">8-Model Matrix öffnen</a>
+      </div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="container">
+      <div class="eyebrow"><span class="calib-dot"></span><span>Post-Fix Showcase · MEILLER Kipper (#FEE54B + #343338) &amp; 50-Company Sweep</span></div>
+      <h1>Alle Demos, Assets &amp; Benchmarks an einem Ort</h1>
+      <p class="hero-sub">
+        Direkt im Browser durchklickbar: Post-Fix Landingpage, Black Friday Action-Seite mit VIP-Popup, 600px Ultra-Fanboy HTML-Newsletter, 6 Qontext-generierte Kampagnen-Visuals sowie das komplette 50-Company Gemini-4-Neon Ranking.
+      </p>
+      <div class="report-links">
+        <a class="report-tile" href="./ab-testing/meiller-8-models/report.html" target="_blank">
+          <strong>01 · 8-Modelle × 3-Konditionen Matrix <span class="mono mid">86.9/100</span></strong>
+          <span>Haiku, Sonnet, Opus, Fable + 4× Gemini — 24 gerenderte Seiten im Direktvergleich</span>
+        </a>
+        <a class="report-tile" href="./ab-testing/meiller-novel/report.html" target="_blank">
+          <strong>02 · Ungescrapte Formate (BF + E-Mail) <span class="mono good">96.3/100</span></strong>
+          <span>Black Friday Sale (85/100), Ultra-Fanboy E-Mail (96.3/100) &amp; Nano Banana</span>
+        </a>
+        <a class="report-tile" href="./ab-testing/social-ads/report.html" target="_blank">
+          <strong>03 · Social Media Ads (Baseline vs. Qontext) <span class="mono good">4/4 On-Brand</span></strong>
+          <span>IG Feed 4:5, LinkedIn 1:1, Black Friday 1:1 &amp; Recruiting Story 9:16</span>
+        </a>
+        <a class="report-tile" href="./ab-testing/ritter-4way/report.html" target="_blank">
+          <strong>04 · Ritter Sport 4-Wege (Web + Social) <span class="mono good">88 s vs 253 s</span></strong>
+          <span>Websearch AUS · Default · Fair DIY Core-Instructions · Qontext im Direktvergleich</span>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="live-demos">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>Interaktive Live-HTML-Demos (Post-Fix mit #FEE54B MEILLER-Gelb)</h2>
+          <p class="sec-sub">Klicke durch Landingpage, Black Friday Sale (inkl. kopierbarem Code &amp; VIP-Popup) und 600px-Newsletter — oder vergleiche direkt gegen Opus Default (halluziniertes Rot).</p>
+        </div>
+        <div class="tabs" id="demoTabs">
+          <button type="button" class="tab active" data-src="./assets/meiller-landing-v2.html" data-mode="web">Landingpage (Post-Fix)</button>
+          <button type="button" class="tab" data-src="./assets/meiller-black-friday-v2.html" data-mode="web">Black Friday Action-Seite</button>
+          <button type="button" class="tab" data-src="./assets/meiller-newsletter-v2.html" data-mode="email">Ultra-Fanboy E-Mail (600px)</button>
+          <button type="button" class="tab" data-src="./ab-testing/meiller-8-models/claude-opus-5-5/default.html" data-mode="web">Vergleich: Opus ohne Qontext</button>
+        </div>
+      </div>
+
+      <div class="stage">
+        <div class="stage-bar">
+          <span class="stage-url" id="stageUrl">./assets/meiller-landing-v2.html</span>
+          <a id="stageOpen" class="btn" href="./assets/meiller-landing-v2.html" target="_blank">In neuem Tab öffnen ↗</a>
+        </div>
+        <div class="stage-frame-wrap">
+          <iframe id="stageFrame" class="stage-iframe" src="./assets/meiller-landing-v2.html" title="Live Demo Preview"></iframe>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="demo-assets">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>Generierte Qontext Demo-Assets (6 Kampagnen aus einem Guss)</h2>
+          <p class="sec-sub">Alle sechs Visuals wurden rein aus der MEILLER Brand-Spec generiert — Messe-Banner, Produktposter, Instagram Feed, LinkedIn B2B, Black Friday &amp; Recruiting Story.</p>
+        </div>
+        <a class="btn" href="./ab-testing/social-ads/report.html" target="_blank">Baseline vs. Qontext Vergleich ↗</a>
+      </div>
+
+      <div class="gallery-top">
+        <div class="asset-card">
+          <div class="asset-head"><strong>Bauma München · LinkedIn &amp; Messe-Banner</strong><span class="mono muted">16:9</span></div>
+          <img src="./assets/bauma-banner-qontext.jpg" alt="Bauma 16:9 Banner" style="aspect-ratio:16/9" data-lb="Bauma München · Halle B4 (16:9 Qontext Banner)"/>
+        </div>
+        <div class="asset-card">
+          <div class="asset-head"><strong>TECTRIS® Produktposter</strong><span class="mono muted">4:5 Print / Digital</span></div>
+          <img src="./assets/tectris-poster-qontext.jpg" alt="TECTRIS 4:5 Poster" style="aspect-ratio:16/11;object-position:center" data-lb="TECTRIS — Maximale Hubkraft (4:5 Qontext Poster)"/>
+        </div>
+      </div>
+
+      <div class="gallery-4">
+        <div class="asset-card">
+          <div class="asset-head"><strong>TRIGENIUS® Launch</strong><span class="mono muted">IG 4:5</span></div>
+          <img src="./ab-testing/social-ads/ads/ig-feed-qontext.jpg" alt="TRIGENIUS IG Feed" style="aspect-ratio:4/5" data-lb="TRIGENIUS® Launch · Instagram Feed 4:5"/>
+        </div>
+        <div class="asset-card">
+          <div class="asset-head"><strong>Original-Hydraulik</strong><span class="mono muted">LinkedIn 1:1</span></div>
+          <img src="./ab-testing/social-ads/ads/linkedin-qontext.jpg" alt="LinkedIn B2B" style="aspect-ratio:4/5" data-lb="Original MEILLER Hydraulik · LinkedIn 1:1"/>
+        </div>
+        <div class="asset-card">
+          <div class="asset-head"><strong>Black Friday 25 %</strong><span class="mono muted">IG 1:1</span></div>
+          <img src="./ab-testing/social-ads/ads/blackfriday-qontext.jpg" alt="Black Friday Ad" style="aspect-ratio:4/5" data-lb="Black Friday 25 % · Instagram 1:1"/>
+        </div>
+        <div class="asset-card">
+          <div class="asset-head"><strong>Recruiting München</strong><span class="mono muted">Story 9:16</span></div>
+          <img src="./ab-testing/social-ads/ads/ig-story-qontext.jpg" alt="Recruiting Story" style="aspect-ratio:4/5;object-fit:contain;background:#101012" data-lb="Recruiting Werk München · Story 9:16"/>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="sweep-50">
+    <div class="container">
+      <div class="sec-head">
+        <div>
+          <h2>50-Company Extraction Leaderboard (Gemini 4 Neon Audit)</h2>
+          <p class="sec-sub">Baseline vor den neuen Color-Fixes: Ø 50.6/100 über alle 50 Firmen · Ø 73.2/100 auf den 34 gecrawlten Seiten.</p>
+        </div>
+        <div class="tabs" id="sweepTabs">
+          <button type="button" class="tab active" data-verdict="all">Alle (50)</button>
+          <button type="button" class="tab" data-verdict="pass">Pass (12)</button>
+          <button type="button" class="tab" data-verdict="warn">Warn (17)</button>
+          <button type="button" class="tab" data-verdict="fail">Fail (21)</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Company</th>
+              <th>Extrahierte Primary</th>
+              <th>Erwartete Markenfarbe</th>
+              <th>Neon Bug-Tags</th>
+              <th style="text-align:right">Score</th>
+            </tr>
+          </thead>
+          <tbody id="sweepBody">
+            <tr data-verdict="pass">
+      <td class="mono muted">1</td>
+      <td><strong>Kärcher</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#FFED00"></span><span class="mono">#FFED00</span></span></td>
+      <td class="muted">#FFED00 Yellow</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">100/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">2</td>
+      <td><strong>Bosch</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#007BC0"></span><span class="mono">#007BC0</span></span></td>
+      <td class="muted">#007BC0 Blue / #E20015 Red</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">98/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">3</td>
+      <td><strong>Celonis</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#5CFE50"></span><span class="mono">#5CFE50</span></span></td>
+      <td class="muted">#5CFE50 Celonis Neon Green</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">98/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">4</td>
+      <td><strong>DeepL</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#0F2B46"></span><span class="mono">#0F2B46</span></span></td>
+      <td class="muted">#0F2B46 DeepL Navy</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">98/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">5</td>
+      <td><strong>Trade Republic</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#202020"></span><span class="mono">#202020</span></span></td>
+      <td class="muted">#000000 Trade Republic Black</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">98/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">6</td>
+      <td><strong>FlixBus</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#91D106"></span><span class="mono">#91D106</span></span></td>
+      <td class="muted">#73D700 Flix Green</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">98/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">7</td>
+      <td><strong>Vercel</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#171717"></span><span class="mono">#171717</span></span></td>
+      <td class="muted">#000000 / #171717 Vercel Bla</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">98/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">8</td>
+      <td><strong>N26</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#003B39"></span><span class="mono">#003B39</span></span></td>
+      <td class="muted">#003B39 N26 Deep Teal</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">96/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">9</td>
+      <td><strong>Sennheiser</strong> <span class="muted">· Hardware</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#003746"></span><span class="mono">#003746</span></span></td>
+      <td class="muted">#037CC2 Blue</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">92/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">10</td>
+      <td><strong>Resend</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#D6EBFD"></span><span class="mono">#D6EBFD</span></span></td>
+      <td class="muted">#FFFFFF White / #00A3FF Cyan</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">92/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">11</td>
+      <td><strong>Airbnb</strong> <span class="muted">· Consumer</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#FF385C"></span><span class="mono">#FF385C</span></span></td>
+      <td class="muted">#FF385C Rausch Coral</td>
+      <td class="mono muted">no_imagery</td>
+      <td class="mono num good">87/100</td>
+    </tr><tr data-verdict="pass">
+      <td class="mono muted">12</td>
+      <td><strong>fritz-kola</strong> <span class="muted">· Consumer</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#8D8D8D"></span><span class="mono">#8D8D8D</span></span></td>
+      <td class="muted">#000000 Stark Black (Monochr</td>
+      <td class="mono muted">clean</td>
+      <td class="mono num good">86/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">13</td>
+      <td><strong>FINN</strong> <span class="muted">· Consumer</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#0072EA"></span><span class="mono">#0072EA</span></span></td>
+      <td class="muted">#0072EA Blue</td>
+      <td class="mono muted">inverted_bg_polarity</td>
+      <td class="mono num good">80/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">14</td>
+      <td><strong>Jungheinrich</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3C464B"></span><span class="mono">#3C464B</span></span></td>
+      <td class="muted">#FFCC00 Yellow</td>
+      <td class="mono muted">neutral_primary_over_brand_hue</td>
+      <td class="mono num mid">78/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">15</td>
+      <td><strong>Framer</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#1E2159"></span><span class="mono">#1E2159</span></span></td>
+      <td class="muted">#0099FF Framer Blue</td>
+      <td class="mono muted">photo_shadow_primary</td>
+      <td class="mono num mid">78/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">16</td>
+      <td><strong>Databricks</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#FF5F46"></span><span class="mono">#FF5F46</span></span></td>
+      <td class="muted">#FF3621 Lava Red</td>
+      <td class="mono muted">inverted_bg_polarity</td>
+      <td class="mono num mid">78/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">17</td>
+      <td><strong>Festool</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#536877"></span><span class="mono">#536877</span></span></td>
+      <td class="muted">#00A859 Green</td>
+      <td class="mono muted">neutral_primary_over_brand_hue</td>
+      <td class="mono num mid">76/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">18</td>
+      <td><strong>Anthropic</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#426F8C"></span><span class="mono">#426F8C</span></span></td>
+      <td class="muted">#D97757 Terracotta</td>
+      <td class="mono muted">wrong_primary_hue</td>
+      <td class="mono num mid">76/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">19</td>
+      <td><strong>Vorwerk</strong> <span class="muted">· Hardware</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#23282A"></span><span class="mono">#23282A</span></span></td>
+      <td class="muted">#00AC46 Vorwerk Green</td>
+      <td class="mono muted">neutral_primary_over_brand_hue</td>
+      <td class="mono num mid">74/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">20</td>
+      <td><strong>Linear</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#E4F222"></span><span class="mono">#E4F222</span></span></td>
+      <td class="muted">#5E6AD2 Linear Indigo</td>
+      <td class="mono muted">wrong_primary_hue</td>
+      <td class="mono num mid">73/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">21</td>
+      <td><strong>Notion</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#46704A"></span><span class="mono">#46704A</span></span></td>
+      <td class="muted">#000000 Notion Black / #0075</td>
+      <td class="mono muted">photo_shadow_primary, wrong_primary_hue</td>
+      <td class="mono num mid">73/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">22</td>
+      <td><strong>Ritter Sport</strong> <span class="muted">· Consumer</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#676A3D"></span><span class="mono">#676A3D</span></span></td>
+      <td class="muted">#015186 Ritter Sport Blue</td>
+      <td class="mono muted">photo_shadow_primary, wrong_primary_hue</td>
+      <td class="mono num mid">72/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">23</td>
+      <td><strong>TRUMPF</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#BBD03A"></span><span class="mono">#BBD03A</span></span></td>
+      <td class="muted">#0033AB Blue</td>
+      <td class="mono muted">wrong_primary_hue, no_logo</td>
+      <td class="mono num mid">70/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">24</td>
+      <td><strong>Liebherr</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#FFD000 Yellow</td>
+      <td class="mono muted">missing_primary</td>
+      <td class="mono num mid">70/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">25</td>
+      <td><strong>Viessmann</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#CC2C08"></span><span class="mono">#CC2C08</span></span></td>
+      <td class="muted">#CC2C08 Red-Orange</td>
+      <td class="mono muted">inverted_bg_polarity, no_imagery</td>
+      <td class="mono num mid">70/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">26</td>
+      <td><strong>SIXT</strong> <span class="muted">· Consumer</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#FF5000 Orange</td>
+      <td class="mono muted">missing_primary</td>
+      <td class="mono num mid">59/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">27</td>
+      <td><strong>MEILLER Kipper</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#8C8138"></span><span class="mono">#8C8138</span></span></td>
+      <td class="muted">#FEE54B Yellow</td>
+      <td class="mono muted">photo_shadow_primary, inverted_bg_polarity</td>
+      <td class="mono num mid">58/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">28</td>
+      <td><strong>Porsche</strong> <span class="muted">· Automotive</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#9E9EFF"></span><span class="mono">#9E9EFF</span></span></td>
+      <td class="muted">#010205 Black / #D5001C Red</td>
+      <td class="mono muted">wrong_primary_hue</td>
+      <td class="mono num mid">57/100</td>
+    </tr><tr data-verdict="warn">
+      <td class="mono muted">29</td>
+      <td><strong>Vaillant</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#FCFCFC"></span><span class="mono">#FCFCFC</span></span></td>
+      <td class="muted">#00826F Teal Green</td>
+      <td class="mono muted">neutral_primary_over_brand_hue, inverted_bg_polarity</td>
+      <td class="mono num mid">55/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">30</td>
+      <td><strong>Leica</strong> <span class="muted">· Hardware</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#E20613 Red</td>
+      <td class="mono muted">missing_primary, no_imagery</td>
+      <td class="mono num low">36/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">31</td>
+      <td><strong>Rittal</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#4C090F"></span><span class="mono">#4C090F</span></span></td>
+      <td class="muted">#E50043 Magenta</td>
+      <td class="mono muted">photo_shadow_primary, inverted_bg_polarity, missing_or_generic_font</td>
+      <td class="mono num low">34/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">32</td>
+      <td><strong>Stripe</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#635BFF Stripe Blurple</td>
+      <td class="mono muted">missing_primary, no_imagery</td>
+      <td class="mono num low">33/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">33</td>
+      <td><strong>PostHog</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#374151"></span><span class="mono">#374151</span></span></td>
+      <td class="muted">#F54E00 Orange / #F9BD2B Yel</td>
+      <td class="mono muted">neutral_primary_over_brand_hue, inverted_bg_polarity, no_imagery</td>
+      <td class="mono num low">33/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">34</td>
+      <td><strong>Miele</strong> <span class="muted">· Hardware</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#CC0000 Red</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, inverted_bg_polarity</td>
+      <td class="mono num low">32/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">35</td>
+      <td><strong>Spotify</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#1DB954 Spotify Green</td>
+      <td class="mono muted">missing_primary, missing_or_generic_font, no_imagery</td>
+      <td class="mono num low">15/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">36</td>
+      <td><strong>Klarna</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#FFB3C7 Klarna Pink</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">5/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">37</td>
+      <td><strong>Mercedes-Benz</strong> <span class="muted">· Automotive</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#000000 Black / #00ADEF Blue</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">2/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">38</td>
+      <td><strong>STIHL</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#F37A1F Orange</td>
+      <td class="mono muted">timeout_or_bot_block</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">39</td>
+      <td><strong>Würth</strong> <span class="muted">· Industrial</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#CC0000 Red</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">40</td>
+      <td><strong>BMW</strong> <span class="muted">· Automotive</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#1C69D4 Blue</td>
+      <td class="mono muted">timeout_or_bot_block</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">41</td>
+      <td><strong>RIMOWA</strong> <span class="muted">· Consumer</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#1C1C1C Charcoal / Monochrom</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">42</td>
+      <td><strong>HARIBO</strong> <span class="muted">· Consumer</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#E30613 HARIBO Red</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">43</td>
+      <td><strong>Personio</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#00B1EB Personio Blue / #1F1</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">44</td>
+      <td><strong>Mistral AI</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#FA520F Mistral Orange</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">45</td>
+      <td><strong>Lovable</strong> <span class="muted">· EU-Tech</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#FF5C35 / #F2358B Lovable Co</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">46</td>
+      <td><strong>Figma</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#0D99FF Figma Blue / #A259FF</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary, missing_or_generic_font</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">47</td>
+      <td><strong>Supabase</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#3ECF8E Emerald Green</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">48</td>
+      <td><strong>Raycast</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#FF6363 Coral Red</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">49</td>
+      <td><strong>Webflow</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#146EF5 Webflow Blue</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary</td>
+      <td class="mono num low">0/100</td>
+    </tr><tr data-verdict="fail">
+      <td class="mono muted">50</td>
+      <td><strong>Cloudflare</strong> <span class="muted">· SaaS</span></td>
+      <td><span class="swatch-pair"><span class="swatch" style="background:#3a3a40"></span><span class="mono">—</span></span></td>
+      <td class="muted">#F38020 Cloudflare Orange</td>
+      <td class="mono muted">timeout_or_bot_block, missing_primary</td>
+      <td class="mono num low">0/100</td>
+    </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <div class="lightbox" id="lb" role="dialog" aria-modal="true">
+    <div class="lightbox-frame">
+      <div class="lightbox-head">
+        <strong id="lbTitle"></strong>
+        <button type="button" class="btn" id="lbClose">Schließen (Esc)</button>
+      </div>
+      <img class="lightbox-img" id="lbImg" src="" alt="Vollansicht"/>
+    </div>
+  </div>
+
+<script>
+const frame = document.getElementById('stageFrame');
+const urlLabel = document.getElementById('stageUrl');
+const openLink = document.getElementById('stageOpen');
+document.querySelectorAll('#demoTabs .tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#demoTabs .tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const src = btn.dataset.src;
+    frame.src = src;
+    urlLabel.textContent = src;
+    openLink.href = src;
+    frame.classList.toggle('email-mode', btn.dataset.mode === 'email');
+  });
+});
+
+document.querySelectorAll('#sweepTabs .tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#sweepTabs .tab').forEach((b) => b.classList.remove('active'));
+    btn.classList.add('active');
+    const v = btn.dataset.verdict;
+    document.querySelectorAll('#sweepBody tr').forEach((tr) => {
+      tr.classList.toggle('hidden', v !== 'all' && tr.dataset.verdict !== v);
+    });
+  });
+});
+
+const lb = document.getElementById('lb');
+const lbImg = document.getElementById('lbImg');
+const lbTitle = document.getElementById('lbTitle');
+document.addEventListener('click', (e) => {
+  const img = e.target.closest('[data-lb]');
+  if (!img) return;
+  lbImg.src = img.src;
+  lbTitle.textContent = img.dataset.lb;
+  lb.classList.add('open');
+});
+const close = () => lb.classList.remove('open');
+document.getElementById('lbClose').addEventListener('click', close);
+lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+</script>
+</body>
+</html>

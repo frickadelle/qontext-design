@@ -168,6 +168,17 @@ export interface ExtractedComponentSpec {
   count: number;
 }
 
+export interface ExtractedPatternComponent {
+  id: string;
+  name: string;
+  description?: string;
+  category: "navigation" | "hero" | "card" | "form" | "layout" | "feedback" | "media" | "other";
+  variants: string[];
+  sourceUrl?: string;
+  width?: number;
+  height?: number;
+}
+
 export interface ExtractedImage {
   id: string;
   url: string;
@@ -237,5 +248,8 @@ export interface ExtractedBrandData {
   visualCoverage?: VisualCoverageSummary;
   componentRadii?: ComponentRadii;
   components?: ExtractedComponentSpec[];
+  patternComponents?: ExtractedPatternComponent[];
   cssVariables?: Record<string, string>;
+  /** Public HTTPS webfont stylesheet URLs (Google Fonts, Bunny, Fontshare, Typekit) captured on crawl. */
+  fontStylesheetUrls?: string[];
 }

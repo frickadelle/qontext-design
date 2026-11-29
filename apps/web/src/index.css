@@ -2,22 +2,82 @@
 
 /*
  * Qontext Design System Tokens
- * Extracted verbatim from app.qontext.ai production stylesheets
+ * Light mode default (:root) matching app.qontext.ai light theme,
+ * with full dark mode support under .dark.
  */
-:root,
-.dark {
+:root {
   --radius: 0.625rem;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
 
+  --background: #ffffff;
+  --foreground: #141415;
+  --card: #fafafa;
+  --card-foreground: #141415;
+  --popover: #ffffff;
+  --popover-foreground: #141415;
+  --surface-subtle: #f7f7f9;
+
+  --primary: #412bcf;
+  --primary-foreground: #ffffff;
+  --primary-text: #412bcf;
+  --kbd-on-primary: rgba(255, 255, 255, 0.18);
+
+  --secondary: #f1f1f3;
+  --secondary-foreground: #141415;
+  --muted: #f4f4f6;
+  --muted-foreground: #64646b;
+  --ink-secondary: #52525b;
+  --accent: #ededf0;
+  --accent-foreground: #141415;
+
+  --destructive: #d9383e;
+  --warning: #c8860b;
+  --success: #188652;
+  --status-draft: #c8860b;
+  --status-live: #188652;
+
+  --border: rgba(20, 20, 21, 0.09);
+  --input: rgba(20, 20, 21, 0.16);
+  --ring: rgba(65, 43, 207, 0.35);
+
+  --sidebar: #f5f5f7;
+  --sidebar-foreground: #141415;
+  --sidebar-accent: #e9e9ed;
+  --sidebar-accent-foreground: #141415;
+  --sidebar-border: rgba(20, 20, 21, 0.08);
+
+  --btn-outline-bg: #ffffff;
+  --btn-outline-hover-bg: #f4f4f6;
+  --btn-outline-hover-border: rgba(20, 20, 21, 0.24);
+  --scrollbar-thumb: rgba(20, 20, 21, 0.14);
+  --scrollbar-thumb-hover: rgba(20, 20, 21, 0.26);
+  --canvas-dot: rgba(20, 20, 21, 0.11);
+
+  --syntax-keyword: #412bcf;
+  --syntax-string: #0b875b;
+  --syntax-number: #b45309;
+  --syntax-punctuation: #71717a;
+  --syntax-function: #6d28d9;
+  --syntax-property: #334155;
+  --prose-body: #27272a;
+  --prose-marker: #71717a;
+
+  --font-geist-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-geist-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dark {
   --background: #141415;
   --foreground: #ededed;
   --card: #19191b;
   --card-foreground: #ededed;
   --popover: #19191b;
   --popover-foreground: #ededed;
+  --surface-subtle: #121213;
 
   --primary: #412bcf;
   --primary-foreground: #ededed;
@@ -28,6 +88,7 @@
   --secondary-foreground: #ededed;
   --muted: #232325;
   --muted-foreground: #85858b;
+  --ink-secondary: #a1a1a6;
   --accent: #232325;
   --accent-foreground: #ededed;
 
@@ -47,6 +108,13 @@
   --sidebar-accent-foreground: #ededed;
   --sidebar-border: rgba(237, 237, 237, 0.08);
 
+  --btn-outline-bg: rgba(255, 255, 255, 0.045);
+  --btn-outline-hover-bg: rgba(255, 255, 255, 0.08);
+  --btn-outline-hover-border: rgba(255, 255, 255, 0.2);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.12);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.22);
+  --canvas-dot: rgba(255, 255, 255, 0.09);
+
   --syntax-keyword: #a4b3ff;
   --syntax-string: #00d294;
   --syntax-number: #fcbb00;
@@ -55,10 +123,6 @@
   --syntax-property: #cad5e2;
   --prose-body: #d4d4d8;
   --prose-marker: #71717b;
-
-  --font-geist-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-geist-mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 * {
@@ -90,14 +154,14 @@ body,
   font-family: var(--font-geist-mono);
 }
 
-/* Qontext exact button styles */
+/* Qontext button styles */
 .q-btn-primary {
   background-color: var(--primary);
   color: var(--primary-foreground);
   border: 1px solid var(--primary);
   border-radius: var(--radius-md);
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.15), 0 1px 2px 0 rgba(0, 0, 0, 0.25);
-  transition: background-color 120ms ease, opacity 120ms ease, transform 80ms ease;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.14), 0 1px 2px 0 rgba(0, 0, 0, 0.25);
+  transition: background-color 140ms var(--ease-out), opacity 140ms var(--ease-out), transform 100ms var(--ease-out);
 }
 
 .q-btn-primary:hover:not(:disabled) {
@@ -105,7 +169,7 @@ body,
 }
 
 .q-btn-primary:active:not(:disabled) {
-  transform: translateY(0.5px);
+  transform: scale(0.98);
 }
 
 .q-btn-primary:disabled {
@@ -114,17 +178,17 @@ body,
 }
 
 .q-btn-outline {
-  background-color: rgba(255, 255, 255, 0.045);
+  background-color: var(--btn-outline-bg);
   color: var(--foreground);
   border: 1px solid var(--input);
   border-radius: var(--radius-md);
-  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.12);
-  transition: background-color 120ms ease, border-color 120ms ease;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
 }
 
 .q-btn-outline:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.2);
+  background-color: var(--btn-outline-hover-bg);
+  border-color: var(--btn-outline-hover-border);
 }
 
 .q-btn-ghost {
@@ -132,7 +196,7 @@ body,
   color: var(--muted-foreground);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
-  transition: background-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
 }
 
 .q-btn-ghost:hover:not(:disabled) {
@@ -151,18 +215,18 @@ body,
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--scrollbar-thumb);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.22);
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* Restrained dot-grid for Design Canvas */
 .q-canvas-grid {
   background-color: var(--background);
-  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(circle, var(--canvas-dot) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
@@ -221,21 +285,17 @@ body,
   }
 }
 
-/* Quiet graphite surface for Onboarding (no radial glow or pulsing laser) */
+/* Quiet surface for Onboarding */
 .q-onboarding-dither {
   position: relative;
   isolation: isolate;
-  background-color: #141415;
-}
-
-.q-onboarding-halo {
-  display: none;
+  background-color: var(--background);
 }
 
 .q-onboarding-card {
   position: relative;
-  background: #19191b;
-  border: 1px solid rgba(237, 237, 237, 0.08);
+  background: var(--card);
+  border: 1px solid var(--border);
 }
 
 .q-laser-edge {
@@ -245,9 +305,9 @@ body,
   right: 24px;
   height: 1px;
   pointer-events: none;
-  background: rgba(237, 237, 237, 0.14);
+  background: var(--border);
 }
 
 .q-laser-edge-active {
-  background: rgba(237, 237, 237, 0.24);
+  background: var(--input);
 }

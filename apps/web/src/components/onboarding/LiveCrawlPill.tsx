@@ -47,14 +47,14 @@ export function LiveCrawlPill({
   return (
     <div className="space-y-3">
       <div
-        className="h-11 px-3.5 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.12)] flex items-center justify-between gap-3 transition-colors duration-300"
+        className="h-11 px-3.5 rounded-[8px] bg-[var(--background)] border border-[var(--input)] flex items-center justify-between gap-3 transition-colors duration-300"
         role="status"
         aria-live="polite"
       >
         <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <span className="relative w-4 h-4 shrink-0 flex items-center justify-center">
             <span
-              className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out ${
+              className={`absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 showCheck ? 'opacity-0 scale-75' : 'opacity-100 scale-100'
               }`}
               aria-hidden="true"
@@ -81,7 +81,7 @@ export function LiveCrawlPill({
             </span>
 
             <span
-              className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-out ${
+              className={`absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 showCheck ? 'opacity-100 scale-100' : 'opacity-0 scale-75'
               }`}
               aria-hidden="true"
@@ -108,28 +108,28 @@ export function LiveCrawlPill({
             {exiting !== null && (
               <span
                 key={`out-${transitionId}`}
-                className="q-pill-out absolute inset-0 flex items-center font-mono-code text-[12.5px] text-[#a1a1a6] truncate pointer-events-none"
+                className="q-pill-out absolute inset-0 flex items-center font-mono-code text-[12px] text-[var(--ink-secondary)] truncate pointer-events-none"
               >
                 {exiting}
               </span>
             )}
             <span
               key={`in-${transitionId}`}
-              className={`${exiting !== null ? 'q-pill-in' : ''} absolute inset-0 flex items-center font-mono-code text-[12.5px] text-[#ededed] truncate`}
+              className={`${exiting !== null ? 'q-pill-in' : ''} absolute inset-0 flex items-center font-mono-code text-[12px] text-[var(--foreground)] truncate`}
             >
               {displayed}
             </span>
           </div>
         </div>
 
-        <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums shrink-0">
+        <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums shrink-0">
           {completedCount} / {totalCount}
         </span>
       </div>
 
       <div className="h-[2px] rounded-full bg-[rgba(237,237,237,0.08)] overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+          className={`h-full rounded-full transition-[width,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
             isComplete ? 'bg-[#4cc38a]' : 'bg-[#ededed]'
           }`}
           style={{ width: `${pct}%` }}

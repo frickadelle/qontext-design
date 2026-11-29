@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>VfB Stuttgart — Heimspiel MHP Arena (Qontext Demo)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --vfb-red: #D30029;
+    --vfb-red-dark: #B50023;
+    --vfb-bg: #FFFFFF;
+    --vfb-dark: #0D1A26;
+    --vfb-surface: #DAE0E3;
+    --vfb-muted: #51606E;
+    --border: rgba(13, 26, 38, 0.12);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Barlow', sans-serif; font-size: 16px; line-height: 1.5; background: var(--vfb-bg); color: var(--vfb-dark); }
+  a { color: inherit; text-decoration: none; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 32px; }
+
+  /* Signature Brustring header */
+  .brustring-bar { height: 6px; background: var(--vfb-red); }
+  header { position: sticky; top: 0; z-index: 20; background: #FFFFFF; border-bottom: 1px solid var(--border); }
+  .nav { height: 72px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .brand { display: inline-flex; align-items: center; gap: 12px; }
+  .brand img { height: 42px; width: auto; display: block; }
+  .brand-text { font-family: 'Barlow Condensed', sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+  .nav-links { display: flex; gap: 28px; font-size: 15px; font-weight: 500; color: var(--vfb-dark); }
+  .nav-links a:hover { color: var(--vfb-red); }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border-radius: 0px; font-family: 'Barlow Condensed', sans-serif; font-size: 18px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; border: 2px solid transparent; cursor: pointer; transition: background-color 150ms ease, color 150ms ease; }
+  .btn-primary { background: var(--vfb-red); color: #FFFFFF; }
+  .btn-primary:hover { background: var(--vfb-red-dark); }
+  .btn-secondary { background: transparent; color: #FFFFFF; border-color: rgba(255,255,255,0.65); }
+  .btn-secondary:hover { background: #FFFFFF; color: var(--vfb-dark); }
+  .btn-dark { background: var(--vfb-dark); color: #FFFFFF; }
+  .btn-dark:hover { background: var(--vfb-red); }
+
+  .hero { position: relative; min-height: 520px; display: flex; align-items: center; background: var(--vfb-dark); color: #FFFFFF; overflow: hidden; }
+  .hero-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 25%; opacity: 0.48; }
+  .hero-scrim { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(13,26,38,0.92) 0%, rgba(13,26,38,0.62) 55%, rgba(13,26,38,0.2) 100%); }
+  .hero-inner { position: relative; z-index: 2; padding: 64px 0; max-width: 680px; }
+  .brustring-tag { display: inline-block; background: var(--vfb-red); color: #FFFFFF; font-family: 'Barlow Condensed', sans-serif; font-size: 15px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; padding: 4px 12px; margin-bottom: 16px; }
+  h1 { margin: 0 0 14px; font-family: 'Barlow Condensed', sans-serif; font-size: 62px; line-height: 0.96; font-weight: 700; text-transform: uppercase; }
+  .hero p { margin: 0 0 28px; font-size: 18px; color: #E6EAEE; max-width: 540px; }
+  .hero-actions { display: flex; gap: 14px; flex-wrap: wrap; }
+
+  .section { padding: 64px 0; background: #FFFFFF; }
+  .sec-head { margin-bottom: 32px; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  h2 { margin: 0 0 6px; font-family: 'Barlow Condensed', sans-serif; font-size: 40px; line-height: 1; font-weight: 700; text-transform: uppercase; }
+  .sec-sub { margin: 0; color: var(--vfb-muted); }
+
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+  .card { background: #F7F9FA; border: 1px solid var(--border); border-radius: 4px; overflow: hidden; display: flex; flex-direction: column; }
+  .card-stripe { height: 5px; background: var(--vfb-red); }
+  .card-body { padding: 24px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .card-meta { font-size: 12px; font-weight: 600; color: var(--vfb-red); text-transform: uppercase; letter-spacing: 0.04em; }
+  .card h3 { margin: 0; font-family: 'Barlow Condensed', sans-serif; font-size: 30px; line-height: 1.05; font-weight: 700; text-transform: uppercase; }
+  .card p { margin: 0 0 16px; font-size: 15px; color: var(--vfb-muted); flex: 1; }
+
+  footer { background: var(--vfb-dark); color: #CBD3DA; padding: 32px 0; font-size: 14px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  .foot-links { display: flex; gap: 20px; }
+  .foot-links a:hover { color: #FFFFFF; }
+  @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } h1 { font-size: 44px; } .nav-links { display: none; } }
+</style>
+</head>
+<body>
+  <div class="brustring-bar"></div>
+  <header>
+    <div class="wrap nav">
+      <a href="#" class="brand">
+        <img src="https://www.vfb.de/?proxy=img/logos/vfb-logo-facelift.png" alt="VfB Stuttgart"/>
+        <span class="brand-text">VfB Stuttgart 1893</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#spieltag">Spieltag</a>
+        <a href="#highlights">Tickets</a>
+        <a href="#highlights">Fan-Shop</a>
+        <a href="#highlights">Mitgliedschaft</a>
+      </nav>
+      <a href="#highlights" class="btn btn-primary">Tickets sichern</a>
+    </div>
+  </header>
+
+  <section class="hero" id="spieltag">
+    <img class="hero-img" src="https://www.vfb.de/images/redaktion/images/profis/2627-Bildergalerien/02-Bundesliga/11-Frankfurt/26-11-28-BL_VfB-Frankfurt-007_Proemel_00000_fr_1168x657.jpeg" alt="VfB Stuttgart Bundesliga Heimspiel"/>
+    <div class="hero-scrim"></div>
+    <div class="wrap hero-inner">
+      <span class="brustring-tag">Bundesliga · MHP Arena Stuttgart · Samstag 18:30 Uhr</span>
+      <h1>Heimspiel in Cannstatt — VfB Stuttgart vs. FC Bayern</h1>
+      <p>60.000 Fans in Weiß und Rot, Flutlicht über der Cannstatter Kurve und der Brustring auf der Brust. Alle Spieltagsinfos, Resttickets und Fan-Shop-Specials auf einen Blick.</p>
+      <div class="hero-actions">
+        <a href="#highlights" class="btn btn-primary">Tickets sichern</a>
+        <a href="#highlights" class="btn btn-secondary">Spieltags-Guide</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="highlights">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <h2>Rund um den Spieltag</h2>
+          <p class="sec-sub">Direkt aus Cannstatt: Arena-Erlebnis, Brustring-Kollektion und Mitgliedervorteile.</p>
+        </div>
+      </div>
+      <div class="cards">
+        <article class="card">
+          <div class="card-stripe"></div>
+          <div class="card-body">
+            <span class="card-meta">MHP Arena · Einlass 16:30 Uhr</span>
+            <h3>Stadion-Erlebnis</h3>
+            <p>Anreise mit dem VVS-Kombiticket, Treffpunkt auf dem Fritz-Walter-Weg und Choreo der Cannstatter Kurve vor dem Anpfiff.</p>
+            <a href="#" class="btn btn-dark">Infos zur Arena</a>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-stripe"></div>
+          <div class="card-body">
+            <span class="card-meta">Offizieller VfB Shop</span>
+            <h3>Brustring-Trikot 26/27</h3>
+            <p>Das Heimtrikot mit durchgängigem roten Brustring — am Spieltag mit 15 % Mitglieder-Rabatt über Code VFB1893.</p>
+            <a href="#" class="btn btn-primary">Zum Fan-Shop</a>
+          </div>
+        </article>
+        <article class="card">
+          <div class="card-stripe"></div>
+          <div class="card-body">
+            <span class="card-meta">Über 100.000 Mitglieder</span>
+            <h3>VfB Mitgliedschaft</h3>
+            <p>Exklusives Vorkaufsrecht für Top-Spiele in der MHP Arena, Mitglieder-Magazin und Rabatte im gesamten VfB Shop.</p>
+            <a href="#" class="btn btn-dark">Mitglied werden</a>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="wrap foot">
+      <span>VfB Stuttgart 1893 AG · Mercedesstraße 109 · 70372 Stuttgart</span>
+      <div class="foot-links">
+        <a href="#">Impressum</a>
+        <a href="#">Datenschutz</a>
+        <a href="#">Kontakt</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>

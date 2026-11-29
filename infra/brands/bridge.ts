@@ -236,6 +236,27 @@ export function extractedToBrandProfile(
     });
   }
 
+  if (extracted.patternComponents?.length) {
+    for (const pat of extracted.patternComponents.slice(0, 36)) {
+      const variantSummary = pat.variants.length
+        ? `Variants (${pat.variants.length}): ${pat.variants.slice(0, 6).join(" · ")}`
+        : "Reusable design-system pattern component";
+      assets.push({
+        id: pat.id,
+        title: pat.name,
+        category: "component",
+        treePath: pat.category === "navigation" || pat.category === "hero" || pat.category === "card" ? "/customer-web" : "/",
+        contextLabel: pat.category === "navigation" || pat.category === "hero" || pat.category === "card" ? "Customer Web" : `${brandName} (Master)`,
+        tags: ["pattern", "component", pat.category, id],
+        description: pat.description ? `${pat.description} — ${variantSummary}` : variantSummary,
+        specCode: pat.variants.length
+          ? `// ${pat.name} (${pat.category})\n// Variants:\n${pat.variants.map((v) => `// - ${v}`).join("\n")}`
+          : undefined,
+        sourceFile: pat.sourceUrl ?? extracted.url,
+      });
+    }
+  }
+
   assets.push({
     id: `asset-${id}-tokens`,
     title: `${brandName} core color and type tokens`,
@@ -421,6 +442,7 @@ export function extractedToBrandProfile(
     })),
     questions: extracted.questions.map((q) => ({ ...q })),
     constraints: extracted.constraints,
+    ...(extracted.fontStylesheetUrls?.length ? { fontStylesheetUrls: extracted.fontStylesheetUrls } : {}),
     designMd: extracted.designMd,
     dtcgTokens: extracted.dtcgTokens,
   };
@@ -431,34 +453,105 @@ export function extractedToBrandProfile(
   return profile;
 }
 
+function isDirectAssetUrl(raw?: string): boolean {
+  if (!raw) return false;
+  return /\.(?:svg|png|webp|jpe?g|avif|gif)(?:[?#].*)?$/i.test(raw) || raw.startsWith("/api/brands/");
+}
+
 function formatLogoLine(
   label: string,
-  logo?: { surface: string; imageUrl?: string; sourceUrl?: string; svgMarkup?: string }
+  logo: { surface: string; imageUrl?: string; sourceUrl?: string; svgMarkup?: string; dataUri?: string } | undefined,
+  apiAssetUrl?: string
 ): string | null {
-  if (!logo || (!logo.imageUrl && !logo.sourceUrl && !logo.svgMarkup)) return null;
+  if (!logo || (!logo.imageUrl && !logo.sourceUrl && !logo.svgMarkup && !logo.dataUri)) return null;
   const polarity =
     logo.surface === "dark"
       ? "for dark or saturated brand backgrounds — place directly on dark/brand surface, never inside a white box"
       : logo.surface === "light"
         ? "for light/white backgrounds — place on light surface with clear contrast"
         : "verify contrast against the target background before placing";
-  const ref = logo.imageUrl || logo.sourceUrl || "inline SVG available in the brand profile JSON";
+  const directUrl = isDirectAssetUrl(logo.imageUrl)
+    ? logo.imageUrl
+    : isDirectAssetUrl(logo.sourceUrl)
+      ? logo.sourceUrl
+      : undefined;
+  const ref =
+    directUrl ||
+    (logo.svgMarkup || logo.dataUri ? apiAssetUrl : undefined) ||
+    logo.imageUrl ||
+    logo.sourceUrl ||
+    "inline SVG available in the brand profile JSON";
   return `- **${label}** (${polarity}): ${ref}`;
 }
 
-export function serializeProfileToDesignMd(profile: BrandSystemProfile): string {
+function photoStyleLines(
+  style: BrandSystemProfile["photoStyle"],
+  clusters?: BrandSystemProfile["photoClusters"],
+  guidelines?: BrandSystemProfile["visualGuidelines"]
+): string[] {
+  const lines: string[] = [];
+  if (style) {
+    if (style.summary) lines.push(style.summary, ``);
+    for (const [k, v] of [
+      ["Lighting", style.lighting],
+      ["Color", style.color],
+      ["Composition", style.composition],
+      ["People", style.people],
+      ["Settings", style.settings],
+      ["Mood", style.mood],
+    ] as const) {
+      if (v) lines.push(`- **${k}:** ${v}`);
+    }
+    if (style.avoid.length) lines.push(`- **Avoid:** ${style.avoid.join(" · ")}`);
+    if (style.generationPrompt) lines.push(`- **Image generation prompt:** ${style.generationPrompt}`);
+  }
+  if (guidelines?.length) {
+    lines.push(``, `### Visual Guidelines (Ingested Notes & Markdown)`);
+    for (const g of guidelines.slice(0, 10)) lines.push(`- ${g}`);
+  }
+  if (clusters?.length) {
+    lines.push(``, `### Visual Style Clusters`);
+    for (const c of clusters) {
+      lines.push(`- **${c.name}** (\`${c.id}\`): ${c.summary}`);
+      if (c.signaturePalette?.length) lines.push(`  - Signature Palette: ${c.signaturePalette.join(" · ")}`);
+      if (c.mediumAndOptics) lines.push(`  - Optics & Medium: ${c.mediumAndOptics}`);
+      if (c.nanoBananaPrompt) lines.push(`  - Prompt: ${c.nanoBananaPrompt}`);
+      if (c.goldenReferenceIds.length) lines.push(`  - Golden References: ${c.goldenReferenceIds.join(", ")}`);
+      const donts = c.antiSlopDonts?.length ? c.antiSlopDonts : c.avoid;
+      if (donts.length) lines.push(`  - Avoid: ${donts.join(" · ")}`);
+    }
+  }
+  if (lines.length) lines.push(``, `References:`);
+  return lines;
+}
+
+export function serializeProfileToDesignMd(
+  profile: BrandSystemProfile,
+  opts: { origin?: string } = {}
+): string {
   const { master, subLayers } = profile;
   const signals = master.intent.signals;
+  const baseUrl = (opts.origin || "").replace(/\/+$/, "");
+  const slug = encodeURIComponent(profile.id || slugifyBrandId(master.brandName));
+  const logoApi = (variant: "dark" | "light" | "mark") =>
+    `${baseUrl}/api/brands/${slug}/logos/${variant}.svg`;
   const primaryHex =
     master.colors.find((c) => /primary|accent|action/i.test(`${c.role} ${c.name}`))?.hex ??
     master.colors[0]?.hex ??
     "";
   const headingFont = master.typography[0]?.family ?? "";
+  const patternAssets = (profile.assets ?? []).filter(
+    (a) => a.category === "component" && a.tags.includes("pattern")
+  );
   const logoLines = [
-    formatLogoLine("On-dark / brand-bar logo", profile.logos?.onDark),
-    formatLogoLine("On-light logo", profile.logos?.onLight),
-    formatLogoLine("Brand mark", profile.logos?.mark),
+    formatLogoLine("On-dark / brand-bar logo", profile.logos?.onDark, logoApi("dark")),
+    formatLogoLine("On-light logo", profile.logos?.onLight, logoApi("light")),
+    formatLogoLine("Brand mark", profile.logos?.mark, logoApi("mark")),
   ].filter((line): line is string => Boolean(line));
+  const axesLine =
+    signals?.axes && signals.axes.length > 0
+      ? signals.axes.map((a) => `${a.left}↔${a.right} ${a.value}/5`).join(" · ")
+      : "";
 
   const lines: string[] = [
     `---`,
@@ -473,6 +566,7 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     `  voice_tone: "${master.intent.toneKeywords.join(", ")}"`,
     ...(signals?.pronoun ? [`  pronoun: "${signals.pronoun}"`] : []),
     ...(signals?.headingCase ? [`  heading_case: "${signals.headingCase}"`] : []),
+    ...(axesLine ? [`  voice_spectrum: "${axesLine}"`] : []),
     `---`,
     ``,
     `# ${master.brandName} — DESIGN.md`,
@@ -484,27 +578,54 @@ export function serializeProfileToDesignMd(profile: BrandSystemProfile): string 
     ``,
     `## Typography`,
     ...master.typography.map((t) => `- **${t.role}**: ${t.family} ${t.weight} · ${t.size}/${t.lineHeight}`),
+    `- **Loadable CSS & Brand Fonts:** \`${baseUrl}/api/brands/${slug}/tokens.css\``,
+    ...(profile.fontStylesheetUrls?.length
+      ? profile.fontStylesheetUrls.map((href) => `- **Font stylesheet:** ${href}`)
+      : []),
+    ...(profile.fontAssets?.length
+      ? profile.fontAssets.map((f) => `- **Self-hosted font:** \`${f.family}\` (${f.weight} ${f.style}, ${f.format}) — ${f.mediaUrl}`)
+      : []),
     ``,
     `## Spacing & Radii`,
     ...master.spacing.map((s) => `- **${s.token}**: \`${s.value}\` — ${s.usage}`),
+    ...(patternAssets.length
+      ? [
+          ``,
+          `## Component & Pattern Library (${patternAssets.length})`,
+          ...patternAssets.slice(0, 36).map((p) => `- **${p.title}**: ${p.description}`),
+        ]
+      : []),
     ...(logoLines.length ? [``, `## Brand Logo`, ...logoLines] : []),
-    ...(profile.images?.length
+    ...(profile.images?.length || profile.visualGuidelines?.length
       ? [
           ``,
           `## Brand Imagery`,
-          ...profile.images.slice(0, 4).map(
-            (img) => `- **${img.kind}**${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
-          ),
+          ...photoStyleLines(profile.photoStyle, profile.photoClusters, profile.visualGuidelines),
+          ...(profile.images ?? [])
+            .filter((img) => !img.excluded)
+            .slice(0, 8)
+            .map(
+              (img) =>
+                `- **${img.role ?? img.kind}**${img.refRole ? ` [${img.refRole} ref]` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
+            ),
         ]
       : []),
     ``,
     `## Voice & Copy`,
     `- **Tone:** ${master.intent.toneKeywords.join(" · ")}`,
+    ...(axesLine ? [`- **Voice spectrum:** ${axesLine}`] : []),
     ...(signals?.pronoun ? [`- **Pronoun:** ${signals.pronoun}`] : []),
     ...(signals?.headingCase ? [`- **Headings:** ${signals.headingCase}`] : []),
     ...(signals?.ctaVerbs?.length ? [`- **Top CTA verbs:** ${signals.ctaVerbs.join(" · ")}`] : []),
     ...(signals?.avoid?.length ? [`- **Avoid:** ${signals.avoid.join(" · ")}`] : []),
     ...master.intent.voiceRules.map((r) => `- ${r}`),
+    ...(signals?.examples?.length
+      ? [
+          ``,
+          `### Copy Calibration (Do / Don't)`,
+          ...signals.examples.slice(0, 4).map((ex) => `- **${ex.context}** — Say: "${ex.say}" · Avoid: "${ex.avoid}"`),
+        ]
+      : []),
     ``,
     `## Visual & Anti-Slop Guidelines`,
     `- Preserve the brand's actual light/dark canvas balance; never force a dark SaaS hero onto a light-mode brand.`,

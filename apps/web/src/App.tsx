@@ -22,10 +22,26 @@ import type { ContextNode, NavSection } from './types';
 export function App() {
   const [activeSection, setActiveSection] = useState<NavSection>('design');
   const [workspaceId, setWorkspaceId] = useState<string>('finn');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    if (typeof window === 'undefined') return 'light';
+    try {
+      return localStorage.getItem('qontext-theme') === 'dark' ? 'dark' : 'light';
+    } catch {
+      return 'light';
+    }
+  });
   const [sidebarCollapsed, setSidebarCollapsed] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 1024
   );
   const [chatOpen, setChatOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      localStorage.setItem('qontext-theme', theme);
+    } catch {}
+  }, [theme]);
 
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
@@ -120,8 +136,8 @@ export function App() {
     (activeSection === 'context' || activeSection === 'changes');
 
   return (
-    /* Outer Qontext #0f0f10 shell hosting the borderless sidebar + floating inset #141415 boxes */
-    <div className="h-screen w-screen overflow-hidden bg-[#0f0f10] text-[#ededed] flex">
+    /* Outer Qontext shell hosting the borderless sidebar + floating inset paper boxes */
+    <div className="h-screen w-screen overflow-hidden bg-[var(--sidebar)] text-[var(--foreground)] flex">
       <Sidebar
         activeSection={activeSection}
         onSelectSection={setActiveSection}
@@ -129,9 +145,11 @@ export function App() {
         onSelectWorkspace={setWorkspaceId}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
       />
 
-      <main className="flex-1 flex min-w-0 h-full p-2 pl-0 gap-2 bg-[#0f0f10] overflow-hidden">
+      <main className="flex-1 flex min-w-0 h-full p-2 pl-0 gap-2 bg-[var(--sidebar)] overflow-hidden">
         {/* Primary floating inset paper surface */}
         <InsetPanel className="flex-1">
           {activeSection === 'context' && (
@@ -162,7 +180,7 @@ export function App() {
             <ErrorBoundary resetKey={`${activeSection}:${workspaceId}`} label="Analytics">
               <Suspense
                 fallback={
-                  <div className="flex-1 h-full flex items-center justify-center bg-[#141415] text-[13px] text-[#85858b]">
+                  <div className="flex-1 h-full flex items-center justify-center bg-[var(--background)] text-[13px] text-[var(--muted-foreground)]">
                     Loading analytics…
                   </div>
                 }

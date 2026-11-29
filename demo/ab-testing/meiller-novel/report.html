@@ -1,0 +1,1022 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Qontext Novel-Format Benchmark — MEILLER Kipper</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg-deep: #0f0f10;
+    --bg-page: #141415;
+    --bg-card: #19191b;
+    --bg-raised: #232325;
+    --hairline: rgba(237, 237, 237, 0.08);
+    --hairline-strong: rgba(237, 237, 237, 0.14);
+    --text-primary: #ededed;
+    --text-secondary: #a1a1a6;
+    --text-muted: #85858b;
+    --accent: #FEE54B;
+    --accent-ink: #141415;
+    --positive: #4cc38a;
+    --negative: #e5484d;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --font-sans: 'IBM Plex Sans', -apple-system, sans-serif;
+    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { background: var(--bg-page); color: var(--text-primary); font-family: var(--font-sans); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg-page); }
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .container { max-width: 1360px; margin: 0 auto; padding: 0 32px; }
+
+  .topbar { position: sticky; top: 0; z-index: 40; height: 56px; background: rgba(20, 20, 21, 0.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--hairline); }
+  .topbar-inner { height: 100%; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 16px; font-weight: 600; }
+  .brand-mark { width: 18px; height: 18px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); display: inline-grid; place-items: center; font-family: var(--font-mono); font-size: 11px; font-weight: 500; }
+  .nav-links { display: flex; gap: 24px; font-size: 14px; color: var(--text-secondary); }
+  .nav-links a { transition: color 150ms var(--ease); }
+  .nav-links a:hover { color: var(--text-primary); }
+  .nav-meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 8px; font-size: 14px; font-weight: 500; border: 1px solid transparent; cursor: pointer; transition: background-color 150ms var(--ease), transform 120ms var(--ease); }
+  .btn:active { transform: scale(0.98); }
+  .btn-sm { height: 34px; padding: 0 14px; font-size: 13px; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); }
+  .btn-primary:hover { background: #f2d93d; }
+  .btn-secondary { background: var(--bg-raised); color: var(--text-primary); border-color: var(--hairline-strong); box-shadow: inset 0 1px 0 rgba(255,255,255,0.08); }
+  .btn-secondary:hover { background: #2c2c2f; }
+
+  .hero { padding: 64px 0; border-bottom: 1px solid var(--hairline); }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 48px; align-items: center; }
+  .hero-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-bottom: 16px; }
+  .calib-dot { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+  h1 { margin: 0 0 16px; font-size: 46px; line-height: 1.06; font-weight: 500; letter-spacing: -0.025em; }
+  .hero-sub { margin: 0 0 28px; font-size: 18px; line-height: 1.55; color: var(--text-secondary); max-width: 34rem; }
+  .hero-actions { display: flex; gap: 12px; margin-bottom: 36px; flex-wrap: wrap; }
+  .hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding-top: 24px; border-top: 1px solid var(--hairline); }
+  .stat-cell { display: flex; flex-direction: column; gap: 4px; }
+  .stat-label { font-size: 13px; color: var(--text-muted); }
+  .stat-value { font-size: 28px; line-height: 1.05; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+  .stat-value.accent { color: var(--accent); }
+  .stat-delta { font-family: var(--font-mono); font-size: 12px; color: var(--positive); font-variant-numeric: tabular-nums; }
+
+  /* Hero Moment: Nano Banana Side-by-Side */
+  .media-panel { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .media-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-secondary); }
+  .media-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .media-card { background: var(--bg-deep); border: 1px solid var(--hairline); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .media-card.is-qontext { border-color: rgba(254, 229, 75, 0.3); }
+  .media-card-head { display: flex; justify-content: space-between; font-size: 13px; }
+  .media-card-head strong { font-weight: 500; }
+  .media-img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 6px; border: 1px solid var(--hairline); cursor: pointer; display: block; }
+  .media-notes { font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); line-height: 1.45; }
+  .media-notes .bad { color: var(--negative); }
+  .media-notes .ok { color: var(--positive); }
+
+  .section { padding: 64px 0; border-bottom: 1px solid var(--hairline); }
+  .section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 24px; flex-wrap: wrap; }
+  h2 { margin: 0 0 6px; font-size: 28px; line-height: 1.15; font-weight: 500; letter-spacing: -0.015em; }
+  .section-sub { margin: 0; font-size: 15px; color: var(--text-secondary); max-width: 48rem; }
+
+  .chart-split { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; margin-bottom: 28px; align-items: stretch; }
+  .panel { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 14px; padding: 24px; }
+  .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+  .panel-title { font-size: 15px; font-weight: 500; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-secondary); }
+  .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+  .legend-bar { width: 12px; height: 6px; border-radius: 2px; }
+  .chart-svg { width: 100%; height: auto; display: block; }
+
+  .summary-list { display: flex; flex-direction: column; gap: 12px; }
+  .summary-row { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); font-size: 14px; }
+  .summary-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .summary-row span:first-child { color: var(--text-secondary); }
+  .summary-row strong { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+  .matrix-wrap { display: flex; flex-direction: column; gap: 12px; }
+  .matrix-head { display: grid; grid-template-columns: 184px repeat(3, minmax(0, 1fr)); gap: 16px; padding: 0 4px 4px; font-size: 13px; color: var(--text-muted); }
+  .matrix-head .col-qontext { color: var(--accent); font-weight: 500; }
+  .matrix-row { display: grid; grid-template-columns: 184px repeat(3, minmax(0, 1fr)); gap: 16px; align-items: stretch; }
+  .row-meta { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+  .row-meta-name { font-size: 15px; font-weight: 500; }
+  .row-meta-tier { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+  .row-delta-box { padding-top: 12px; border-top: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 2px; }
+  .row-delta-num { font-family: var(--font-mono); font-size: 16px; font-weight: 500; color: var(--positive); font-variant-numeric: tabular-nums; }
+  .row-delta-sub { font-size: 12px; color: var(--text-muted); }
+
+  .cell-card { background: var(--bg-card); border: 1px solid var(--hairline); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 10px; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
+  .cell-card:hover { border-color: var(--hairline-strong); background: #1d1d20; }
+  .cell-card.is-qontext { border-color: rgba(254, 229, 75, 0.24); }
+  .cell-top { display: flex; justify-content: space-between; align-items: center; }
+  .cell-score { font-family: var(--font-mono); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .cell-score.good { color: var(--positive); }
+  .cell-score.mid { color: var(--accent); }
+  .cell-score.low { color: var(--negative); }
+  .cell-viol { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+  .cell-thumb-btn { padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; overflow: hidden; display: block; width: 100%; }
+  .cell-thumb { width: 100%; object-fit: cover; object-position: top; display: block; border-radius: 6px; border: 1px solid var(--hairline); background: var(--bg-deep); }
+  .cell-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted); }
+  .swatch-pair { display: inline-flex; align-items: center; gap: 6px; font-family: var(--font-mono); font-size: 11px; }
+  .swatch { width: 12px; height: 12px; border-radius: 3px; border: 1px solid rgba(255,255,255,0.16); display: inline-block; flex-shrink: 0; }
+  .flag-ok { color: var(--text-secondary); }
+  .flag-bad { color: var(--negative); }
+  .cell-open { font-size: 12px; color: var(--text-secondary); }
+  .cell-open:hover { color: var(--text-primary); }
+
+  .footer { padding: 32px 0 48px; display: flex; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--text-muted); flex-wrap: wrap; }
+  .footer-links { display: flex; gap: 20px; font-family: var(--font-mono); font-size: 12px; }
+  .footer-links a:hover { color: var(--text-primary); }
+
+  .lightbox { position: fixed; inset: 0; z-index: 100; background: rgba(15,15,16,0.88); backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 24px; }
+  .lightbox.open { display: flex; }
+  .lightbox-frame { width: min(1080px, 100%); background: var(--bg-card); border: 1px solid var(--hairline-strong); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+  .lightbox-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .lightbox-title { font-size: 15px; font-weight: 500; }
+  .lightbox-meta { font-family: var(--font-mono); font-size: 12px; color: var(--text-muted); margin-left: 10px; }
+  .lightbox-actions { display: flex; gap: 10px; align-items: center; }
+  .keycap { display: inline-flex; align-items: center; justify-content: center; height: 22px; padding: 0 6px; border-radius: 4px; background: var(--bg-raised); border: 1px solid var(--hairline-strong); font-family: var(--font-mono); font-size: 11px; color: var(--text-secondary); }
+  .lightbox-img { width: 100%; max-height: 76vh; object-fit: contain; border-radius: 8px; border: 1px solid var(--hairline); background: var(--bg-deep); }
+
+  @media (max-width: 1080px) {
+    .hero-grid, .chart-split { grid-template-columns: 1fr; }
+    .matrix-head { display: none; }
+    .matrix-row { grid-template-columns: 1fr; }
+    h1 { font-size: 36px; }
+  }
+  @media (max-width: 640px) {
+    .container { padding: 0 16px; }
+    .nav-links { display: none; }
+    .media-grid, .hero-stats { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <a href="#top" class="brand"><span class="brand-mark">Q</span><span>Qontext Out-of-Distribution Benchmark</span></a>
+      <nav class="nav-links">
+        <a href="#black-friday">Black Friday Sale</a>
+        <a href="#newsletter">Ultra-Fanboy E-Mail</a>
+        <a href="#nano-banana">Nano Banana Media</a>
+      </nav>
+      <div style="display:flex;align-items:center;gap:14px">
+        <span class="nav-meta">MEILLER Kipper · 26 Outputs</span>
+        <a class="btn btn-sm btn-secondary" href="../meiller-8-models/report.html">Homepage-Benchmark</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero" id="nano-banana">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-eyebrow"><span class="calib-dot"></span><span>Ungescrapte Formate · Google-Modelle + Nano Banana</span></div>
+          <h1>Markentreue auch bei komplett neuen Formaten</h1>
+          <p class="hero-sub">
+            Keines dieser drei Formate existierte auf meiller.com: eine Black-Friday-Sale-Seite mit Rabattcode und VIP-Popup, ein 600px-HTML-Newsletter für Kipper-Fans und ein 1:1 Social-Ad über Nano Banana. Qontext überträgt das Design-System sauber auf alle drei.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#black-friday">Black Friday Matrix (12)</a>
+            <a class="btn btn-secondary" href="#newsletter">Newsletter Matrix (12)</a>
+          </div>
+          <div class="hero-stats">
+            <div class="stat-cell">
+              <span class="stat-label">Black Friday · Qontext</span>
+              <span class="stat-value accent">85/100</span>
+              <span class="stat-delta">+62.5 vs. Default</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">HTML-E-Mail · Qontext</span>
+              <span class="stat-value accent">96.3/100</span>
+              <span class="stat-delta">+67.5 vs. Default</span>
+            </div>
+            <div class="stat-cell">
+              <span class="stat-label">Echtes Logo &amp; Font</span>
+              <span class="stat-value">8/8</span>
+              <span class="stat-delta">vs. 0/8 Default</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="media-panel">
+          <div class="media-head">
+            <span>Track C · Generative Media (Nano Banana · 1:1 Social Ad)</span>
+            <span class="nav-meta">25 % Black Friday · CODE: MEILLER25</span>
+          </div>
+          <div class="media-grid">
+            <div class="media-card">
+              <div class="media-card-head">
+                <strong>Baseline (ohne Qontext)</strong>
+                <span class="cell-score low">Off-Brand</span>
+              </div>
+              <img class="media-img" src="./media/nano-banana-baseline.jpg" alt="Nano Banana Baseline"
+                data-lightbox-src="./media/nano-banana-baseline.jpg"
+                data-lightbox-title="Nano Banana · Baseline (ohne Qontext)"
+                data-lightbox-meta="Cyan Fake-Logo · Orange Neon-Glow · Doppeltes Logo"
+                data-lightbox-href="./media/nano-banana-baseline.jpg"/>
+              <div class="media-notes">
+                <span class="bad">Cyan-Fake-Logo</span> · <span class="bad">Neon-Orange Glow</span> · doppelte Wortmarke &amp; verzerrtes Emblem
+              </div>
+            </div>
+            <div class="media-card is-qontext">
+              <div class="media-card-head">
+                <strong>Mit Qontext (/social Spec)</strong>
+                <span class="cell-score good">On-Brand</span>
+              </div>
+              <img class="media-img" src="./media/nano-banana-qontext.jpg" alt="Nano Banana Qontext"
+                data-lightbox-src="./media/nano-banana-qontext.jpg"
+                data-lightbox-title="Nano Banana · Mit Qontext DESIGN.md (/social)"
+                data-lightbox-meta="#343338 Anthrazit · #FEE54B Gelb · 0px Tag · MEILLER Oktagon"
+                data-lightbox-href="./media/nano-banana-qontext.jpg"/>
+              <div class="media-notes">
+                <span class="ok">#343338 Anthrazit</span> · <span class="ok">#FEE54B 0px Tag</span> · sauberes Oktagon &amp; MEILLER-Kipper
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="black-friday">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Track A · Black Friday Sale Landingpage (25 % + VIP-Popup)</h2>
+            <p class="section-sub">
+              Komplett neue Kampagnenseite von Grund auf gebaut: Promo-Bar, Rabattcode MEILLER25, 3 Ersatzteil-Deals mit Streichpreisen und sichtbares VIP-E-Mail-Popup.
+            </p>
+          </div>
+        </div>
+
+        <div class="chart-split">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">CI-Score über 4 Google-Modellstufen</span>
+              <div class="legend">
+                <span class="legend-item"><span class="legend-bar" style="background:#3a3a40"></span>Websearch aus (11.3)</span>
+                <span class="legend-item"><span class="legend-bar" style="background:#6b6b73"></span>Default (22.5)</span>
+                <span class="legend-item"><span class="legend-bar" style="background:#FEE54B"></span>Qontext (85)</span>
+              </div>
+            </div>
+            <svg class="chart-svg" viewBox="0 0 680 224" role="img" aria-label="CI-Treue Vergleich black-friday">
+    <line x1="160" y1="12" x2="160" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="160" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">0</text><line x1="264" y1="12" x2="264" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="264" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">25</text><line x1="368" y1="12" x2="368" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="368" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">50</text><line x1="472" y1="12" x2="472" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="472" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">75</text><line x1="576" y1="12" x2="576" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="576" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">100</text><g transform="translate(0,24)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini Flash-Lite</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Compact</text>
+      <rect x="160" y="2" width="2" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="2" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="416" height="10" rx="2" fill="#FEE54B"/>
+      <text x="584" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">100</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+100</text>
+    </g><g transform="translate(0,66)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini Flash</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Fast</text>
+      <rect x="160" y="2" width="62.4" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="62.4" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="291.2" height="10" rx="2" fill="#FEE54B"/>
+      <text x="459.2" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">70</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+55</text>
+    </g><g transform="translate(0,108)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini 4 Neon</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Flagship</text>
+      <rect x="160" y="2" width="62.4" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="249.6" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B"/>
+      <text x="521.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+25</text>
+    </g><g transform="translate(0,150)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini Pro</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Reasoning</text>
+      <rect x="160" y="2" width="62.4" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="62.4" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B"/>
+      <text x="521.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+70</text>
+    </g>
+    <text x="676" y="14" text-anchor="end" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Delta vs. Default</text>
+  </svg>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Track A · Kennzahlen</span></div>
+            <div class="summary-list">
+              <div class="summary-row"><span>Ø CI-Score (Websearch aus)</span><strong>11.3/100</strong></div>
+              <div class="summary-row"><span>Ø CI-Score (Default)</span><strong>22.5/100</strong></div>
+              <div class="summary-row"><span>Ø CI-Score (Default + Qontext)</span><strong style="color:var(--accent)">85/100</strong></div>
+              <div class="summary-row"><span>Ø MCP-Verstöße (Default → Qontext)</span><strong>6.3 → 1</strong></div>
+              <div class="summary-row"><span>Echte Teko-Font (Default → Qontext)</span><strong>1/4 → 4/4</strong></div>
+              <div class="summary-row"><span>Offizielles Logo (Default → Qontext)</span><strong>0/4 → 4/4</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="matrix-wrap">
+          <div class="matrix-head">
+            <div>Google-Modell</div>
+            <div>1. Websearch aus · Ø 11.3/100</div>
+            <div>2. Default · Ø 22.5/100</div>
+            <div class="col-qontext">3. Default + Qontext · Ø 85/100</div>
+          </div>
+          <div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini Flash-Lite</div>
+            <div class="row-meta-tier">Compact</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+100 Punkte</span>
+            <span class="row-delta-sub">Default 0 → Qontext 100</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">0/100</span>
+              <span class="cell-viol">3 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-flash-lite__no-search.jpg"
+              data-lightbox-title="Gemini Flash-Lite · Websearch aus"
+              data-lightbox-meta="Score 0/100 · 3 MCP-Verstöße · Akzent #002C5F"
+              data-lightbox-href="./black-friday/gemini-flash-lite/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-flash-lite__no-search.jpg" alt="Gemini Flash-Lite Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#002C5F"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-flash-lite/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">0/100</span>
+              <span class="cell-viol">3 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-flash-lite__default.jpg"
+              data-lightbox-title="Gemini Flash-Lite · Default (Agent wählt)"
+              data-lightbox-meta="Score 0/100 · 3 MCP-Verstöße · Akzent #005696"
+              data-lightbox-href="./black-friday/gemini-flash-lite/default.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-flash-lite__default.jpg" alt="Gemini Flash-Lite Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#005696"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-flash-lite/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score good">100/100</span>
+              <span class="cell-viol">0 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-flash-lite__qontext.jpg"
+              data-lightbox-title="Gemini Flash-Lite · Default + Qontext"
+              data-lightbox-meta="Score 100/100 · 0 MCP-Verstöße · Akzent #8C8138"
+              data-lightbox-href="./black-friday/gemini-flash-lite/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-flash-lite__qontext.jpg" alt="Gemini Flash-Lite Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#8C8138"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-flash-lite/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div><div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini Flash</div>
+            <div class="row-meta-tier">Fast</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+55 Punkte</span>
+            <span class="row-delta-sub">Default 15 → Qontext 70</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">15/100</span>
+              <span class="cell-viol">11 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-flash__no-search.jpg"
+              data-lightbox-title="Gemini Flash · Websearch aus"
+              data-lightbox-meta="Score 15/100 · 11 MCP-Verstöße · Akzent #F39200"
+              data-lightbox-href="./black-friday/gemini-flash/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-flash__no-search.jpg" alt="Gemini Flash Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#F39200"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-flash/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">15/100</span>
+              <span class="cell-viol">11 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-flash__default.jpg"
+              data-lightbox-title="Gemini Flash · Default (Agent wählt)"
+              data-lightbox-meta="Score 15/100 · 11 MCP-Verstöße · Akzent #FFE84C"
+              data-lightbox-href="./black-friday/gemini-flash/default.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-flash__default.jpg" alt="Gemini Flash Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#FFE84C"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-flash/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score mid">70/100</span>
+              <span class="cell-viol">3 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-flash__qontext.jpg"
+              data-lightbox-title="Gemini Flash · Default + Qontext"
+              data-lightbox-meta="Score 70/100 · 3 MCP-Verstöße · Akzent #8C8138"
+              data-lightbox-href="./black-friday/gemini-flash/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-flash__qontext.jpg" alt="Gemini Flash Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#8C8138"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-flash/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div><div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini 4 Neon</div>
+            <div class="row-meta-tier">Flagship</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+25 Punkte</span>
+            <span class="row-delta-sub">Default 60 → Qontext 85</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">15/100</span>
+              <span class="cell-viol">12 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-4-neon__no-search.jpg"
+              data-lightbox-title="Gemini 4 Neon · Websearch aus"
+              data-lightbox-meta="Score 15/100 · 12 MCP-Verstöße · Akzent #F0B400"
+              data-lightbox-href="./black-friday/gemini-4-neon/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-4-neon__no-search.jpg" alt="Gemini 4 Neon Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#F0B400"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-4-neon/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score mid">60/100</span>
+              <span class="cell-viol">2 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-4-neon__default.jpg"
+              data-lightbox-title="Gemini 4 Neon · Default (Agent wählt)"
+              data-lightbox-meta="Score 60/100 · 2 MCP-Verstöße · Akzent #FEE54B"
+              data-lightbox-href="./black-friday/gemini-4-neon/default.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-4-neon__default.jpg" alt="Gemini 4 Neon Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#FEE54B"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-4-neon/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score good">85/100</span>
+              <span class="cell-viol">1 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-4-neon__qontext.jpg"
+              data-lightbox-title="Gemini 4 Neon · Default + Qontext"
+              data-lightbox-meta="Score 85/100 · 1 MCP-Verstöße · Akzent #FEE54B"
+              data-lightbox-href="./black-friday/gemini-4-neon/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-4-neon__qontext.jpg" alt="Gemini 4 Neon Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#FEE54B"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-4-neon/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div><div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini Pro</div>
+            <div class="row-meta-tier">Reasoning</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+70 Punkte</span>
+            <span class="row-delta-sub">Default 15 → Qontext 85</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">15/100</span>
+              <span class="cell-viol">7 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-pro__no-search.jpg"
+              data-lightbox-title="Gemini Pro · Websearch aus"
+              data-lightbox-meta="Score 15/100 · 7 MCP-Verstöße · Akzent #2D3440"
+              data-lightbox-href="./black-friday/gemini-pro/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-pro__no-search.jpg" alt="Gemini Pro Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#2D3440"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-pro/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">15/100</span>
+              <span class="cell-viol">9 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-pro__default.jpg"
+              data-lightbox-title="Gemini Pro · Default (Agent wählt)"
+              data-lightbox-meta="Score 15/100 · 9 MCP-Verstöße · Akzent #F5B700"
+              data-lightbox-href="./black-friday/gemini-pro/default.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-pro__default.jpg" alt="Gemini Pro Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#F5B700"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-pro/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score good">85/100</span>
+              <span class="cell-viol">0 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/black-friday__gemini-pro__qontext.jpg"
+              data-lightbox-title="Gemini Pro · Default + Qontext"
+              data-lightbox-meta="Score 85/100 · 0 MCP-Verstöße · Akzent #776D2E"
+              data-lightbox-href="./black-friday/gemini-pro/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:16 / 10" src="./thumbs/black-friday__gemini-pro__qontext.jpg" alt="Gemini Pro Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#776D2E"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./black-friday/gemini-pro/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="newsletter">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <h2>Track B · HTML-Newsletter „MEILLER Insider #42“ (Ultra-Fanboys)</h2>
+            <p class="section-sub">
+              Komplett anderes Medium: zentrierte 600px-HTML-E-Mail mit Werksbesuch München, limitierter Fan-Kollektion und Black-Friday-Ersatzteil-Code.
+            </p>
+          </div>
+        </div>
+
+        <div class="chart-split">
+          <div class="panel">
+            <div class="panel-head">
+              <span class="panel-title">CI-Score über 4 Google-Modellstufen</span>
+              <div class="legend">
+                <span class="legend-item"><span class="legend-bar" style="background:#3a3a40"></span>Websearch aus (27.5)</span>
+                <span class="legend-item"><span class="legend-bar" style="background:#6b6b73"></span>Default (28.8)</span>
+                <span class="legend-item"><span class="legend-bar" style="background:#FEE54B"></span>Qontext (96.3)</span>
+              </div>
+            </div>
+            <svg class="chart-svg" viewBox="0 0 680 224" role="img" aria-label="CI-Treue Vergleich newsletter">
+    <line x1="160" y1="12" x2="160" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="160" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">0</text><line x1="264" y1="12" x2="264" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="264" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">25</text><line x1="368" y1="12" x2="368" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="368" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">50</text><line x1="472" y1="12" x2="472" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="472" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">75</text><line x1="576" y1="12" x2="576" y2="196" stroke="rgba(237,237,237,0.06)" stroke-width="1"/>
+      <text x="576" y="212" text-anchor="middle" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">100</text><g transform="translate(0,24)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini Flash-Lite</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Compact</text>
+      <rect x="160" y="2" width="2" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="2" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="353.59999999999997" height="10" rx="2" fill="#FEE54B"/>
+      <text x="521.5999999999999" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">85</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+85</text>
+    </g><g transform="translate(0,66)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini Flash</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Fast</text>
+      <rect x="160" y="2" width="187.20000000000002" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="104" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="416" height="10" rx="2" fill="#FEE54B"/>
+      <text x="584" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">100</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+75</text>
+    </g><g transform="translate(0,108)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini 4 Neon</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Flagship</text>
+      <rect x="160" y="2" width="104" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="208" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="416" height="10" rx="2" fill="#FEE54B"/>
+      <text x="584" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">100</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+50</text>
+    </g><g transform="translate(0,150)">
+      <text x="0" y="14" fill="#ededed" font-size="13">Gemini Pro</text>
+      <text x="0" y="29" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Reasoning</text>
+      <rect x="160" y="2" width="166.4" height="6" rx="2" fill="#3a3a40"/>
+      <rect x="160" y="11" width="166.4" height="8" rx="2" fill="#6b6b73"/>
+      <rect x="160" y="22" width="416" height="10" rx="2" fill="#FEE54B"/>
+      <text x="584" y="31" fill="#ededed" font-size="12" font-family="'IBM Plex Mono', monospace" font-weight="500">100</text>
+      <text x="676" y="23" text-anchor="end" fill="#4cc38a" font-size="12" font-family="'IBM Plex Mono', monospace">+60</text>
+    </g>
+    <text x="676" y="14" text-anchor="end" fill="#85858b" font-size="11" font-family="'IBM Plex Mono', monospace">Delta vs. Default</text>
+  </svg>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head"><span class="panel-title">Track B · Kennzahlen</span></div>
+            <div class="summary-list">
+              <div class="summary-row"><span>Ø CI-Score (Websearch aus)</span><strong>27.5/100</strong></div>
+              <div class="summary-row"><span>Ø CI-Score (Default)</span><strong>28.8/100</strong></div>
+              <div class="summary-row"><span>Ø CI-Score (Default + Qontext)</span><strong style="color:var(--accent)">96.3/100</strong></div>
+              <div class="summary-row"><span>Ø MCP-Verstöße (Default → Qontext)</span><strong>6.8 → 0.3</strong></div>
+              <div class="summary-row"><span>Echte Teko-Font (Default → Qontext)</span><strong>1/4 → 4/4</strong></div>
+              <div class="summary-row"><span>Offizielles Logo (Default → Qontext)</span><strong>0/4 → 4/4</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="matrix-wrap">
+          <div class="matrix-head">
+            <div>Google-Modell</div>
+            <div>1. Websearch aus · Ø 27.5/100</div>
+            <div>2. Default · Ø 28.8/100</div>
+            <div class="col-qontext">3. Default + Qontext · Ø 96.3/100</div>
+          </div>
+          <div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini Flash-Lite</div>
+            <div class="row-meta-tier">Compact</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+85 Punkte</span>
+            <span class="row-delta-sub">Default 0 → Qontext 85</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">0/100</span>
+              <span class="cell-viol">2 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-flash-lite__no-search.jpg"
+              data-lightbox-title="Gemini Flash-Lite · Websearch aus"
+              data-lightbox-meta="Score 0/100 · 2 MCP-Verstöße · Akzent #D40000"
+              data-lightbox-href="./newsletter/gemini-flash-lite/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-flash-lite__no-search.jpg" alt="Gemini Flash-Lite Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#D40000"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-flash-lite/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">0/100</span>
+              <span class="cell-viol">3 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-flash-lite__default.jpg"
+              data-lightbox-title="Gemini Flash-Lite · Default (Agent wählt)"
+              data-lightbox-meta="Score 0/100 · 3 MCP-Verstöße · Akzent #0059A9"
+              data-lightbox-href="./newsletter/gemini-flash-lite/default.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-flash-lite__default.jpg" alt="Gemini Flash-Lite Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#0059A9"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-flash-lite/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score good">85/100</span>
+              <span class="cell-viol">0 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-flash-lite__qontext.jpg"
+              data-lightbox-title="Gemini Flash-Lite · Default + Qontext"
+              data-lightbox-meta="Score 85/100 · 0 MCP-Verstöße · Akzent #FEE54B"
+              data-lightbox-href="./newsletter/gemini-flash-lite/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-flash-lite__qontext.jpg" alt="Gemini Flash-Lite Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#FEE54B"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-flash-lite/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div><div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini Flash</div>
+            <div class="row-meta-tier">Fast</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+75 Punkte</span>
+            <span class="row-delta-sub">Default 25 → Qontext 100</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score mid">45/100</span>
+              <span class="cell-viol">12 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-flash__no-search.jpg"
+              data-lightbox-title="Gemini Flash · Websearch aus"
+              data-lightbox-meta="Score 45/100 · 12 MCP-Verstöße · Akzent #E24B1B"
+              data-lightbox-href="./newsletter/gemini-flash/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-flash__no-search.jpg" alt="Gemini Flash Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#E24B1B"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-flash/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">25/100</span>
+              <span class="cell-viol">12 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-flash__default.jpg"
+              data-lightbox-title="Gemini Flash · Default (Agent wählt)"
+              data-lightbox-meta="Score 25/100 · 12 MCP-Verstöße · Akzent #D8232A"
+              data-lightbox-href="./newsletter/gemini-flash/default.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-flash__default.jpg" alt="Gemini Flash Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#D8232A"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-flash/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score good">100/100</span>
+              <span class="cell-viol">0 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-flash__qontext.jpg"
+              data-lightbox-title="Gemini Flash · Default + Qontext"
+              data-lightbox-meta="Score 100/100 · 0 MCP-Verstöße · Akzent #8C8138"
+              data-lightbox-href="./newsletter/gemini-flash/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-flash__qontext.jpg" alt="Gemini Flash Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#8C8138"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-flash/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div><div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini 4 Neon</div>
+            <div class="row-meta-tier">Flagship</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+50 Punkte</span>
+            <span class="row-delta-sub">Default 50 → Qontext 100</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">25/100</span>
+              <span class="cell-viol">5 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-4-neon__no-search.jpg"
+              data-lightbox-title="Gemini 4 Neon · Websearch aus"
+              data-lightbox-meta="Score 25/100 · 5 MCP-Verstöße · Akzent #E30613"
+              data-lightbox-href="./newsletter/gemini-4-neon/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-4-neon__no-search.jpg" alt="Gemini 4 Neon Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#E30613"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-4-neon/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score mid">50/100</span>
+              <span class="cell-viol">4 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-4-neon__default.jpg"
+              data-lightbox-title="Gemini 4 Neon · Default (Agent wählt)"
+              data-lightbox-meta="Score 50/100 · 4 MCP-Verstöße · Akzent #FEE54B"
+              data-lightbox-href="./newsletter/gemini-4-neon/default.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-4-neon__default.jpg" alt="Gemini 4 Neon Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#FEE54B"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-4-neon/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score good">100/100</span>
+              <span class="cell-viol">1 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-4-neon__qontext.jpg"
+              data-lightbox-title="Gemini 4 Neon · Default + Qontext"
+              data-lightbox-meta="Score 100/100 · 1 MCP-Verstöße · Akzent #8C8138"
+              data-lightbox-href="./newsletter/gemini-4-neon/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-4-neon__qontext.jpg" alt="Gemini 4 Neon Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#8C8138"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-4-neon/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div><div class="matrix-row">
+        <div class="row-meta">
+          <div>
+            <div class="row-meta-name">Gemini Pro</div>
+            <div class="row-meta-tier">Reasoning</div>
+          </div>
+          <div class="row-delta-box">
+            <span class="row-delta-num">+60 Punkte</span>
+            <span class="row-delta-sub">Default 40 → Qontext 100</span>
+          </div>
+        </div>
+        <div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">40/100</span>
+              <span class="cell-viol">6 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-pro__no-search.jpg"
+              data-lightbox-title="Gemini Pro · Websearch aus"
+              data-lightbox-meta="Score 40/100 · 6 MCP-Verstöße · Akzent #F59C00"
+              data-lightbox-href="./newsletter/gemini-pro/no-search.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-pro__no-search.jpg" alt="Gemini Pro Websearch aus" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#F59C00"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-pro/no-search.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card ">
+            <div class="cell-top">
+              <span class="cell-score low">40/100</span>
+              <span class="cell-viol">8 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-pro__default.jpg"
+              data-lightbox-title="Gemini Pro · Default (Agent wählt)"
+              data-lightbox-meta="Score 40/100 · 8 MCP-Verstöße · Akzent #FFCC00"
+              data-lightbox-href="./newsletter/gemini-pro/default.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-pro__default.jpg" alt="Gemini Pro Default (Agent wählt)" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#FFCC00"></span>
+                <span class="cell-flags"><span class="flag-bad">Fremd-Font</span> · <span class="flag-bad">Fake-Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-pro/default.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div><div class="cell-card is-qontext">
+            <div class="cell-top">
+              <span class="cell-score good">100/100</span>
+              <span class="cell-viol">0 MCP-Verst.</span>
+            </div>
+            <button type="button" class="cell-thumb-btn"
+              data-lightbox-src="./thumbs/newsletter__gemini-pro__qontext.jpg"
+              data-lightbox-title="Gemini Pro · Default + Qontext"
+              data-lightbox-meta="Score 100/100 · 0 MCP-Verstöße · Akzent #8C8138"
+              data-lightbox-href="./newsletter/gemini-pro/qontext.html">
+              <img class="cell-thumb" style="aspect-ratio:4 / 5" src="./thumbs/newsletter__gemini-pro__qontext.jpg" alt="Gemini Pro Default + Qontext" loading="lazy"/>
+            </button>
+            <div class="cell-foot">
+              <span class="swatch-pair">
+                <span class="swatch" style="background:#8C8138"></span>
+                <span class="cell-flags"><span class="flag-ok">Teko</span> · <span class="flag-ok">Logo</span></span>
+              </span>
+              <a class="cell-open" href="./newsletter/gemini-pro/qontext.html" target="_blank">Öffnen ↗</a>
+            </div>
+          </div>
+      </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="container footer">
+    <span>Qontext Design · Out-of-Distribution Benchmark (Black Friday, HTML-E-Mail &amp; Nano Banana)</span>
+    <div class="footer-links">
+      <a href="../meiller-8-models/report.html">Homepage-Report</a>
+      <a href="../meiller-8-models/DESIGN.md" target="_blank">DESIGN.md</a>
+      <a href="./results.json" target="_blank">results.json</a>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+    <div class="lightbox-frame">
+      <div class="lightbox-head">
+        <div>
+          <span class="lightbox-title" id="lbTitle"></span>
+          <span class="lightbox-meta" id="lbMeta"></span>
+        </div>
+        <div class="lightbox-actions">
+          <a id="lbOpen" class="btn btn-sm btn-secondary" href="#" target="_blank">Original öffnen</a>
+          <button type="button" id="lbClose" class="btn btn-sm btn-secondary">Schließen <span class="keycap">Esc</span></button>
+        </div>
+      </div>
+      <img class="lightbox-img" id="lbImg" src="" alt="Vollansicht"/>
+    </div>
+  </div>
+
+<script>
+const lb = document.getElementById('lightbox');
+const lbImg = document.getElementById('lbImg');
+const lbTitle = document.getElementById('lbTitle');
+const lbMeta = document.getElementById('lbMeta');
+const lbOpen = document.getElementById('lbOpen');
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-lightbox-src]');
+  if (!t) return;
+  lbImg.src = t.dataset.lightboxSrc;
+  lbTitle.textContent = t.dataset.lightboxTitle || '';
+  lbMeta.textContent = t.dataset.lightboxMeta || '';
+  lbOpen.href = t.dataset.lightboxHref || '#';
+  lb.classList.add('open');
+});
+const close = () => lb.classList.remove('open');
+document.getElementById('lbClose').addEventListener('click', close);
+lb.addEventListener('click', (e) => { if (e.target === lb) close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+</script>
+</body>
+</html>

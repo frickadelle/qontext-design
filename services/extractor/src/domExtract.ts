@@ -81,6 +81,7 @@ export interface RawIconSample {
 export interface RawPageExtraction {
   url: string;
   title: string;
+  siteName?: string;
   description: string;
   links: CandidateLink[];
   colors: RawColorSample[];
@@ -93,6 +94,7 @@ export interface RawPageExtraction {
   components?: RawComponentSample[];
   cardRadii?: string[];
   cssVariables?: Record<string, string>;
+  fontStylesheetUrls?: string[];
 }
 
 /**
@@ -192,11 +194,13 @@ export function evaluatePageDom(): RawPageExtraction {
     try {
       const u = new URL(anchor.href, location.href);
       if (u.origin !== location.origin) return false;
+      const curPath = location.pathname.replace(/\/+$/, "");
+      const targetPath = u.pathname.replace(/\/+$/, "");
       return (
-        u.pathname === "/" ||
-        u.pathname === "" ||
-        u.pathname === "/home" ||
-        /^\/[a-z]{2}([-_][a-z]{2})?\/?$/i.test(u.pathname)
+        targetPath === "" ||
+        targetPath === "/home" ||
+        targetPath === curPath ||
+        /^\/[a-z]{2}([-_][a-z]{2})?(?:\/(?:home|homepage|start|index)(?:\.html)?)?$/i.test(targetPath)
       );
     } catch {
       return false;
@@ -221,15 +225,23 @@ export function evaluatePageDom(): RawPageExtraction {
       /(?:^|[^a-z])(logo|wordmark|brandmark|logotype|crest)(?:[^a-z]|$)/i.test(attrBlob) ||
       /logo\.(?:svg|png|webp|jpe?g)\b/i.test(attrBlob);
     if (hasOwnBrandSignal) return false;
+    const longEdge = Math.max(rect.width, rect.height);
+    const shortEdge = Math.max(1, Math.min(rect.width, rect.height));
+    const aspect = longEdge / shortEdge;
     if (el.tagName.toLowerCase() === "svg") {
       const vb = (el.getAttribute("viewBox") || "").trim();
-      if (/^0\s+0\s+(16|18|20|24)\s+(16|18|20|24)$/.test(vb) && rect.width <= 28 && rect.height <= 28) {
+      const shapeCount = el.querySelectorAll("path, rect, circle, ellipse, polygon, polyline, text").length;
+      if (shapeCount === 0 && !el.querySelector("use, image")) return true;
+      if (/^0\s+0\s+(16|18|20|24)\s+(16|18|20|24)$/.test(vb) && longEdge <= 28) {
+        return true;
+      }
+      // Even inside a home link, reject tiny square 1-2 path navigation icons (e.g. back-to-home arrow)
+      if (longEdge <= 28 && aspect <= 1.35 && shapeCount <= 2) {
         return true;
       }
     }
     if (inHomeLink) return false;
-    const longEdge = Math.max(rect.width, rect.height);
-    if (longEdge < 28) return true;
+    if (longEdge < 32) return true;
     return false;
   }
 
@@ -294,7 +306,7 @@ export function evaluatePageDom(): RawPageExtraction {
   }
 
   const NON_BRAND_LOGO_RE =
-    /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|flag[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
+    /(?:^|[^a-z0-9])(?:tuv|tuev|tüv|vda|vak|emas|xing|visa|flags?|payback|dhl|dpd|hermes|gls|amex|sepa|sofort|giropay|compliance|gdpr|hipaa|soc[-_]?2)(?:[^a-z0-9]|$)|(?:^|[^a-z0-9])(?:iso[-_]|din[-_]|cert(?:if|ified|s|[-_]|$)|awards?(?:[^a-z]|$)|partners?(?:[^a-z]|$)|social(?:[-_]|[^a-z]|icon|media|link))|app[-_]?store|store[-_]?badges?|play[-_]?store|download[-_]?on|security[-_]?badge|zertifikat|siegel|trustpilot|trusted[-_\s]?shops?|kununu|ecovadis|klima|3p[-_]?score|facebook|instagram|linkedin|youtube|twitter|tiktok|pinterest|whatsapp|cookie|mastercard|paypal|apple[-_]?pay|google[-_]?play/gi;
 
   function isNonBrandLogoBlob(blob: string): boolean {
     if (!blob) return false;
@@ -507,12 +519,21 @@ export function evaluatePageDom(): RawPageExtraction {
   for (const f of queryAllDeep(document, "footer, [role='contentinfo']")) {
     regions.push({ root: f, placement: "footer" });
   }
-  // Fallback for sites without semantic <header>/<nav>: top-of-page home links (including inside Web Components)
+  // Fallback for sites without semantic <header>/<nav>: top-of-page home links & header containers
   for (const a of queryAllDeep(document, "a[href]")) {
     if (!isHomeAnchor(a as HTMLAnchorElement)) continue;
     const r = a.getBoundingClientRect();
     if (r.top < 220 && r.width > 12 && r.height > 12 && !closestComposed(a, "header, nav, [role='banner']")) {
       regions.push({ root: a, placement: "header" });
+    }
+  }
+  if (regions.filter((r) => r.placement === "header").length === 0) {
+    for (const el of document.querySelectorAll("[class*='header' i], [id*='header' i], [data-testid*='header' i]")) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 160 && r.height > 24 && r.height <= 220 && r.width >= vw * 0.5) {
+        regions.push({ root: el, placement: "header" });
+        if (regions.length >= 4) break;
+      }
     }
   }
 
@@ -565,31 +586,40 @@ export function evaluatePageDom(): RawPageExtraction {
       }
     }
 
-    // Also inspect header home links / logo containers using CSS background-image: url(...)
+    // CSS background-image logos inside header regions (e.g. <a class="logo" style="background-image:url(...)">)
     if (placement === "header") {
-      for (const el of queryAllDeep(root, "a[href], [class*='logo' i], [id*='logo' i]")) {
-        if (!isVisible(el) || el.querySelector("svg, img")) continue;
+      for (const el of queryAllDeep(root, "a, span, div")) {
+        if (!isVisible(el)) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.width < 28 || rect.height < 14 || rect.width > 360 || rect.height > 120) continue;
         const bgImg = getComputedStyle(el).backgroundImage;
         if (!bgImg || !bgImg.includes("url(")) continue;
         const m = bgImg.match(/url\(["']?(https?:\/\/[^"')]+)["']?\)/i);
-        if (!m?.[1] || m[1].startsWith("data:image/gif")) continue;
-        const rect = el.getBoundingClientRect();
-        if (rect.width < 24 || rect.height < 14 || rect.width > 420 || rect.height > 180) continue;
-        const inHome = el.tagName.toLowerCase() === "a" && isHomeAnchor(el as HTMLAnchorElement);
-        if (!inHome && !/logo|brand|wordmark/i.test(`${el.className} ${el.id} ${m[1]}`)) continue;
+        if (!m?.[1]) continue;
+        const src = m[1];
+        const isSvgUrl = /\.svg(?:[?#]|$)/i.test(src);
+        const anchor = (el.tagName === "A" ? el : closestComposed(el, "a")) as HTMLAnchorElement | null;
+        const inHomeLink = isHomeAnchor(anchor);
+        const blob = `${src} ${el.getAttribute("class") || ""} ${el.getAttribute("aria-label") || ""} ${anchor?.getAttribute("aria-label") || ""}`.toLowerCase();
+        if (isNonBrandLogoBlob(blob)) continue;
+        const hasSignal =
+          inHomeLink ||
+          siteStems.some((s) => blob.includes(s)) ||
+          /(?:^|[^a-z])logo(?:[^a-z]|$)/i.test(blob);
+        if (!hasSignal || (!isSvgUrl && !/\.(?:png|webp)(?:[?#]|$)/i.test(src))) continue;
         const bgCss = findOpaqueBg(getComposedParent(el));
-        const key = `img:header:${m[1]}:${bgCss}`;
+        const key = `img:header:${src}:${bgCss}`;
         if (seenLogoKeys.has(key)) continue;
         seenLogoKeys.add(key);
         logos.push({
           kind: "image",
           placement: "header",
-          imageUrl: m[1],
-          alt: el.getAttribute("aria-label") || el.getAttribute("title") || "",
+          imageUrl: src,
+          alt: el.getAttribute("aria-label") || anchor?.getAttribute("aria-label") || "",
           width: Math.round(rect.width),
           height: Math.round(rect.height),
           bgCss,
-          score: inHome ? 80 : 60,
+          score: (inHomeLink ? 95 : 70) + (isSvgUrl ? 20 : 0),
         });
       }
     }
@@ -632,7 +662,11 @@ export function evaluatePageDom(): RawPageExtraction {
     const rect = el.getBoundingClientRect();
     const area = Math.min(rect.width * rect.height, vw * vh);
     const st = getComputedStyle(el);
-    const isBtn = el.tagName === "BUTTON" || el.getAttribute("role") === "button";
+    const cls = typeof el.className === "string" ? el.className : "";
+    const isBtn =
+      el.tagName === "BUTTON" ||
+      el.getAttribute("role") === "button" ||
+      (el.tagName === "A" && /(?:^|[\s_-])(?:btn|button|cta)(?:$|[\s_-])/i.test(cls));
     if (st.backgroundColor && st.backgroundColor !== "transparent" && !st.backgroundColor.endsWith(", 0)")) {
       colors.push({ cssColor: st.backgroundColor, usage: isBtn ? "button-bg" : "background", area });
     }
@@ -644,24 +678,42 @@ export function evaluatePageDom(): RawPageExtraction {
     }
   }
 
-  // 4. Typography
+  // 4. Typography (skip icon fonts & hashed webfont placeholders)
+  const ICON_OR_HASH_FONT_RE =
+    /(?:^|[\s._-])(?:icons?|icomoon|fontawesome|font\s*awesome|material\s*(?:icons?|symbols)|glyphicons|bootstrap-icons|lucide|feather|remixicon|tabler|heroicons?|phosphor|slick|swiper|dashicons|geistnumbers)(?:$|[\s._-])|^[0-9a-f]{8,}(?:$|[._\s-])/i;
+  const pickUsableFontFamily = (rawFamily: string): string | null => {
+    for (const part of rawFamily.split(",")) {
+      const cleaned = part.replace(/["']/g, "").trim();
+      if (!cleaned) continue;
+      if (ICON_OR_HASH_FONT_RE.test(cleaned)) continue;
+      return cleaned;
+    }
+    return null;
+  };
   const typography: RawTypographySample[] = [];
   const typoSelectors: { role: RawTypographySample["role"]; sel: string }[] = [
     { role: "display", sel: "h1" },
     { role: "heading", sel: "h2, h3" },
     { role: "body", sel: "main p, article p, p" },
-    { role: "button", sel: "button, a[role='button']" },
+    { role: "button", sel: "button, a[role='button'], a[class*='btn' i]" },
     { role: "mono", sel: "code, pre" },
   ];
   for (const { role, sel } of typoSelectors) {
-    const el = [...document.querySelectorAll(sel)].find(
-      (n) => isVisible(n) && (n.textContent || "").trim().length > 1 && parseFloat(getComputedStyle(n).fontSize) >= 10
-    );
+    const el = [...document.querySelectorAll(sel)].find((n) => {
+      if (!isVisible(n)) return false;
+      const txt = (n.textContent || "").trim();
+      if (txt.length <= 1) return false;
+      const st = getComputedStyle(n);
+      if (parseFloat(st.fontSize) < 10) return false;
+      return Boolean(pickUsableFontFamily(st.fontFamily));
+    });
     if (!el) continue;
     const st = getComputedStyle(el);
+    const usableFamily = pickUsableFontFamily(st.fontFamily);
+    if (!usableFamily) continue;
     typography.push({
       role,
-      family: st.fontFamily,
+      family: usableFamily,
       weight: st.fontWeight,
       size: st.fontSize,
       lineHeight: st.lineHeight,
@@ -687,11 +739,23 @@ export function evaluatePageDom(): RawPageExtraction {
     return "main";
   }
 
+  const COOKIE_BUTTON_LABEL_RE =
+    /^(?:accept|accept all|allow all|reject all|decline|deny|alle akzeptieren|alles akzeptieren|alle ablehnen|nur notwendige|cookie|cookies|consent|datenschutz|einstellungen speichern|save preferences|manage cookies)$/i;
+
   for (const el of document.querySelectorAll("button, a[role='button'], a[class*='btn' i], a[class*='button' i]")) {
     if (buttons.length >= 36) break;
     if (!isVisible(el)) continue;
+    if (
+      closestComposed(
+        el,
+        "#onetrust-banner-sdk, #CybotCookiebotDialog, #usercentrics-root, [id*='cookie' i], [class*='cookie-banner' i], [id*='consent' i], [class*='consent-banner' i], [id*='didomi' i]"
+      )
+    ) {
+      continue;
+    }
     const rect = el.getBoundingClientRect();
     const textLabel = (el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    if (textLabel && COOKIE_BUTTON_LABEL_RE.test(textLabel)) continue;
     const hasIcon = Boolean(el.querySelector("svg"));
     const iconOnly = !textLabel && hasIcon;
     const label = textLabel || (iconOnly ? (el.getAttribute("aria-label") || "icon-button").slice(0, 40) : "");
@@ -724,18 +788,18 @@ export function evaluatePageDom(): RawPageExtraction {
 
   for (const img of document.querySelectorAll("img")) {
     if (!isVisible(img)) continue;
-    const src = img.currentSrc || img.src;
+    const src = img.currentSrc || img.src || img.getAttribute("data-src") || img.getAttribute("data-lazy-src") || "";
     if (!src || src.startsWith("data:") || seenImg.has(src)) continue;
     const rect = img.getBoundingClientRect();
     const natW = img.naturalWidth || rect.width;
     const natH = img.naturalHeight || rect.height;
-    if (natW < 360 || rect.width < 220 || rect.height < 120) continue;
+    if (natW < 260 || rect.width < 180 || rect.height < 100) continue;
     const metaBlob = `${img.alt || ""} ${img.className || ""} ${src}`;
     if (skipImgPattern.test(metaBlob)) continue;
     seenImg.add(src);
     const aboveFold = rect.top < vh * 1.1;
     const kind: RawImageSample["kind"] =
-      aboveFold && rect.width >= vw * 0.45 ? "hero" : rect.width >= 300 ? "product" : "editorial";
+      aboveFold && rect.width >= vw * 0.45 ? "hero" : rect.width >= 260 ? "product" : "editorial";
     images.push({
       url: src,
       kind,
@@ -747,8 +811,34 @@ export function evaluatePageDom(): RawPageExtraction {
     });
   }
 
-  // CSS background images in hero/sections
-  for (const el of document.querySelectorAll("section, header, main > div, [class*='hero' i]")) {
+  // Video hero posters
+  for (const vid of document.querySelectorAll("video[poster]")) {
+    if (!isVisible(vid)) continue;
+    const rawPoster = vid.getAttribute("poster") || "";
+    if (!rawPoster || rawPoster.startsWith("data:")) continue;
+    let src = rawPoster;
+    try {
+      src = new URL(rawPoster, location.href).toString();
+    } catch {
+      continue;
+    }
+    if (seenImg.has(src) || skipImgPattern.test(src)) continue;
+    const rect = vid.getBoundingClientRect();
+    if (rect.width < 260 || rect.height < 140) continue;
+    seenImg.add(src);
+    images.push({
+      url: src,
+      kind: "hero",
+      alt: "Hero video poster",
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      area: Math.round(rect.width * rect.height),
+      aboveFold: rect.top < vh,
+    });
+  }
+
+  // CSS background images in hero/sections/banners
+  for (const el of document.querySelectorAll("section, header, main > div, [class*='hero' i], [class*='banner' i], [class*='stage' i], [style*='background-image']")) {
     if (!isVisible(el)) continue;
     const bgImg = getComputedStyle(el).backgroundImage;
     if (!bgImg || !bgImg.includes("url(")) continue;
@@ -757,7 +847,7 @@ export function evaluatePageDom(): RawPageExtraction {
     const src = match[1];
     if (seenImg.has(src) || skipImgPattern.test(src)) continue;
     const rect = el.getBoundingClientRect();
-    if (rect.width < 400 || rect.height < 180) continue;
+    if (rect.width < 320 || rect.height < 160) continue;
     seenImg.add(src);
     images.push({
       url: src,
@@ -768,6 +858,30 @@ export function evaluatePageDom(): RawPageExtraction {
       area: Math.round(rect.width * rect.height),
       aboveFold: rect.top < vh,
     });
+  }
+
+  // Fallback to og:image / twitter:image when DOM yielded fewer than 2 editorial visuals
+  if (images.length < 2) {
+    for (const sel of ["meta[property='og:image']", "meta[property='og:image:secure_url']", "meta[name='twitter:image']"]) {
+      const content = document.querySelector(sel)?.getAttribute("content") || "";
+      if (!content || content.startsWith("data:")) continue;
+      try {
+        const resolved = new URL(content.trim(), location.href).toString();
+        if (seenImg.has(resolved) || skipImgPattern.test(resolved) || /\.svg(?:[?#]|$)/i.test(resolved)) continue;
+        seenImg.add(resolved);
+        images.push({
+          url: resolved,
+          kind: "hero",
+          alt: "Open Graph hero visual",
+          width: 1200,
+          height: 630,
+          area: 1200 * 630,
+          aboveFold: true,
+        });
+      } catch {
+        // ignore invalid meta URL
+      }
+    }
   }
 
   // 7. UI Icons (header, nav, buttons, main) — detect filled vs outlined style & sample SVGs
@@ -901,9 +1015,58 @@ export function evaluatePageDom(): RawPageExtraction {
     document.querySelector("meta[property='og:description']")?.getAttribute("content") ||
     "";
 
+  let siteName =
+    document.querySelector("meta[property='og:site_name']")?.getAttribute("content")?.trim() ||
+    document.querySelector("meta[name='application-name']")?.getAttribute("content")?.trim() ||
+    "";
+  if (!siteName) {
+    for (const script of document.querySelectorAll("script[type='application/ld+json']")) {
+      try {
+        const parsed = JSON.parse(script.textContent || "");
+        const stack = Array.isArray(parsed) ? [...parsed] : [parsed];
+        while (stack.length > 0 && !siteName) {
+          const item = stack.shift();
+          if (!item || typeof item !== "object") continue;
+          const rec = item as Record<string, unknown>;
+          if (Array.isArray(rec["@graph"])) stack.push(...rec["@graph"]);
+          const t = Array.isArray(rec["@type"]) ? rec["@type"].join(" ") : String(rec["@type"] || "");
+          if (/organization|corporation|brand|website|localbusiness|store|airline/i.test(t) && typeof rec.name === "string" && rec.name.trim().length >= 2 && rec.name.trim().length <= 40) {
+            siteName = rec.name.trim();
+            break;
+          }
+        }
+      } catch {
+        // ignore invalid JSON-LD
+      }
+      if (siteName) break;
+    }
+  }
+
+  const allowedFontHosts = new Set([
+    "fonts.googleapis.com",
+    "fonts.bunny.net",
+    "api.fontshare.com",
+    "use.typekit.net",
+    "rsms.me",
+  ]);
+  const fontStylesheetUrls: string[] = [];
+  for (const link of Array.from(document.querySelectorAll("link[rel~='stylesheet'][href]"))) {
+    const href = link.getAttribute("href") || "";
+    try {
+      const u = new URL(href, location.href);
+      if (u.protocol === "https:" && allowedFontHosts.has(u.hostname.toLowerCase())) {
+        const s = u.toString();
+        if (!fontStylesheetUrls.includes(s) && fontStylesheetUrls.length < 6) fontStylesheetUrls.push(s);
+      }
+    } catch {
+      // Ignore invalid link URLs.
+    }
+  }
+
   return {
     url: location.href,
     title: document.title || "",
+    ...(siteName ? { siteName } : {}),
     description: metaDesc.trim().slice(0, 220),
     links,
     colors,
@@ -916,5 +1079,6 @@ export function evaluatePageDom(): RawPageExtraction {
     components,
     cardRadii,
     cssVariables,
+    fontStylesheetUrls,
   };
 }

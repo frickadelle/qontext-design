@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEILLER Kipper Black Friday Sale</title>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #002C5F;
+            --accent: #E03E2D;
+            --light: #F4F4F4;
+            --white: #FFFFFF;
+        }
+        body { font-family: 'Roboto', sans-serif; margin: 0; padding: 0; color: #333; line-height: 1.6; }
+        
+        /* Promo Bar */
+        .promo-bar { background: var(--primary); color: var(--white); text-align: center; padding: 10px; font-weight: bold; }
+        
+        /* Header */
+        header { padding: 20px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #ddd; }
+        .logo { font-size: 24px; font-weight: bold; color: var(--primary); }
+
+        /* Hero */
+        .hero { background: var(--light); padding: 60px 20px; text-align: center; }
+        .hero h1 { font-size: 3rem; color: var(--primary); margin: 0; }
+        .code-box { display: inline-block; background: var(--white); padding: 15px 30px; border: 2px dashed var(--accent); margin: 20px 0; font-size: 1.5rem; font-weight: bold; }
+        .cta-btn { background: var(--accent); color: var(--white); padding: 15px 30px; text-decoration: none; border-radius: 4px; font-weight: bold; }
+
+        /* Deals */
+        .deals { padding: 40px 20px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .card { border: 1px solid #ddd; padding: 20px; border-radius: 8px; text-align: center; }
+        .price-old { text-decoration: line-through; color: #888; }
+        .price-sale { color: var(--accent); font-weight: bold; font-size: 1.2rem; }
+
+        /* VIP Signup */
+        .vip-popup { position: fixed; bottom: 20px; right: 20px; background: var(--white); border: 2px solid var(--primary); padding: 20px; width: 300px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .vip-popup h3 { margin-top: 0; color: var(--primary); }
+        .dismiss { background: none; border: none; cursor: pointer; color: #888; float: right; }
+    </style>
+</head>
+<body>
+    <div class="promo-bar">Black Friday Week: 25 % auf Original-Ersatzteile & Zubehör · Code: MEILLER25</div>
+    
+    <header>
+        <div class="logo">MEILLER Kipper</div>
+    </header>
+
+    <main class="hero">
+        <h1>Black Friday Sale</h1>
+        <p>Nur bis 30.11.</p>
+        <div class="code-box">Code: MEILLER25</div>
+        <br>
+        <a href="#" class="cta-btn">Jetzt sparen</a>
+    </main>
+
+    <section class="deals">
+        <div class="card">
+            <h3>Hydraulik-Servicekit</h3>
+            <p><span class="price-old">200 €</span> <span class="price-sale">150 €</span></p>
+        </div>
+        <div class="card">
+            <h3>LED-Arbeitsscheinwerfer-Set</h3>
+            <p><span class="price-old">100 €</span> <span class="price-sale">75 €</span></p>
+        </div>
+        <div class="card">
+            <h3>Original Abdeckplane & Zurrsystem</h3>
+            <p><span class="price-old">300 €</span> <span class="price-sale">225 €</span></p>
+        </div>
+    </section>
+
+    <div class="vip-popup">
+        <button class="dismiss" onclick="this.parentElement.style.display='none'">X</button>
+        <h3>VIP Angebot</h3>
+        <p>Jetzt anmelden und zusätzlich 5 % Workshop-Gutschein sichern!</p>
+        <input type="email" placeholder="E-Mail-Adresse">
+        <button>Anmelden</button>
+    </div>
+</body>
+</html>

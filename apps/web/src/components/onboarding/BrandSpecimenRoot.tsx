@@ -1,16 +1,32 @@
-import { useRef, useState } from 'react';
+import { lazy, useRef, useState } from 'react';
 import { Check, Copy, Download, Pencil, Upload } from 'lucide-react';
 import { HexColorPicker } from 'react-colorful';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
+import type { PhotoRefState } from '../../lib/visualContextState';
 import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
-import { BrandArtifactsExplorer } from './BrandArtifactsExplorer';
-import { BrandInActionCard } from './BrandInActionCard';
-import { BrandVoiceSection } from './BrandVoiceSection';
-import { SpaceAndCornersSection } from './SpaceAndCornersSection';
+import { CornerRadiusShowcase } from './CornerRadiusShowcase';
+import { LazySection } from './LazySection';
+
+const BrandArtifactsExplorer = lazy(() =>
+  import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
+);
+const BrandInActionCard = lazy(() =>
+  import('./BrandInActionCard').then((m) => ({ default: m.BrandInActionCard }))
+);
+const BrandInActionShowcase = lazy(() =>
+  import('./BrandInActionShowcase').then((m) => ({ default: m.BrandInActionShowcase }))
+);
+const BrandVoiceSection = lazy(() =>
+  import('./BrandVoiceSection').then((m) => ({ default: m.BrandVoiceSection }))
+);
+const BrandVisualContextSection = lazy(() =>
+  import('./BrandVisualContextSection').then((m) => ({ default: m.BrandVisualContextSection }))
+);
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
+  variant?: 'legacy' | 'clean';
   logoMode: 'dark' | 'light';
   onChangeLogoMode: (mode: 'dark' | 'light') => void;
   onCopy: (value: string, label: string) => void;
@@ -20,6 +36,8 @@ interface BrandSpecimenRootProps {
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onPublishFile?: (filename: string, content: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
+  onProfileUpdated?: (next: BrandSystemProfile, message: string) => void;
+  onSetImageRefState?: (imageId: string, state: PhotoRefState) => void;
 }
 
 function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: string) {
@@ -43,6 +61,7 @@ function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: strin
 
 export function BrandSpecimenRoot({
   profile,
+  variant = 'legacy',
   logoMode,
   onChangeLogoMode,
   onCopy,
@@ -52,6 +71,8 @@ export function BrandSpecimenRoot({
   onResolveQuestion,
   onPublishFile,
   onUploadLogo,
+  onProfileUpdated,
+  onSetImageRefState,
 }: BrandSpecimenRootProps) {
   const { master } = profile;
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
@@ -62,11 +83,14 @@ export function BrandSpecimenRoot({
   const primaryDisplayFont = master.typography[0]?.family ?? 'Geist';
   const primaryBodyFont =
     master.typography.find((t) => t.role.toLowerCase().includes('body'))?.family ?? 'Inter';
-  const typeScaleLine = master.typography
-    .slice(0, 4)
-    .map((t) => t.size.replace('px', ''))
-    .reverse()
-    .join(' / ');
+  const typeScaleSizes = Array.from(
+    new Set(
+      master.typography
+        .slice(0, 6)
+        .map((t) => t.size.replace(/\s*px$/i, '').trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => Number(a) - Number(b));
 
   const resolvedLogo = resolveLogoForSurface(profile.logos, logoMode);
   const openQuestions = (profile.questions ?? []).filter((q) => !q.resolvedValue);
@@ -96,13 +120,13 @@ export function BrandSpecimenRoot({
       {openQuestions.length > 0 && (
         <section
           aria-labelledby="questions-heading"
-          className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-4"
+          className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-4"
         >
           <div className="flex items-baseline justify-between gap-4">
-            <h2 id="questions-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+            <h2 id="questions-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
               Clarify brand intent
             </h2>
-            <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
               {openQuestions.length} open
             </span>
           </div>
@@ -110,8 +134,8 @@ export function BrandSpecimenRoot({
           <div className="divide-y divide-[rgba(237,237,237,0.08)]">
             {openQuestions.map((q) => (
               <div key={q.id} className="py-3 first:pt-0 last:pb-0 space-y-2">
-                <div className="text-[13px] font-medium text-[#ededed]">{q.question}</div>
-                <p className="text-[12px] text-[#85858b]">{q.reason}</p>
+                <div className="text-[13px] font-medium text-[var(--foreground)]">{q.question}</div>
+                <p className="text-[12px] text-[var(--muted-foreground)]">{q.reason}</p>
                 <div className="flex flex-wrap gap-2 pt-1">
                   {q.options.map((opt) => (
                     <QButton
@@ -133,21 +157,21 @@ export function BrandSpecimenRoot({
       {/* Specimen Grid: Logos, Colors (inline editable), Typography */}
       <section id="tokens" aria-labelledby="meta-heading" className="min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <h2 id="meta-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed] whitespace-nowrap">
+          <h2 id="meta-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)] whitespace-nowrap">
             Base tokens
           </h2>
-          <span className="text-[12px] leading-[16px] text-[#85858b]">
+          <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">
             Inherited by all folders in {master.brandName}
           </span>
         </div>
 
         <div className="grid grid-cols-1 xl:grid-cols-[240px_1.45fr_1fr] gap-4">
           {/* Logos */}
-          <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
+          <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between h-6">
-              <span className="text-[13px] font-medium text-[#a1a1a6]">Logos</span>
+              <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Logos</span>
               <div
-                className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[6px] p-[2px] gap-[2px]"
+                className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]"
                 role="group"
                 aria-label="Logo surface"
               >
@@ -158,8 +182,8 @@ export function BrandSpecimenRoot({
                     onClick={() => onChangeLogoMode(m)}
                     className={`px-2 py-1 rounded-[4px] text-[12px] leading-[16px] capitalize transition-colors cursor-pointer ${
                       logoMode === m
-                        ? 'bg-[#232325] text-[#ededed]'
-                        : 'text-[#85858b] hover:text-[#ededed]'
+                        ? 'bg-[var(--secondary)] text-[var(--foreground)]'
+                        : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                     }`}
                   >
                     {m}
@@ -169,9 +193,9 @@ export function BrandSpecimenRoot({
             </div>
 
             <div
-              className={`h-[120px] rounded-[8px] border border-[rgba(237,237,237,0.08)] flex items-center justify-center p-5 transition-colors select-none ${
+              className={`h-[120px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-5 transition-colors select-none ${
                 logoMode === 'dark'
-                  ? 'bg-[#0f0f10] text-[#ededed]'
+                  ? 'bg-[var(--sidebar)] text-[var(--foreground)]'
                   : 'bg-[#fafafa] text-[#1a1a1a]'
               }`}
             >
@@ -183,12 +207,12 @@ export function BrandSpecimenRoot({
                 />
               ) : (
                 <div className="flex flex-col items-center gap-2 text-center">
-                  <span className="text-[12px] text-[#85858b]">No logo extracted yet</span>
+                  <span className="text-[12px] text-[var(--muted-foreground)]">No logo extracted yet</span>
                   {onUploadLogo && (
                     <button
                       type="button"
                       onClick={() => logoUploadRef.current?.click()}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[rgba(237,237,237,0.14)] bg-[#19191b] text-[12px] text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-[var(--input)] bg-[var(--card)] text-[12px] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                     >
                       <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>Upload SVG / PNG</span>
@@ -209,7 +233,7 @@ export function BrandSpecimenRoot({
               }}
             />
 
-            <div className="flex items-center justify-between gap-2 font-mono-code text-[12px] leading-[16px] text-[#85858b]">
+            <div className="flex items-center justify-between gap-2 font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
               <span className="truncate">
                 {resolvedLogo
                   ? `${brandSlug}-${logoMode}.${resolvedLogo.extension}`
@@ -221,7 +245,7 @@ export function BrandSpecimenRoot({
                     type="button"
                     title="Copy SVG markup"
                     onClick={() => onCopy(resolvedLogo.svgMarkup!, `${brandSlug}-${logoMode}.svg`)}
-                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
                   </button>
@@ -237,7 +261,7 @@ export function BrandSpecimenRoot({
                         resolvedLogo.src
                       )
                     }
-                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
                   </button>
@@ -247,7 +271,7 @@ export function BrandSpecimenRoot({
                     type="button"
                     title={`Replace ${logoMode} logo`}
                     onClick={() => logoUploadRef.current?.click()}
-                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                    className="w-6 h-6 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
                   </button>
@@ -255,17 +279,17 @@ export function BrandSpecimenRoot({
               </div>
             </div>
             {resolvedLogo && (
-              <div className="text-[11px] text-[#85858b] -mt-2">
+              <div className="text-[11px] text-[var(--muted-foreground)] -mt-2">
                 {resolvedLogo.statusLabel}
               </div>
             )}
           </div>
 
           {/* Colors (click to copy, pencil to edit hex inline) */}
-          <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-4 sm:p-5 flex flex-col gap-4 min-w-0">
+          <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 flex flex-col gap-4 min-w-0">
             <div className="flex flex-wrap items-center justify-between gap-2 min-h-6">
-              <span className="text-[13px] font-medium text-[#a1a1a6]">Colors</span>
-              <span className="font-mono-code text-[12px] text-[#85858b]">Click to copy or edit</span>
+              <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Colors</span>
+              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">Click to copy or edit</span>
             </div>
 
             <div className="grid grid-cols-[repeat(auto-fit,minmax(185px,1fr))] gap-2">
@@ -278,7 +302,7 @@ export function BrandSpecimenRoot({
                 return (
                   <div
                     key={`${c.name}-${idx}`}
-                    className="relative flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#141415] hover:border-[rgba(237,237,237,0.16)] transition-colors min-w-0"
+                    className="relative flex items-center justify-between gap-2 px-3 py-2 rounded-[8px] border border-[var(--border)] bg-[var(--background)] hover:border-[var(--input)] transition-colors min-w-0"
                   >
                     <button
                       type="button"
@@ -290,7 +314,7 @@ export function BrandSpecimenRoot({
                         style={{ backgroundColor: activeHex }}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] leading-[16px] font-medium text-[#ededed] truncate">
+                        <span className="block text-[13px] leading-[16px] font-medium text-[var(--foreground)] truncate">
                           {c.name}
                         </span>
                         {isEditing ? (
@@ -308,11 +332,11 @@ export function BrandSpecimenRoot({
                               }
                             }}
                             aria-label={`Hex value for ${c.name}`}
-                            className="w-20 mt-[2px] px-1 rounded-[4px] bg-[#232325] font-mono-code text-[12px] text-[#ededed] outline-none"
+                            className="w-20 mt-[2px] px-1 rounded-[4px] bg-[var(--secondary)] font-mono-code text-[12px] text-[var(--foreground)] outline-none"
                             autoFocus
                           />
                         ) : (
-                          <span className="block font-mono-code text-[12px] leading-[16px] text-[#85858b] mt-[2px] tabular-nums truncate">
+                          <span className="block font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] mt-[2px] tabular-nums truncate">
                             {c.hex}
                           </span>
                         )}
@@ -332,7 +356,7 @@ export function BrandSpecimenRoot({
                           setHexDraft(c.hex);
                         }
                       }}
-                      className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                      className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                     >
                       {isEditing ? (
                         <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
@@ -342,7 +366,7 @@ export function BrandSpecimenRoot({
                     </button>
                     {isEditing && (
                       <div
-                        className="absolute left-0 top-full mt-2 z-30 p-3 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.14)] shadow-xl space-y-2"
+                        className="absolute left-0 top-full mt-2 z-30 p-3 rounded-[10px] bg-[var(--card)] border border-[var(--input)] shadow-xl space-y-2"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <HexColorPicker
@@ -351,7 +375,7 @@ export function BrandSpecimenRoot({
                           style={{ width: 180, height: 140 }}
                         />
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono-code text-[11px] text-[#a1a1a6] tabular-nums">
+                          <span className="font-mono-code text-[11px] text-[var(--ink-secondary)] tabular-nums">
                             {activeHex}
                           </span>
                           <button
@@ -376,60 +400,97 @@ export function BrandSpecimenRoot({
           </div>
 
           {/* Typography */}
-          <div className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 flex flex-col gap-4">
+          <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 flex flex-col gap-4">
             <div className="flex items-center justify-between h-6">
-              <span className="text-[13px] font-medium text-[#a1a1a6]">Typography</span>
-              <span className="font-mono-code text-[12px] text-[#85858b]">{primaryDisplayFont}</span>
+              <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Typography</span>
             </div>
 
-            <div className="text-[40px] leading-[44px] font-medium tracking-[-0.02em] text-[#ededed]">
-              Aa Bb
-            </div>
-
-            <div className="flex flex-col border-t border-[rgba(237,237,237,0.08)] pt-2">
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Heading</span>
-                <span className="font-mono-code text-[12px] text-[#85858b]">{primaryDisplayFont}</span>
+            <div className="flex flex-col divide-y divide-[rgba(237,237,237,0.08)]">
+              <div className="py-3 first:pt-0 flex items-center justify-between gap-3">
+                <span className="text-[14px] text-[var(--ink-secondary)]">Heading</span>
+                <button
+                  type="button"
+                  onClick={() => onCopy(primaryDisplayFont, primaryDisplayFont)}
+                  className="px-2.5 py-1 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[var(--foreground)] transition-colors cursor-pointer"
+                >
+                  {primaryDisplayFont}
+                </button>
               </div>
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Body</span>
-                <span className="font-mono-code text-[12px] text-[#85858b]">{primaryBodyFont}</span>
+              <div className="py-3 flex items-center justify-between gap-3">
+                <span className="text-[14px] text-[var(--ink-secondary)]">Body</span>
+                <button
+                  type="button"
+                  onClick={() => onCopy(primaryBodyFont, primaryBodyFont)}
+                  className="px-2.5 py-1 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[var(--foreground)] transition-colors cursor-pointer"
+                >
+                  {primaryBodyFont}
+                </button>
               </div>
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Scale</span>
-                <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">{typeScaleLine} px</span>
-              </div>
-              <div className="h-8 flex items-center justify-between text-[13px]">
-                <span className="text-[#a1a1a6]">Controls</span>
-                <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
-                  {profile.constraints?.controlHeight
-                    ? `${profile.constraints.controlHeight.min}–${profile.constraints.controlHeight.max} px`
-                    : `${master.spacing[master.spacing.length - 1]?.value ?? '4 px'} · 4 px grid`}
-                </span>
-              </div>
+              {typeScaleSizes.length > 0 && (
+                <div className="py-3 last:pb-0 flex items-center justify-between gap-3 flex-wrap">
+                  <span className="text-[14px] text-[var(--ink-secondary)]">Scale</span>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    {typeScaleSizes.map((size) => (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => onCopy(`${size}px`, `${size}px`)}
+                        className="px-2 py-0.5 rounded-[6px] bg-[var(--background)] border border-[var(--border)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[var(--foreground)] tabular-nums transition-colors cursor-pointer"
+                      >
+                        {size}px
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Space, corners & live component specimens */}
-      <SpaceAndCornersSection profile={profile} onCopy={onCopy} />
+      {/* Corner geometry graph & live demo button */}
+      <CornerRadiusShowcase profile={profile} onCopy={onCopy} />
 
-      {/* Designlang-inspired Accessible Spec, Tokens, Connect Agents & Prompt Pack */}
-      <BrandArtifactsExplorer
-        profile={profile}
-        onCopy={onCopy}
-        onPublishFile={onPublishFile}
-      />
+      {onProfileUpdated && onSetImageRefState && (
+        <LazySection minHeight={260}>
+          <BrandVisualContextSection
+            profile={profile}
+            onCopy={onCopy}
+            onProfileUpdated={onProfileUpdated}
+            onSetImageRefState={onSetImageRefState}
+          />
+        </LazySection>
+      )}
 
-      {/* Voice & Copy Spectrum + Concise Do/Don't Examples */}
-      <BrandVoiceSection
-        profile={profile}
-        onUpdateVoiceAxis={onUpdateVoiceAxis}
-        onAddVoiceRule={onAddVoiceRule}
-      />
+      {variant === 'clean' ? (
+        <LazySection minHeight={360}>
+          <BrandInActionShowcase profile={profile} />
+        </LazySection>
+      ) : (
+        <>
+          {/* Actionable coding-agent connect & editable brand files */}
+          <LazySection minHeight={320}>
+            <BrandArtifactsExplorer
+              profile={profile}
+              onCopy={onCopy}
+              onPublishFile={onPublishFile}
+            />
+          </LazySection>
 
-      <BrandInActionCard profile={profile} />
+          {/* Voice & Copy Spectrum + Concise Do/Don't Examples */}
+          <LazySection minHeight={260}>
+            <BrandVoiceSection
+              profile={profile}
+              onUpdateVoiceAxis={onUpdateVoiceAxis}
+              onAddVoiceRule={onAddVoiceRule}
+            />
+          </LazySection>
+
+          <LazySection minHeight={260}>
+            <BrandInActionCard profile={profile} />
+          </LazySection>
+        </>
+      )}
     </div>
   );
 }

@@ -25,21 +25,21 @@ export function BillingView() {
     <PageScroll withSubnav>
       {/* Settings subnav aligned identically with Clients */}
       <div className="w-[184px] shrink-0 select-none">
-        <h2 className="text-[15px] font-semibold text-[#ededed] px-2.5 mb-3.5 leading-[34px]">
+        <h2 className="text-[15px] font-medium text-[var(--foreground)] px-2 mb-4 leading-[32px]">
           Settings
         </h2>
 
-        <div className="text-[12px] text-[#85858b] px-2.5 mb-1.5">Personal</div>
+        <div className="text-[12px] text-[var(--muted-foreground)] px-2 mb-2">Personal</div>
         <button
           type="button"
-          className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2.5 text-[13.5px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/40 mb-4 cursor-pointer"
+          className="w-full h-8 px-2 rounded-[8px] flex items-center gap-2 text-[14px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 mb-6 transition-colors cursor-pointer"
         >
-          <UserSquare2 className="w-4 h-4 text-[#85858b]" />
+          <UserSquare2 className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
           <span>Profile</span>
         </button>
 
-        <div className="text-[12px] text-[#85858b] px-2.5 mb-1.5">Workspace</div>
-        <div className="space-y-0.5">
+        <div className="text-[12px] text-[var(--muted-foreground)] px-2 mb-2">Workspace</div>
+        <div className="space-y-1">
           {[
             { label: 'General', icon: SlidersHorizontal, active: false },
             { label: 'Members', icon: User, active: false },
@@ -51,16 +51,17 @@ export function BillingView() {
               <button
                 key={item.label}
                 type="button"
-                className={`w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2.5 text-[13.5px] transition-colors cursor-pointer ${
+                className={`w-full h-8 px-2 rounded-[8px] flex items-center gap-2 text-[14px] transition-colors cursor-pointer ${
                   item.active
-                    ? 'bg-[#232325]/70 text-[#ededed] font-medium'
-                    : 'text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/40'
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60'
                 }`}
               >
                 <Icon
-                  className={`w-4 h-4 ${
-                    item.active ? 'text-[#8b96fd]' : 'text-[#85858b]'
+                  className={`w-4 h-4 shrink-0 ${
+                    item.active ? 'text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'
                   }`}
+                  strokeWidth={1.5}
                 />
                 <span>{item.label}</span>
               </button>
@@ -74,31 +75,31 @@ export function BillingView() {
         <PageHeader title="Billing" />
 
         {/* Plan card */}
-        <SectionCard className="mb-7 flex items-center justify-between">
+        <SectionCard className="mb-6 flex items-center justify-between">
           <div>
-            <div className="text-[15px] font-semibold text-[#ededed]">Explore</div>
-            <div className="text-[13.5px] text-[#85858b] mt-1">
+            <div className="text-[15px] font-medium text-[var(--foreground)]">Explore</div>
+            <div className="text-[13px] text-[var(--muted-foreground)] mt-1 tabular-nums">
               Free plan · 100K credits included
             </div>
           </div>
           <QButton variant="primary">Upgrade</QButton>
         </SectionCard>
 
-        <h2 className="text-[15px] font-semibold text-[#ededed] mb-3.5">Usage</h2>
+        <h2 className="text-[15px] font-medium text-[var(--foreground)] mb-4">Usage</h2>
 
         {/* Credits bar */}
-        <SectionCard className="mb-5">
-          <div className="text-[14.5px] font-semibold text-[#ededed] mb-4">
+        <SectionCard className="mb-4">
+          <div className="text-[14px] font-medium text-[var(--foreground)] mb-4">
             Credits
           </div>
-          <div className="flex items-center justify-between text-[13px] mb-2">
-            <span className="text-[#ededed]">0% used</span>
-            <span className="text-[#85858b]">8.7 of 100K credits</span>
+          <div className="flex items-center justify-between text-[13px] mb-2 tabular-nums">
+            <span className="text-[var(--foreground)]">0% used</span>
+            <span className="text-[var(--muted-foreground)]">8.7 of 100K credits</span>
           </div>
-          <div className="w-full h-2.5 rounded-full bg-[#232325] overflow-hidden mb-3">
-            <div className="h-full w-[1%] bg-[#412bcf] rounded-full" />
+          <div className="w-full h-2 rounded-[4px] bg-[var(--secondary)] overflow-hidden mb-3">
+            <div className="h-full w-[1%] bg-[#412bcf] rounded-[4px]" />
           </div>
-          <div className="text-[12.5px] text-[#85858b]">
+          <div className="text-[12px] text-[var(--muted-foreground)]">
             Current period resets on Dec 21, 2026
           </div>
         </SectionCard>
@@ -106,17 +107,17 @@ export function BillingView() {
         {/* Daily credit usage chart */}
         <SectionCard>
           <div className="flex items-center justify-between mb-6">
-            <span className="text-[14.5px] font-semibold text-[#ededed]">
+            <span className="text-[14px] font-medium text-[var(--foreground)]">
               Daily credit usage
             </span>
             <QButton variant="outline">
               <span>This period</span>
-              <ChevronDown className="w-3.5 h-3.5 text-[#85858b]" />
+              <ChevronDown className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
             </QButton>
           </div>
 
-          <div className="h-[164px] flex items-end gap-4 pl-6 pr-2 border-b border-[rgba(237,237,237,0.08)] relative">
-            <div className="absolute left-0 top-0 bottom-0 flex flex-col justify-between text-[12px] text-[#85858b]">
+          <div className="h-[164px] flex items-end gap-4 pl-6 pr-2 border-b border-[var(--border)] relative">
+            <div className="absolute left-0 top-0 bottom-0 flex flex-col justify-between font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
               <span>9</span>
               <span>6</span>
               <span>3</span>
@@ -130,7 +131,7 @@ export function BillingView() {
               >
                 {d.value > 0 && (
                   <div
-                    className="w-full max-w-[50px] rounded-t-[6px] bg-[#232258] border border-[#363487]/60"
+                    className="w-full max-w-[48px] rounded-t-[6px] bg-[#412bcf]"
                     style={{ height: `${(d.value / 9) * 100}%` }}
                   />
                 )}
@@ -138,7 +139,7 @@ export function BillingView() {
             ))}
           </div>
 
-          <div className="flex gap-4 pl-6 pr-2 mt-2.5 text-[12px] text-[#85858b]">
+          <div className="flex gap-4 pl-6 pr-2 mt-3 font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
             {DAILY_USAGE.map((d) => (
               <div key={d.date} className="flex-1 text-center">
                 {d.date}
@@ -146,18 +147,18 @@ export function BillingView() {
             ))}
           </div>
 
-          <div className="flex items-center gap-5 mt-5 text-[12.5px] text-[#85858b]">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-[2px] bg-[#412bcf]" />
-              <span className="border-b border-dotted border-white/30">Agents</span>
+          <div className="flex items-center gap-4 mt-4 text-[12px] text-[var(--muted-foreground)]">
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-[2px] bg-[#412bcf]" />
+              <span>Agents</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-[2px] bg-[#262560]" />
-              <span className="border-b border-dotted border-white/30">Files</span>
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-[2px] bg-[#3f3f46]" />
+              <span>Files</span>
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-[2px] bg-[#363488]" />
-              <span className="border-b border-dotted border-white/30">Searches</span>
+            <span className="flex items-center gap-2">
+              <span className="w-2 h-2 rounded-[2px] bg-[var(--secondary)] border border-[var(--input)]" />
+              <span>Searches</span>
             </span>
           </div>
         </SectionCard>

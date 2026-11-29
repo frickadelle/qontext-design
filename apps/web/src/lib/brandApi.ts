@@ -1,4 +1,4 @@
-import type { BrandReviewItem, BrandSystemProfile } from '../types/brandSystem';
+import type { BrandReviewItem, BrandSourceRecord, BrandSystemProfile } from '../types/brandSystem';
 import { getGeminiApiKey } from './gemini';
 
 function authHeaders(): Record<string, string> {
@@ -114,8 +114,8 @@ export async function extractBrandFromPdf(input: {
   return body;
 }
 
-const EXTRACT_TIMEOUT_MS = 105_000;
-const CONVERT_TIMEOUT_MS = 25_000;
+const EXTRACT_TIMEOUT_MS = 28_000;
+const CONVERT_TIMEOUT_MS = 18_000;
 
 function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -144,7 +144,7 @@ export async function extractBrandFromUrl(
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         url,
-        maxPages: 8,
+        maxPages: 2,
         includeDesignMd: true,
         includeDtcg: true,
         includeImageDataUris: true,
@@ -209,4 +209,53 @@ export async function decideBrandReview(
   } catch {
     return null;
   }
+}
+
+export interface BrandSourcesUploadResult {
+  brandId: string;
+  ingested: number;
+  deduped: number;
+  failed?: number;
+  addedImages: number;
+  sources: BrandSourceRecord[];
+  profile: BrandSystemProfile;
+}
+
+export async function fetchBrandSources(brandId: string): Promise<BrandSourceRecord[]> {
+  try {
+    const res = await fetch(`/api/brands/${encodeURIComponent(brandId)}/sources`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) return [];
+    const data = (await res.json()) as { sources?: BrandSourceRecord[] };
+    return Array.isArray(data.sources) ? data.sources : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function uploadBrandSources(
+  brandId: string,
+  input: { files?: File[]; urls?: string[]; notes?: string }
+): Promise<BrandSourcesUploadResult> {
+  const form = new FormData();
+  for (const file of input.files ?? []) {
+    form.append('files', file, file.name);
+  }
+  if (input.urls?.length) {
+    form.append('urls', input.urls.join('\n'));
+  }
+  if (input.notes?.trim()) {
+    form.append('notes', input.notes.trim());
+  }
+  const res = await fetch(`/api/brands/${encodeURIComponent(brandId)}/sources`, {
+    method: 'POST',
+    headers: { ...authHeaders() },
+    body: form,
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(errText || `Upload failed (${res.status})`);
+  }
+  return (await res.json()) as BrandSourcesUploadResult;
 }

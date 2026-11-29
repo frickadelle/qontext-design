@@ -5,6 +5,7 @@
  */
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import { serializeProfileToDesignMd } from "../brands/bridge";
+import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandStore } from "../brands/store";
 import type { BrandRagService } from "../rag/service";
 import type { RagAudience, RagChannel } from "../rag/taxonomy";
@@ -40,10 +41,30 @@ const MCP_TOOLS = [
         query: { type: "string" },
         treePath: { type: "string" },
         audience: { type: "string", enum: ["global", "external", "internal", "content"] },
-        channel: { type: "string", enum: ["all", "web", "app", "social", "video", "print"] },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+        },
         limit: { type: "number" },
       },
       required: ["brandId", "query"],
+    },
+  },
+  {
+    name: "get_brand_photos",
+    description:
+      "Brand photo references and visual style clusters for image/video generation (e.g. Nano Banana, Veo): supports semantic RAG query, cluster filter, role filter, and golden-only mode, returning style prompts, video directives, logo URLs, and curated reference photo URLs.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        query: { type: "string", description: "Optional semantic intent, e.g. 'business man with electric car'" },
+        cluster: { type: "string", description: "Optional visual style cluster id or name" },
+        role: { type: "string", enum: ["product", "lifestyle", "people", "environment", "texture", "ui", "other"] },
+        goldenOnly: { type: "boolean", description: "When true, return only curated Golden Reference photos" },
+        limit: { type: "number" },
+      },
+      required: ["brandId"],
     },
   },
   {
@@ -89,11 +110,23 @@ function textResult(text: string, isError = false) {
   return { content: [{ type: "text", text }], isError };
 }
 
-function formatScopedBrief(profile: BrandSystemProfile, treePath: string): string {
+function normalizeMcpChannel(raw: unknown): RagChannel | undefined {
+  if (typeof raw !== "string" || !raw.trim()) return undefined;
+  const clean = raw.trim().toLowerCase();
+  const aliases: Record<string, RagChannel> = {
+    app: "internal-app",
+    social: "instagram",
+    video: "tv",
+    print: "slides",
+  };
+  return (aliases[clean] ?? clean) as RagChannel;
+}
+
+function formatScopedBrief(profile: BrandSystemProfile, treePath: string, origin?: string): string {
   const sub = profile.subLayers.find(
     (s) => s.treePath === treePath || treePath.startsWith(`${s.treePath}/`)
   );
-  const designMd = profile.designMd || serializeProfileToDesignMd(profile);
+  const designMd = serializeProfileToDesignMd(profile, { origin });
   if (!sub) return designMd;
   return [
     designMd,
@@ -106,15 +139,16 @@ function formatScopedBrief(profile: BrandSystemProfile, treePath: string): strin
 
 export async function handleMcpRequest(
   reqBody: JsonRpcRequest,
-  deps: { store: BrandStore; rag: BrandRagService }
+  deps: { store: BrandStore; rag: BrandRagService; defaultBrandId?: string; origin?: string }
 ): Promise<Record<string, unknown>> {
   const { id, method, params = {} } = reqBody;
+  const fallbackBrand = (deps.defaultBrandId || "finn").trim() || "finn";
 
   if (method === "initialize") {
     return ok(id, {
       protocolVersion: "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "qontext-design", version: "0.2.0" },
+      serverInfo: { name: "qontext-design", version: "0.3.0" },
     });
   }
 
@@ -133,32 +167,173 @@ export async function handleMcpRequest(
       : {}) as Record<string, unknown>;
 
     if (name === "get_brand_brief") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
       if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
-      return ok(id, textResult(formatScopedBrief(profile, treePath)));
+      return ok(id, textResult(formatScopedBrief(profile, treePath, deps.origin)));
     }
 
     if (name === "retrieve_brand_assets") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const profile = await deps.store.getBrand(brandId);
-      if (profile && deps.rag.getStatus().memoryIndexedCount === 0) {
-        await deps.rag.index({ companyId: profile.id, assets: profile.assets });
+      if (profile && !deps.rag.hasIndexedCompany(profile.id)) {
+        await indexBrandProfileInRag(deps.rag, profile);
       }
       const res = await deps.rag.retrieve({
-        companyId: brandId,
+        companyId: profile?.id ?? brandId,
         query: String(args.query || ""),
         treePath: typeof args.treePath === "string" ? args.treePath : "/",
         audience: typeof args.audience === "string" ? (args.audience as RagAudience) : undefined,
-        channel: typeof args.channel === "string" ? (args.channel as RagChannel) : undefined,
+        channel: normalizeMcpChannel(args.channel),
         limit: typeof args.limit === "number" ? args.limit : 6,
       });
       return ok(id, textResult(JSON.stringify(res, null, 2)));
     }
 
+    if (name === "get_brand_photos") {
+      const brandId = String(args.brandId || fallbackBrand);
+      const profile = await deps.store.getBrand(brandId);
+      if (!profile) return ok(id, textResult(`Brand "${brandId}" not found.`, true));
+      const query = typeof args.query === "string" ? args.query.trim() : "";
+      const clusterFilter = typeof args.cluster === "string" ? args.cluster.trim().toLowerCase() : "";
+      const role = typeof args.role === "string" ? args.role : undefined;
+      const goldenOnly = args.goldenOnly === true;
+      const limit = typeof args.limit === "number" ? Math.min(20, Math.max(1, args.limit)) : 6;
+
+      const clusters = profile.photoClusters ?? [];
+      let activeCluster = clusterFilter
+        ? clusters.find(
+            (c) => c.id.toLowerCase() === clusterFilter || c.name.toLowerCase().includes(clusterFilter)
+          ) ?? null
+        : null;
+
+      let rankedIds: string[] | null = null;
+      if (query) {
+        if (!deps.rag.hasIndexedCompany(profile.id)) {
+          await indexBrandProfileInRag(deps.rag, profile);
+        }
+        const ragRes = await deps.rag.retrieve({
+          companyId: profile.id,
+          query,
+          category: "imagery",
+          limit: Math.max(limit * 2, 10),
+        });
+        rankedIds = [];
+        for (const hit of ragRes.results) {
+          if (hit.asset.id.startsWith("photo-cluster-") && !activeCluster) {
+            const cid = hit.asset.id.slice("photo-cluster-".length);
+            activeCluster = clusters.find((c) => c.id === cid) ?? activeCluster;
+          } else if (hit.asset.id.startsWith("photo-")) {
+            rankedIds.push(hit.asset.id.slice("photo-".length));
+          }
+        }
+      }
+
+      if (!activeCluster && clusters.length > 0) activeCluster = clusters[0];
+
+      // URLs only: inline data URIs would blow up the agent's context window.
+      let pool = (profile.images ?? []).filter((img) => !img.excluded);
+      if (role) pool = pool.filter((img) => img.role === role);
+      if (clusterFilter && activeCluster) {
+        pool = pool.filter(
+          (img) =>
+            img.clusterId === activeCluster!.id || activeCluster!.goldenReferenceIds.includes(img.id)
+        );
+      }
+      if (goldenOnly) {
+        const goldenSet = new Set(clusters.flatMap((c) => c.goldenReferenceIds));
+        pool = pool.filter((img) => img.goldenCandidate || goldenSet.has(img.id));
+      }
+      if (rankedIds && rankedIds.length > 0) {
+        const rankMap = new Map(rankedIds.map((pid, idx) => [pid, idx]));
+        pool = [...pool].sort((a, b) => {
+          const ra = rankMap.get(a.id) ?? 999;
+          const rb = rankMap.get(b.id) ?? 999;
+          if (ra !== rb) return ra - rb;
+          return (b.referenceScore ?? 0) - (a.referenceScore ?? 0);
+        });
+      }
+
+      const origin = (deps.origin || "").replace(/\/+$/, "");
+      const slug = encodeURIComponent(profile.id);
+      const logoUrls = {
+        ...(profile.logos?.onDark ? { onDark: profile.logos.onDark.imageUrl || `${origin}/api/brands/${slug}/logos/dark.svg` } : {}),
+        ...(profile.logos?.onLight ? { onLight: profile.logos.onLight.imageUrl || `${origin}/api/brands/${slug}/logos/light.svg` } : {}),
+        ...(profile.logos?.mark ? { mark: profile.logos.mark.imageUrl || `${origin}/api/brands/${slug}/logos/mark.svg` } : {}),
+      };
+
+      const photos = pool.slice(0, limit).map((img) => ({
+        id: img.id,
+        url: img.url,
+        ...(img.gcsUri ? { gcsUri: img.gcsUri } : {}),
+        role: img.role ?? img.kind,
+        ...(img.refRole ? { refRole: img.refRole } : {}),
+        ...(img.clusterId ? { clusterId: img.clusterId } : {}),
+        ...(img.referenceScore !== undefined ? { referenceScore: img.referenceScore } : {}),
+        ...(img.goldenCandidate !== undefined ? { goldenCandidate: img.goldenCandidate } : {}),
+        subject: img.subject,
+        description: img.description,
+        ...(img.anchorObjects?.length ? { anchorObjects: img.anchorObjects } : {}),
+        ...(img.lighting ? { lighting: img.lighting } : {}),
+        ...(img.colorMood ? { colorMood: img.colorMood } : {}),
+        ...(img.useFor?.length ? { useFor: img.useFor } : {}),
+        tags: img.tags,
+        width: img.width,
+        height: img.height,
+      }));
+
+      // Split exact product anchors (max 1 recommended per generation) vs. style/lighting refs (2-3).
+      // Explicit user-curated `refRole` overrides automated cluster/role defaults.
+      const productIdSet = new Set(activeCluster?.productReferenceIds ?? []);
+      const styleIdSet = new Set(activeCluster?.styleReferenceIds ?? []);
+      const productRefs = photos
+        .filter((p) =>
+          p.refRole
+            ? p.refRole === "product"
+            : productIdSet.size
+              ? productIdSet.has(p.id)
+              : p.role === "product"
+        )
+        .slice(0, 2);
+      const styleRefs = photos
+        .filter((p) =>
+          p.refRole
+            ? p.refRole === "style"
+            : styleIdSet.size
+              ? styleIdSet.has(p.id)
+              : p.role !== "product" && !productRefs.some((pr) => pr.id === p.id)
+        )
+        .slice(0, 3);
+
+      return ok(
+        id,
+        textResult(
+          JSON.stringify(
+            {
+              brandId,
+              clusters,
+              activeCluster,
+              style: profile.photoStyle ?? null,
+              guidelines: profile.visualGuidelines ?? [],
+              nanoBananaPrompt: activeCluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || null,
+              videoDirectives: activeCluster?.videoDirectives || profile.photoStyle?.videoDirectives || null,
+              generationGuidance:
+                "Attach at most 1 productRef (exact geometry) + 2-3 styleRefs (lighting/mood/framing) to avoid blended product geometry.",
+              productRefs,
+              styleRefs,
+              logoUrls,
+              photos,
+            },
+            null,
+            2
+          )
+        )
+      );
+    }
+
     if (name === "check_brand_compliance") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const content = String(args.content || "");
       const treePath = String(args.treePath || "/");
       const profile = await deps.store.getBrand(brandId);
@@ -168,7 +343,7 @@ export async function handleMcpRequest(
     }
 
     if (name === "propose_brand_update") {
-      const brandId = String(args.brandId || "finn");
+      const brandId = String(args.brandId || fallbackBrand);
       const title = String(args.title || "").trim();
       const summary = String(args.summary || "").trim();
       if (!title || !summary) {

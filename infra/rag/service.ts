@@ -94,6 +94,10 @@ export class BrandRagService {
     };
   }
 
+  hasIndexedCompany(companyId: string): boolean {
+    return this.store.getCompanyMemoryCount(companyId) > 0;
+  }
+
   async index(request: RagIndexRequest, overrideGeminiKey?: string): Promise<RagIndexResult> {
     const startedAt = Date.now();
     const companyId = (request.companyId ?? "").trim().toLowerCase();
@@ -114,14 +118,28 @@ export class BrandRagService {
       if (!rawAsset || typeof rawAsset.id !== "string" || typeof rawAsset.title !== "string") {
         throw new RagValidationError("Each asset must include string id and title.");
       }
-      const record = normalizeRagAsset(companyId, rawAsset);
-      const embedded = await this.store.embedText(
-        record.embeddingText,
-        "RETRIEVAL_DOCUMENT",
-        overrideGeminiKey
+    }
+
+    const INDEX_CONCURRENCY = 6;
+    for (let start = 0; start < request.assets.length; start += INDEX_CONCURRENCY) {
+      const slice = request.assets.slice(start, start + INDEX_CONCURRENCY);
+      const results = await Promise.all(
+        slice.map(async (rawAsset) => {
+          const record = normalizeRagAsset(companyId, rawAsset);
+          const embedded = await this.store.embedText(
+            record.embeddingText,
+            "RETRIEVAL_DOCUMENT",
+            overrideGeminiKey
+          );
+          const mode = await this.store.upsert(record, embedded.vector);
+          return { provider: embedded.provider, mode };
+        })
       );
-      embeddingProvider = embedded.provider;
-      finalMode = await this.store.upsert(record, embedded.vector);
+      const last = results[results.length - 1];
+      if (last) {
+        embeddingProvider = last.provider;
+        finalMode = last.mode;
+      }
     }
 
     return {

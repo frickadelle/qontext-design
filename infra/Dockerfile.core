@@ -30,6 +30,7 @@ COPY --from=build /app/infra/ai ./infra/ai
 COPY --from=build /app/infra/brands ./infra/brands
 COPY --from=build /app/infra/mcp ./infra/mcp
 COPY --from=build /app/infra/rag ./infra/rag
+COPY --from=build /app/infra/storage ./infra/storage
 COPY --from=build /app/infra/telemetry ./infra/telemetry
 COPY --from=build /app/services ./services
 COPY --from=build /app/packages ./packages

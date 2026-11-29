@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MEILLER Kipper Black Friday Sale</title>
+    <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;700&family=Teko:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #8C8138;
+            --secondary: #343338;
+            --background: #FFFFFF;
+            --foreground: #000000;
+            --accent: #FEE54B;
+            --text-heading: 'Teko', sans-serif;
+            --text-body: 'Barlow', sans-serif;
+        }
+        body {
+            font-family: var(--text-body);
+            margin: 0;
+            color: var(--foreground);
+            background: var(--background);
+        }
+        .promo-bar {
+            background: var(--primary);
+            color: white;
+            text-align: center;
+            padding: 10px;
+            font-weight: bold;
+        }
+        header {
+            background: var(--secondary);
+            padding: 15px 30px;
+            display: flex;
+            align-items: center;
+        }
+        header img {
+            height: 40px;
+        }
+        .hero {
+            background-image: url('https://www.meiller.com/media/_processed_/2/d/csm_keyvisual-tectris-tectrum-trigenius-2560x1440_5df81cea46.png');
+            background-size: cover;
+            background-position: center;
+            padding: 100px 30px;
+            color: white;
+            text-align: center;
+        }
+        .hero h1 {
+            font-family: var(--text-heading);
+            font-size: 50px;
+            margin: 0;
+        }
+        .hero .code {
+            font-size: 24px;
+            background: rgba(0,0,0,0.5);
+            padding: 10px;
+            display: inline-block;
+            margin: 10px 0;
+        }
+        .btn {
+            background: var(--primary);
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            cursor: pointer;
+            font-family: var(--text-heading);
+            font-size: 18px;
+            border-radius: 0px;
+        }
+        .deals {
+            padding: 50px 30px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+        }
+        .card {
+            border: 1px solid #ddd;
+            padding: 20px;
+            border-radius: 8px;
+        }
+        .card h3 {
+            font-family: var(--text-heading);
+        }
+        .price {
+            text-decoration: line-through;
+            color: #818085;
+        }
+        .sale-price {
+            color: var(--primary);
+            font-weight: bold;
+            font-size: 20px;
+        }
+        .vip-card {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            border: 1px solid var(--secondary);
+        }
+    </style>
+</head>
+<body>
+    <div class="promo-bar">Black Friday Week: 25 % auf Original-Ersatzteile & Zubehör · Code: MEILLER25</div>
+    <header>
+        <img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER Logo">
+    </header>
+    <section class="hero">
+        <h1>Black Friday Sale: 25 % Rabatt</h1>
+        <div class="code">Code: MEILLER25</div>
+        <p>Nur bis 30.11.</p>
+        <button class="btn">Jetzt sparen</button>
+    </section>
+    <section class="deals">
+        <div class="card">
+            <h3>Hydraulik-Servicekit</h3>
+            <p><span class="price">200 €</span> <span class="sale-price">150 €</span></p>
+        </div>
+        <div class="card">
+            <h3>LED-Arbeitsscheinwerfer-Set</h3>
+            <p><span class="price">100 €</span> <span class="sale-price">75 €</span></p>
+        </div>
+        <div class="card">
+            <h3>Original MEILLER Abdeckplane & Zurrsystem</h3>
+            <p><span class="price">300 €</span> <span class="sale-price">225 €</span></p>
+        </div>
+    </section>
+    <div class="vip-card">
+        <h3>VIP E-Mail-Signup</h3>
+        <p>Extra 5 % Workshop-Gutschein sichern!</p>
+        <button class="btn">Anmelden</button>
+        <button onclick="this.parentElement.style.display='none'">Schließen</button>
+    </div>
+</body>
+</html>

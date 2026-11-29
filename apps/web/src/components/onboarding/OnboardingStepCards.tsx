@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FileCode2, FileImage, FileText, Upload, X } from 'lucide-react';
 import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
 import { QButton } from '../QButton';
@@ -42,10 +42,10 @@ export function UrlEntryCard({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[#ededed]">
+        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
           Import brand context
         </h1>
-        <p className="text-[13px] text-[#a1a1a6]">
+        <p className="text-[13px] text-[var(--ink-secondary)]">
           Enter a website or Figma file URL, or upload a brand PDF or Tokens Studio / W3C DTCG JSON.
         </p>
       </div>
@@ -57,7 +57,6 @@ export function UrlEntryCard({
         }}
         className="q-onboarding-card rounded-[12px] p-4 sm:p-5 space-y-4"
       >
-        <span className="q-laser-edge" aria-hidden="true" />
         <div className="flex items-center gap-2">
           <input
             type="text"
@@ -66,7 +65,7 @@ export function UrlEntryCard({
             placeholder="finn.com or https://www.figma.com/design/..."
             aria-label="Website or Figma URL"
             autoFocus
-            className="flex-1 min-w-0 h-9 px-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.14)] text-[14px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.28)] transition-colors"
+            className="flex-1 min-w-0 h-9 px-3 rounded-[8px] bg-[var(--background)] border border-[var(--input)] text-[14px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[rgba(237,237,237,0.28)] transition-colors"
           />
           <QButton
             type="submit"
@@ -80,14 +79,14 @@ export function UrlEntryCard({
         </div>
 
         {looksLikeFigma && (
-          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.12)] p-3 space-y-2">
+          <div className="rounded-[8px] bg-[var(--background)] border border-[var(--input)] p-3 space-y-2">
             <div className="flex items-center justify-between gap-2 text-[12px]">
-              <span className="text-[#ededed] font-medium">Figma Personal Access Token</span>
+              <span className="text-[var(--foreground)] font-medium">Figma Personal Access Token</span>
               <a
                 href="https://www.figma.com/developers/api#access-tokens"
                 target="_blank"
                 rel="noreferrer"
-                className="text-[#a1a1a6] hover:text-[#ededed] underline"
+                className="text-[var(--ink-secondary)] hover:text-[var(--foreground)] underline"
               >
                 Get token (Read-only)
               </a>
@@ -98,7 +97,7 @@ export function UrlEntryCard({
               onChange={(e) => onChangeFigmaToken(e.target.value)}
               placeholder="figd_... (sent directly to Figma API, never stored)"
               aria-label="Figma Personal Access Token"
-              className="w-full h-8 px-2.5 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.12)] text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-[rgba(237,237,237,0.28)]"
+              className="w-full h-8 px-2.5 rounded-[6px] bg-[var(--card)] border border-[var(--input)] text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-[rgba(237,237,237,0.28)]"
             />
           </div>
         )}
@@ -106,7 +105,7 @@ export function UrlEntryCard({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="w-full flex items-center justify-between gap-2 sm:gap-3 px-3 py-2.5 rounded-[8px] border border-dashed border-[rgba(237,237,237,0.12)] bg-[#141415] text-[12px] text-[#85858b] hover:border-[rgba(237,237,237,0.22)] hover:text-[#a1a1a6] transition-colors cursor-pointer"
+          className="w-full flex items-center justify-between gap-2 sm:gap-3 px-3 py-2.5 rounded-[8px] border border-dashed border-[var(--input)] bg-[var(--background)] text-[12px] text-[var(--muted-foreground)] hover:border-[rgba(237,237,237,0.22)] hover:text-[var(--ink-secondary)] transition-colors cursor-pointer"
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
@@ -131,20 +130,20 @@ export function UrlEntryCard({
             {uploads.map((item) => (
               <span
                 key={item.id}
-                className="h-7 inline-flex items-center gap-1.5 rounded-[6px] border border-[rgba(237,237,237,0.08)] bg-[#141415] px-2 text-[12px] text-[#ededed]"
+                className="h-7 inline-flex items-center gap-1.5 rounded-[6px] border border-[var(--border)] bg-[var(--background)] px-2 text-[12px] text-[var(--foreground)]"
               >
                 {item.mimeType.includes('pdf') ? (
-                  <FileText className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                  <FileText className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                 ) : item.kind === 'text' ? (
-                  <FileCode2 className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                  <FileCode2 className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                 ) : (
-                  <FileImage className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                  <FileImage className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
                 )}
                 <span className="max-w-[160px] truncate">{item.name}</span>
                 <button
                   type="button"
                   onClick={() => onRemoveUpload(item.id)}
-                  className="text-[#85858b] hover:text-[#ededed] cursor-pointer"
+                  className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" strokeWidth={1.5} />
                 </button>
@@ -154,13 +153,13 @@ export function UrlEntryCard({
         )}
 
         {showBrief && (
-          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-3 space-y-2.5">
+          <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3 space-y-2.5">
             <textarea
               rows={2}
               value={intentBrief}
               onChange={(e) => onChangeIntentBrief(e.target.value)}
               placeholder="Optional: describe brand audience & tone, or pick a starter direction below…"
-              className="w-full bg-transparent text-[12.5px] text-[#ededed] placeholder:text-[#85858b] outline-none resize-none"
+              className="w-full bg-transparent text-[12.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none resize-none"
             />
             <div className="flex flex-wrap gap-1.5">
               {(
@@ -174,7 +173,7 @@ export function UrlEntryCard({
                   key={id}
                   type="button"
                   onClick={() => onStartIntentPreset(id)}
-                  className="h-7 px-2.5 rounded-[6px] border border-[rgba(237,237,237,0.12)] bg-[#19191b] text-[12px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                  className="h-7 px-2.5 rounded-[6px] border border-[var(--input)] bg-[var(--card)] text-[12px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                 >
                   {label}
                 </button>
@@ -189,7 +188,7 @@ export function UrlEntryCard({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2 text-[12px] text-[#85858b] flex-wrap">
+        <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--muted-foreground)] flex-wrap">
           <div className="flex items-center gap-1.5 flex-wrap">
             <span>Try:</span>
             {DEMO_DOMAINS.map((preset) => (
@@ -197,7 +196,7 @@ export function UrlEntryCard({
                 key={preset}
                 type="button"
                 onClick={() => onSubmit(preset)}
-                className="font-mono-code text-[12px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325] px-1.5 py-0.5 rounded-[4px] transition-colors cursor-pointer"
+                className="font-mono-code text-[12px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] px-1.5 py-0.5 rounded-[4px] transition-colors cursor-pointer"
               >
                 {preset}
               </button>
@@ -207,7 +206,7 @@ export function UrlEntryCard({
           <button
             type="button"
             onClick={() => setShowBrief((v) => !v)}
-            className="text-[12px] text-[#85858b] hover:text-[#ededed] transition-colors cursor-pointer"
+            className="text-[12px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors cursor-pointer"
           >
             {showBrief ? 'Hide brief' : 'No website yet?'}
           </button>
@@ -244,13 +243,32 @@ export function CrawlProgressCard({
     ? Array.from(new Set(profile.master.typography.map((t) => t.family).filter(Boolean))).slice(0, 2)
     : [];
 
+  const [slowHint, setSlowHint] = useState(false);
+
+  useEffect(() => {
+    if (crawlComplete || profile) {
+      setSlowHint(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setSlowHint(true), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [crawlComplete, profile, domain]);
+
+  useEffect(() => {
+    if (!crawlComplete || !profile) return;
+    const timer = window.setTimeout(() => {
+      onContinue();
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [crawlComplete, profile, onContinue]);
+
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[#ededed]">
+        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
           {crawlComplete ? `${profile?.master.brandName ?? domain} extracted` : `Extracting ${domain}`}
         </h1>
-        <p className="text-[13px] text-[#a1a1a6]">
+        <p className="text-[13px] text-[var(--ink-secondary)]">
           {crawlComplete
             ? 'Tokens, typography, and brand logo are ready to review.'
             : 'Reading live pages, computed styles, and verifying the brand logo.'}
@@ -258,10 +276,6 @@ export function CrawlProgressCard({
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
-        <span
-          className={`q-laser-edge ${crawlComplete ? '' : 'q-laser-edge-active'}`}
-          aria-hidden="true"
-        />
         <LiveCrawlPill
           label={liveLabel}
           isComplete={crawlComplete}
@@ -270,9 +284,15 @@ export function CrawlProgressCard({
           totalCount={Math.max(1, totalCount)}
         />
 
+        {slowHint && !crawlComplete && (
+          <p className="text-[12px] text-[var(--muted-foreground)] leading-[16px]">
+            {domain} is slow or bot-protected — switching to fallback automatically if it does not respond shortly.
+          </p>
+        )}
+
         <div className="divide-y divide-[rgba(237,237,237,0.08)]">
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-[#a1a1a6]">Colors</span>
+            <span className="text-[var(--ink-secondary)]">Colors</span>
             {profile && profile.master.colors.length > 0 ? (
               <span className="inline-flex items-center gap-1.5">
                 {profile.master.colors.slice(0, 5).map((c) => (
@@ -283,25 +303,22 @@ export function CrawlProgressCard({
                     title={`${c.name} (${c.hex})`}
                   />
                 ))}
-                <span className="font-mono-code text-[12px] text-[#85858b] ml-1 tabular-nums">
-                  {profile.master.colors.length} core
-                </span>
               </span>
             ) : (
-              <span className="font-mono-code text-[12px] text-[#85858b]">Detecting…</span>
+              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">Detecting…</span>
             )}
           </div>
 
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-[#a1a1a6]">Typography</span>
-            <span className="font-mono-code text-[12px] text-[#85858b] truncate">
-              {uniqueFonts.length > 0 ? uniqueFonts.join(' · ') : 'Detecting…'}
+            <span className="text-[var(--ink-secondary)]">Typography</span>
+            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] truncate">
+              {uniqueFonts.length > 0 ? uniqueFonts.join(', ') : 'Detecting…'}
             </span>
           </div>
 
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
-            <span className="text-[#a1a1a6]">Logo</span>
-            <span className="font-mono-code text-[12px] text-[#85858b]">
+            <span className="text-[var(--ink-secondary)]">Logo</span>
+            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
               {!profile
                 ? 'Pending…'
                 : profile.logos?.verification?.verifiedBy === 'gemini-vision'

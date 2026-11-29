@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEILLER Kipper — Kippaufbauten seit 1850</title>
+<meta name="description" content="Seit dem Jahr 1850 steht der Name MEILLER für qualitativ hochwertige Kippaufbauten und Kippanhänger.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --blue: #00458f;
+    --blue-deep: #002b5c;
+    --ink: #14202e;
+    --steel: #5b6876;
+    --line: #d5dbe2;
+    --paper: #f3f5f7;
+    --white: #fff;
+    --signal: #ffcc00;
+    --wrap: 1180px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 400 17px/1.55 Barlow, Arial, sans-serif; color: var(--ink); background: var(--white); }
+  a { color: inherit; text-decoration: none; }
+  :focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+  .wrap { max-width: var(--wrap); margin: 0 auto; padding: 0 24px; }
+  h1, h2, h3, .logo, .btn, .eyebrow { font-family: "Barlow Condensed", "Arial Narrow", sans-serif; }
+
+  /* Navigation */
+  header { background: var(--white); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 10; }
+  .nav { display: flex; align-items: center; gap: 32px; min-height: 72px; flex-wrap: wrap; }
+  .logo { background: var(--blue); color: var(--white); font-weight: 700; font-size: 26px; letter-spacing: .06em; padding: 6px 14px 5px; line-height: 1; }
+  .nav ul { display: flex; gap: 28px; list-style: none; padding: 0; margin-left: auto; }
+  .nav ul a { font-weight: 500; padding: 8px 0; border-bottom: 2px solid transparent; }
+  .nav ul a:hover { border-color: var(--blue); color: var(--blue); }
+
+  .btn { display: inline-block; font-weight: 600; font-size: 18px; letter-spacing: .04em; text-transform: uppercase; padding: 12px 22px 11px; border: 2px solid transparent; transition: background .15s, color .15s, border-color .15s; }
+  .btn-primary { background: var(--blue); color: var(--white); }
+  .btn-primary:hover { background: var(--blue-deep); }
+  .btn-signal { background: var(--signal); color: var(--blue-deep); }
+  .btn-signal:hover { background: var(--white); }
+  .btn-ghost { border-color: rgba(255,255,255,.6); color: var(--white); }
+  .btn-ghost:hover { border-color: var(--white); background: rgba(255,255,255,.1); }
+
+  /* Hero */
+  .hero { background: var(--blue); color: var(--white); position: relative; overflow: hidden; }
+  /* the slanted edge echoes a raised tipper body */
+  .hero::after { content: ""; position: absolute; inset: auto 0 0 0; height: 90px; background: var(--white); clip-path: polygon(0 100%, 100% 0, 100% 100%); }
+  .hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; padding-top: 80px; padding-bottom: 150px; position: relative; z-index: 1; }
+  .eyebrow { font-weight: 600; font-size: 17px; letter-spacing: .14em; text-transform: uppercase; color: var(--signal); margin-bottom: 16px; }
+  h1 { font-size: clamp(42px, 6.2vw, 78px); line-height: .98; font-weight: 700; text-transform: uppercase; letter-spacing: .01em; text-wrap: balance; }
+  h1 span { display: block; font-size: .5em; font-weight: 600; margin-top: 14px; color: #cfe0f3; letter-spacing: .04em; }
+  .hero p { max-width: 520px; font-size: 19px; margin: 26px 0 34px; color: #e3ecf6; }
+  .cta { display: flex; gap: 14px; flex-wrap: wrap; }
+  .hero svg { width: 100%; height: auto; }
+
+  /* Products */
+  .products { padding: 40px 0 96px; }
+  .products h2 { font-size: clamp(30px, 3.6vw, 44px); text-transform: uppercase; line-height: 1.05; }
+  .products .lead { color: var(--steel); max-width: 600px; margin: 10px 0 40px; }
+  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  .card { background: var(--paper); border-top: 4px solid var(--blue); padding: 28px 26px 26px; display: flex; flex-direction: column; }
+  .card .type { font-size: 14px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--steel); }
+  .card h3 { font-size: 38px; line-height: 1; color: var(--blue); margin: 4px 0 14px; letter-spacing: .02em; }
+  .card dl { margin: 18px 0 26px; border-top: 1px solid var(--line); }
+  .card dl div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .card dt { color: var(--steel); }
+  .card dd { font-weight: 600; text-align: right; }
+  .card .more { margin-top: auto; font-weight: 600; color: var(--blue); align-self: flex-start; }
+  .card .more::after { content: " →"; transition: margin .15s; }
+  .card .more:hover::after { margin-left: 6px; }
+
+  /* Footer */
+  footer { background: var(--blue-deep); color: #c9d6e6; font-size: 15px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 14px 32px; align-items: center; padding-top: 26px; padding-bottom: 26px; }
+  footer .logo { font-size: 20px; background: var(--white); color: var(--blue); }
+  footer nav { display: flex; gap: 22px; flex-wrap: wrap; margin-left: auto; }
+  footer a:hover { color: var(--white); text-decoration: underline; }
+
+  @media (max-width: 860px) {
+    .nav { gap: 12px 20px; padding-top: 12px; padding-bottom: 12px; }
+    .nav ul { order: 3; width: 100%; margin: 0; gap: 20px; overflow-x: auto; }
+    .nav .btn { margin-left: auto; }
+    .hero .wrap { grid-template-columns: 1fr; padding-top: 52px; padding-bottom: 110px; }
+    .cards { grid-template-columns: 1fr; }
+    footer nav { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap nav">
+    <a class="logo" href="#" aria-label="MEILLER Startseite">MEILLER</a>
+    <ul>
+      <li><a href="#produkte">Produkte</a></li>
+      <li><a href="#">Service</a></li>
+      <li><a href="#">Unternehmen</a></li>
+      <li><a href="#kontakt">Kontakt</a></li>
+    </ul>
+    <a class="btn btn-primary" href="#kontakt">Händler finden</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <div class="eyebrow">F. X. MEILLER · München</div>
+        <h1>Innovation aus Tradition <span>Kippaufbauten seit 1850</span></h1>
+        <p>Seit dem Jahr 1850 steht der Name MEILLER für qualitativ hochwertige Kippaufbauten und Kippanhänger.</p>
+        <div class="cta">
+          <a class="btn btn-signal" href="#produkte">Mehr erfahren</a>
+          <a class="btn btn-ghost" href="#produkte">Zum Produktfinder</a>
+        </div>
+      </div>
+      <svg viewBox="0 0 520 290" role="img" aria-label="Kipper mit angehobener Mulde" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M20 254h480" stroke-opacity=".35"/>
+        <path d="M70 195V140l22-22h58v77"/>
+        <path d="M84 150l12-14h34v22H84z" stroke-opacity=".6"/>
+        <rect x="70" y="195" width="370" height="12"/>
+        <circle cx="120" cy="230" r="22"/><circle cx="330" cy="230" r="22"/><circle cx="390" cy="230" r="22"/>
+        <path d="M270 196l42-86" stroke-width="7" stroke="#ffcc00"/>
+        <g transform="rotate(35 435 195)">
+          <path d="M165 195v-62h262l16 62z" fill="#002b5c"/>
+          <path d="M215 195v-62M265 195v-62M315 195v-62M365 195v-62" stroke-opacity=".45"/>
+        </g>
+      </svg>
+    </div>
+  </section>
+
+  <section class="products" id="produkte">
+    <div class="wrap">
+      <h2>Drei Aufbauten für jeden Einsatz</h2>
+      <p class="lead">Vom Schüttgut auf der Baustelle bis zum Container in der Entsorgung: die MEILLER Baureihen im Überblick.</p>
+      <div class="cards">
+        <article class="card">
+          <div class="type">Dreiseitenkipper</div>
+          <h3>TRIGENIUS</h3>
+          <p>Der Allrounder für Bau, Kommune und Garten- und Landschaftsbau.</p>
+          <dl>
+            <div><dt>Kipprichtung</dt><dd>hinten, links, rechts</dd></div>
+            <div><dt>Fahrgestelle</dt><dd>2 bis 4 Achsen</dd></div>
+            <div><dt>Einsatz</dt><dd>Schüttgut, Baustelle</dd></div>
+          </dl>
+          <a class="more" href="#">TRIGENIUS entdecken</a>
+        </article>
+        <article class="card">
+          <div class="type">Abrollkipper</div>
+          <h3>TECTRIS</h3>
+          <p>Wechselt Abrollbehälter schnell und sicher, auch auf engem Raum.</p>
+          <dl>
+            <div><dt>System</dt><dd>Hakenaufnahme</dd></div>
+            <div><dt>Behälter</dt><dd>nach DIN 30722</dd></div>
+            <div><dt>Einsatz</dt><dd>Entsorgung, Recycling</dd></div>
+          </dl>
+          <a class="more" href="#">TECTRIS entdecken</a>
+        </article>
+        <article class="card">
+          <div class="type">Absetzkipper</div>
+          <h3>TECTRUM</h3>
+          <p>Setzt Mulden präzise ab und nimmt sie ebenso zügig wieder auf.</p>
+          <dl>
+            <div><dt>System</dt><dd>Teleskoparme</dd></div>
+            <div><dt>Behälter</dt><dd>nach DIN 30720</dd></div>
+            <div><dt>Einsatz</dt><dd>Containerdienst, Bau</dd></div>
+          </dl>
+          <a class="more" href="#">TECTRUM entdecken</a>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer id="kontakt">
+  <div class="wrap">
+    <span class="logo">MEILLER</span>
+    <span>© 2026 F. X. MEILLER Fahrzeug- und Maschinenfabrik GmbH &amp; Co KG</span>
+    <nav aria-label="Rechtliches">
+      <a href="#">Impressum</a>
+      <a href="#">Datenschutz</a>
+      <a href="#">AGB</a>
+      <a href="#">Kontakt</a>
+    </nav>
+  </div>
+</footer>
+
+</body>
+</html>

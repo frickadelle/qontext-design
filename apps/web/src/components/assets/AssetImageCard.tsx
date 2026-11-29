@@ -76,7 +76,7 @@ export function AssetImageCard({
           }}
           aria-label={`Copy URL for ${title}`}
           title="Copy image URL"
-          className="absolute top-2 right-2 size-7 rounded-[7px] bg-[var(--background)]/90 border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+          className="absolute top-2 right-2 size-7 rounded-[6px] bg-[var(--background)]/90 border border-[var(--border)] flex items-center justify-center text-[var(--foreground)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
         >
           <Copy className="size-3.5" strokeWidth={1.5} />
         </button>
@@ -85,7 +85,7 @@ export function AssetImageCard({
       <button
         type="button"
         onClick={() => onInspect(image)}
-        className="px-3 py-2.5 text-left flex flex-col gap-0.5 min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
+        className="p-3 text-left flex flex-col gap-0.5 min-w-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--ring)]"
       >
         <div className="flex items-center justify-between gap-2 min-w-0">
           <span className="text-[13px] font-medium text-[var(--foreground)] truncate">
@@ -94,7 +94,7 @@ export function AssetImageCard({
           {image.goldenCandidate && !excluded && (
             <Star
               className="size-3.5 text-[var(--foreground)] shrink-0"
-              strokeWidth={1.75}
+              strokeWidth={1.5}
               aria-label="Golden reference"
             />
           )}

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, Copy, Download, Link2, Upload } from 'lucide-react';
+import { Copy, Download, Link2, Upload } from 'lucide-react';
 import { extractLogoCards, type LogoAssetCardItem, type LogoSlotKey } from '../../lib/assetLibrary';
 import type { BrandLogoAsset, BrandSystemProfile } from '../../types/brandSystem';
 
@@ -85,16 +85,13 @@ export function AssetLogosSection({
 
         {verification && (
           <span
-            className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums"
+            className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums"
             title={verification.reason}
           >
-            <Check className="size-3.5 text-[var(--foreground)] shrink-0" strokeWidth={1.75} />
-            <span>
-              {verification.verifiedBy === 'gemini-vision' ? 'Verified' : 'Heuristic'}
-              {typeof verification.confidence === 'number'
-                ? ` · ${Math.round(verification.confidence * 100)}%`
-                : ''}
-            </span>
+            {verification.verifiedBy === 'gemini-vision' ? 'Verified' : 'Heuristic'}
+            {typeof verification.confidence === 'number'
+              ? ` · ${Math.round(verification.confidence * 100)}%`
+              : ''}
           </span>
         )}
       </div>
@@ -142,7 +139,7 @@ export function AssetLogosSection({
                   <button
                     type="button"
                     onClick={() => triggerUpload(card.slot)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] border border-[var(--input)] bg-[var(--card)] text-[12px] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors duration-150 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[8px] border border-[var(--input)] bg-[var(--card)] text-[12px] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors duration-150 cursor-pointer"
                   >
                     <Upload className="size-3.5" strokeWidth={1.5} />
                     <span>Upload SVG / PNG</span>
@@ -150,7 +147,7 @@ export function AssetLogosSection({
                 )}
               </div>
 
-              <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+              <div className="px-3 py-3 flex items-center justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-[13px] font-medium text-[var(--foreground)] truncate">
                     {card.title}

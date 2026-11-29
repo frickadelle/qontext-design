@@ -26,8 +26,8 @@ function FaviconTile({
         : 'PNG';
 
   return (
-    <div className="group rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-3 flex flex-col gap-2.5 hover:border-[var(--input)] transition-colors duration-150">
-      <div className="h-16 rounded-[8px] bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-center relative">
+    <div className="group rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-3 flex flex-col gap-2 hover:border-[var(--input)] transition-colors duration-150">
+      <div className="h-16 rounded-[6px] bg-[var(--surface-subtle)] border border-[var(--border)] flex items-center justify-center relative">
         {!failed ? (
           <img
             src={src}
@@ -40,24 +40,24 @@ function FaviconTile({
           <Globe className="size-5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
         )}
 
-        <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
+        <div className="absolute top-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity duration-150">
           <button
             type="button"
             aria-label={`Copy ${label} URL`}
             title="Copy URL"
             onClick={() => onCopy(favicon.url, `${label} URL`)}
-            className="size-6 rounded-[5px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="size-6 rounded-[6px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
-            <Copy className="size-3" strokeWidth={1.5} />
+            <Copy className="size-3.5" strokeWidth={1.5} />
           </button>
           <a
             href={src}
             download={`${favicon.id}.${ext.toLowerCase()}`}
             aria-label={`Download ${label}`}
             title="Download"
-            className="size-6 rounded-[5px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+            className="size-6 rounded-[6px] bg-[var(--background)]/95 border border-[var(--border)] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
           >
-            <Download className="size-3" strokeWidth={1.5} />
+            <Download className="size-3.5" strokeWidth={1.5} />
           </a>
         </div>
       </div>
@@ -80,7 +80,7 @@ export function AssetFaviconsSection({ favicons, onCopy }: AssetFaviconsSectionP
       <div className="flex items-baseline justify-between gap-2">
         <div className="flex items-baseline gap-2">
           <h2 id="assets-favicons-heading" className="text-[14px] font-medium text-[var(--foreground)] text-balance">
-            Favicons &amp; app icons
+            Favicons
           </h2>
           <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
             {favicons.length}

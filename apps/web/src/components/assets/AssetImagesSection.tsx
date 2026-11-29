@@ -81,7 +81,7 @@ export function AssetImagesSection({
         {images.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex bg-[var(--card)] border border-[var(--border)] rounded-[7px] p-[2px] gap-[2px]"
+              className="inline-flex items-center h-8 bg-[var(--card)] border border-[var(--border)] rounded-[8px] p-1 gap-0.5"
               role="group"
               aria-label="Filter by reference role"
             >
@@ -97,7 +97,7 @@ export function AssetImagesSection({
                   key={opt.id}
                   type="button"
                   onClick={() => onChangeRefFilter(opt.id)}
-                  className={`px-2 py-0.5 rounded-[5px] text-[11px] transition-colors duration-150 cursor-pointer ${
+                  className={`h-6 px-2 rounded-[6px] text-[12px] transition-colors duration-150 cursor-pointer ${
                     refFilter === opt.id
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
@@ -110,7 +110,7 @@ export function AssetImagesSection({
 
             {isUnfilteredAll && (
               <div
-                className="inline-flex bg-[var(--card)] border border-[var(--border)] rounded-[7px] p-[2px] gap-[2px]"
+                className="inline-flex items-center h-8 bg-[var(--card)] border border-[var(--border)] rounded-[8px] p-1 gap-0.5"
                 role="group"
                 aria-label="Image layout"
               >
@@ -118,7 +118,7 @@ export function AssetImagesSection({
                   type="button"
                   aria-label="Group images by category"
                   onClick={() => onChangeViewMode('grouped')}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] text-[12px] transition-colors duration-150 cursor-pointer ${
                     viewMode === 'grouped'
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
@@ -131,7 +131,7 @@ export function AssetImagesSection({
                   type="button"
                   aria-label="Show flat image grid"
                   onClick={() => onChangeViewMode('grid')}
-                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 h-6 px-2 rounded-[6px] text-[12px] transition-colors duration-150 cursor-pointer ${
                     viewMode === 'grid'
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
@@ -147,19 +147,22 @@ export function AssetImagesSection({
       </div>
 
       {images.length > 0 && summary.categoryCounts.length > 1 && (
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Quick category filter">
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Quick category filter">
           <button
             type="button"
             role="tab"
             aria-selected={activeCategory === 'all' && !activeCluster}
             onClick={onClearCategoryAndCluster}
-            className={`px-2.5 py-1 rounded-[6px] text-[12px] border transition-colors duration-150 cursor-pointer tabular-nums ${
+            className={`inline-flex items-center gap-2 h-7 px-2.5 rounded-[6px] text-[12px] border transition-colors duration-150 cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
               activeCategory === 'all' && !activeCluster
                 ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)] font-medium'
                 : 'bg-transparent border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
             }`}
           >
-            All ({images.length})
+            <span>All</span>
+            <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">
+              {images.length}
+            </span>
           </button>
           {summary.categoryCounts.map(({ category, count }) => (
             <button
@@ -168,13 +171,16 @@ export function AssetImagesSection({
               role="tab"
               aria-selected={activeCategory === category.id}
               onClick={() => onSelectCategory(category.id)}
-              className={`px-2.5 py-1 rounded-[6px] text-[12px] border transition-colors duration-150 cursor-pointer tabular-nums ${
+              className={`inline-flex items-center gap-2 h-7 px-2.5 rounded-[6px] text-[12px] border transition-colors duration-150 cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
                 activeCategory === category.id
                   ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)] font-medium'
                   : 'bg-transparent border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
             >
-              {category.label} ({count})
+              <span>{category.label}</span>
+              <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">
+                {count}
+              </span>
             </button>
           ))}
         </div>
@@ -217,22 +223,13 @@ export function AssetImagesSection({
         <div className="space-y-8">
           {groupedImages.map((group) => (
             <div key={group.category.id} className="space-y-3">
-              <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--border)]">
-                <div className="flex items-baseline gap-2 min-w-0">
-                  <h3 className="text-[13px] font-medium text-[var(--foreground)] text-balance">
-                    {group.category.label}
-                  </h3>
-                  <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
-                    {group.images.length}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectCategory(group.category.id)}
-                  className="text-[12px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors duration-150 cursor-pointer shrink-0"
-                >
-                  Filter
-                </button>
+              <div className="flex items-baseline gap-2 pb-2 border-b border-[var(--border)]">
+                <h3 className="text-[13px] font-medium text-[var(--foreground)] text-balance">
+                  {group.category.label}
+                </h3>
+                <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                  {group.images.length}
+                </span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">

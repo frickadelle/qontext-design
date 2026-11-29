@@ -7,9 +7,7 @@ import {
   RefreshCw,
   Search,
   Shapes,
-  Sparkles,
   Stamp,
-  Type,
 } from 'lucide-react';
 import {
   extractBrandFavicons,
@@ -38,8 +36,9 @@ import { AssetIconsSection } from './assets/AssetIconsSection';
 import { AssetImagesSection } from './assets/AssetImagesSection';
 import { AssetInspectorModal } from './assets/AssetInspectorModal';
 import { AssetLogosSection } from './assets/AssetLogosSection';
-import type { AssetScope } from './assets/AssetsSidebarRail';
 import { AssetUploadDrawer } from './assets/AssetUploadDrawer';
+
+export type AssetScope = 'all' | 'logos' | 'favicons' | 'icons' | 'images';
 
 interface AssetsViewProps {
   profile: BrandSystemProfile;
@@ -204,7 +203,7 @@ export default function AssetsView({
                   role="tab"
                   aria-selected={active}
                   onClick={() => selectScope(tab.id)}
-                  className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[7px] text-[12.5px] transition-colors cursor-pointer tabular-nums ${
+                  className={`inline-flex items-center gap-2 h-8 px-3 rounded-[8px] text-[13px] transition-colors duration-150 cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
                     active
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
@@ -221,13 +220,13 @@ export default function AssetsView({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] bg-[var(--card)] border border-[var(--border)] w-[190px] sm:w-[210px]">
+            <div className="flex items-center gap-2 h-8 px-3 rounded-[8px] bg-[var(--card)] border border-[var(--border)] focus-within:border-[var(--input)] w-[180px] sm:w-[208px]">
               <Search className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search assets…"
+                placeholder="Search"
                 aria-label="Search brand assets"
                 className="w-full bg-transparent text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
               />
@@ -254,7 +253,7 @@ export default function AssetsView({
               size="sm"
               onClick={() => setUploadOpen((v) => !v)}
             >
-              <Plus className="size-3.5" strokeWidth={1.75} />
+              <Plus className="size-3.5" strokeWidth={1.5} />
               <span>Add assets</span>
             </QButton>
           </div>
@@ -262,8 +261,8 @@ export default function AssetsView({
 
         {/* Style cluster quick-filters when clusters exist */}
         {clusters.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11.5px] text-[var(--muted-foreground)] mr-1">Style clusters</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[12px] text-[var(--muted-foreground)] mr-1">Style clusters</span>
             {clusters.map((cluster) => {
               const active = scope === 'images' && activeClusterId === cluster.id;
               return (
@@ -273,13 +272,12 @@ export default function AssetsView({
                   onClick={() =>
                     active ? selectScope('all') : selectCluster(cluster.id)
                   }
-                  className={`inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[6px] border text-[12px] transition-colors cursor-pointer tabular-nums ${
+                  className={`inline-flex items-center gap-2 h-7 px-2.5 rounded-[6px] border text-[12px] transition-colors duration-150 cursor-pointer tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
                     active
                       ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)] font-medium'
                       : 'bg-[var(--card)] border-[var(--border)] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:border-[var(--input)]'
                   }`}
                 >
-                  <Sparkles className="size-3 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                   <span>{cluster.name}</span>
                   <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">
                     {summary.clusterCounts[cluster.id] ?? cluster.goldenReferenceIds.length}
@@ -357,7 +355,6 @@ export default function AssetsView({
         {scope === 'all' && summary.fontCount > 0 && (
           <section aria-labelledby="assets-fonts-heading" className="space-y-3">
             <div className="flex items-baseline gap-2">
-              <Type className="size-4 text-[var(--muted-foreground)] self-center" strokeWidth={1.5} />
               <h2 id="assets-fonts-heading" className="text-[14px] font-medium text-[var(--foreground)] text-balance">
                 Brand fonts
               </h2>
@@ -369,7 +366,7 @@ export default function AssetsView({
               {(profile.fontAssets ?? []).map((font) => (
                 <span
                   key={font.id}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)] text-[12px]"
+                  className="inline-flex items-center gap-2 h-8 px-3 rounded-[8px] border border-[var(--border)] bg-[var(--card)] text-[12px]"
                 >
                   <span className="font-medium text-[var(--foreground)]">{font.family}</span>
                   <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
@@ -382,7 +379,7 @@ export default function AssetsView({
                   key={url}
                   type="button"
                   onClick={() => onCopy(url, 'font stylesheet URL')}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)] hover:border-[var(--input)] font-mono-code text-[11px] text-[var(--ink-secondary)] cursor-pointer max-w-[340px] truncate"
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[8px] border border-[var(--border)] bg-[var(--card)] hover:border-[var(--input)] font-mono-code text-[11px] text-[var(--ink-secondary)] transition-colors duration-150 cursor-pointer max-w-[340px] truncate"
                   title={url}
                 >
                   {url.replace(/^https?:\/\//i, '')}

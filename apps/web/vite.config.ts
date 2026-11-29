@@ -15,6 +15,11 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
         },
+        '/mcp': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          secure: true,
+        },
       },
     },
   };

@@ -334,15 +334,60 @@ const server = Bun.serve({
 
       const startedAt = Date.now();
       try {
-        const body = (await req.json()) as Record<string, unknown>;
+        const parsedPayload = (await req.json()) as unknown;
         const headerBrand = req.headers.get("x-qontext-brand")?.trim() || undefined;
         const defaultBrandId = mcpRoute.brandId || headerBrand;
-        const result = await handleMcpRequest(body, {
+        const mcpDeps = {
           store: brandStore,
           rag,
           defaultBrandId,
           origin: resolvePublicOrigin(req, url),
-        });
+        };
+
+        // Handle JSON-RPC batch payloads per Streamable HTTP spec.
+        if (Array.isArray(parsedPayload)) {
+          const responses: Record<string, unknown>[] = [];
+          let initSessionId: string | undefined;
+          for (const item of parsedPayload) {
+            if (!item || typeof item !== "object") continue;
+            const rpcReq = item as Record<string, unknown>;
+            const res = await handleMcpRequest(rpcReq, mcpDeps);
+            if (res !== null) {
+              if (rpcReq.method === "initialize" && !res.error) {
+                initSessionId = crypto.randomUUID();
+              }
+              responses.push(res);
+            }
+          }
+          const sessionId = req.headers.get("mcp-session-id")?.trim() || initSessionId;
+          const responseHeaders = sessionId
+            ? { ...MCP_CORS_HEADERS, "Mcp-Session-Id": sessionId }
+            : MCP_CORS_HEADERS;
+          if (responses.length === 0) {
+            return new Response(null, {
+              status: 202,
+              headers: { ...SECURITY_HEADERS, ...responseHeaders, "Cache-Control": "no-store" },
+            });
+          }
+          return Response.json(responses, { headers: jsonHeaders(responseHeaders) });
+        }
+
+        const body = parsedPayload as Record<string, unknown>;
+        const result = await handleMcpRequest(body, mcpDeps);
+        const sessionId =
+          req.headers.get("mcp-session-id")?.trim() ||
+          (body.method === "initialize" && result && !result.error ? crypto.randomUUID() : undefined);
+        const responseHeaders = sessionId
+          ? { ...MCP_CORS_HEADERS, "Mcp-Session-Id": sessionId }
+          : MCP_CORS_HEADERS;
+
+        // Per MCP Streamable HTTP spec, notifications MUST receive HTTP 202 Accepted with no body.
+        if (result === null) {
+          return new Response(null, {
+            status: 202,
+            headers: { ...SECURITY_HEADERS, ...responseHeaders, "Cache-Control": "no-store" },
+          });
+        }
         if (body.method === "tools/call") {
           const params = (
             body.params && typeof body.params === "object" ? body.params : {}
@@ -443,12 +488,6 @@ const server = Bun.serve({
             }
           }
         }
-        const sessionId =
-          req.headers.get("mcp-session-id")?.trim() ||
-          (body.method === "initialize" && !result.error ? crypto.randomUUID() : undefined);
-        const responseHeaders = sessionId
-          ? { ...MCP_CORS_HEADERS, "Mcp-Session-Id": sessionId }
-          : MCP_CORS_HEADERS;
         return Response.json(result, { headers: jsonHeaders(responseHeaders) });
       } catch {
         return Response.json(
@@ -1256,6 +1295,7 @@ const server = Bun.serve({
       url.pathname.startsWith("/assets/") ||
       url.pathname.startsWith("/fonts/") ||
       url.pathname.startsWith("/api/") ||
+      url.pathname.startsWith("/.well-known/") ||
       /\.[a-z0-9]{1,8}$/i.test(url.pathname);
 
     if (isNonSpaResource) {

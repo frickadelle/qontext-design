@@ -2,21 +2,23 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Check, Copy, ExternalLink } from 'lucide-react';
 import {
   buildAgentKitInstallCommand,
+  buildAntigravityMcpConfigJson,
   buildClaudeMcpCommand,
   buildCodexMcpCommand,
-  buildCursorMcpDeeplink,
+  buildCursorMcpDeeplinkFromUrl,
   buildMcpConfigJson,
   buildMcpEndpointUrl,
 } from '../../lib/brandArtifacts';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import {
+  AntigravityLogo,
   ClaudeLogo,
   CursorLogo,
   McpProtocolLogo,
   OpenAiLogo,
 } from '../McpClientLogos';
 
-type McpClientOptionId = 'cursor' | 'claude' | 'codex' | 'mcp-json';
+type McpClientOptionId = 'cursor' | 'claude' | 'codex' | 'antigravity' | 'mcp-json';
 
 interface McpConnectCardProps {
   profile: BrandSystemProfile;
@@ -61,7 +63,7 @@ export function McpConnectCard({
     () => mcpUrlOverride || buildMcpEndpointUrl(profile, origin),
     [mcpUrlOverride, profile, origin]
   );
-  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplink(profile, origin), [profile, origin]);
+  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplinkFromUrl(mcpUrl), [mcpUrl]);
   const claudeCmd = useMemo(
     () =>
       mcpUrlOverride
@@ -76,6 +78,7 @@ export function McpConnectCard({
         : buildCodexMcpCommand(profile, origin),
     [mcpUrlOverride, profile, origin]
   );
+  const antigravityJson = useMemo(() => buildAntigravityMcpConfigJson(mcpUrl), [mcpUrl]);
   const mcpJson = useMemo(() => {
     if (!mcpUrlOverride) return buildMcpConfigJson(profile, origin);
     return JSON.stringify(
@@ -130,6 +133,15 @@ export function McpConnectCard({
       icon: <OpenAiLogo className={iconClass} />,
       value: codexCmd,
       copyLabel: 'Codex MCP command',
+    },
+    {
+      id: 'antigravity',
+      label: 'Antigravity',
+      hint: compact ? '~/.gemini/config/mcp_config.json' : 'Paste into ~/.gemini/config/mcp_config.json (or ... → MCP Servers).',
+      actionLabel: 'Copy config',
+      icon: <AntigravityLogo className={iconClass} />,
+      value: antigravityJson,
+      copyLabel: 'Antigravity mcp_config.json',
     },
     {
       id: 'mcp-json',
@@ -228,12 +240,12 @@ export function McpConnectCard({
               Select your AI tool below for 1-click setup.
             </p>
 
-            {/* Qontext-native 4-column option-card-grid */}
+            {/* Qontext-native 5-column option-card-grid */}
             <div
               role="radiogroup"
               aria-label="MCP client"
               data-slot="option-card-grid"
-              className="grid grid-cols-2 sm:grid-cols-4 gap-2.5"
+              className={`grid grid-cols-2 sm:grid-cols-5 ${compact ? 'gap-2' : 'gap-2.5'}`}
             >
               {clients.map((client) => {
                 const isSelected = selectedClient === client.id;

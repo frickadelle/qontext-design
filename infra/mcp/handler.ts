@@ -98,7 +98,15 @@ const MCP_TOOLS = [
   },
 ];
 
-const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2025-03-26", "2025-06-18", "2024-11-05"]);
+const SUPPORTED_PROTOCOL_VERSIONS = new Set(["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]);
+
+export function isMcpNotification(reqBody: JsonRpcRequest): boolean {
+  const hasId = reqBody.id !== undefined && reqBody.id !== null;
+  if (typeof reqBody.method === "string" && reqBody.method.startsWith("notifications/")) {
+    return true;
+  }
+  return !hasId && typeof reqBody.method === "string";
+}
 
 export function parseMcpRoute(pathname: string): { matched: boolean; brandId?: string } {
   const match = /^\/mcp(?:\/([^/]+))?\/?$/.exec(pathname);
@@ -173,9 +181,14 @@ function formatScopedBrief(profile: BrandSystemProfile, treePath: string, origin
 export async function handleMcpRequest(
   reqBody: JsonRpcRequest,
   deps: { store: BrandStore; rag: BrandRagService; defaultBrandId?: string; origin?: string }
-): Promise<Record<string, unknown>> {
+): Promise<Record<string, unknown> | null> {
   const { id, method, params = {} } = reqBody;
   const fallbackBrand = (deps.defaultBrandId || "finn").trim() || "finn";
+
+  // Per MCP Streamable HTTP spec, JSON-RPC notifications (no id) must receive HTTP 202 with no body.
+  if (isMcpNotification(reqBody)) {
+    return null;
+  }
 
   if (method === "initialize") {
     const requestedVersion = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
@@ -193,8 +206,16 @@ export async function handleMcpRequest(
     });
   }
 
-  if (method === "notifications/initialized" || method === "ping") {
+  if (method === "ping" || method === "logging/setLevel") {
     return ok(id, {});
+  }
+
+  if (method === "resources/list") {
+    return ok(id, { resources: [] });
+  }
+
+  if (method === "prompts/list") {
+    return ok(id, { prompts: [] });
   }
 
   if (method === "tools/list") {

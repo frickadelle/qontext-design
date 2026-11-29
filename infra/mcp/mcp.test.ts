@@ -196,4 +196,32 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
       expect(tool.inputSchema.properties.brandId.description).toContain("defaults to 'acme'");
     }
   });
+
+  test("returns null for JSON-RPC notifications (HTTP 202 empty body) and empty arrays for resources/list and prompts/list", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const deps = { store, rag, defaultBrandId: "finn" };
+
+    // Streamable HTTP spec: notifications/initialized & notifications/cancelled have no id -> return null (HTTP 202)
+    expect(await handleMcpRequest({ jsonrpc: "2.0", method: "notifications/initialized" }, deps)).toBeNull();
+    expect(await handleMcpRequest({ jsonrpc: "2.0", method: "notifications/cancelled", params: { requestId: 1 } }, deps)).toBeNull();
+
+    // Protocol version 2025-11-25 negotiation
+    const init2511 = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 40, method: "initialize", params: { protocolVersion: "2025-11-25" } },
+      deps
+    )) as { result: { protocolVersion: string } };
+    expect(init2511.result.protocolVersion).toBe("2025-11-25");
+
+    // Empty lists instead of -32601 for optional capabilities queried by clients
+    const resList = (await handleMcpRequest({ jsonrpc: "2.0", id: 41, method: "resources/list" }, deps)) as {
+      result: { resources: unknown[] };
+    };
+    expect(resList.result.resources).toEqual([]);
+
+    const promptList = (await handleMcpRequest({ jsonrpc: "2.0", id: 42, method: "prompts/list" }, deps)) as {
+      result: { prompts: unknown[] };
+    };
+    expect(promptList.result.prompts).toEqual([]);
+  });
 });

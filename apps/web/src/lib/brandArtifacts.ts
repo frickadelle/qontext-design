@@ -140,11 +140,14 @@ export function buildCodexMcpCommand(profile: BrandSystemProfile, origin: string
   return `codex mcp add qontext-design --url ${buildMcpEndpointUrl(profile, origin)}`;
 }
 
-export function buildCursorMcpDeeplink(profile: BrandSystemProfile, origin: string): string {
-  const mcpUrl = buildMcpEndpointUrl(profile, origin);
+export function buildCursorMcpDeeplinkFromUrl(mcpUrl: string, serverName = 'qontext-design'): string {
   const configJson = JSON.stringify({ url: mcpUrl });
   const encodedConfig = typeof btoa === 'function' ? btoa(configJson) : '';
-  return `cursor://anysphere.cursor-deeplink/mcp/install?name=qontext-design&config=${encodeURIComponent(encodedConfig)}`;
+  return `cursor://anysphere.cursor-deeplink/mcp/install?name=${encodeURIComponent(serverName)}&config=${encodeURIComponent(encodedConfig)}`;
+}
+
+export function buildCursorMcpDeeplink(profile: BrandSystemProfile, origin: string): string {
+  return buildCursorMcpDeeplinkFromUrl(buildMcpEndpointUrl(profile, origin));
 }
 
 export function buildAgentKitInstallCommand(profile: BrandSystemProfile, origin: string): string {
@@ -242,6 +245,20 @@ export function buildDtcgTokensJson(profile: BrandSystemProfile): string {
       brand: profile.master.brandName,
       color: colorGroup,
       spacing: spacingGroup,
+    },
+    null,
+    2
+  );
+}
+
+export function buildAntigravityMcpConfigJson(mcpUrl: string, serverName = 'qontext-design'): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        [serverName]: {
+          url: mcpUrl,
+        },
+      },
     },
     null,
     2

@@ -408,6 +408,8 @@ export interface BrandSystemProfile {
   favicons?: BrandFaviconAsset[];
   icons?: BrandIconAsset[];
   iconStyle?: BrandIconStyleSummary;
+  /** Background 5-level deep crawl status after fast initial onboarding scrape. */
+  deepCrawlStatus?: 'crawling' | 'ready' | 'failed';
   photoStyle?: BrandPhotoStyle;
   photoClusters?: BrandPhotoCluster[];
   /** Concise visual art-direction guidelines distilled from ingested notes and markdown files. */

@@ -30,7 +30,6 @@ interface AssetImagesSectionProps {
   onResetFilters: () => void;
   onOpenUpload: () => void;
   onInspect: (imageId: string) => void;
-  onSetRefState: (imageId: string, state: PhotoRefState) => void;
   onCopy: (value: string, label: string) => void;
 }
 
@@ -53,7 +52,6 @@ export function AssetImagesSection({
   onResetFilters,
   onOpenUpload,
   onInspect,
-  onSetRefState,
   onCopy,
 }: AssetImagesSectionProps) {
   const isUnfilteredAll = activeCategory === 'all' && !activeCluster && !searchQuery.trim();
@@ -70,8 +68,8 @@ export function AssetImagesSection({
   return (
     <section aria-labelledby="assets-images-heading" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h2 id="assets-images-heading" className="text-[14px] font-medium text-[var(--foreground)]">
+        <div className="flex items-baseline gap-2">
+          <h2 id="assets-images-heading" className="text-[14px] font-medium text-[var(--foreground)] text-balance">
             {heading}
           </h2>
           <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
@@ -99,7 +97,7 @@ export function AssetImagesSection({
                   key={opt.id}
                   type="button"
                   onClick={() => onChangeRefFilter(opt.id)}
-                  className={`px-2 py-0.5 rounded-[5px] text-[11px] transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-[5px] text-[11px] transition-colors duration-150 cursor-pointer ${
                     refFilter === opt.id
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
@@ -118,7 +116,7 @@ export function AssetImagesSection({
               >
                 <button
                   type="button"
-                  title="Group by category"
+                  aria-label="Group images by category"
                   onClick={() => onChangeViewMode('grouped')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] cursor-pointer ${
                     viewMode === 'grouped'
@@ -126,12 +124,12 @@ export function AssetImagesSection({
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
-                  <ListTree className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <ListTree className="size-3.5" strokeWidth={1.5} />
                   <span>Categorized</span>
                 </button>
                 <button
                   type="button"
-                  title="Flat grid"
+                  aria-label="Show flat image grid"
                   onClick={() => onChangeViewMode('grid')}
                   className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-[5px] text-[11px] cursor-pointer ${
                     viewMode === 'grid'
@@ -139,7 +137,7 @@ export function AssetImagesSection({
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
-                  <LayoutGrid className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <LayoutGrid className="size-3.5" strokeWidth={1.5} />
                   <span>Grid</span>
                 </button>
               </div>
@@ -155,10 +153,10 @@ export function AssetImagesSection({
             role="tab"
             aria-selected={activeCategory === 'all' && !activeCluster}
             onClick={onClearCategoryAndCluster}
-            className={`px-2.5 py-1 rounded-[6px] text-[12px] border transition-colors cursor-pointer tabular-nums ${
+            className={`px-2.5 py-1 rounded-[6px] text-[12px] border transition-colors duration-150 cursor-pointer tabular-nums ${
               activeCategory === 'all' && !activeCluster
                 ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)] font-medium'
-                : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                : 'bg-transparent border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
             }`}
           >
             All ({images.length})
@@ -170,10 +168,10 @@ export function AssetImagesSection({
               role="tab"
               aria-selected={activeCategory === category.id}
               onClick={() => onSelectCategory(category.id)}
-              className={`px-2.5 py-1 rounded-[6px] text-[12px] border transition-colors cursor-pointer tabular-nums ${
+              className={`px-2.5 py-1 rounded-[6px] text-[12px] border transition-colors duration-150 cursor-pointer tabular-nums ${
                 activeCategory === category.id
                   ? 'bg-[var(--secondary)] border-[var(--input)] text-[var(--foreground)] font-medium'
-                  : 'bg-[var(--card)] border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                  : 'bg-transparent border-[var(--border)] text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
             >
               {category.label} ({count})
@@ -185,25 +183,25 @@ export function AssetImagesSection({
       {activeCluster && <AssetClusterBanner cluster={activeCluster} onCopy={onCopy} />}
 
       {images.length === 0 ? (
-        <div className="rounded-[12px] border border-dashed border-[var(--input)] bg-[var(--card)] px-6 py-12 text-center space-y-3">
-          <div className="w-10 h-10 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center mx-auto text-[var(--muted-foreground)]">
-            <ImageIcon className="w-5 h-5" strokeWidth={1.5} />
+        <div className="rounded-[10px] border border-dashed border-[var(--input)] bg-[var(--card)] px-6 py-12 text-center space-y-3">
+          <div className="size-10 rounded-[10px] bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center mx-auto text-[var(--muted-foreground)]">
+            <ImageIcon className="size-5" strokeWidth={1.5} />
           </div>
           <div className="space-y-1">
-            <div className="text-[14px] font-medium text-[var(--foreground)]">
-              No scraped or uploaded images for {brandName} yet
-            </div>
-            <p className="text-[12px] text-[var(--muted-foreground)] max-w-[44ch] mx-auto">
-              Upload photos, ZIPs, or brandbook PDFs, or paste a website URL to harvest and automatically categorize brand imagery.
+            <h3 className="text-[14px] font-medium text-[var(--foreground)] text-balance">
+              No images extracted for {brandName} yet
+            </h3>
+            <p className="text-[12px] text-[var(--muted-foreground)] text-pretty max-w-[44ch] mx-auto">
+              Upload photos, ZIPs, or brandbooks, or paste a website URL to harvest and categorize imagery.
             </p>
           </div>
           <QButton variant="primary" size="sm" onClick={onOpenUpload}>
-            <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <Upload className="size-3.5" strokeWidth={1.5} />
             <span>Upload or harvest images</span>
           </QButton>
         </div>
       ) : filteredImages.length === 0 ? (
-        <div className="rounded-[12px] border border-[var(--border)] bg-[var(--card)] px-6 py-10 text-center space-y-2">
+        <div className="rounded-[10px] border border-[var(--border)] bg-[var(--card)] px-6 py-10 text-center space-y-2">
           <div className="text-[13px] font-medium text-[var(--foreground)]">
             No images match the current filter
           </div>
@@ -216,38 +214,35 @@ export function AssetImagesSection({
           </button>
         </div>
       ) : showGrouped ? (
-        <div className="space-y-7">
+        <div className="space-y-8">
           {groupedImages.map((group) => (
             <div key={group.category.id} className="space-y-3">
-              <div className="flex items-baseline justify-between gap-2 pb-1.5 border-b border-[var(--border)]">
+              <div className="flex items-baseline justify-between gap-2 pb-2 border-b border-[var(--border)]">
                 <div className="flex items-baseline gap-2 min-w-0">
-                  <h3 className="text-[13px] font-medium text-[var(--foreground)]">
+                  <h3 className="text-[13px] font-medium text-[var(--foreground)] text-balance">
                     {group.category.label}
                   </h3>
                   <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
                     {group.images.length}
                   </span>
-                  <span className="hidden sm:inline text-[12px] text-[var(--muted-foreground)] truncate">
-                    · {group.category.description}
-                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => onSelectCategory(group.category.id)}
-                  className="text-[11px] font-mono-code text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0"
+                  className="text-[12px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] transition-colors duration-150 cursor-pointer shrink-0"
                 >
-                  Only {group.category.label}
+                  Filter
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
                 {group.images.map((img) => (
                   <AssetImageCard
                     key={img.id}
                     image={img}
                     clusters={clusters}
                     onInspect={(item) => onInspect(item.id)}
-                    onSetRefState={onSetRefState}
+                    onCopy={onCopy}
                   />
                 ))}
               </div>
@@ -255,14 +250,14 @@ export function AssetImagesSection({
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {filteredImages.map((img) => (
             <AssetImageCard
               key={img.id}
               image={img}
               clusters={clusters}
               onInspect={(item) => onInspect(item.id)}
-              onSetRefState={onSetRefState}
+              onCopy={onCopy}
             />
           ))}
         </div>

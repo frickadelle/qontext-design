@@ -1,10 +1,14 @@
 import { describe, expect, test } from 'bun:test';
 import { SAMPLE_BRAND_PROFILES } from '../src/data/onboardingPresets';
 import {
+  extractBrandFavicons,
   extractLogoCards,
   filterBrandImages,
+  formatFaviconRelLabel,
   groupImagesByCategory,
   resolveAssetImageSrc,
+  resolveFaviconSrc,
+  resolveIconDataUri,
   resolveImageCategory,
   summarizeBrandAssets,
   updateImageCategory,
@@ -174,5 +178,36 @@ describe('assetLibrary', () => {
     const cards = extractLogoCards(p);
     expect(cards.map((c) => c.slot)).toEqual(['onLight', 'onDark', 'mark']);
     expect(cards.every((c) => Boolean(c.src))).toBe(true);
+  });
+
+  test('resolves favicons, fallback mark favicon, and sanitized UI icon data URIs', () => {
+    const p = makeProfile();
+    // Falls back to logos.mark when profile.favicons is absent
+    const fallbackFavs = extractBrandFavicons(p);
+    expect(fallbackFavs.length).toBe(1);
+    expect(resolveFaviconSrc(fallbackFavs[0])).toContain('data:image/svg+xml');
+
+    p.favicons = [
+      { id: 'fav-1', url: 'https://finn.com/apple-touch-icon.png', rel: 'apple-touch-icon', sizes: '180x180' },
+      { id: 'fav-2', url: 'https://finn.com/favicon.svg', rel: 'icon' },
+    ];
+    p.icons = [
+      {
+        id: 'icon-1',
+        name: 'Search',
+        svgMarkup: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/></svg>',
+        style: 'outlined',
+        width: 24,
+        height: 24,
+      },
+    ];
+    expect(formatFaviconRelLabel('apple-touch-icon')).toBe('Apple Touch');
+    expect(formatFaviconRelLabel('mask-icon')).toBe('Safari Mask');
+    expect(resolveIconDataUri(p.icons[0])).toContain('data:image/svg+xml');
+
+    const summary = summarizeBrandAssets(p);
+    expect(summary.faviconCount).toBe(2);
+    expect(summary.iconCount).toBe(1);
+    expect(summary.totalCount).toBe(3 + 2 + 1 + 4);
   });
 });

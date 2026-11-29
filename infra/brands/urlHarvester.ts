@@ -34,7 +34,7 @@ export interface HarvestUrlResult {
   error?: string;
 }
 
-const DEFAULT_MAX_IMAGES = 16;
+const DEFAULT_MAX_IMAGES = 36;
 const DEFAULT_MIN_BYTES = 12 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_DIRECT_BYTES = 25 * 1024 * 1024;

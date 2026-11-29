@@ -1,9 +1,9 @@
-import { Image as ImageIcon, Layers, Sparkles, Stamp } from 'lucide-react';
+import { Globe, Image as ImageIcon, Layers, Shapes, Sparkles, Stamp } from 'lucide-react';
 import type { AssetLibrarySummary, ImageCategoryId } from '../../lib/assetLibrary';
 import type { BrandPhotoCluster } from '../../types/brandSystem';
 import { SplitHeader, SplitSidebar } from '../PageShell';
 
-export type AssetScope = 'all' | 'logos' | 'images';
+export type AssetScope = 'all' | 'logos' | 'favicons' | 'icons' | 'images';
 
 interface AssetsSidebarRailProps {
   summary: AssetLibrarySummary;
@@ -27,9 +27,9 @@ export function AssetsSidebarRail({
   onSelectCluster,
 }: AssetsSidebarRailProps) {
   const railItemClass = (active: boolean) =>
-    `w-full h-8 px-2.5 rounded-[8px] text-left flex items-center justify-between gap-2 text-[13px] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
+    `w-full h-8 px-2.5 rounded-[8px] text-left flex items-center justify-between gap-2 text-[13px] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] ${
       active
-        ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+        ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
         : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60'
     }`;
 
@@ -38,11 +38,11 @@ export function AssetsSidebarRail({
       <SplitHeader>
         <span className="text-[13px] font-medium text-[var(--foreground)]">Assets</span>
         <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
-          {summary.logoCount + summary.imageCount}
+          {summary.totalCount}
         </span>
       </SplitHeader>
 
-      <nav className="flex-1 overflow-y-auto p-3 space-y-5" aria-label="Asset categories">
+      <nav className="flex-1 overflow-y-auto p-3 space-y-5" aria-label="Asset library navigation">
         <div className="space-y-0.5">
           <button
             type="button"
@@ -50,11 +50,11 @@ export function AssetsSidebarRail({
             className={railItemClass(scope === 'all')}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Layers className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+              <Layers className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
               <span className="truncate">All assets</span>
             </span>
             <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
-              {summary.logoCount + summary.imageCount}
+              {summary.totalCount}
             </span>
           </button>
 
@@ -64,13 +64,45 @@ export function AssetsSidebarRail({
             className={railItemClass(scope === 'logos')}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Stamp className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+              <Stamp className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
               <span className="truncate">Logos</span>
             </span>
             <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
               {summary.logoCount}
             </span>
           </button>
+
+          {summary.faviconCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectScope('favicons')}
+              className={railItemClass(scope === 'favicons')}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Globe className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+                <span className="truncate">Favicons</span>
+              </span>
+              <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                {summary.faviconCount}
+              </span>
+            </button>
+          )}
+
+          {summary.iconCount > 0 && (
+            <button
+              type="button"
+              onClick={() => onSelectScope('icons')}
+              className={railItemClass(scope === 'icons')}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <Shapes className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+                <span className="truncate">UI icons</span>
+              </span>
+              <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                {summary.iconCount}
+              </span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -80,8 +112,8 @@ export function AssetsSidebarRail({
             )}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <ImageIcon className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
-              <span className="truncate">All images</span>
+              <ImageIcon className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+              <span className="truncate">Images</span>
             </span>
             <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
               {summary.imageCount}
@@ -91,7 +123,7 @@ export function AssetsSidebarRail({
 
         {summary.categoryCounts.length > 0 && (
           <div className="space-y-1">
-            <div className="px-2.5 text-[11px] font-mono-code text-[var(--muted-foreground)] uppercase tracking-wide">
+            <div className="px-2.5 text-[12px] text-[var(--muted-foreground)]">
               Image categories
             </div>
             <div className="space-y-0.5">
@@ -126,7 +158,7 @@ export function AssetsSidebarRail({
 
         {clusters.length > 0 && (
           <div className="space-y-1">
-            <div className="px-2.5 text-[11px] font-mono-code text-[var(--muted-foreground)] uppercase tracking-wide">
+            <div className="px-2.5 text-[12px] text-[var(--muted-foreground)]">
               Style clusters
             </div>
             <div className="space-y-0.5">
@@ -138,7 +170,7 @@ export function AssetsSidebarRail({
                   className={railItemClass(scope === 'images' && activeClusterId === cluster.id)}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <Sparkles className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+                    <Sparkles className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                     <span className="truncate">{cluster.name}</span>
                   </span>
                   <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">

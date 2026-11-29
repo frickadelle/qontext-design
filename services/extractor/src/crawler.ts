@@ -288,16 +288,19 @@ async function crawlSinglePage(
     await page.waitForTimeout(archetype === "landing" ? 500 : 350);
     await dismissCookieBanner(page);
 
-    // On landing page, briefly scroll to trigger lazy-loaded hero/editorial images then return to y=0 for accurate above-fold screenshot
-    if (archetype === "landing") {
-      await page
-        .evaluate(async () => {
-          window.scrollTo(0, 650);
-          await new Promise((resolve) => setTimeout(resolve, 250));
-          window.scrollTo(0, 0);
-        })
-        .catch(() => undefined);
-    }
+    // Sweep scroll positions so lazy-loaded images, carousels, and below-the-fold media hydrate before DOM extraction
+    await page
+      .evaluate(async (isLanding: boolean) => {
+        const docHeight = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0, 1800);
+        const stops = isLanding ? [0.3, 0.65, 0.95] : [0.4, 0.85];
+        for (const frac of stops) {
+          window.scrollTo(0, Math.round(docHeight * frac));
+          await new Promise((resolve) => setTimeout(resolve, isLanding ? 180 : 140));
+        }
+        window.scrollTo(0, 0);
+        await new Promise((resolve) => setTimeout(resolve, 120));
+      }, archetype === "landing")
+      .catch(() => undefined);
 
     const raw = await page.evaluate(evaluatePageDom);
     const [coverage, headerScreenshotBase64] =
@@ -549,7 +552,8 @@ export async function runBrandExtraction(
         };
     const aggregated = applyVisualCoverage(enriched, usableCoverage);
 
-    // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos & top 8 brand images
+    // Inline safe data URIs (and real SVG markup for <img src="*.svg">) for logos, favicons & top 10 brand images
+    // (remaining images up to 48 keep their clean HTTPS URLs so Firestore stays well under 1 MiB)
     if (includeImageDataUris) {
       const logoTargets = Array.from(
         new Set(
@@ -571,7 +575,13 @@ export async function runBrandExtraction(
           }
           if (fetched.dataUri) logo.dataUri = fetched.dataUri;
         }),
-        ...aggregated.images.slice(0, 8).map(async (img) => {
+        ...(aggregated.favicons ?? []).slice(0, 8).map(async (fav) => {
+          if (!fav.url || fav.url.startsWith("data:")) return;
+          const fetched = await fetchSafeAsset(fav.url);
+          if (fetched.svgMarkup) fav.svgMarkup = fetched.svgMarkup;
+          if (fetched.dataUri) fav.dataUri = fetched.dataUri;
+        }),
+        ...aggregated.images.slice(0, 10).map(async (img) => {
           img.dataUri = await fetchSafeDataUri(img.url);
         }),
       ]);

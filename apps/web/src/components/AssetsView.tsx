@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, Type } from 'lucide-react';
+import { Plus, RefreshCw, Search, Type } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../data/onboardingPresets';
 import {
+  extractBrandFavicons,
   filterBrandImages,
   getImageCategoryMeta,
   groupImagesByCategory,
@@ -11,6 +12,7 @@ import {
   type LogoSlotKey,
 } from '../lib/assetLibrary';
 import {
+  extractBrandFromUrl,
   fetchBrandProfile,
   fetchBrandSources,
   saveBrandProfile,
@@ -23,6 +25,8 @@ import type {
 } from '../types/brandSystem';
 import { SplitHeader, SplitMain, SplitPane } from './PageShell';
 import { QButton } from './QButton';
+import { AssetFaviconsSection } from './assets/AssetFaviconsSection';
+import { AssetIconsSection } from './assets/AssetIconsSection';
 import { AssetImagesSection } from './assets/AssetImagesSection';
 import { AssetInspectorModal } from './assets/AssetInspectorModal';
 import { AssetLogosSection } from './assets/AssetLogosSection';
@@ -33,12 +37,36 @@ interface AssetsViewProps {
   workspaceId: string;
 }
 
+function AssetsSkeleton() {
+  return (
+    <div className="space-y-8 animate-pulse" aria-label="Loading brand assets">
+      <div className="space-y-3">
+        <div className="h-4 w-24 rounded bg-[var(--secondary)]" />
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-[172px] rounded-[10px] border border-[var(--border)] bg-[var(--card)]" />
+          ))}
+        </div>
+      </div>
+      <div className="space-y-3">
+        <div className="h-4 w-28 rounded bg-[var(--secondary)]" />
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div key={i} className="aspect-[16/11] rounded-[10px] border border-[var(--border)] bg-[var(--card)]" />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function AssetsView({ workspaceId }: AssetsViewProps) {
   const [profile, setProfile] = useState<BrandSystemProfile>(
     SAMPLE_BRAND_PROFILES['existing-brand']
   );
   const [sources, setSources] = useState<BrandSourceRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [rescrapeBusy, setRescrapeBusy] = useState(false);
   const [scope, setScope] = useState<AssetScope>('all');
   const [activeCategory, setActiveCategory] = useState<ImageCategoryId | 'all' | 'excluded'>('all');
   const [activeClusterId, setActiveClusterId] = useState<string>('all');
@@ -78,7 +106,7 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
 
   const flashStatus = (msg: string) => {
     setStatusText(msg);
-    setTimeout(() => setStatusText((curr) => (curr === msg ? null : curr)), 2400);
+    setTimeout(() => setStatusText((curr) => (curr === msg ? null : curr)), 2600);
   };
 
   const persistProfile = async (next: BrandSystemProfile, message: string) => {
@@ -114,7 +142,32 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
     void persistProfile(next, `Category → ${getImageCategoryMeta(nextCategory).label}`);
   };
 
+  const handleRescrapeAssets = async () => {
+    if (!profile.sourceUrl || rescrapeBusy) return;
+    setRescrapeBusy(true);
+    flashStatus('Crawling pages for images, favicons & icons…');
+    try {
+      const res = await extractBrandFromUrl(profile.sourceUrl, {
+        brandName: profile.master.brandName,
+        maxPages: 4,
+      });
+      if (res?.profile) {
+        setProfile(res.profile);
+        const imgCount = res.profile.images?.length ?? 0;
+        const iconCount = res.profile.icons?.length ?? 0;
+        const favCount = res.profile.favicons?.length ?? 0;
+        flashStatus(`Pulled ${imgCount} images · ${favCount} favicons · ${iconCount} icons`);
+      } else {
+        flashStatus('Could not re-scrape site');
+      }
+    } finally {
+      setRescrapeBusy(false);
+    }
+  };
+
   const images = profile.images ?? [];
+  const favicons = useMemo(() => extractBrandFavicons(profile), [profile]);
+  const icons = profile.icons ?? [];
   const clusters = profile.photoClusters ?? [];
   const summary = useMemo(() => summarizeBrandAssets(profile), [profile]);
 
@@ -156,15 +209,19 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
   const activeHeading =
     scope === 'logos'
       ? 'Logos'
-      : activeCluster
-        ? activeCluster.name
-        : activeCategory === 'excluded'
-          ? 'Excluded images'
-          : activeCategory !== 'all'
-            ? getImageCategoryMeta(activeCategory).label
-            : scope === 'images'
-              ? 'All images'
-              : 'All assets';
+      : scope === 'favicons'
+        ? 'Favicons'
+        : scope === 'icons'
+          ? 'UI icons'
+          : activeCluster
+            ? activeCluster.name
+            : activeCategory === 'excluded'
+              ? 'Excluded images'
+              : activeCategory !== 'all'
+                ? getImageCategoryMeta(activeCategory).label
+                : scope === 'images'
+                  ? 'Images'
+                  : 'All assets';
 
   return (
     <SplitPane>
@@ -181,81 +238,85 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
 
       <SplitMain>
         <SplitHeader>
-          <div className="flex items-center gap-2.5 min-w-0">
-            <h1 className="text-[14px] font-medium text-[var(--foreground)] truncate">
+          <div className="flex items-center gap-2 min-w-0">
+            <h1 className="text-[14px] font-medium text-[var(--foreground)] truncate text-balance">
               {profile.master.brandName}
             </h1>
             <span className="text-[var(--muted-foreground)]">/</span>
             <span className="text-[13px] text-[var(--ink-secondary)] truncate">{activeHeading}</span>
             {statusText && (
-              <span className="hidden sm:inline-flex px-2 py-0.5 rounded-[5px] bg-[var(--secondary)] font-mono-code text-[11px] text-[var(--foreground)]">
+              <span className="hidden md:inline-flex px-2 py-0.5 rounded-[5px] bg-[var(--secondary)] font-mono-code text-[11px] text-[var(--foreground)]">
                 {statusText}
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] bg-[var(--card)] border border-[var(--border)] w-[220px]">
-              <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+            <div className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] bg-[var(--card)] border border-[var(--border)] w-[210px]">
+              <Search className="size-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search assets, tags…"
+                placeholder="Search assets…"
                 aria-label="Search brand assets"
                 className="w-full bg-transparent text-[12px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
               />
             </div>
+
+            {profile.sourceUrl && (
+              <QButton
+                variant="outline"
+                size="sm"
+                disabled={rescrapeBusy}
+                onClick={() => void handleRescrapeAssets()}
+                title={`Re-scrape ${profile.sourceUrl} for all images, favicons, and icons`}
+              >
+                <RefreshCw
+                  className={`size-3.5 ${rescrapeBusy ? 'animate-spin' : ''}`}
+                  strokeWidth={1.5}
+                />
+                <span className="hidden sm:inline">{rescrapeBusy ? 'Scraping…' : 'Re-scrape'}</span>
+              </QButton>
+            )}
 
             <QButton
               variant={uploadOpen ? 'outline' : 'primary'}
               size="sm"
               onClick={() => setUploadOpen((v) => !v)}
             >
-              <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+              <Plus className="size-3.5" strokeWidth={1.75} />
               <span>Add assets</span>
             </QButton>
           </div>
         </SplitHeader>
 
-        {/* Mobile category bar */}
+        {/* Compact mobile scope switcher */}
         <div className="lg:hidden px-4 py-2 border-b border-[var(--border)] flex items-center gap-1.5 overflow-x-auto bg-[var(--surface-subtle)] shrink-0">
-          {(['all', 'logos', 'images'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => selectScope(tab)}
-              className={`px-2.5 py-1 rounded-[6px] text-[12px] capitalize whitespace-nowrap cursor-pointer ${
-                scope === tab && activeCategory === 'all' && activeClusterId === 'all'
-                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
-                  : 'text-[var(--muted-foreground)]'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
-          {summary.categoryCounts.map(({ category, count }) => (
-            <button
-              key={category.id}
-              type="button"
-              onClick={() => selectCategory(category.id)}
-              className={`px-2.5 py-1 rounded-[6px] text-[12px] whitespace-nowrap cursor-pointer ${
-                scope === 'images' && activeCategory === category.id
-                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
-                  : 'text-[var(--muted-foreground)]'
-              }`}
-            >
-              {category.label} ({count})
-            </button>
-          ))}
+          {(['all', 'logos', 'favicons', 'icons', 'images'] as const)
+            .filter((tab) =>
+              tab === 'favicons' ? summary.faviconCount > 0 : tab === 'icons' ? summary.iconCount > 0 : true
+            )
+            .map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => selectScope(tab)}
+                className={`px-2.5 py-1 rounded-[6px] text-[12px] capitalize whitespace-nowrap cursor-pointer ${
+                  scope === tab && activeCategory === 'all' && activeClusterId === 'all'
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                    : 'text-[var(--muted-foreground)]'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
         </div>
 
         <div className="flex-1 overflow-y-auto">
-          <div className="max-w-[1120px] mx-auto px-4 sm:px-8 py-6 space-y-8">
+          <div className="max-w-[1120px] mx-auto px-4 sm:px-8 py-6 space-y-10">
             {loading ? (
-              <div className="py-16 text-center text-[13px] text-[var(--muted-foreground)]">
-                Loading brand assets…
-              </div>
+              <AssetsSkeleton />
             ) : (
               <>
                 {uploadOpen && (
@@ -276,6 +337,18 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
                     profile={profile}
                     onCopy={handleCopy}
                     onUploadLogo={handleUploadLogo}
+                  />
+                )}
+
+                {(scope === 'all' || scope === 'favicons') && (
+                  <AssetFaviconsSection favicons={favicons} onCopy={handleCopy} />
+                )}
+
+                {(scope === 'all' || scope === 'icons') && (
+                  <AssetIconsSection
+                    icons={icons}
+                    iconStyle={profile.iconStyle}
+                    onCopy={handleCopy}
                   />
                 )}
 
@@ -307,16 +380,15 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
                     }}
                     onOpenUpload={() => setUploadOpen(true)}
                     onInspect={setInspectedImageId}
-                    onSetRefState={handleSetRefState}
                     onCopy={handleCopy}
                   />
                 )}
 
                 {scope === 'all' && summary.fontCount > 0 && (
-                  <section aria-labelledby="assets-fonts-heading" className="space-y-2.5">
-                    <div className="flex items-center gap-2">
-                      <Type className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-                      <h2 id="assets-fonts-heading" className="text-[14px] font-medium text-[var(--foreground)]">
+                  <section aria-labelledby="assets-fonts-heading" className="space-y-3">
+                    <div className="flex items-baseline gap-2">
+                      <Type className="size-4 text-[var(--muted-foreground)] self-center" strokeWidth={1.5} />
+                      <h2 id="assets-fonts-heading" className="text-[14px] font-medium text-[var(--foreground)] text-balance">
                         Brand fonts
                       </h2>
                       <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
@@ -330,7 +402,7 @@ export default function AssetsView({ workspaceId }: AssetsViewProps) {
                           className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[8px] border border-[var(--border)] bg-[var(--card)] text-[12px]"
                         >
                           <span className="font-medium text-[var(--foreground)]">{font.family}</span>
-                          <span className="font-mono-code text-[11px] text-[var(--muted-foreground)]">
+                          <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums">
                             {font.weight} · {font.format}
                           </span>
                         </span>

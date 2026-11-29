@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { CheckCircle2, Copy, Download, Link2, Upload } from 'lucide-react';
+import { Check, Copy, Download, Link2, Upload } from 'lucide-react';
 import { extractLogoCards, type LogoAssetCardItem, type LogoSlotKey } from '../../lib/assetLibrary';
 import type { BrandLogoAsset, BrandSystemProfile } from '../../types/brandSystem';
 
@@ -74,27 +74,28 @@ export function AssetLogosSection({
   return (
     <section aria-labelledby="assets-logos-heading" className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 id="assets-logos-heading" className="text-[14px] font-medium text-[var(--foreground)]">
+        <div className="flex items-baseline gap-2">
+          <h2 id="assets-logos-heading" className="text-[14px] font-medium text-[var(--foreground)] text-balance">
             Logos
           </h2>
           <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
             {availableCount}/{cards.length}
           </span>
         </div>
+
         {verification && (
-          <div
-            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-[6px] bg-[var(--success)]/10 border border-[var(--success)]/25 text-[11px] font-mono-code text-[var(--success)]"
+          <span
+            className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[var(--muted-foreground)] tabular-nums"
             title={verification.reason}
           >
-            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
+            <Check className="size-3.5 text-[var(--foreground)] shrink-0" strokeWidth={1.75} />
             <span>
-              {verification.verifiedBy === 'gemini-vision' ? 'Gemini Vision verified' : 'Heuristic match'}
+              {verification.verifiedBy === 'gemini-vision' ? 'Verified' : 'Heuristic'}
               {typeof verification.confidence === 'number'
                 ? ` · ${Math.round(verification.confidence * 100)}%`
                 : ''}
             </span>
-          </div>
+          </span>
         )}
       </div>
 
@@ -109,7 +110,7 @@ export function AssetLogosSection({
         }}
       />
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {cards.map((card) => {
           const filename = `${brandSlug}-${card.apiVariant}.${card.extension}`;
           const stageClass =
@@ -122,20 +123,10 @@ export function AssetLogosSection({
           return (
             <div
               key={card.slot}
-              className="rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col gap-3"
+              className="rounded-[10px] border border-[var(--border)] bg-[var(--card)] overflow-hidden flex flex-col"
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[13px] font-medium text-[var(--foreground)]">{card.title}</div>
-                  <div className="text-[11px] text-[var(--muted-foreground)] truncate">{card.subtitle}</div>
-                </div>
-                <span className="px-2 py-0.5 rounded-[5px] bg-[var(--secondary)] text-[var(--ink-secondary)] font-mono-code text-[11px] shrink-0">
-                  {card.src ? card.extension.toUpperCase() : 'Missing'}
-                </span>
-              </div>
-
               <div
-                className={`h-[116px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-4 select-none ${stageClass}`}
+                className={`h-[120px] flex items-center justify-center p-5 select-none border-b border-[var(--border)] ${stageClass}`}
               >
                 {card.src ? (
                   <img
@@ -143,64 +134,74 @@ export function AssetLogosSection({
                     alt={`${profile.master.brandName} ${card.title}`}
                     className={
                       card.slot === 'mark'
-                        ? 'max-h-[56px] max-w-[56px] object-contain'
-                        : 'max-h-[52px] max-w-[180px] object-contain'
+                        ? 'max-h-[52px] max-w-[52px] object-contain'
+                        : 'max-h-[48px] max-w-[180px] object-contain'
                     }
                   />
                 ) : (
                   <button
                     type="button"
                     onClick={() => triggerUpload(card.slot)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] border border-[var(--input)] bg-[var(--card)] text-[12px] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[7px] border border-[var(--input)] bg-[var(--card)] text-[12px] text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors duration-150 cursor-pointer"
                   >
-                    <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <Upload className="size-3.5" strokeWidth={1.5} />
                     <span>Upload SVG / PNG</span>
                   </button>
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-2 pt-0.5">
-                <span className="text-[11px] font-mono-code text-[var(--muted-foreground)] truncate">
-                  {card.statusLabel}
-                </span>
-                <div className="flex items-center gap-1 shrink-0">
+              <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[13px] font-medium text-[var(--foreground)] truncate">
+                    {card.title}
+                  </div>
+                  <div className="font-mono-code text-[11px] text-[var(--muted-foreground)] truncate">
+                    {card.src ? `${card.extension.toUpperCase()} · ${card.statusLabel}` : card.subtitle}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-0.5 shrink-0">
                   {card.svgMarkup && (
                     <button
                       type="button"
+                      aria-label={`Copy ${card.title} SVG markup`}
                       title="Copy SVG markup"
                       onClick={() => onCopy(card.svgMarkup!, `${filename} markup`)}
-                      className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                      className="size-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     >
-                      <Copy className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <Copy className="size-3.5" strokeWidth={1.5} />
                     </button>
                   )}
                   {card.src && (
                     <button
                       type="button"
+                      aria-label={`Copy ${card.title} URL`}
                       title="Copy logo URL"
                       onClick={() => onCopy(buildApiUrl(card), `${filename} URL`)}
-                      className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                      className="size-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     >
-                      <Link2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <Link2 className="size-3.5" strokeWidth={1.5} />
                     </button>
                   )}
                   {card.src && (
                     <button
                       type="button"
+                      aria-label={`Download ${filename}`}
                       title={`Download ${filename}`}
                       onClick={() => downloadLogo(filename, card.svgMarkup, card.src)}
-                      className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                      className="size-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                     >
-                      <Download className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      <Download className="size-3.5" strokeWidth={1.5} />
                     </button>
                   )}
                   <button
                     type="button"
-                    title={`Upload or replace ${card.title.toLowerCase()}`}
+                    aria-label={`Upload or replace ${card.title}`}
+                    title={`Replace ${card.title.toLowerCase()}`}
                     onClick={() => triggerUpload(card.slot)}
-                    className="w-7 h-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                    className="size-7 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
                   >
-                    <Upload className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <Upload className="size-3.5" strokeWidth={1.5} />
                   </button>
                 </div>
               </div>
@@ -208,10 +209,6 @@ export function AssetLogosSection({
           );
         })}
       </div>
-
-      {verification?.reason && (
-        <p className="text-[12px] text-[var(--muted-foreground)] px-1">{verification.reason}</p>
-      )}
     </section>
   );
 }

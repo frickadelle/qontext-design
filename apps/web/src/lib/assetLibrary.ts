@@ -1,6 +1,8 @@
 import { resolveLogoForSurface, ensureStandaloneSvg, svgToDataUri } from './logoAsset';
 import { resolvePhotoRefState, type PhotoRefState } from './visualContextState';
 import type {
+  BrandFaviconAsset,
+  BrandIconAsset,
   BrandImageAsset,
   BrandLogoAsset,
   BrandPhotoCluster,
@@ -31,11 +33,11 @@ export const IMAGE_CATEGORIES: readonly ImageCategoryMeta[] = [
   { id: 'product', label: 'Product', description: 'Product shots, vehicles, and object anchors' },
   { id: 'lifestyle', label: 'Lifestyle', description: 'In-context brand photography and scenes' },
   { id: 'people', label: 'People', description: 'Portraits, teams, and human moments' },
-  { id: 'editorial', label: 'Editorial', description: 'Campaign spreads and storytelling visuals' },
+  { id: 'editorial', label: 'Editorial', description: 'Campaign spreads and social cards' },
   { id: 'environment', label: 'Environment', description: 'Locations, interiors, and landscapes' },
   { id: 'ui', label: 'UI & Screens', description: 'Product interface captures and mockups' },
   { id: 'texture', label: 'Texture', description: 'Materials, surfaces, and patterns' },
-  { id: 'background', label: 'Background', description: 'Atmospheric backdrops and gradients' },
+  { id: 'background', label: 'Background', description: 'Atmospheric backdrops and surfaces' },
   { id: 'other', label: 'Other', description: 'Uncategorized brand imagery' },
 ] as const;
 
@@ -72,6 +74,53 @@ export function resolveAssetImageSrc(img: { dataUri?: string; url: string }): st
   if (img.dataUri) return img.dataUri;
   const mediaMatch = img.url.match(/(\/api\/brands\/[^/]+\/media\/[^/?#]+)$/);
   return mediaMatch ? mediaMatch[1] : img.url;
+}
+
+/** Resolves a safe preview source for a favicon or app icon. */
+export function resolveFaviconSrc(fav: BrandFaviconAsset): string {
+  if (fav.svgMarkup && /<svg\b/i.test(fav.svgMarkup)) {
+    return svgToDataUri(ensureStandaloneSvg(fav.svgMarkup));
+  }
+  if (fav.dataUri) return fav.dataUri;
+  return fav.url;
+}
+
+/** Formats a concise human label for a favicon `rel` attribute. */
+export function formatFaviconRelLabel(rel: string): string {
+  const lower = (rel || '').toLowerCase();
+  if (lower.includes('apple-touch')) return 'Apple Touch';
+  if (lower.includes('mask-icon')) return 'Safari Mask';
+  if (lower.includes('msapplication')) return 'Windows Tile';
+  if (lower.includes('shortcut')) return 'Shortcut Icon';
+  return 'Favicon';
+}
+
+/** Sanitizes and encodes an extracted UI icon SVG into a standalone image data URI. */
+export function resolveIconDataUri(icon: Pick<BrandIconAsset, 'svgMarkup'>): string {
+  return svgToDataUri(ensureStandaloneSvg(icon.svgMarkup));
+}
+
+/** Returns extracted favicons, falling back to `logos.mark` when an older brand extract has no `favicons` array yet. */
+export function extractBrandFavicons(profile: BrandSystemProfile): BrandFaviconAsset[] {
+  if (profile.favicons && profile.favicons.length > 0) {
+    return profile.favicons;
+  }
+  const mark = profile.logos?.mark;
+  if (mark && (mark.svgMarkup || mark.dataUri || mark.imageUrl || mark.sourceUrl)) {
+    const url = mark.imageUrl || mark.sourceUrl || '';
+    if (url || mark.svgMarkup || mark.dataUri) {
+      return [
+        {
+          id: 'favicon-mark',
+          url: url || '/favicon.svg',
+          rel: 'icon',
+          ...(mark.svgMarkup ? { svgMarkup: mark.svgMarkup, mimeType: 'image/svg+xml' } : {}),
+          ...(mark.dataUri ? { dataUri: mark.dataUri } : {}),
+        },
+      ];
+    }
+  }
+  return [];
 }
 
 export interface CategoryGroup {
@@ -228,7 +277,7 @@ export function extractLogoCards(profile: BrandSystemProfile): LogoAssetCardItem
     {
       slot: 'onLight',
       title: 'Logo on light',
-      subtitle: 'Primary mark for light backgrounds',
+      subtitle: 'Light surfaces',
       surface: 'light',
       apiVariant: 'light',
       src: lightResolved?.src ?? null,
@@ -242,7 +291,7 @@ export function extractLogoCards(profile: BrandSystemProfile): LogoAssetCardItem
     {
       slot: 'onDark',
       title: 'Logo on dark',
-      subtitle: 'Inverted or high-contrast mark for dark UI',
+      subtitle: 'Dark surfaces',
       surface: 'dark',
       apiVariant: 'dark',
       src: darkResolved?.src ?? null,
@@ -255,8 +304,8 @@ export function extractLogoCards(profile: BrandSystemProfile): LogoAssetCardItem
     },
     {
       slot: 'mark',
-      title: 'Brand mark & icon',
-      subtitle: 'Compact emblem, avatar, or favicon',
+      title: 'Brand mark',
+      subtitle: 'Icon & emblem',
       surface: 'neutral',
       apiVariant: 'mark',
       src: markResolved?.src ?? null,
@@ -271,7 +320,10 @@ export function extractLogoCards(profile: BrandSystemProfile): LogoAssetCardItem
 }
 
 export interface AssetLibrarySummary {
+  totalCount: number;
   logoCount: number;
+  faviconCount: number;
+  iconCount: number;
   imageCount: number;
   clusterCount: number;
   fontCount: number;
@@ -283,6 +335,8 @@ export interface AssetLibrarySummary {
 export function summarizeBrandAssets(profile: BrandSystemProfile): AssetLibrarySummary {
   const logoCards = extractLogoCards(profile);
   const logoCount = logoCards.filter((l) => Boolean(l.src)).length;
+  const faviconCount = extractBrandFavicons(profile).length;
+  const iconCount = profile.icons?.length ?? 0;
   const images = profile.images ?? [];
   const clusters = profile.photoClusters ?? [];
   const excludedCount = images.filter((i) => resolvePhotoRefState(i, clusters) === 'exclude').length;
@@ -296,7 +350,10 @@ export function summarizeBrandAssets(profile: BrandSystemProfile): AssetLibraryS
   }
 
   return {
+    totalCount: logoCount + faviconCount + iconCount + images.length,
     logoCount,
+    faviconCount,
+    iconCount,
     imageCount: images.length,
     clusterCount: clusters.length,
     fontCount: (profile.fontAssets?.length ?? 0) + (profile.fontStylesheetUrls?.length ?? 0),

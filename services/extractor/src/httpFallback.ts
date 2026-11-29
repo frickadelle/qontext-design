@@ -515,19 +515,25 @@ function extractFallbackImages(html: string, pageUrl: string): RawPageExtraction
   }
 
   for (const m of html.matchAll(/<img\b[^>]*>/gi)) {
-    if (images.length >= 6) break;
+    if (images.length >= 24) break;
     const attrs = parseTagAttrs(m[0]);
-    const url = resolveHttpUrl(attrs.src || attrs["data-src"] || attrs["data-lazy-src"], pageUrl);
+    const srcsetRaw = attrs.srcset || attrs["data-srcset"] || "";
+    const srcsetBest = srcsetRaw
+      .split(",")
+      .map((p) => p.trim().split(/\s+/)[0])
+      .filter(Boolean)
+      .pop();
+    const url = resolveHttpUrl(srcsetBest || attrs.src || attrs["data-src"] || attrs["data-lazy-src"], pageUrl);
     if (!url || seen.has(url) || skipRe.test(`${url} ${attrs.alt || ""} ${attrs.class || ""}`)) continue;
     const w = parseDim(attrs.width, 1, 4000, 0);
     const h = parseDim(attrs.height, 1, 4000, 0);
-    if ((w > 0 && w < 260) || (h > 0 && h < 140)) continue;
+    if ((w > 0 && w < 160) || (h > 0 && h < 90)) continue;
     if (!/\.(?:jpe?g|png|webp|avif)(?:[?#]|$)/i.test(url)) continue;
     seen.add(url);
     images.push({
       url,
-      kind: images.length === 0 ? "hero" : "editorial",
-      alt: (attrs.alt || "").slice(0, 100),
+      kind: images.length === 0 ? "hero" : w >= 240 ? "product" : "editorial",
+      alt: (attrs.alt || "").slice(0, 120),
       width: w || 800,
       height: h || 500,
       area: (w || 800) * (h || 500),
@@ -585,6 +591,23 @@ export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction
   const favicon = extractBestFavicon(html, pageUrl);
   if (favicon) logos.push(favicon);
 
+  const favicons: NonNullable<RawPageExtraction["favicons"]> = [];
+  const seenFav = new Set<string>();
+  for (const m of html.matchAll(/<link\b[^>]*>/gi)) {
+    const attrs = parseTagAttrs(m[0]);
+    const rel = (attrs.rel || "").toLowerCase();
+    if (!/(?:^|\s)(?:icon|shortcut|apple-touch-icon|apple-touch-icon-precomposed|mask-icon)(?:$|\s)/i.test(rel)) continue;
+    const resolved = resolveHttpUrl(attrs.href, pageUrl);
+    if (!resolved || seenFav.has(resolved) || favicons.length >= 12) continue;
+    seenFav.add(resolved);
+    favicons.push({
+      url: resolved,
+      rel,
+      ...(attrs.sizes ? { sizes: attrs.sizes } : {}),
+      ...(attrs.type ? { mimeType: attrs.type } : {}),
+    });
+  }
+
   const allowedFontHosts = new Set([
     "fonts.googleapis.com",
     "fonts.bunny.net",
@@ -622,6 +645,7 @@ export function parseHtmlFallback(html: string, rootUrl: URL): RawPageExtraction
     buttons: [],
     radii: [],
     images: extractFallbackImages(html, pageUrl),
+    ...(favicons.length > 0 ? { favicons } : {}),
     fontStylesheetUrls,
   };
 }

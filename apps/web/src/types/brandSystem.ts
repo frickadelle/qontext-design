@@ -103,6 +103,9 @@ export interface BrandVoiceSignals {
   examples?: BrandVoiceExample[];
 }
 
+export type BrandToneStatus = 'extracting' | 'ready' | 'failed';
+export type BrandToneSource = 'llm' | 'heuristic' | 'manual';
+
 export interface BrandMasterLayer {
   brandName: string;
   tagline: string;
@@ -113,6 +116,9 @@ export interface BrandMasterLayer {
     toneKeywords: string[];
     voiceRules: string[];
     signals?: BrandVoiceSignals;
+    /** Lifecycle of asynchronous LLM tone-of-voice extraction (omitted means ready). */
+    toneStatus?: BrandToneStatus;
+    toneSource?: BrandToneSource;
   };
   colors: BrandColorToken[];
   typography: BrandTypographyToken[];

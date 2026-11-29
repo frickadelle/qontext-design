@@ -61,7 +61,8 @@ export function buildPendingCrawlStages(domain: string): CrawlStage[] {
     { id: 'colors', runningLabel: 'Detecting primary & secondary colors', doneLabel: 'Primary & secondary colors found', phase: 'running' },
     { id: 'typography', runningLabel: 'Identifying signature fonts', doneLabel: 'Signature font found', phase: 'running' },
     { id: 'logo', runningLabel: 'Capturing brand logo & marks', doneLabel: 'Brand logo captured', phase: 'running' },
-    { id: 'tokens', runningLabel: 'Mapping spacing, radii & tone', doneLabel: 'Design tokens ready', phase: 'running' },
+    { id: 'spacing', runningLabel: 'Measuring spacing scale', doneLabel: 'Spacing scale measured', phase: 'running' },
+    { id: 'radii', runningLabel: 'Measuring corner radii', doneLabel: 'Corner radii measured', phase: 'running' },
   ];
 }
 
@@ -90,7 +91,9 @@ export function buildCrawledStagesFromPages(
   pageStages.push(
     { id: 'colors', runningLabel: 'Detecting primary & secondary colors', doneLabel: 'Primary & secondary colors found', phase: 'done' },
     { id: 'typography', runningLabel: 'Identifying signature fonts', doneLabel: 'Signature font found', phase: 'done' },
-    { id: 'logo', runningLabel: 'Capturing brand logo & marks', doneLabel: 'Brand logo captured', phase: 'done' }
+    { id: 'logo', runningLabel: 'Capturing brand logo & marks', doneLabel: 'Brand logo captured', phase: 'done' },
+    { id: 'spacing', runningLabel: 'Measuring spacing scale', doneLabel: 'Spacing scale measured', phase: 'done' },
+    { id: 'radii', runningLabel: 'Measuring corner radii', doneLabel: 'Corner radii measured', phase: 'done' }
   );
 
   return pageStages;

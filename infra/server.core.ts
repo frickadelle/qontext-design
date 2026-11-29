@@ -12,6 +12,7 @@ import { handleBrandRoute, saveAndEnrichBrand } from "./brands/routes";
 import { indexBrandProfileInRag } from "./brands/ragIndexer";
 import { resolvePublicOrigin } from "./brands/sources";
 import { getBrandStore } from "./brands/store";
+import { buildCopyContextFromExtracted } from "./brands/toneContext";
 import { runFigmaExtraction } from "../services/extractor/src/figmaConnector";
 import { extractBrandFromPdf, pdfExtractionToBrandData } from "../services/extractor/src/pdfExtract";
 import { runInstagramGraphExtraction } from "../services/extractor/src/socialConnector";
@@ -224,7 +225,11 @@ async function attachSavedProfile(
       jsonHeaders,
       securityHeaders: SECURITY_HEADERS,
     },
-    overrideKey
+    overrideKey,
+    {
+      copyContext: buildCopyContextFromExtracted(extracted),
+      triggerToneExtraction: true,
+    }
   );
   return { ...extracted, profile: saved.profile, mode: saved.mode };
 }

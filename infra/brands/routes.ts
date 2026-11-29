@@ -16,6 +16,7 @@ import { indexBrandProfileInRag } from "./ragIndexer";
 import { handleBrandSourcesRoute, resolvePublicOrigin } from "./sources";
 import type { BrandStore } from "./store";
 import { renderBrandTokensCss } from "./tokensCss";
+import { buildCopyContextFromExtracted, extractBrandToneWithLlm } from "./toneContext";
 
 export interface BrandRouteDeps {
   store: BrandStore;
@@ -29,7 +30,13 @@ export interface BrandRouteDeps {
   securityHeaders: Record<string, string>;
 }
 
+export interface SaveAndEnrichOptions {
+  copyContext?: string;
+  triggerToneExtraction?: boolean;
+}
+
 const SAFE_IMAGE_DATA_URI_MIME_RE = /^image\/(png|jpe?g|webp|gif|svg\+xml)$/i;
+const inFlightToneBrands = new Set<string>();
 
 function safeDecodeSegment(raw: string): string | null {
   try {
@@ -43,33 +50,118 @@ export function saveAndEnrichBrand(
   brandId: string,
   profile: BrandSystemProfile,
   deps: BrandRouteDeps,
-  overrideKey?: string
+  overrideKey?: string,
+  opts?: SaveAndEnrichOptions
 ) {
-  return deps.store.saveBrand(brandId, profile).then(async (saved) => {
-    const isOfflineMemory =
-      deps.rag.getStatus().mode === "memory" && !deps.gemini?.isConfigured() && !overrideKey;
-    if (isOfflineMemory) {
-      await indexBrandProfileInRag(deps.rag, saved.profile, overrideKey);
-      return saved;
-    }
-    // Never block onboarding/save HTTP responses on multi-image Gemini Vision or Firestore RAG indexing.
-    void (async () => {
-      try {
-        let finalProfile = saved.profile;
-        const enriched = await analyzeBrandPhotos(finalProfile, deps.gemini, overrideKey, {
-          assetStore: deps.assetStore,
-        });
-        if (enriched !== finalProfile) {
-          const resaved = await deps.store.saveBrand(brandId, enriched);
-          finalProfile = resaved.profile;
-        }
-        await indexBrandProfileInRag(deps.rag, finalProfile, overrideKey);
-      } catch {
-        // Non-fatal background enrichment.
+  const hasGemini = Boolean(deps.gemini && (deps.gemini.isConfigured() || overrideKey));
+  const shouldRunTone = Boolean(
+    opts?.triggerToneExtraction &&
+      hasGemini &&
+      profile.master.intent.toneSource !== "llm" &&
+      profile.master.intent.toneSource !== "manual" &&
+      !inFlightToneBrands.has(brandId)
+  );
+
+  const profileToSave: BrandSystemProfile = shouldRunTone
+    ? {
+        ...profile,
+        master: {
+          ...profile.master,
+          intent: {
+            ...profile.master.intent,
+            toneStatus: "extracting",
+            toneSource: profile.master.intent.toneSource ?? "heuristic",
+          },
+        },
       }
-    })();
-    return saved;
-  });
+    : profile;
+
+  if (shouldRunTone) {
+    inFlightToneBrands.add(brandId);
+  }
+
+  return deps.store
+    .saveBrand(brandId, profileToSave)
+    .then(async (saved) => {
+      const isOfflineMemory =
+        deps.rag.getStatus().mode === "memory" && !deps.gemini?.isConfigured() && !overrideKey;
+      if (isOfflineMemory) {
+        await indexBrandProfileInRag(deps.rag, saved.profile, overrideKey);
+        return saved;
+      }
+      // Never block onboarding/save HTTP responses on multi-image Gemini Vision, LLM Tone extraction, or Firestore RAG indexing.
+      void (async () => {
+        try {
+          const [photoRes, toneRes] = await Promise.allSettled([
+            analyzeBrandPhotos(saved.profile, deps.gemini, overrideKey, {
+              assetStore: deps.assetStore,
+            }),
+            shouldRunTone
+              ? extractBrandToneWithLlm(saved.profile, deps.gemini, overrideKey, opts?.copyContext)
+              : Promise.resolve(null),
+          ]);
+
+          const latest = (await deps.store.getBrand(brandId)) ?? saved.profile;
+          let nextProfile = latest;
+          let changed = false;
+
+          if (photoRes.status === "fulfilled" && photoRes.value !== saved.profile) {
+            nextProfile = {
+              ...nextProfile,
+              images: photoRes.value.images,
+              photoStyle: photoRes.value.photoStyle,
+              photoClusters: photoRes.value.photoClusters,
+            };
+            changed = true;
+          }
+
+          if (shouldRunTone && latest.master.intent.toneSource !== "manual") {
+            if (toneRes.status === "fulfilled" && toneRes.value) {
+              nextProfile = {
+                ...nextProfile,
+                master: {
+                  ...nextProfile.master,
+                  intent: toneRes.value,
+                },
+              };
+              changed = true;
+            } else {
+              nextProfile = {
+                ...nextProfile,
+                master: {
+                  ...nextProfile.master,
+                  intent: {
+                    ...nextProfile.master.intent,
+                    toneStatus: "failed",
+                  },
+                },
+              };
+              changed = true;
+            }
+          }
+
+          let finalProfile = nextProfile;
+          if (changed) {
+            const resaved = await deps.store.saveBrand(brandId, nextProfile);
+            finalProfile = resaved.profile;
+          }
+          await indexBrandProfileInRag(deps.rag, finalProfile, overrideKey);
+        } catch {
+          // Non-fatal background enrichment.
+        } finally {
+          if (shouldRunTone) {
+            inFlightToneBrands.delete(brandId);
+          }
+        }
+      })();
+      return saved;
+    })
+    .catch((err) => {
+      if (shouldRunTone) {
+        inFlightToneBrands.delete(brandId);
+      }
+      throw err;
+    });
 }
 
 export async function handleBrandRoute(
@@ -102,7 +194,10 @@ export async function handleBrandRoute(
         brandName: body.brandName,
       });
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
-      const saved = await saveAndEnrichBrand(mapped.id, mapped, deps, overrideKey);
+      const saved = await saveAndEnrichBrand(mapped.id, mapped, deps, overrideKey, {
+        copyContext: buildCopyContextFromExtracted(body.extracted),
+        triggerToneExtraction: true,
+      });
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
       return Response.json(
@@ -145,8 +240,23 @@ export async function handleBrandRoute(
           { status: 400, headers: jsonHeaders() }
         );
       }
+      // Preserve completed background LLM tone when client sends a stale 'extracting' snapshot.
+      let profileToPersist = profile;
+      if (profile.master.intent?.toneStatus === "extracting") {
+        const existing = await store.getBrand(brandId);
+        const existingStatus = existing?.master.intent?.toneStatus;
+        if (existing && (existingStatus === "ready" || existingStatus === "failed")) {
+          profileToPersist = {
+            ...profile,
+            master: {
+              ...profile.master,
+              intent: existing.master.intent,
+            },
+          };
+        }
+      }
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
-      const saved = await saveAndEnrichBrand(brandId, profile, deps, overrideKey);
+      const saved = await saveAndEnrichBrand(brandId, profileToPersist, deps, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
       return Response.json(

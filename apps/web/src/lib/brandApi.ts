@@ -237,14 +237,15 @@ function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortS
 
 export async function extractBrandFromUrl(
   url: string,
-  opts: { brandName?: string; maxPages?: number; signal?: AbortSignal; timeoutMs?: number } = {}
+  opts: { brandName?: string; maxPages?: number; maxDepth?: number; signal?: AbortSignal; timeoutMs?: number } = {}
 ): Promise<ExtractedProfileResponse | null> {
   const res = await fetch('/api/extract', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({
       url,
-      maxPages: opts.maxPages ?? 3,
+      maxPages: opts.maxPages ?? 8,
+      maxDepth: opts.maxDepth ?? 5,
       includeDesignMd: true,
       includeDtcg: true,
       includeImageDataUris: true,

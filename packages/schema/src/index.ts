@@ -7,6 +7,7 @@ export interface ExtractAuthSession {
 export interface ExtractRequest {
   url: string;
   maxPages?: number;
+  maxDepth?: number;
   includeImageDataUris?: boolean;
   includeDesignMd?: boolean;
   includeDtcg?: boolean;

@@ -103,6 +103,21 @@ describe("archetypes (Smart 2-Layer link triage)", () => {
     expect(selected.map((s) => s.archetype)).toEqual(["catalog", "pricing", "docs", "company", "auth"]);
   });
 
+  it("allows up to 5 path levels by default and skips excludeKeys from earlier BFS layers", () => {
+    const base = new URL("https://example.com/");
+    const selected = selectRepresentativeSubpages(
+      base,
+      [
+        { href: "https://example.com/a/b/c/d/e", text: "Products Deep 5" },
+        { href: "https://example.com/a/b/c/d/e/f", text: "Too Deep 6" },
+        { href: "https://example.com/about", text: "About" },
+      ],
+      5,
+      { excludeKeys: new Set(["example.com/about"]) }
+    );
+    expect(selected.map((s) => s.url)).toEqual(["https://example.com/a/b/c/d/e"]);
+  });
+
   it("includes allowed brand subdomains and parses sitemap.xml candidates", () => {
     const base = new URL("https://linear.app/");
     const sitemap = `<?xml version="1.0" encoding="UTF-8"?>

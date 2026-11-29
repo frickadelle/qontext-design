@@ -34,12 +34,12 @@ export interface HarvestUrlResult {
   error?: string;
 }
 
-const DEFAULT_MAX_IMAGES = 36;
+const DEFAULT_MAX_IMAGES = 12;
 const DEFAULT_MIN_BYTES = 12 * 1024;
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 const MAX_DIRECT_BYTES = 25 * 1024 * 1024;
 const MAX_HTML_BYTES = 2 * 1024 * 1024;
-const DOWNLOAD_CONCURRENCY = 4;
+const DOWNLOAD_CONCURRENCY = 6;
 
 const BROWSER_HEADERS = {
   "User-Agent":
@@ -274,7 +274,7 @@ async function fetchExtractorFallbackImages(
       method: "POST",
       headers,
       body: JSON.stringify({ url: targetUrl, maxPages: 1, includeImageDataUris: true }),
-      signal: AbortSignal.timeout(90_000),
+      signal: AbortSignal.timeout(35_000),
     });
     if (!res.ok) return [];
     const data = (await res.json()) as { images?: { url?: string; dataUri?: string; alt?: string }[] };
@@ -303,12 +303,20 @@ export async function harvestUrlSource(rawUrl: string, opts: HarvestUrlOptions =
   const fetchImpl = opts.fetchImpl ?? fetch;
   const maxImages = Math.max(1, Math.min(24, opts.maxImages ?? DEFAULT_MAX_IMAGES));
   const minBytes = Math.max(0, opts.minBytes ?? DEFAULT_MIN_BYTES);
-  const timeoutMs = opts.timeoutMs ?? 60_000;
+  const timeoutMs = opts.timeoutMs ?? 15_000;
   const extractorUrl = (opts.extractorUrl ?? process.env.EXTRACTOR_URL ?? "").trim();
 
-  if (!isSafePublicImageUrl(rawUrl)) {
+  const normalizedUrl =
+    /^https?:\/\//i.test(rawUrl.trim())
+      ? rawUrl.trim()
+      : /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/:?#].*)?$/i.test(rawUrl.trim())
+        ? `https://${rawUrl.trim()}`
+        : rawUrl.trim();
+
+  if (!isSafePublicImageUrl(normalizedUrl)) {
     return { kind: "webpage", files: [], error: "Blocked private or unsupported URL" };
   }
+  rawUrl = normalizedUrl;
 
   // 1. Public Google Drive file share URL rewrite
   const drive = rewriteGoogleDriveUrl(rawUrl);
@@ -396,7 +404,7 @@ export async function harvestUrlSource(rawUrl: string, opts: HarvestUrlOptions =
           const imgRes = await fetchImpl(imgUrl, {
             headers: { ...BROWSER_HEADERS, Accept: "image/webp,image/jpeg,image/png,image/*;q=0.8", Referer: res.url || rawUrl },
             redirect: "follow",
-            signal: AbortSignal.timeout(Math.min(60_000, timeoutMs)),
+            signal: AbortSignal.timeout(Math.min(10_000, timeoutMs)),
           });
           if (!imgRes.ok) return null;
           if (imgRes.url && !isSafePublicImageUrl(imgRes.url)) return null;

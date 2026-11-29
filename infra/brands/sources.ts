@@ -990,7 +990,7 @@ export async function handleBrandSourcesRoute(
 
     const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
     const isIncrementalQuickUpload =
-      !guidelinesChanged && newImages.length > 0 && newImages.length <= 6 && (working.photoClusters?.length ?? 0) > 0;
+      !guidelinesChanged && newImages.length > 0 && newImages.length <= 12;
     const withPhotos = await analyzeBrandPhotos(working, deps.gemini, overrideKey, {
       assetStore,
       fetchImpl: deps.fetchImpl,

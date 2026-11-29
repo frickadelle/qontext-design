@@ -355,6 +355,7 @@ export class GeminiClient {
       userParts: Record<string, unknown>[];
       temperature?: number;
       maxOutputTokens?: number;
+      thinkingBudget?: number;
     },
     overrideKey?: string
   ): Promise<{ model: string; data: Record<string, unknown>; durationMs: number }> {
@@ -370,6 +371,9 @@ export class GeminiClient {
         temperature: request.temperature ?? 0.25,
         maxOutputTokens: request.maxOutputTokens ?? 16384,
         responseMimeType: "application/json",
+        ...(typeof request.thinkingBudget === "number"
+          ? { thinkingConfig: { thinkingBudget: request.thinkingBudget } }
+          : {}),
       },
     };
 

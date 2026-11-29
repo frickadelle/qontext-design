@@ -7,6 +7,17 @@ import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
 import type { ExtractedBrandData } from "../packages/schema/src/index";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
+import {
+  authenticateRequest,
+  buildApiUnauthorizedResponse,
+  buildMcpUnauthorizedResponse,
+  canAccessBrand,
+  hasScope,
+  isAuthEnforced,
+} from "./auth/middleware";
+import { handleAuthAndOAuthRoute } from "./auth/routes";
+import { getAuthStore } from "./auth/store";
+import { getVonageVerifyClient } from "./auth/vonage";
 import { extractedToBrandProfile } from "./brands/bridge";
 import { handleBrandRoute, saveAndEnrichBrand } from "./brands/routes";
 import { indexBrandProfileInRag } from "./brands/ragIndexer";
@@ -35,6 +46,8 @@ const gemini = getGeminiClient();
 const rag = getBrandRagService();
 const brandStore = getBrandStore();
 const assetStore = getGcsAssetStore();
+const authStore = getAuthStore();
+const vonage = getVonageVerifyClient();
 const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/+$/, "");
 const EXTRACT_CACHE_TTL_MS = 30 * 60 * 1000;
 const EXTRACT_CACHE_MAX_ENTRIES = 50;
@@ -111,7 +124,7 @@ const MCP_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Methods": "POST, DELETE, OPTIONS",
   "Access-Control-Allow-Headers":
     "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, X-Qontext-Brand, X-Qontext-Client",
-  "Access-Control-Expose-Headers": "Mcp-Session-Id",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id, WWW-Authenticate",
 };
 
 const AGENT_KIT_FILES = [
@@ -164,6 +177,7 @@ void (async () => {
       brandStore.hydrateBrands(),
       brandStore.hydrateReviews(),
       brandStore.hydrateSources(),
+      authStore.hydrate(),
     ]);
     for (const profile of brandStore.getAllProfiles()) {
       await indexBrandProfileInRag(rag, profile);
@@ -262,12 +276,34 @@ const server = Bun.serve({
   async fetch(req) {
     const url = new URL(req.url);
 
+    const authEnforced = isAuthEnforced(vonage);
+
     if (url.pathname === "/api/health" || url.pathname === "/health") {
+      const principal = authEnforced ? await authenticateRequest(req, authStore) : null;
+      if (authEnforced && !principal) {
+        return Response.json(
+          {
+            ok: true,
+            service: "qontext-core",
+            auth: {
+              enforced: true,
+              provider: "vonage-verify-v2",
+              oauth2: true,
+            },
+          },
+          { headers: jsonHeaders() }
+        );
+      }
       return Response.json(
         {
           ok: true,
           service: "qontext-core",
           mode: "web-and-telemetry",
+          auth: {
+            enforced: authEnforced,
+            vonageConfigured: vonage.isConfigured(),
+            ...authStore.getStatus(),
+          },
           telemetry: telemetry.getHealth(),
           gemini: {
             configured: gemini.isConfigured(),
@@ -283,6 +319,15 @@ const server = Bun.serve({
         { headers: jsonHeaders() }
       );
     }
+
+    const authRouteRes = await handleAuthAndOAuthRoute(req, url, {
+      authStore,
+      vonage,
+      brandStore,
+      jsonHeaders,
+      securityHeaders: SECURITY_HEADERS,
+    });
+    if (authRouteRes) return authRouteRes;
 
     if (url.pathname === "/api/agent-kit/install.sh" && req.method === "GET") {
       return new Response(buildAgentKitInstallScript(resolvePublicOrigin(req, url)), {
@@ -332,6 +377,33 @@ const server = Bun.serve({
         );
       }
 
+      const mcpPrincipal = await authenticateRequest(req, authStore);
+      if (authEnforced && !mcpPrincipal) {
+        return buildMcpUnauthorizedResponse(resolvePublicOrigin(req, url), url.pathname, {
+          ...SECURITY_HEADERS,
+          ...MCP_CORS_HEADERS,
+        });
+      }
+      if (authEnforced && mcpPrincipal && !hasScope(mcpPrincipal, "mcp")) {
+        return Response.json(
+          { jsonrpc: "2.0", id: null, error: { code: -32003, message: "Token lacks required 'mcp' scope." } },
+          { status: 403, headers: jsonHeaders(MCP_CORS_HEADERS) }
+        );
+      }
+      if (authEnforced && mcpPrincipal && mcpRoute.brandId && !canAccessBrand(mcpPrincipal, mcpRoute.brandId)) {
+        return Response.json(
+          {
+            jsonrpc: "2.0",
+            id: null,
+            error: {
+              code: -32003,
+              message: `Token is scoped to brand "${mcpPrincipal.brandId}" and cannot access "${mcpRoute.brandId}".`,
+            },
+          },
+          { status: 403, headers: jsonHeaders(MCP_CORS_HEADERS) }
+        );
+      }
+
       const startedAt = Date.now();
       try {
         const parsedPayload = (await req.json()) as unknown;
@@ -341,7 +413,12 @@ const server = Bun.serve({
           store: brandStore,
           rag,
           defaultBrandId,
+          allowedBrandId:
+            authEnforced && mcpPrincipal && mcpPrincipal.brandId !== "*"
+              ? mcpPrincipal.brandId
+              : undefined,
           origin: resolvePublicOrigin(req, url),
+          assetSig: (bid: string) => authStore.signAssetToken(bid),
         };
 
         // Handle JSON-RPC batch payloads per Streamable HTTP spec.
@@ -494,6 +571,69 @@ const server = Bun.serve({
           { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },
           { status: 400, headers: jsonHeaders(MCP_CORS_HEADERS) }
         );
+      }
+    }
+
+    // Enforce Vonage 2FA session cookie or scoped Bearer API key on all remaining /api/* endpoints.
+    if (url.pathname.startsWith("/api/") && authEnforced) {
+      const signedAssetMatch =
+        req.method === "GET"
+          ? /^\/api\/brands\/([^/]+)\/(?:tokens\.css|logos\/[^/]+|media\/[^/]+)$/.exec(url.pathname)
+          : null;
+      let assetSigValid = false;
+      if (signedAssetMatch) {
+        try {
+          assetSigValid = authStore.verifyAssetToken(
+            decodeURIComponent(signedAssetMatch[1]),
+            url.searchParams.get("sig")
+          );
+        } catch {
+          assetSigValid = false;
+        }
+      }
+
+      if (!assetSigValid) {
+        const apiPrincipal = await authenticateRequest(req, authStore);
+        if (!apiPrincipal) {
+          return buildApiUnauthorizedResponse(jsonHeaders());
+        }
+        const brandPathMatch = /^\/api\/brands\/([^/]+)/.exec(url.pathname);
+        if (brandPathMatch && brandPathMatch[1] !== "from-extract") {
+          let requestedBrand = brandPathMatch[1];
+          try {
+            requestedBrand = decodeURIComponent(requestedBrand);
+          } catch {
+            // Keep raw segment if malformed; downstream returns 400.
+          }
+          if (!canAccessBrand(apiPrincipal, requestedBrand)) {
+            return Response.json(
+              {
+                error: {
+                  code: "forbidden",
+                  message: `API key is scoped to brand "${apiPrincipal.brandId}".`,
+                },
+              },
+              { status: 403, headers: jsonHeaders() }
+            );
+          }
+        }
+        const isHookAllowedPost =
+          req.method === "POST" &&
+          (url.pathname === "/api/telemetry/events" ||
+            url.pathname === "/api/rag/retrieve" ||
+            /^\/api\/brands\/[^/]+\/reviews$/.test(url.pathname));
+        const isWriteMethod = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
+        if (isWriteMethod && !isHookAllowedPost && !hasScope(apiPrincipal, "write")) {
+          return Response.json(
+            {
+              error: {
+                code: "forbidden",
+                message: "This API key is read-only. Use a Vonage 2FA web session or a write-scoped key.",
+              },
+            },
+            { status: 403, headers: jsonHeaders() }
+          );
+        }
       }
     }
 

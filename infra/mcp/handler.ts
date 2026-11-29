@@ -5,7 +5,7 @@
  */
 import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import { checkText } from "../../packages/agent-kit/src/check.mjs";
-import { serializeProfileToDesignMd } from "../brands/bridge";
+import { serializeProfileToDesignMd, slugifyBrandId } from "../brands/bridge";
 import { indexBrandProfileInRag } from "../brands/ragIndexer";
 import type { BrandStore } from "../brands/store";
 import type { BrandRagService } from "../rag/service";
@@ -94,10 +94,30 @@ function formatScopedBrief(profile: BrandSystemProfile, treePath: string, origin
 
 export async function handleMcpRequest(
   reqBody: JsonRpcRequest,
-  deps: { store: BrandStore; rag: BrandRagService; defaultBrandId?: string; origin?: string }
+  deps: {
+    store: BrandStore;
+    rag: BrandRagService;
+    defaultBrandId?: string;
+    allowedBrandId?: string;
+    origin?: string;
+    assetSig?: (brandId: string) => string;
+  }
 ): Promise<Record<string, unknown> | null> {
   const { id, method, params = {} } = reqBody;
-  const fallbackBrand = (deps.defaultBrandId || "finn").trim() || "finn";
+  const scopedBrand =
+    deps.allowedBrandId && deps.allowedBrandId !== "*"
+      ? slugifyBrandId(deps.allowedBrandId)
+      : undefined;
+  const effectiveDefaultBrand = scopedBrand || deps.defaultBrandId;
+  const fallbackBrand = (effectiveDefaultBrand || "finn").trim() || "finn";
+
+  const checkAllowedBrand = (requested: string): string | null => {
+    if (!scopedBrand) return null;
+    if (slugifyBrandId(requested) !== scopedBrand) {
+      return `Access denied: this Vonage-verified MCP token is scoped to brand "${scopedBrand}".`;
+    }
+    return null;
+  };
 
   // Per MCP Streamable HTTP spec, JSON-RPC notifications (no id) must receive HTTP 202 with no body.
   if (isMcpNotification(reqBody)) {
@@ -113,7 +133,7 @@ export async function handleMcpRequest(
       protocolVersion,
       capabilities: { tools: {}, resources: {} },
       serverInfo: { name: "qontext-design", version: "0.5.0" },
-      instructions: buildMcpInstructions(deps.defaultBrandId),
+      instructions: buildMcpInstructions(effectiveDefaultBrand),
     });
   }
 
@@ -122,7 +142,7 @@ export async function handleMcpRequest(
   }
 
   if (method === "resources/list") {
-    return ok(id, { resources: await listMcpResources(deps.store, deps.defaultBrandId) });
+    return ok(id, { resources: await listMcpResources(deps.store, effectiveDefaultBrand) });
   }
 
   if (method === "resources/templates/list") {
@@ -131,6 +151,17 @@ export async function handleMcpRequest(
 
   if (method === "resources/read") {
     const uri = typeof params.uri === "string" ? params.uri : "";
+    const uriMatch = /^qontext:\/\/brand\/([^/]+)\//.exec(uri.trim());
+    if (uriMatch) {
+      let uriBrand = uriMatch[1];
+      try {
+        uriBrand = decodeURIComponent(uriBrand);
+      } catch {
+        // keep raw segment
+      }
+      const denied = checkAllowedBrand(uriBrand);
+      if (denied) return fail(id, -32003, denied);
+    }
     const res = await readMcpResource(uri, { store: deps.store, origin: deps.origin });
     if ("error" in res) return fail(id, -32602, res.error);
     return ok(id, res);
@@ -141,7 +172,7 @@ export async function handleMcpRequest(
   }
 
   if (method === "tools/list") {
-    return ok(id, { tools: buildToolsForBrand(deps.defaultBrandId) });
+    return ok(id, { tools: buildToolsForBrand(effectiveDefaultBrand) });
   }
 
   if (method === "tools/call") {
@@ -150,6 +181,8 @@ export async function handleMcpRequest(
       ? params.arguments
       : {}) as Record<string, unknown>;
     const brandId = String(args.brandId || fallbackBrand);
+    const denied = checkAllowedBrand(brandId);
+    if (denied) return fail(id, -32003, denied);
 
     if (name === "get_brand_brief") {
       const treePath = String(args.treePath || "/");

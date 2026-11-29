@@ -7,6 +7,8 @@ import {
   Check,
   Sun,
   Moon,
+  ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import type { NavSection } from '../types';
 import {
@@ -27,6 +29,9 @@ interface SidebarProps {
   onToggleCollapse: () => void;
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
+  authPhone?: string | null;
+  authEnforced?: boolean;
+  onLogout?: () => void;
 }
 
 const WORKSPACES = [
@@ -43,6 +48,9 @@ export function Sidebar({
   onToggleCollapse,
   theme,
   onToggleTheme,
+  authPhone,
+  authEnforced,
+  onLogout,
 }: SidebarProps) {
   const [wsOpen, setWsOpen] = useState(false);
   const wsMenuRef = useRef<HTMLDivElement | null>(null);
@@ -97,6 +105,11 @@ export function Sidebar({
       id: 'analytics',
       label: 'Analytics',
       icon: <AnalyticsChartIcon className="w-[16px] h-[16px] shrink-0" />,
+    },
+    {
+      id: 'clients',
+      label: 'MCP & 2FA',
+      icon: <ShieldCheck className="w-[16px] h-[16px] shrink-0" strokeWidth={1.6} />,
     },
   ];
 
@@ -250,10 +263,10 @@ export function Sidebar({
                 </span>
                 <span className="min-w-0 leading-tight">
                   <span className="block text-[13px] font-medium text-[var(--foreground)] truncate">
-                    Jan Heiselbetz
+                    {authPhone ? 'Vonage 2FA Verified' : 'Workspace Member'}
                   </span>
                   <span className="block text-[12px] text-[var(--muted-foreground)] truncate">
-                    jan.heiselbetz@finn.com
+                    {authPhone || (authEnforced ? '2FA protected' : 'Local dev session')}
                   </span>
                 </span>
               </button>
@@ -272,13 +285,25 @@ export function Sidebar({
                     <Sun className="w-4 h-4" strokeWidth={1.5} />
                   )}
                 </button>
-                <button
-                  type="button"
-                  title="Help"
-                  className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-accent)] shrink-0 transition-colors cursor-pointer"
-                >
-                  <HelpCircle className="w-4 h-4" strokeWidth={1.5} />
-                </button>
+                {authPhone && onLogout ? (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    title="Sign out"
+                    aria-label="Sign out"
+                    className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[#ef4444] hover:bg-[var(--sidebar-accent)] shrink-0 transition-colors cursor-pointer"
+                  >
+                    <LogOut className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    title="Help"
+                    className="w-8 h-8 rounded-[8px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--sidebar-accent)] shrink-0 transition-colors cursor-pointer"
+                  >
+                    <HelpCircle className="w-4 h-4" strokeWidth={1.5} />
+                  </button>
+                )}
               </div>
             </div>
           </>

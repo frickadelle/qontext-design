@@ -175,6 +175,28 @@ void (async () => {
   }
 })();
 
+function slugifyCompany(raw: string | undefined, fallback = "onboarding"): string {
+  const cleaned = String(raw || "")
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .replace(/^www\./, "")
+    .replace(/[^a-z0-9-]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 48);
+  return cleaned || fallback;
+}
+
+function deriveCompanyFromUrl(rawUrl: string | undefined): string {
+  if (!rawUrl) return "onboarding";
+  try {
+    const host = new URL(rawUrl).hostname.replace(/^www\./i, "");
+    const firstLabel = host.split(".")[0] || host;
+    return slugifyCompany(firstLabel, "onboarding");
+  } catch {
+    return "onboarding";
+  }
+}
+
 function clampInt(value: unknown, fallback: number, min: number, max: number): number {
   if (value === null || value === undefined || (typeof value === "string" && value.trim() === "")) {
     return fallback;
@@ -340,48 +362,90 @@ const server = Bun.serve({
               ? args.brandId.trim()
               : defaultBrandId || "finn";
           const agentClient = req.headers.get("x-qontext-client") || "mcp-client";
+          const sessionId = req.headers.get("mcp-session-id") || "";
+          const treePath = typeof args.treePath === "string" && args.treePath.trim() ? args.treePath.trim() : "/";
           const latencyMs = Math.max(1, Date.now() - startedAt);
           const rpcResult = (
             result.result && typeof result.result === "object" ? result.result : null
           ) as { isError?: boolean; content?: { text?: string }[] } | null;
-          const isError = Boolean(result.error || rpcResult?.isError);
+
+          let complianceReport: {
+            ok?: boolean;
+            total?: number;
+            violations?: {
+              line?: number;
+              kind?: string;
+              value?: string;
+              fix?: string;
+              rule?: string;
+              type?: string;
+            }[];
+          } | null = null;
+          if (toolName === "check_brand_compliance" && rpcResult?.content?.[0]?.text) {
+            try {
+              const parsed = JSON.parse(rpcResult.content[0].text) as Record<string, unknown>;
+              if (Array.isArray(parsed.violations)) {
+                complianceReport = parsed as NonNullable<typeof complianceReport>;
+              }
+            } catch {
+              // Non-JSON compliance error response.
+            }
+          }
+
+          const isComplianceBlock = Boolean(complianceReport && complianceReport.ok === false);
+          const isError = Boolean(result.error || (rpcResult?.isError && !isComplianceBlock));
+          const errorMessage = isError
+            ? String(
+                (result.error && typeof result.error === "object" && "message" in result.error
+                  ? (result.error as { message?: string }).message
+                  : undefined) ||
+                  rpcResult?.content?.[0]?.text ||
+                  "MCP tool call failed"
+              ).slice(0, 260)
+            : "";
 
           telemetry.track({
             company_id: companyId,
             event_type: "mcp_tool_call",
             agent_client: agentClient,
-            decision: isError ? "error" : "ok",
+            decision: isError ? "error" : isComplianceBlock ? "block" : "ok",
             tool_name: toolName,
+            tree_path: treePath,
+            error_message: errorMessage,
+            session_id: sessionId,
             latency_ms: latencyMs,
           });
 
-          if (toolName === "check_brand_compliance" && rpcResult?.content?.[0]?.text) {
-            try {
-              const report = JSON.parse(rpcResult.content[0].text) as {
-                violations?: { kind?: string; rule?: string; type?: string }[];
-              };
-              const violations = Array.isArray(report.violations) ? report.violations : [];
-              for (const v of violations.slice(0, 10)) {
-                const ruleKey =
-                  v.kind === "color"
-                    ? "brand-palette-color"
-                    : v.kind === "font"
-                      ? "brand-font-family"
-                      : v.kind === "voice"
-                        ? "brand-voice-rule"
-                        : String(v.rule || v.type || v.kind || "brand-compliance");
-                telemetry.track({
-                  company_id: companyId,
-                  event_type: "drift_detected",
-                  agent_client: agentClient,
-                  decision: "block",
-                  tool_name: toolName,
-                  rule_key: ruleKey,
-                  latency_ms: latencyMs,
-                });
-              }
-            } catch {
-              // Non-JSON compliance response.
+          if (complianceReport) {
+            const violations = Array.isArray(complianceReport.violations) ? complianceReport.violations : [];
+            for (const v of violations.slice(0, 10)) {
+              const ruleKey =
+                v.kind === "color"
+                  ? "brand-palette-color"
+                  : v.kind === "font"
+                    ? "brand-font-family"
+                    : v.kind === "voice"
+                      ? "brand-voice-rule"
+                      : String(v.rule || v.type || v.kind || "brand-compliance");
+              const offending = String(v.value || "").trim();
+              const expected = String(v.fix || "").trim();
+              telemetry.track({
+                company_id: companyId,
+                event_type: "drift_detected",
+                agent_client: agentClient,
+                decision: "block",
+                tool_name: toolName,
+                rule_key: ruleKey,
+                offending_value: offending,
+                expected_value: expected,
+                file_path: typeof v.line === "number" ? `line:${v.line}` : "",
+                tree_path: treePath,
+                error_message: offending
+                  ? `${ruleKey}: ${offending}${expected ? ` -> ${expected}` : ""}`
+                  : "",
+                session_id: sessionId,
+                latency_ms: latencyMs,
+              });
             }
           }
         }
@@ -481,7 +545,7 @@ const server = Bun.serve({
         );
         telemetry.track({
           company_id: result.companyId,
-          event_type: "mcp_tool_call",
+          event_type: "web_action",
           agent_client: "qontext-web",
           decision: "ok",
           tool_name: "rag_index",
@@ -493,11 +557,12 @@ const server = Bun.serve({
         if (err instanceof RagValidationError) {
           telemetry.track({
             company_id: companyId,
-            event_type: "mcp_tool_call",
+            event_type: "web_action",
             agent_client: "qontext-web",
             decision: "error",
             tool_name: "rag_index",
             rule_key: err.code,
+            error_message: err.message,
             latency_ms: latencyMs,
           });
           return Response.json(
@@ -538,7 +603,7 @@ const server = Bun.serve({
         const result = await rag.retrieve(retrieveReq, overrideKey);
         telemetry.track({
           company_id: result.companyId,
-          event_type: "mcp_tool_call",
+          event_type: "web_action",
           agent_client: "qontext-web",
           decision: "ok",
           tool_name: "rag_retrieve",
@@ -550,11 +615,12 @@ const server = Bun.serve({
         if (err instanceof RagValidationError) {
           telemetry.track({
             company_id: companyId,
-            event_type: "mcp_tool_call",
+            event_type: "web_action",
             agent_client: "qontext-web",
             decision: "error",
             tool_name: "rag_retrieve",
             rule_key: err.code,
+            error_message: err.message,
             latency_ms: latencyMs,
           });
           return Response.json(
@@ -623,7 +689,7 @@ const server = Bun.serve({
         const result = await gemini.chat(chatReq, overrideKey);
         telemetry.track({
           company_id: workspaceId,
-          event_type: "mcp_tool_call",
+          event_type: "web_action",
           agent_client: "qontext-web",
           decision: "ok",
           tool_name: "gemini_chat",
@@ -635,11 +701,12 @@ const server = Bun.serve({
         if (err instanceof GeminiApiError) {
           telemetry.track({
             company_id: workspaceId,
-            event_type: "mcp_tool_call",
+            event_type: "web_action",
             agent_client: "qontext-web",
             decision: "error",
             tool_name: "gemini_chat",
             rule_key: err.code,
+            error_message: err.message,
             latency_ms: latencyMs,
           });
           return Response.json(
@@ -708,7 +775,7 @@ const server = Bun.serve({
 
         telemetry.track({
           company_id: workspaceId,
-          event_type: "mcp_tool_call",
+          event_type: "web_action",
           agent_client: "qontext-web",
           decision: "ok",
           tool_name: "f13_espresso_draw",
@@ -721,11 +788,12 @@ const server = Bun.serve({
         if (err instanceof F13ApiError) {
           telemetry.track({
             company_id: workspaceId,
-            event_type: "mcp_tool_call",
+            event_type: "web_action",
             agent_client: "qontext-web",
             decision: "error",
             tool_name: "f13_espresso_draw",
             rule_key: err.code,
+            error_message: err.message,
             latency_ms: latencyMs,
           });
           return Response.json(
@@ -763,54 +831,170 @@ const server = Bun.serve({
     }
 
     if (url.pathname === "/api/extract/figma" && req.method === "POST") {
+      const startedAt = Date.now();
+      let companyId = "onboarding";
+      let target = "";
       try {
-        const body = (await req.json()) as { fileUrlOrKey?: string; brandName?: string; brandId?: string; save?: boolean };
+        const body = (await req.json()) as {
+          fileUrlOrKey?: string;
+          brandName?: string;
+          brandId?: string;
+          save?: boolean;
+          companyId?: string;
+          workspaceId?: string;
+        };
+        target = String(body.fileUrlOrKey ?? "").trim();
+        companyId =
+          body.brandId?.trim() ||
+          body.companyId?.trim() ||
+          body.workspaceId?.trim() ||
+          slugifyCompany(body.brandName, "onboarding");
         const token = req.headers.get("x-figma-token") || process.env.FIGMA_ACCESS_TOKEN || "";
         const data = await runFigmaExtraction(
-          { fileUrlOrKey: body.fileUrlOrKey ?? "", brandName: body.brandName },
+          { fileUrlOrKey: target, brandName: body.brandName },
           token
         );
         const shouldSave = body.save === true || url.searchParams.get("save") === "1";
-        const payload = shouldSave ? await attachSavedProfile(req, data, { brandId: body.brandId, brandName: body.brandName }) : data;
+        const payload = shouldSave
+          ? await attachSavedProfile(req, data, { brandId: body.brandId, brandName: body.brandName })
+          : data;
+        const resolvedId = "profile" in payload && payload.profile?.id ? payload.profile.id : companyId;
+        telemetry.track({
+          company_id: resolvedId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "extract_figma",
+          file_path: target,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json(payload, { headers: jsonHeaders() });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Figma extraction failed.";
         const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
+        telemetry.track({
+          company_id: companyId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "error",
+          tool_name: "extract_figma",
+          rule_key: `http_${status}`,
+          file_path: target,
+          error_message: message,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json({ error: { code: "figma_extract_failed", message } }, { status, headers: jsonHeaders() });
       }
     }
 
     if (url.pathname === "/api/extract/social" && req.method === "POST") {
+      const startedAt = Date.now();
+      let companyId = "onboarding";
+      let target = "";
       try {
-        const body = (await req.json()) as { handle?: string; brandName?: string; limit?: number };
+        const body = (await req.json()) as {
+          handle?: string;
+          brandName?: string;
+          limit?: number;
+          companyId?: string;
+          workspaceId?: string;
+        };
+        target = String(body.handle ?? "").trim();
+        companyId =
+          body.companyId?.trim() ||
+          body.workspaceId?.trim() ||
+          slugifyCompany(body.brandName || target, "onboarding");
         const token = req.headers.get("x-instagram-token") || process.env.INSTAGRAM_ACCESS_TOKEN || "";
         const data = await runInstagramGraphExtraction(
           { platform: "instagram", handle: body.handle, brandName: body.brandName, limit: body.limit },
           token
         );
+        telemetry.track({
+          company_id: companyId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "extract_social",
+          file_path: target,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json(data, { headers: jsonHeaders() });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Instagram extraction failed.";
         const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
+        telemetry.track({
+          company_id: companyId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "error",
+          tool_name: "extract_social",
+          rule_key: `http_${status}`,
+          file_path: target,
+          error_message: message,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json({ error: { code: "social_extract_failed", message } }, { status, headers: jsonHeaders() });
       }
     }
 
     if (url.pathname === "/api/extract/tokens" && req.method === "POST") {
+      const startedAt = Date.now();
+      let companyId = "onboarding";
+      let target = "";
       try {
-        const body = (await req.json()) as { tokens?: Record<string, unknown>; brandName?: string; brandId?: string; sourceName?: string; save?: boolean };
+        const body = (await req.json()) as {
+          tokens?: Record<string, unknown>;
+          brandName?: string;
+          brandId?: string;
+          sourceName?: string;
+          save?: boolean;
+          companyId?: string;
+          workspaceId?: string;
+        };
+        target = String(body.sourceName || "tokens.json").trim();
+        companyId =
+          body.brandId?.trim() ||
+          body.companyId?.trim() ||
+          body.workspaceId?.trim() ||
+          slugifyCompany(body.brandName || target, "onboarding");
         const tokensObj = body.tokens ?? (body as unknown as Record<string, unknown>);
         const data = parseTokensJsonToBrandData(tokensObj, { brandName: body.brandName, sourceName: body.sourceName });
         const shouldSave = body.save === true || url.searchParams.get("save") === "1";
-        const payload = shouldSave ? await attachSavedProfile(req, data, { brandId: body.brandId, brandName: body.brandName }) : data;
+        const payload = shouldSave
+          ? await attachSavedProfile(req, data, { brandId: body.brandId, brandName: body.brandName })
+          : data;
+        const resolvedId = "profile" in payload && payload.profile?.id ? payload.profile.id : companyId;
+        telemetry.track({
+          company_id: resolvedId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "extract_tokens",
+          file_path: target,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json(payload, { headers: jsonHeaders() });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Tokens JSON extraction failed.";
+        telemetry.track({
+          company_id: companyId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "error",
+          tool_name: "extract_tokens",
+          rule_key: "tokens_extract_failed",
+          file_path: target,
+          error_message: message,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json({ error: { code: "tokens_extract_failed", message } }, { status: 400, headers: jsonHeaders() });
       }
     }
 
     if (url.pathname === "/api/extract/pdf" && req.method === "POST") {
+      const startedAt = Date.now();
+      let companyId = "onboarding";
+      let target = "brandbook.pdf";
       try {
         const contentType = req.headers.get("content-type") ?? "";
         let pdfBytes: Uint8Array;
@@ -835,7 +1019,11 @@ const server = Bun.serve({
             maxPages?: number;
             maxImages?: number;
             save?: boolean;
+            companyId?: string;
+            workspaceId?: string;
           };
+          if (body.companyId?.trim()) companyId = body.companyId.trim();
+          else if (body.workspaceId?.trim()) companyId = body.workspaceId.trim();
           const rawB64 = (body?.pdfBase64 ?? "").replace(/^data:application\/pdf;base64,/i, "").trim();
           if (!rawB64) {
             return Response.json(
@@ -852,6 +1040,11 @@ const server = Bun.serve({
           if (body.save === true) shouldSave = true;
         }
 
+        target = sourceName?.trim() || "brandbook.pdf";
+        if (companyId === "onboarding") {
+          companyId = slugifyCompany(brandName || target.replace(/\.pdf$/i, ""), "onboarding");
+        }
+
         if (pdfBytes.byteLength === 0 || pdfBytes.byteLength > 15 * 1024 * 1024) {
           return Response.json(
             { error: { code: "invalid_request", message: "PDF must be between 1 byte and 15 MB." } },
@@ -862,9 +1055,30 @@ const server = Bun.serve({
         const pdfResult = await extractBrandFromPdf(pdfBytes, { brandName, maxPages, maxImages });
         const data = pdfExtractionToBrandData(pdfResult, { sourceName });
         const payload = shouldSave ? await attachSavedProfile(req, data, { brandId, brandName }) : data;
+        const resolvedId = "profile" in payload && payload.profile?.id ? payload.profile.id : companyId;
+        telemetry.track({
+          company_id: resolvedId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "ok",
+          tool_name: "extract_pdf",
+          file_path: target,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json(payload, { headers: jsonHeaders() });
       } catch (err) {
         const message = err instanceof Error ? err.message : "PDF extraction failed.";
+        telemetry.track({
+          company_id: companyId,
+          event_type: "extract_job",
+          agent_client: "qontext-web",
+          decision: "error",
+          tool_name: "extract_pdf",
+          rule_key: "pdf_extract_failed",
+          file_path: target,
+          error_message: message,
+          latency_ms: Math.max(1, Date.now() - startedAt),
+        });
         return Response.json({ error: { code: "pdf_extract_failed", message } }, { status: 422, headers: jsonHeaders() });
       }
     }
@@ -877,7 +1091,8 @@ const server = Bun.serve({
           { status: 503, headers: jsonHeaders() }
         );
       }
-      let companyId = "finn";
+      let companyId = "onboarding";
+      let targetUrl = "";
       try {
         const rawBody = await req.text();
         let cacheKey = "";
@@ -897,17 +1112,25 @@ const server = Bun.serve({
             brandId?: string;
             brandName?: string;
           };
+          if (typeof parsed.url === "string" && parsed.url.trim()) {
+            targetUrl = parsed.url.trim();
+          }
           if (typeof parsed.companyId === "string" && parsed.companyId.trim()) {
             companyId = parsed.companyId.trim();
           } else if (typeof parsed.workspaceId === "string" && parsed.workspaceId.trim()) {
             companyId = parsed.workspaceId.trim();
+          } else if (targetUrl) {
+            companyId = deriveCompanyFromUrl(targetUrl);
           }
           if (parsed.forceRefresh || parsed.auth) forceRefresh = true;
           if (parsed.save === true) shouldSave = true;
-          if (typeof parsed.brandId === "string" && parsed.brandId.trim()) brandId = parsed.brandId.trim();
+          if (typeof parsed.brandId === "string" && parsed.brandId.trim()) {
+            brandId = parsed.brandId.trim();
+            companyId = brandId;
+          }
           if (typeof parsed.brandName === "string" && parsed.brandName.trim()) brandName = parsed.brandName.trim();
-          if (!parsed.auth && typeof parsed.url === "string" && parsed.url.trim()) {
-            cacheKey = `${parsed.url.trim().toLowerCase().replace(/\/+$/, "")}|${parsed.maxPages ?? 8}`;
+          if (!parsed.auth && targetUrl) {
+            cacheKey = `${targetUrl.toLowerCase().replace(/\/+$/, "")}|${parsed.maxPages ?? 8}`;
           }
         } catch {
           // Let upstream validate malformed JSON.
@@ -921,6 +1144,7 @@ const server = Bun.serve({
               agent_client: "qontext-web",
               decision: "ok",
               tool_name: "extract_web_cache",
+              file_path: targetUrl,
               latency_ms: Math.max(1, Date.now() - startedAt),
             });
             if (shouldSave) {
@@ -951,12 +1175,27 @@ const server = Bun.serve({
         if (upstream.ok && cacheKey) {
           setExtractCache(cacheKey, text);
         }
+        let upstreamErrorMsg = "";
+        if (!upstream.ok) {
+          try {
+            const errJson = JSON.parse(text) as { error?: { message?: string } | string; message?: string };
+            upstreamErrorMsg =
+              (typeof errJson.error === "object" ? errJson.error?.message : errJson.error) ||
+              errJson.message ||
+              `Extractor HTTP ${upstream.status}`;
+          } catch {
+            upstreamErrorMsg = `Extractor HTTP ${upstream.status}: ${text.slice(0, 180)}`;
+          }
+        }
         telemetry.track({
           company_id: companyId,
           event_type: "extract_job",
           agent_client: "qontext-web",
           decision: upstream.ok ? "ok" : "error",
           tool_name: "extract_web",
+          rule_key: upstream.ok ? "" : `http_${upstream.status}`,
+          file_path: targetUrl,
+          error_message: upstreamErrorMsg,
           latency_ms: Math.max(1, Date.now() - startedAt),
         });
         if (upstream.ok && shouldSave) {
@@ -969,19 +1208,24 @@ const server = Bun.serve({
           headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }),
         });
       } catch (err) {
+        const message = err instanceof Error ? err.message : "Extractor request failed.";
+        const isTimeout = /timeout|abort/i.test(message);
         telemetry.track({
           company_id: companyId,
           event_type: "extract_job",
           agent_client: "qontext-web",
           decision: "error",
           tool_name: "extract_web",
+          rule_key: isTimeout ? "extract_timeout" : "extractor_upstream_error",
+          file_path: targetUrl,
+          error_message: message,
           latency_ms: Math.max(1, Date.now() - startedAt),
         });
         return Response.json(
           {
             error: {
               code: "extractor_upstream_error",
-              message: err instanceof Error ? err.message : "Extractor request failed.",
+              message,
             },
           },
           { status: 502, headers: jsonHeaders() }
@@ -1030,7 +1274,7 @@ const server = Bun.serve({
         // Optional body — query params/defaults are fine.
       }
       const generated = await telemetry.simulateBurst(companyId, count);
-      const analytics = await telemetry.getAnalytics(companyId, hours);
+      const analytics = await telemetry.getAnalytics(companyId, hours, { includeSimulated: true });
       return Response.json(
         {
           generated: generated.length,
@@ -1060,9 +1304,12 @@ const server = Bun.serve({
           return Response.json({ error: "Invalid company identifier." }, { status: 400, headers: jsonHeaders() });
         }
       }
-      const companyId = pathCompany || url.searchParams.get("companyId") || "finn";
-      const hours = clampInt(url.searchParams.get("hours"), 24, 1, 720);
-      const analytics = await telemetry.getAnalytics(companyId, hours);
+      const companyId = pathCompany || url.searchParams.get("companyId") || "all";
+      const hours = clampInt(url.searchParams.get("hours"), 168, 1, 720);
+      const includeSimulated =
+        url.searchParams.get("includeSimulated") === "1" ||
+        url.searchParams.get("includeSimulated") === "true";
+      const analytics = await telemetry.getAnalytics(companyId, hours, { includeSimulated });
       return Response.json(analytics, { headers: jsonHeaders() });
     }
 

@@ -1,123 +1,73 @@
-import { useCallback, useEffect, useState } from 'react';
-import {
-  Check,
-  Copy,
-  Database,
-  Play,
-  RefreshCw,
-} from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Database, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { QButton } from './QButton';
-
-interface DecisionBreakdown {
-  decision: string;
-  calls: number;
-  p50Ms: number;
-  p95Ms: number;
-}
-
-interface ClientBreakdown {
-  agentClient: string;
-  calls: number;
-}
-
-interface DriftRuleBreakdown {
-  ruleKey: string;
-  violations: number;
-}
-
-interface HourlyBucket {
-  hour: string;
-  events: number;
-  injections: number;
-  blocks: number;
-}
-
-interface TelemetryEventRow {
-  ts: string;
-  company_id: string;
-  event_type: string;
-  agent_client: string;
-  decision: string;
-  tool_name: string;
-  rule_key: string;
-  latency_ms: number;
-  token_matches: number;
-}
-
-interface AnalyticsResponse {
-  companyId: string;
-  windowHours: number;
-  storageMode: 'clickhouse' | 'memory-fallback';
-  queryMs: number;
-  lastError: string | null;
-  summary: {
-    totalEvents: number;
-    hookCalls: number;
-    mcpCalls: number;
-    driftViolations: number;
-    injectionRatePct: number;
-    hookP95Ms: number;
-  };
-  decisions: DecisionBreakdown[];
-  clients: ClientBreakdown[];
-  driftRules: DriftRuleBreakdown[];
-  hourly: HourlyBucket[];
-  recentEvents: TelemetryEventRow[];
-}
+import { DiagnosticsPanels } from './analytics/DiagnosticsPanels';
+import { EventStreamPanel, type StreamFilter } from './analytics/EventStreamPanel';
+import {
+  decisionToneClass,
+  formatShortTime,
+  type AnalyticsResponse,
+  type BrandOption,
+  type TelemetryEventRow,
+} from './analytics/types';
 
 interface AnalyticsViewProps {
   workspaceId: string;
   brandName?: string;
 }
 
-const WORKSPACE_LABELS: Record<string, string> = {
-  finn: 'FINN',
-  bbh: 'Big Berlin Hack',
-};
-
 const WINDOW_OPTIONS = [
   { label: '6h', hours: 6 },
   { label: '24h', hours: 24 },
   { label: '7d', hours: 168 },
+  { label: '30d', hours: 720 },
 ];
 
-const CONNECT_SNIPPET = `printf '%s' 'https://<service>.europe-west4.gcp.clickhouse.cloud:8443' | \\
-  CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack gcloud secrets versions add clickhouse-url --data-file=- --project=berlinhack26ber-4372
-printf '%s' '<CLICKHOUSE_PASSWORD>' | \\
-  CLOUDSDK_ACTIVE_CONFIG_NAME=berlinhack gcloud secrets versions add clickhouse-password --data-file=- --project=berlinhack26ber-4372`;
-
-function decisionBadgeStyle(decision: string): string {
-  if (decision === 'inject_context') {
-    return 'bg-[#412bcf]/20 text-[#a5aeff] border-[#412bcf]/40';
-  }
-  if (decision === 'block' || decision === 'error') {
-    return 'bg-rose-500/15 text-rose-300 border-rose-500/30';
-  }
-  if (decision === 'allow' || decision === 'ok') {
-    return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
-  }
-  return 'bg-[var(--secondary)] text-[var(--ink-secondary)] border-[var(--border)]';
-}
+type AnalyticsTab = 'diagnostics' | 'stream' | 'brands';
 
 export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
-  const [windowHours, setWindowHours] = useState<number>(24);
-  const [eventFilter, setEventFilter] = useState<
-    'all' | 'hook_classify' | 'mcp_tool_call' | 'drift_detected' | 'extract_job'
-  >('all');
+  const [selectedBrand, setSelectedBrand] = useState<string>('all');
+  const [windowHours, setWindowHours] = useState<number>(168);
+  const [includeSimulated, setIncludeSimulated] = useState<boolean>(false);
+  const [activeTab, setActiveTab] = useState<AnalyticsTab>('diagnostics');
+  const [streamFilter, setStreamFilter] = useState<StreamFilter>('all');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [selectedEvent, setSelectedEvent] = useState<TelemetryEventRow | null>(null);
+  const [brandCatalog, setBrandCatalog] = useState<BrandOption[]>([]);
   const [data, setData] = useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [simulating, setSimulating] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
-  const [showSetup, setShowSetup] = useState<boolean>(false);
-  const [copied, setCopied] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    void fetch('/api/brands', { headers: { Accept: 'application/json' } })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((payload: { brands?: { id: string; brandName?: string; name?: string }[] } | null) => {
+        if (!active || !payload?.brands) return;
+        setBrandCatalog(
+          payload.brands.map((b) => ({
+            id: b.id,
+            name: b.brandName || b.name || b.id,
+          }))
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const loadAnalytics = useCallback(
     async (signal?: AbortSignal) => {
       setLoading(true);
       setError(null);
       try {
+        const qs = new URLSearchParams({
+          hours: String(windowHours),
+          ...(includeSimulated ? { includeSimulated: '1' } : {}),
+        });
         const res = await fetch(
-          `/api/analytics/${encodeURIComponent(workspaceId)}?hours=${windowHours}`,
+          `/api/analytics/${encodeURIComponent(selectedBrand)}?${qs.toString()}`,
           { headers: { Accept: 'application/json' }, signal }
         );
         if (!res.ok) {
@@ -126,6 +76,7 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
         const payload = (await res.json()) as AnalyticsResponse;
         if (!signal?.aborted) {
           setData(payload);
+          setSelectedEvent(null);
         }
       } catch (err) {
         if (signal?.aborted || (err instanceof DOMException && err.name === 'AbortError')) {
@@ -138,7 +89,7 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
         }
       }
     },
-    [workspaceId, windowHours]
+    [selectedBrand, windowHours, includeSimulated]
   );
 
   useEffect(() => {
@@ -147,85 +98,123 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
     return () => controller.abort();
   }, [loadAnalytics]);
 
-  const handleSimulateBurst = async () => {
-    setSimulating(true);
-    setError(null);
-    try {
-      const res = await fetch('/api/telemetry/simulate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ companyId: workspaceId, count: 14, hours: windowHours }),
-      });
-      if (!res.ok) {
-        throw new Error(`Simulate failed (HTTP ${res.status})`);
-      }
-      const payload = (await res.json()) as { analytics: AnalyticsResponse };
-      setData(payload.analytics);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Simulation failed');
-    } finally {
-      setSimulating(false);
+  const brandNames = useMemo(() => {
+    const map: Record<string, string> = {
+      all: 'All brands',
+      finn: 'FINN',
+      bbh: 'Big Berlin Hack',
+      onboarding: 'Onboarding',
+    };
+    for (const b of brandCatalog) {
+      map[b.id] = b.name;
     }
+    if (workspaceId && brandName) {
+      map[workspaceId] = brandName;
+    }
+    return map;
+  }, [brandCatalog, workspaceId, brandName]);
+
+  const brandOptions = useMemo(() => {
+    const seen = new Map<string, { id: string; name: string; events?: number }>();
+    for (const b of brandCatalog) {
+      seen.set(b.id, { id: b.id, name: b.name });
+    }
+    if (workspaceId && !seen.has(workspaceId)) {
+      seen.set(workspaceId, { id: workspaceId, name: brandNames[workspaceId] || workspaceId });
+    }
+    for (const row of data?.brands ?? []) {
+      const existing = seen.get(row.companyId);
+      seen.set(row.companyId, {
+        id: row.companyId,
+        name: existing?.name || brandNames[row.companyId] || row.companyId,
+        events: row.events,
+      });
+    }
+    return [...seen.values()].sort((a, b) => (b.events ?? 0) - (a.events ?? 0) || a.name.localeCompare(b.name));
+  }, [brandCatalog, data?.brands, workspaceId, brandNames]);
+
+  const handleJumpToStream = (filter: 'drift_detected' | 'errors', query = '') => {
+    setStreamFilter(filter);
+    setSearchQuery(query);
+    setActiveTab('stream');
   };
 
-  const handleCopySnippet = () => {
-    void navigator.clipboard?.writeText(CONNECT_SNIPPET);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1600);
+  const handleSelectBrand = (brandId: string) => {
+    setSelectedBrand(brandId);
+    setActiveTab('diagnostics');
   };
-
-  const maxHourly = Math.max(1, ...(data?.hourly.map((h) => h.events) ?? [1]));
-  const maxClient = Math.max(1, ...(data?.clients.map((c) => c.calls) ?? [1]));
-  const maxDrift = Math.max(1, ...(data?.driftRules.map((d) => d.violations) ?? [1]));
-  const filteredEvents = (data?.recentEvents ?? []).filter((ev) =>
-    eventFilter === 'all' ? true : ev.event_type === eventFilter
-  );
 
   const isClickHouseLive = data?.storageMode === 'clickhouse';
-  const wsLabel = brandName || WORKSPACE_LABELS[workspaceId] || workspaceId;
+  const summary = data?.summary;
+  const maxClient = Math.max(1, ...(data?.clients.map((c) => c.calls) ?? [1]));
 
   return (
     <div className="flex-1 h-full overflow-y-auto bg-[var(--background)]">
-      <div className="max-w-[1140px] mx-auto px-10 py-10">
+      <div className="max-w-[1140px] mx-auto px-8 py-8">
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
           <div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h1 className="text-[24px] font-semibold tracking-[-0.025em] text-[var(--foreground)]">
+              <h1 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--foreground)]">
                 Analytics
               </h1>
-              <span className="text-[12px] px-2 py-0.5 rounded-[6px] bg-[var(--card)] border border-[var(--border)] text-[var(--ink-secondary)]">
-                {wsLabel}
-              </span>
               {data && (
                 <span
-                  className={`inline-flex items-center gap-1.5 text-[12px] px-2.5 py-0.5 rounded-full border ${
+                  className={`inline-flex items-center gap-1.5 text-[11.5px] px-2.5 py-0.5 rounded-full border ${
                     isClickHouseLive
-                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30'
-                      : 'bg-amber-500/10 text-amber-200 border-amber-500/30'
+                      ? 'bg-[var(--success)]/10 text-[var(--success)] border-[var(--success)]/25'
+                      : 'bg-[var(--warning)]/10 text-[var(--warning)] border-[var(--warning)]/25'
                   }`}
                 >
                   <Database className="w-3 h-3" />
-                  <span>
-                    {isClickHouseLive ? 'ClickHouse Cloud · Live' : 'Local Buffer · ClickHouse Ready'}
-                  </span>
-                  <span className="opacity-70 tabular-nums">({data.queryMs} ms)</span>
+                  <span>{isClickHouseLive ? 'ClickHouse Live' : 'Memory Buffer'}</span>
+                  <span className="opacity-75 tabular-nums">({data.queryMs} ms)</span>
                 </span>
               )}
+              {data && (data.simulatedExcluded > 0 || includeSimulated) && (
+                <button
+                  type="button"
+                  onClick={() => setIncludeSimulated((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-[11.5px] px-2.5 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors"
+                  title="Simulated demo bursts are hidden by default so metrics reflect real traffic only"
+                >
+                  {includeSimulated ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                  <span>
+                    {includeSimulated
+                      ? 'Showing simulated rows'
+                      : `${data.simulatedExcluded} simulated hidden`}
+                  </span>
+                </button>
+              )}
             </div>
-            <p className="text-[13.5px] text-[var(--muted-foreground)] mt-1">
-              Real-time prompt-classifier hooks, MCP token calls, and design-drift telemetry.
+            <p className="text-[13px] text-[var(--muted-foreground)] mt-1">
+              Real brand-drift root causes, extraction failures, and MCP/hook telemetry across all brands.
             </p>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
+            <select
+              aria-label="Filter analytics by brand"
+              value={selectedBrand}
+              onChange={(e) => setSelectedBrand(e.target.value)}
+              className="h-8 px-2.5 rounded-[8px] bg-[var(--card)] border border-[var(--border)] text-[12.5px] text-[var(--foreground)] cursor-pointer focus:outline-none focus:border-[var(--primary)]"
+            >
+              <option value="all">All brands</option>
+              {brandOptions.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                  {typeof b.events === 'number' && b.events > 0 ? ` (${b.events})` : ''}
+                </option>
+              ))}
+            </select>
+
             <div className="inline-flex rounded-[8px] bg-[var(--card)] border border-[var(--border)] p-0.5">
               {WINDOW_OPTIONS.map((opt) => (
                 <button
                   key={opt.hours}
                   type="button"
                   onClick={() => setWindowHours(opt.hours)}
-                  className={`px-2.5 py-1 text-[12.5px] rounded-[6px] transition-colors cursor-pointer ${
+                  className={`px-2.5 py-1 text-[12px] rounded-[6px] transition-colors cursor-pointer ${
                     windowHours === opt.hours
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
@@ -237,371 +226,295 @@ export function AnalyticsView({ workspaceId, brandName }: AnalyticsViewProps) {
             </div>
 
             <QButton variant="outline" onClick={() => void loadAnalytics()} disabled={loading}>
-              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.5} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} strokeWidth={1.6} />
               <span>Refresh</span>
-            </QButton>
-
-            <QButton
-              variant="primary"
-              onClick={() => void handleSimulateBurst()}
-              disabled={simulating}
-            >
-              <Play className="w-4 h-4" strokeWidth={1.5} />
-              <span>{simulating ? 'Ingesting…' : 'Simulate agent burst'}</span>
             </QButton>
           </div>
         </div>
 
         {error && (
-          <div className="mb-5 rounded-[12px] border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-[13px] text-rose-200">
+          <div className="mb-5 rounded-[10px] border border-[var(--destructive)]/30 bg-[var(--destructive)]/10 px-4 py-3 text-[13px] text-[var(--destructive)]">
             {error}
-            {typeof window !== 'undefined' &&
-            (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') ? (
-              <>
-                {' '}— make sure <code className="font-mono">bun run infra/server.core.ts</code> is running on port 8080.
-              </>
-            ) : (
-              ' — click Refresh to retry.'
-            )}
           </div>
         )}
 
-        {/* ClickHouse Cloud Connection Banner when running in local fallback */}
-        {data && !isClickHouseLive && (
-          <div className="mb-6 rounded-[12px] border border-[var(--border)] bg-[var(--card)]/70 p-4">
-            <div className="flex items-center justify-between gap-3 flex-wrap">
-              <div className="text-[13px] text-[var(--ink-secondary)]">
-                {data.lastError ? (
-                  <>
-                    <span className="font-medium text-amber-200">
-                      ClickHouse Cloud temporarily unreachable.
-                    </span>{' '}
-                    Serving in-memory buffer ({data.lastError}). Click Refresh to reconnect.
-                  </>
-                ) : (
-                  <>
-                    <span className="font-medium text-[var(--foreground)]">ClickHouse Cloud not linked yet.</span>{' '}
-                    Showing in-memory telemetry buffer. Add{' '}
-                    <code className="font-mono text-[12px] text-[#a5aeff]">clickhouse-url</code> and{' '}
-                    <code className="font-mono text-[12px] text-[#a5aeff]">clickhouse-password</code> in
-                    GCP Secret Manager to persist events in ClickHouse MergeTree automatically.
-                  </>
-                )}
-              </div>
-              {!data.lastError && (
-                <QButton variant="outline" onClick={() => setShowSetup((v) => !v)}>
-                  {showSetup ? 'Hide setup' : 'Connect ClickHouse'}
-                </QButton>
-              )}
+        {/* 4 Reconciled Diagnostic KPIs */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 mb-6">
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--card)]/55 p-4">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-1.5">
+              Drift violations caught
             </div>
-
-            {showSetup && (
-              <div className="mt-3 pt-3 border-t border-[var(--border)]">
-                <div className="flex items-center justify-between mb-1.5 text-[12px] text-[var(--muted-foreground)]">
-                  <span>Add ClickHouse Cloud credentials to Secret Manager (auto-creates table qontext_events):</span>
-                  <button
-                    type="button"
-                    onClick={handleCopySnippet}
-                    className="inline-flex items-center gap-1 text-[var(--ink-secondary)] hover:text-[var(--foreground)] cursor-pointer"
-                  >
-                    {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copied ? 'Copied' : 'Copy'}</span>
-                  </button>
-                </div>
-                <pre className="p-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] text-[12px] font-mono text-[var(--ink-secondary)] overflow-x-auto">
-                  {CONNECT_SNIPPET}
-                </pre>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* KPI Grid — numbers only, no decorative icons */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Total agent events</div>
-            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
-              {data ? data.summary.totalEvents.toLocaleString() : '—'}
+            <div className="text-[26px] leading-none font-semibold tabular-nums text-[var(--foreground)]">
+              {summary ? summary.driftViolations.toLocaleString() : '—'}
             </div>
-            <div className="text-[12px] text-[var(--muted-foreground)] mt-2 tabular-nums">
-              {data ? `${data.summary.hookCalls} hooks · ${data.summary.mcpCalls} MCP calls` : 'Loading…'}
+            <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 truncate">
+              {data?.topOffenders[0]
+                ? `Top: ${data.topOffenders[0].offendingValue || data.topOffenders[0].ruleKey} (${data.topOffenders[0].violations}×)`
+                : 'No off-brand tokens caught'}
             </div>
           </div>
 
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Context injection rate</div>
-            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
-              {data ? `${data.summary.injectionRatePct}%` : '—'}
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--card)]/55 p-4">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-1.5">
+              Errors &amp; escalations
             </div>
-            <div className="text-[12px] text-[var(--muted-foreground)] mt-2">
-              UI prompts enriched with brand tokens
+            <div
+              className={`text-[26px] leading-none font-semibold tabular-nums ${
+                summary && summary.totalErrors > 0
+                  ? 'text-[var(--destructive)]'
+                  : 'text-[var(--success)]'
+              }`}
+            >
+              {summary ? summary.totalErrors.toLocaleString() : '—'}
+            </div>
+            <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 tabular-nums">
+              {summary
+                ? `${summary.extractErrors} extract · ${summary.escalations} stop-gate escalations`
+                : 'Loading…'}
             </div>
           </div>
 
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Hook p95 latency</div>
-            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
-              {data ? `${data.summary.hookP95Ms} ms` : '—'}
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--card)]/55 p-4">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-1.5">
+              Self-heal &amp; hook p95
             </div>
-            <div className="text-[12px] text-[#4cc38a] mt-2">
-              Target &lt; 200 ms · async write
+            <div className="text-[26px] leading-none font-semibold tabular-nums text-[var(--foreground)]">
+              {summary
+                ? summary.selfHealRatePct !== null
+                  ? `${summary.selfHealRatePct}%`
+                  : summary.hookCalls > 0
+                    ? `${summary.hookP95Ms} ms`
+                    : '—'
+                : '—'}
+            </div>
+            <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 tabular-nums">
+              {summary
+                ? summary.selfHealRatePct !== null
+                  ? `Sessions fixed before stop · p95 ${summary.hookP95Ms} ms`
+                  : summary.hookCalls > 0
+                    ? `${summary.injectionRatePct}% injected · ${summary.hookCalls} hooks`
+                    : 'No hook sessions recorded yet'
+                : 'Loading…'}
             </div>
           </div>
 
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
-            <div className="text-[12px] text-[var(--muted-foreground)] mb-2">Drift violations caught</div>
-            <div className="text-[28px] leading-none font-medium tabular-nums text-[var(--foreground)]">
-              {data ? data.summary.driftViolations.toLocaleString() : '—'}
+          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--card)]/55 p-4">
+            <div className="text-[12px] text-[var(--muted-foreground)] mb-1.5">
+              Real events tracked
             </div>
-            <div className="text-[12px] text-[var(--muted-foreground)] mt-2">
-              Off-brand tokens blocked before ship
+            <div className="text-[26px] leading-none font-semibold tabular-nums text-[var(--foreground)]">
+              {summary ? summary.totalEvents.toLocaleString() : '—'}
+            </div>
+            <div className="text-[11.5px] text-[var(--muted-foreground)] mt-2 tabular-nums truncate">
+              {summary
+                ? `${summary.mcpCalls} MCP · ${summary.hookCalls + summary.stopGateCalls} hooks · ${summary.extractJobs} extracts · ${summary.webActions} web`
+                : 'Loading…'}
             </div>
           </div>
         </div>
 
-        {/* Hourly Activity + Decisions */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
-          <div className="lg:col-span-2 rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-6">
-            <div className="flex items-center justify-between mb-6">
-              <div>
-                <h2 className="text-[15px] font-medium text-[var(--foreground)]">Hourly agent activity</h2>
-                <p className="text-[12px] text-[var(--muted-foreground)] mt-1">
-                  Total events and context injections per UTC hour
+        {/* Sub-navigation Tabs */}
+        <div className="flex items-center gap-1 border-b border-[var(--border)] mb-5">
+          {(
+            [
+              { id: 'diagnostics', label: 'Root-cause diagnostics' },
+              {
+                id: 'stream',
+                label: `Event stream${data ? ` (${data.recentEvents.length})` : ''}`,
+              },
+              {
+                id: 'brands',
+                label: `Brands & clients${data ? ` (${data.brands.length})` : ''}`,
+              },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-3.5 py-2 text-[13px] border-b-2 -mb-px transition-colors cursor-pointer ${
+                activeTab === tab.id
+                  ? 'border-[var(--primary)] text-[var(--foreground)] font-medium'
+                  : 'border-transparent text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Tab 1: Diagnostics */}
+        {activeTab === 'diagnostics' && data && (
+          <DiagnosticsPanels
+            data={data}
+            brandNames={brandNames}
+            onSelectBrand={handleSelectBrand}
+            onJumpToStream={handleJumpToStream}
+          />
+        )}
+
+        {/* Tab 2: Event Stream */}
+        {activeTab === 'stream' && data && (
+          <EventStreamPanel
+            events={data.recentEvents}
+            brandNames={brandNames}
+            filter={streamFilter}
+            onFilterChange={setStreamFilter}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            selectedEvent={selectedEvent}
+            onSelectEvent={setSelectedEvent}
+          />
+        )}
+
+        {/* Tab 3: Brands & Clients */}
+        {activeTab === 'brands' && data && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <section className="lg:col-span-2 rounded-[12px] border border-[var(--border)] bg-[var(--background)] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[var(--border)]">
+                <h2 className="text-[14.5px] font-semibold text-[var(--foreground)]">
+                  Telemetry by Brand
+                </h2>
+                <p className="text-[12px] text-[var(--muted-foreground)]">
+                  Click any brand to scope diagnostics to that brand
                 </p>
               </div>
-              <div className="flex items-center gap-4 text-[12px] text-[var(--muted-foreground)]">
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-[2px] bg-[var(--secondary)] border border-[var(--input)]" />
-                  <span>Total</span>
-                </span>
-                <span className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-[2px] bg-[#412bcf]" />
-                  <span>Injected</span>
-                </span>
-              </div>
-            </div>
-
-            {data && data.hourly.length > 0 ? (
-              <>
-                <div className="h-[168px] flex items-end gap-2 border-b border-[var(--border)]">
-                  {data.hourly.map((bucket, idx) => {
-                    const totalPct = Math.max(8, Math.round((bucket.events / maxHourly) * 100));
-                    const injPct =
-                      bucket.events > 0
-                        ? Math.round((bucket.injections / bucket.events) * 100)
-                        : 0;
-                    return (
-                      <div
-                        key={`${bucket.hour}-${idx}`}
-                        className="flex-1 h-full flex flex-col justify-end items-center group"
-                        title={`${bucket.hour}: ${bucket.events} events (${bucket.injections} injected, ${bucket.blocks} blocked)`}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[12.5px]">
+                  <thead>
+                    <tr className="border-b border-[var(--border)] text-[11.5px] text-[var(--muted-foreground)] bg-[var(--card)]/50">
+                      <th className="py-2.5 px-4 font-medium">Brand</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Events</th>
+                      <th className="py-2.5 px-3 font-medium text-right">MCP</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Drift</th>
+                      <th className="py-2.5 px-3 font-medium text-right">Errors</th>
+                      <th className="py-2.5 px-4 font-medium text-right">Last seen</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[var(--border)]">
+                    {data.brands.map((b) => (
+                      <tr
+                        key={b.companyId}
+                        onClick={() => handleSelectBrand(b.companyId)}
+                        className="cursor-pointer hover:bg-[var(--secondary)]/55 transition-colors"
                       >
-                        <div
-                          className="w-full max-w-[40px] rounded-t-[4px] bg-[var(--secondary)] border border-[var(--border)] border-b-0 overflow-hidden flex flex-col justify-end transition-[height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                          style={{ height: `${totalPct}%` }}
+                        <td className="py-2.5 px-4">
+                          <div className="font-medium text-[var(--foreground)]">
+                            {brandNames[b.companyId] || b.companyId}
+                          </div>
+                          <div className="font-mono text-[11px] text-[var(--muted-foreground)]">
+                            {b.companyId}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--foreground)]">
+                          {b.events}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--ink-secondary)]">
+                          {b.mcpCalls}
+                        </td>
+                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-[var(--warning)]">
+                          {b.driftViolations}
+                        </td>
+                        <td
+                          className={`py-2.5 px-3 text-right font-mono tabular-nums ${
+                            b.errors > 0
+                              ? 'text-[var(--destructive)] font-semibold'
+                              : 'text-[var(--muted-foreground)]'
+                          }`}
                         >
-                          {injPct > 0 && (
-                            <div
-                              className="w-full bg-[#412bcf]"
-                              style={{ height: `${injPct}%` }}
-                            />
-                          )}
-                        </div>
+                          {b.errors}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono text-[11.5px] text-[var(--muted-foreground)] tabular-nums">
+                          {formatShortTime(b.lastSeen)}
+                        </td>
+                      </tr>
+                    ))}
+                    {data.brands.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-8 text-center text-[var(--muted-foreground)]">
+                          No brand telemetry recorded in this window.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <div className="space-y-4">
+              <section className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
+                <h2 className="text-[14.5px] font-semibold text-[var(--foreground)] mb-0.5">
+                  Active Clients
+                </h2>
+                <p className="text-[12px] text-[var(--muted-foreground)] mb-3.5">
+                  Traffic by coding agent or app client
+                </p>
+                <div className="space-y-3">
+                  {data.clients.map((c) => (
+                    <div key={c.agentClient}>
+                      <div className="flex items-center justify-between text-[12.5px] mb-1">
+                        <span className="font-mono text-[var(--foreground)]">{c.agentClient}</span>
+                        <span className="font-mono text-[var(--muted-foreground)] tabular-nums">
+                          {c.calls}
+                        </span>
                       </div>
-                    );
-                  })}
-                </div>
-                <div className="flex gap-2 mt-2 font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
-                  {data.hourly.map((bucket, idx) => (
-                    <div key={`${bucket.hour}-${idx}`} className="flex-1 text-center truncate">
-                      {bucket.hour}
+                      <div className="w-full h-1.5 rounded-full bg-[var(--secondary)] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[var(--primary)]"
+                          style={{ width: `${Math.max(6, Math.round((c.calls / maxClient) * 100))}%` }}
+                        />
+                      </div>
                     </div>
                   ))}
-                </div>
-              </>
-            ) : (
-              <div className="h-[168px] flex items-center justify-center text-[13px] text-[var(--muted-foreground)]">
-                No events recorded in this window yet
-              </div>
-            )}
-          </div>
-
-          {/* Hook Decision Breakdown */}
-          <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-6">
-            <h2 className="text-[15px] font-medium text-[var(--foreground)] mb-1">Hook decisions</h2>
-            <p className="text-[12px] text-[var(--muted-foreground)] mb-4">Volume and p95 latency per outcome</p>
-
-            <div className="space-y-3">
-              {(data?.decisions ?? []).map((item) => {
-                const pct =
-                  data && data.summary.hookCalls > 0
-                    ? Math.round((item.calls / data.summary.hookCalls) * 100)
-                    : 0;
-                return (
-                  <div key={item.decision} className="rounded-[8px] bg-[var(--card)] border border-[var(--border)] p-3">
-                    <div className="flex items-center justify-between gap-2 mb-2">
-                      <span
-                        className={`text-[12px] font-medium px-2 py-0.5 rounded-[4px] border ${decisionBadgeStyle(
-                          item.decision
-                        )}`}
-                      >
-                        {item.decision}
-                      </span>
-                      <span className="text-[12px] text-[var(--foreground)] tabular-nums font-medium">
-                        {item.calls} <span className="text-[var(--muted-foreground)]">({pct}%)</span>
-                      </span>
+                  {data.clients.length === 0 && (
+                    <div className="text-[12.5px] text-[var(--muted-foreground)]">
+                      No client traffic in this window.
                     </div>
-                    <div className="flex items-center justify-between font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
-                      <span>p50: {item.p50Ms} ms</span>
-                      <span>p95: {item.p95Ms} ms</span>
+                  )}
+                </div>
+              </section>
+
+              <section className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] p-5">
+                <h2 className="text-[14.5px] font-semibold text-[var(--foreground)] mb-0.5">
+                  Hook &amp; Stop-Gate Decisions
+                </h2>
+                <p className="text-[12px] text-[var(--muted-foreground)] mb-3.5">
+                  Latency and volume per decision
+                </p>
+                <div className="space-y-2.5">
+                  {data.decisions.map((item) => (
+                    <div
+                      key={item.decision}
+                      className="rounded-[8px] border border-[var(--border)] bg-[var(--card)] px-3 py-2"
+                    >
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-[4px] border ${decisionToneClass(
+                            item.decision
+                          )}`}
+                        >
+                          {item.decision}
+                        </span>
+                        <span className="font-mono text-[12px] font-medium tabular-nums text-[var(--foreground)]">
+                          {item.calls}
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between font-mono text-[11px] text-[var(--muted-foreground)] tabular-nums">
+                        <span>p50 {item.p50Ms} ms</span>
+                        <span>p95 {item.p95Ms} ms</span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-              {data && data.decisions.length === 0 && (
-                <div className="text-[13px] text-[var(--muted-foreground)]">No hook calls yet.</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Clients + Drift Hotspots */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-6">
-          <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-6">
-            <h2 className="text-[15px] font-semibold text-[var(--foreground)] mb-1">Active Agent Clients</h2>
-            <p className="text-[12.5px] text-[var(--muted-foreground)] mb-4">MCP &amp; hook traffic by coding agent</p>
-            <div className="space-y-3">
-              {(data?.clients ?? []).map((client) => (
-                <div key={client.agentClient}>
-                  <div className="flex items-center justify-between text-[13px] mb-1">
-                    <span className="text-[#e4e4e7] font-mono text-[12.5px]">
-                      {client.agentClient}
-                    </span>
-                    <span className="text-[var(--muted-foreground)] tabular-nums">{client.calls} calls</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
-                    <div
-                      className="h-full bg-[#412bcf] rounded-full"
-                      style={{ width: `${Math.max(6, Math.round((client.calls / maxClient) * 100))}%` }}
-                    />
-                  </div>
+                  ))}
+                  {data.decisions.length === 0 && (
+                    <div className="text-[12.5px] text-[var(--muted-foreground)]">
+                      No hook decisions recorded in this window.
+                    </div>
+                  )}
                 </div>
-              ))}
+              </section>
             </div>
           </div>
-
-          <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] p-6">
-            <h2 className="text-[15px] font-semibold text-[var(--foreground)] mb-1">Top Design-Drift Rules</h2>
-            <p className="text-[12.5px] text-[var(--muted-foreground)] mb-4">Most frequent brand-token violations caught</p>
-            <div className="space-y-3">
-              {(data?.driftRules ?? []).map((rule) => (
-                <div key={rule.ruleKey}>
-                  <div className="flex items-center justify-between text-[13px] mb-1">
-                    <span className="text-[#e4e4e7] font-mono text-[12.5px]">{rule.ruleKey}</span>
-                    <span className="text-rose-300 tabular-nums">{rule.violations}x</span>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-[var(--secondary)] overflow-hidden">
-                    <div
-                      className="h-full bg-rose-500/80 rounded-full"
-                      style={{
-                        width: `${Math.max(8, Math.round((rule.violations / maxDrift) * 100))}%`,
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-              {data && data.driftRules.length === 0 && (
-                <div className="text-[13px] text-[var(--muted-foreground)]">No drift violations detected.</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Recent Events Table */}
-        <div className="rounded-[14px] border border-[var(--border)] bg-[var(--background)] overflow-hidden">
-          <div className="px-6 py-4 border-b border-[var(--border)] flex items-center justify-between flex-wrap gap-3">
-            <div>
-              <h2 className="text-[15px] font-semibold text-[var(--foreground)]">Recent Event Stream</h2>
-              <p className="text-[12.5px] text-[var(--muted-foreground)]">
-                Latest rows from <code className="font-mono">qontext_events</code>
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'hook_classify', label: 'Hooks' },
-                  { id: 'mcp_tool_call', label: 'MCP' },
-                  { id: 'drift_detected', label: 'Drift' },
-                  { id: 'extract_job', label: 'Extract' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setEventFilter(tab.id)}
-                  className={`px-2.5 py-1 rounded-[6px] text-[12px] transition-colors cursor-pointer ${
-                    eventFilter === tab.id
-                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
-                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-[13px]">
-              <thead>
-                <tr className="border-b border-[var(--border)] text-[12px] text-[var(--muted-foreground)] bg-[var(--card)]/40">
-                  <th className="py-2.5 px-5 font-medium">Timestamp (UTC)</th>
-                  <th className="py-2.5 px-4 font-medium">Event</th>
-                  <th className="py-2.5 px-4 font-medium">Client</th>
-                  <th className="py-2.5 px-4 font-medium">Decision</th>
-                  <th className="py-2.5 px-4 font-medium">Tool / Rule</th>
-                  <th className="py-2.5 px-5 font-medium text-right">Latency</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--border)]">
-                {filteredEvents.map((ev, idx) => (
-                  <tr key={`${ev.ts}-${idx}`} className="hover:bg-[var(--secondary)]/50">
-                    <td className="py-2.5 px-5 font-mono text-[12px] text-[var(--muted-foreground)] whitespace-nowrap">
-                      {ev.ts}
-                    </td>
-                    <td className="py-2.5 px-4 text-[#e4e4e7] font-mono text-[12px]">
-                      {ev.event_type}
-                    </td>
-                    <td className="py-2.5 px-4 text-[var(--ink-secondary)]">{ev.agent_client}</td>
-                    <td className="py-2.5 px-4">
-                      <span
-                        className={`text-[11.5px] font-medium px-2 py-0.5 rounded-[5px] border ${decisionBadgeStyle(
-                          ev.decision
-                        )}`}
-                      >
-                        {ev.decision}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-4 font-mono text-[12px] text-[var(--muted-foreground)]">
-                      {ev.tool_name || ev.rule_key || '—'}
-                    </td>
-                    <td className="py-2.5 px-5 text-right tabular-nums text-[var(--ink-secondary)]">
-                      {ev.latency_ms} ms
-                    </td>
-                  </tr>
-                ))}
-                {filteredEvents.length === 0 && (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-[var(--muted-foreground)]">
-                      No matching events yet. Click &ldquo;Simulate Agent Burst&rdquo; to ingest sample telemetry.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );

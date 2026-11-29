@@ -1,20 +1,22 @@
 /**
  * Zero-dependency ClickHouse HTTP telemetry client for Qontext Design.
  *
- * - Writes events asynchronously via a non-blocking in-memory batcher so the
- *   sub-200ms prompt-classifier hook never blocks on analytics I/O.
+ * - Writes events asynchronously via a non-blocking in-memory batcher so
+ *   sub-200ms hooks never block on analytics I/O.
  * - Uses parameterized ClickHouse HTTP queries (param_<name>) for SQL safety.
- * - Falls back seamlessly to a bounded in-memory ring buffer when CLICKHOUSE_URL
- *   is not configured yet (or temporarily unreachable), so local dev and early
- *   hackathon demos work immediately and flip to ClickHouse Cloud as soon as
- *   GCP Secret Manager secrets are populated.
+ * - Auto-migrates existing qontext_events tables with idempotent ALTER TABLE
+ *   ADD COLUMN IF NOT EXISTS statements so diagnostic fields roll out safely.
+ * - Excludes simulated bursts by default (is_simulated = 0) and does NOT seed
+ *   fake demo data unless explicitly opted in.
  */
 
 export type TelemetryEventType =
   | "hook_classify"
+  | "stop_gate"
   | "mcp_tool_call"
   | "drift_detected"
-  | "extract_job";
+  | "extract_job"
+  | "web_action";
 
 export type TelemetryDecision = "allow" | "inject_context" | "block" | "ok" | "error";
 
@@ -28,6 +30,13 @@ export interface TelemetryEventInput {
   rule_key?: string;
   latency_ms?: number;
   token_matches?: number;
+  offending_value?: string;
+  expected_value?: string;
+  file_path?: string;
+  tree_path?: string;
+  error_message?: string;
+  session_id?: string;
+  is_simulated?: boolean | number;
 }
 
 export interface TelemetryEventRow {
@@ -40,6 +49,13 @@ export interface TelemetryEventRow {
   rule_key: string;
   latency_ms: number;
   token_matches: number;
+  offending_value: string;
+  expected_value: string;
+  file_path: string;
+  tree_path: string;
+  error_message: string;
+  session_id: string;
+  is_simulated: number;
 }
 
 export interface DecisionBreakdown {
@@ -59,11 +75,54 @@ export interface DriftRuleBreakdown {
   violations: number;
 }
 
+export interface OffenderBreakdown {
+  ruleKey: string;
+  offendingValue: string;
+  expectedValue: string;
+  violations: number;
+  lastSeen: string;
+  sampleFile: string;
+  sampleCompany: string;
+}
+
+export interface FailureHotspot {
+  eventType: string;
+  toolName: string;
+  ruleKey: string;
+  errorMessage: string;
+  count: number;
+  lastSeen: string;
+  sampleTarget: string;
+  sampleCompany: string;
+}
+
+export interface ToolBreakdown {
+  toolName: string;
+  eventType: string;
+  calls: number;
+  errors: number;
+  p95Ms: number;
+}
+
+export interface BrandTelemetrySummary {
+  companyId: string;
+  events: number;
+  driftViolations: number;
+  errors: number;
+  mcpCalls: number;
+  lastSeen: string;
+}
+
 export interface HourlyBucket {
   hour: string;
   events: number;
   injections: number;
   blocks: number;
+  errors: number;
+}
+
+export interface AnalyticsOptions {
+  includeSimulated?: boolean;
 }
 
 export interface AnalyticsResponse {
@@ -72,17 +131,30 @@ export interface AnalyticsResponse {
   storageMode: "clickhouse" | "memory-fallback";
   queryMs: number;
   lastError: string | null;
+  includeSimulated: boolean;
+  simulatedExcluded: number;
   summary: {
     totalEvents: number;
     hookCalls: number;
+    stopGateCalls: number;
     mcpCalls: number;
+    webActions: number;
+    extractJobs: number;
+    extractErrors: number;
+    totalErrors: number;
     driftViolations: number;
+    escalations: number;
     injectionRatePct: number;
     hookP95Ms: number;
+    selfHealRatePct: number | null;
   };
   decisions: DecisionBreakdown[];
   clients: ClientBreakdown[];
   driftRules: DriftRuleBreakdown[];
+  topOffenders: OffenderBreakdown[];
+  failureHotspots: FailureHotspot[];
+  toolBreakdown: ToolBreakdown[];
+  brands: BrandTelemetrySummary[];
   hourly: HourlyBucket[];
   recentEvents: TelemetryEventRow[];
 }
@@ -112,9 +184,11 @@ export interface TelemetryHealth {
 
 const VALID_EVENT_TYPES = new Set<TelemetryEventType>([
   "hook_classify",
+  "stop_gate",
   "mcp_tool_call",
   "drift_detected",
   "extract_job",
+  "web_action",
 ]);
 
 const VALID_DECISIONS = new Set<TelemetryDecision>([
@@ -127,8 +201,44 @@ const VALID_DECISIONS = new Set<TelemetryDecision>([
 
 const DEFAULT_TABLE = "qontext_events";
 
+// Legacy rows inserted by the old simulateBurst() before is_simulated existed.
+const LEGACY_SIMULATED_RULES = [
+  "button-border-radius",
+  "brand-primary-hex",
+  "heading-font-family",
+  "logo-dark-variant",
+  "card-surface-contrast",
+] as const;
+
+const LEGACY_SIMULATED_TOOLS = [
+  "get_design_tokens",
+  "get_logo_assets",
+  "get_component_template",
+  "check_brand_drift",
+] as const;
+
+const LEGACY_SIM_RULE_SET = new Set<string>(LEGACY_SIMULATED_RULES);
+const LEGACY_SIM_TOOL_SET = new Set<string>(LEGACY_SIMULATED_TOOLS);
+
+const SCHEMA_MIGRATION_COLUMNS: readonly string[] = [
+  "offending_value String DEFAULT ''",
+  "expected_value String DEFAULT ''",
+  "file_path String DEFAULT ''",
+  "tree_path LowCardinality(String) DEFAULT ''",
+  "error_message String DEFAULT ''",
+  "session_id String DEFAULT ''",
+  "is_simulated UInt8 DEFAULT 0",
+];
+
 function sanitizeIdentifier(value: string, fallback: string): string {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(value) ? value : fallback;
+}
+
+function cleanText(value: unknown, maxLen: number): string {
+  return String(value ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLen);
 }
 
 export function formatClickHouseTimestamp(input?: string | number | Date): string {
@@ -149,8 +259,15 @@ function percentile(values: number[], p: number): number {
   return Math.round(sorted[idx]);
 }
 
+function isLegacySimulatedRow(row: Pick<TelemetryEventRow, "is_simulated" | "rule_key" | "tool_name">): boolean {
+  if (row.is_simulated === 1) return true;
+  if (row.rule_key && LEGACY_SIM_RULE_SET.has(row.rule_key)) return true;
+  if (row.tool_name && LEGACY_SIM_TOOL_SET.has(row.tool_name)) return true;
+  return false;
+}
+
 function normalizeEvent(input: TelemetryEventInput): TelemetryEventRow {
-  const companyId = String(input.company_id || "finn").trim().slice(0, 64) || "finn";
+  const companyId = cleanText(input.company_id || "unassigned", 64) || "unassigned";
   const eventType: TelemetryEventType = VALID_EVENT_TYPES.has(input.event_type)
     ? input.event_type
     : "hook_classify";
@@ -162,12 +279,19 @@ function normalizeEvent(input: TelemetryEventInput): TelemetryEventRow {
     ts: formatClickHouseTimestamp(input.ts),
     company_id: companyId,
     event_type: eventType,
-    agent_client: String(input.agent_client || "claude-code").trim().slice(0, 64) || "claude-code",
+    agent_client: cleanText(input.agent_client || "claude-code", 64) || "claude-code",
     decision,
-    tool_name: String(input.tool_name || "").trim().slice(0, 64),
-    rule_key: String(input.rule_key || "").trim().slice(0, 80),
+    tool_name: cleanText(input.tool_name, 64),
+    rule_key: cleanText(input.rule_key, 80),
     latency_ms: clampUInt16(input.latency_ms),
     token_matches: clampUInt16(input.token_matches),
+    offending_value: cleanText(input.offending_value, 160),
+    expected_value: cleanText(input.expected_value, 160),
+    file_path: cleanText(input.file_path, 200),
+    tree_path: cleanText(input.tree_path, 80),
+    error_message: cleanText(input.error_message, 280),
+    session_id: cleanText(input.session_id, 80),
+    is_simulated: input.is_simulated ? 1 : 0,
   };
 }
 
@@ -181,72 +305,10 @@ function parseJsonEachRow<T>(body: string): T[] {
   return rows;
 }
 
-function createSeedEvents(nowMs = Date.now()): TelemetryEventRow[] {
-  const companies = ["finn", "bbh"];
-  const clients = ["claude-code", "cursor", "codex", "web-ui"];
-  const rules = [
-    "button-border-radius",
-    "brand-primary-hex",
-    "heading-font-family",
-    "logo-dark-variant",
-    "card-surface-contrast",
-  ];
-  const tools = ["get_design_tokens", "get_logo_assets", "get_component_template", "check_brand_drift"];
-
-  const seeded: TelemetryEventRow[] = [];
-  for (const company of companies) {
-    const multiplier = company === "finn" ? 1 : 0.65;
-    const totalPoints = Math.round(48 * multiplier);
-
-    for (let i = 0; i < totalPoints; i++) {
-      const hoursAgo = (i * 0.45) % 23.5;
-      const ts = new Date(nowMs - hoursAgo * 3_600_000 - (i % 17) * 41_000);
-      const client = clients[(i + (company === "finn" ? 0 : 1)) % clients.length];
-      const mod = i % 10;
-
-      if (mod < 5) {
-        const decision: TelemetryDecision = mod === 0 ? "allow" : mod === 4 ? "block" : "inject_context";
-        seeded.push(
-          normalizeEvent({
-            ts,
-            company_id: company,
-            event_type: "hook_classify",
-            agent_client: client,
-            decision,
-            latency_ms: decision === "allow" ? 28 + (i % 19) : decision === "block" ? 74 + (i % 34) : 52 + (i % 38),
-            token_matches: decision === "allow" ? 0 : 6 + (i % 11),
-          })
-        );
-      } else if (mod < 8) {
-        seeded.push(
-          normalizeEvent({
-            ts,
-            company_id: company,
-            event_type: "mcp_tool_call",
-            agent_client: client,
-            decision: "ok",
-            tool_name: tools[i % tools.length],
-            latency_ms: 14 + (i % 24),
-            token_matches: 8 + (i % 16),
-          })
-        );
-      } else {
-        seeded.push(
-          normalizeEvent({
-            ts,
-            company_id: company,
-            event_type: "drift_detected",
-            agent_client: client,
-            decision: i % 3 === 0 ? "block" : "inject_context",
-            rule_key: rules[i % rules.length],
-            latency_ms: 41 + (i % 28),
-            token_matches: 3 + (i % 6),
-          })
-        );
-      }
-    }
-  }
-  return seeded.sort((a, b) => a.ts.localeCompare(b.ts));
+function realEventSqlPredicate(): string {
+  const rulesList = LEGACY_SIMULATED_RULES.map((r) => `'${r}'`).join(", ");
+  const toolsList = LEGACY_SIMULATED_TOOLS.map((t) => `'${t}'`).join(", ");
+  return `is_simulated = 0 AND rule_key NOT IN (${rulesList}) AND tool_name NOT IN (${toolsList})`;
 }
 
 export class ClickHouseTelemetry {
@@ -271,13 +333,9 @@ export class ClickHouseTelemetry {
       flushIntervalMs: partial.flushIntervalMs ?? 1500,
       maxBatchSize: partial.maxBatchSize ?? 50,
       maxBufferSize: partial.maxBufferSize ?? 2000,
-      seedDemoData: partial.seedDemoData ?? true,
+      seedDemoData: partial.seedDemoData ?? false,
       fetchImpl: partial.fetchImpl ?? fetch,
     };
-
-    if (!this.isConfigured() && this.cfg.seedDemoData) {
-      this.memoryBuffer.push(...createSeedEvents());
-    }
   }
 
   isConfigured(): boolean {
@@ -311,41 +369,57 @@ export class ClickHouseTelemetry {
     return `${this.cfg.url}/?${qs.toString()}`;
   }
 
+  private async execDdl(sql: string): Promise<void> {
+    const res = await this.cfg.fetchImpl(this.buildEndpoint({}), {
+      method: "POST",
+      headers: {
+        ...this.authHeaders(),
+        "Content-Type": "text/plain; charset=utf-8",
+      },
+      body: sql,
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`ClickHouse DDL failed (${res.status}): ${text.slice(0, 200)}`);
+    }
+  }
+
   async ensureSchema(): Promise<void> {
     if (!this.isConfigured()) return;
     if (this.schemaReadyPromise) return this.schemaReadyPromise;
 
     const ddl = `
       CREATE TABLE IF NOT EXISTS ${this.cfg.table} (
-        ts            DateTime64(3, 'UTC') DEFAULT now64(3),
-        company_id    LowCardinality(String),
-        event_type    LowCardinality(String),
-        agent_client  LowCardinality(String),
-        decision      LowCardinality(String),
-        tool_name     LowCardinality(String) DEFAULT '',
-        rule_key      LowCardinality(String) DEFAULT '',
-        latency_ms    UInt16 DEFAULT 0,
-        token_matches UInt16 DEFAULT 0
+        ts              DateTime64(3, 'UTC') DEFAULT now64(3),
+        company_id      LowCardinality(String),
+        event_type      LowCardinality(String),
+        agent_client    LowCardinality(String),
+        decision        LowCardinality(String),
+        tool_name       LowCardinality(String) DEFAULT '',
+        rule_key        LowCardinality(String) DEFAULT '',
+        latency_ms      UInt16 DEFAULT 0,
+        token_matches   UInt16 DEFAULT 0,
+        offending_value String DEFAULT '',
+        expected_value  String DEFAULT '',
+        file_path       String DEFAULT '',
+        tree_path       LowCardinality(String) DEFAULT '',
+        error_message   String DEFAULT '',
+        session_id      String DEFAULT '',
+        is_simulated    UInt8 DEFAULT 0
       ) ENGINE = MergeTree()
       PARTITION BY toYYYYMM(ts)
       ORDER BY (company_id, event_type, ts)
     `.trim();
 
+    const alterSql = `ALTER TABLE ${this.cfg.table} ${SCHEMA_MIGRATION_COLUMNS.map(
+      (col) => `ADD COLUMN IF NOT EXISTS ${col}`
+    ).join(", ")}`;
+
     this.schemaReadyPromise = (async () => {
       try {
-        const res = await this.cfg.fetchImpl(this.buildEndpoint({}), {
-          method: "POST",
-          headers: {
-            ...this.authHeaders(),
-            "Content-Type": "text/plain; charset=utf-8",
-          },
-          body: ddl,
-          signal: AbortSignal.timeout(8_000),
-        });
-        if (!res.ok) {
-          const text = await res.text().catch(() => "");
-          throw new Error(`ClickHouse DDL failed (${res.status}): ${text.slice(0, 200)}`);
-        }
+        await this.execDdl(ddl);
+        await this.execDdl(alterSql);
         this.lastError = null;
       } catch (err) {
         this.schemaReadyPromise = null;
@@ -456,119 +530,293 @@ export class ClickHouseTelemetry {
     return parseJsonEachRow<T>(text);
   }
 
-  async getAnalytics(companyIdRaw: string, windowHoursRaw = 24): Promise<AnalyticsResponse> {
-    const companyId = String(companyIdRaw || "finn").trim().slice(0, 64) || "finn";
+  async getAnalytics(
+    companyIdRaw: string,
+    windowHoursRaw = 24,
+    options: AnalyticsOptions = {}
+  ): Promise<AnalyticsResponse> {
+    const rawTrimmed = String(companyIdRaw || "all").trim().slice(0, 64) || "all";
+    const isAllBrands = rawTrimmed === "all" || rawTrimmed === "*";
+    const companyId = isAllBrands ? "all" : rawTrimmed;
     const windowHours = Math.max(1, Math.min(720, Math.round(Number(windowHoursRaw) || 24)));
+    const includeSimulated = Boolean(options.includeSimulated);
     const start = performance.now();
 
     if (this.isConfigured()) {
       try {
         await this.ensureSchema();
-        const params = { company_id: companyId, hours: windowHours };
         const t = this.cfg.table;
+        const realFilter = realEventSqlPredicate();
+        const simWhere = includeSimulated ? "1 = 1" : realFilter;
+        const companyWhere = isAllBrands ? "1 = 1" : "company_id = {company_id:String}";
+        const params: Record<string, string | number> = isAllBrands
+          ? { hours: windowHours }
+          : { company_id: companyId, hours: windowHours };
+        const recentParams: Record<string, string | number> = isAllBrands
+          ? { hours: windowHours }
+          : { company_id: companyId, hours: windowHours };
 
-        const [summaryRows, decisionRows, clientRows, driftRows, hourlyRows, recentRows] =
-          await Promise.all([
-            this.runQuery<{
-              total_events: string | number;
-              hook_calls: string | number;
-              mcp_calls: string | number;
-              drift_violations: string | number;
-              hook_injections: string | number;
-              hook_p95_ms: string | number;
-            }>(
-              `SELECT
-                count() AS total_events,
-                countIf(event_type = 'hook_classify') AS hook_calls,
-                countIf(event_type = 'mcp_tool_call') AS mcp_calls,
-                countIf(event_type = 'drift_detected') AS drift_violations,
-                countIf(event_type = 'hook_classify' AND decision = 'inject_context') AS hook_injections,
-                round(quantileIf(0.95)(latency_ms, event_type = 'hook_classify')) AS hook_p95_ms
+        const [
+          summaryRows,
+          decisionRows,
+          clientRows,
+          driftRows,
+          offenderRows,
+          failureRows,
+          toolRows,
+          brandRows,
+          hourlyRows,
+          recentRows,
+          sessionRows,
+        ] = await Promise.all([
+          this.runQuery<{
+            total_events: string | number;
+            simulated_excluded: string | number;
+            hook_calls: string | number;
+            stop_gate_calls: string | number;
+            mcp_calls: string | number;
+            web_actions: string | number;
+            extract_jobs: string | number;
+            extract_errors: string | number;
+            total_errors: string | number;
+            drift_violations: string | number;
+            escalations: string | number;
+            hook_injections: string | number;
+            hook_p95_ms: string | number;
+          }>(
+            `SELECT
+              countIf(${simWhere}) AS total_events,
+              countIf(NOT (${realFilter})) AS simulated_excluded,
+              countIf(${simWhere} AND event_type = 'hook_classify') AS hook_calls,
+              countIf(${simWhere} AND event_type = 'stop_gate') AS stop_gate_calls,
+              countIf(${simWhere} AND event_type = 'mcp_tool_call') AS mcp_calls,
+              countIf(${simWhere} AND event_type = 'web_action') AS web_actions,
+              countIf(${simWhere} AND event_type = 'extract_job') AS extract_jobs,
+              countIf(${simWhere} AND event_type = 'extract_job' AND decision = 'error') AS extract_errors,
+              countIf(${simWhere} AND decision = 'error') AS total_errors,
+              countIf(${simWhere} AND event_type = 'drift_detected') AS drift_violations,
+              countIf(${simWhere} AND event_type = 'stop_gate' AND decision = 'error') AS escalations,
+              countIf(${simWhere} AND event_type = 'hook_classify' AND decision = 'inject_context') AS hook_injections,
+              round(quantileIf(0.95)(latency_ms, ${simWhere} AND event_type = 'hook_classify')) AS hook_p95_ms
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR`,
+            params
+          ),
+          this.runQuery<{
+            decision: string;
+            calls: string | number;
+            p50_ms: string | number;
+            p95_ms: string | number;
+          }>(
+            `SELECT
+              decision,
+              count() AS calls,
+              round(quantile(0.5)(latency_ms)) AS p50_ms,
+              round(quantile(0.95)(latency_ms)) AS p95_ms
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ${simWhere}
+              AND event_type IN ('hook_classify', 'stop_gate')
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            GROUP BY decision
+            ORDER BY calls DESC`,
+            params
+          ),
+          this.runQuery<{ agent_client: string; calls: string | number }>(
+            `SELECT agent_client, count() AS calls
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ${simWhere}
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            GROUP BY agent_client
+            ORDER BY calls DESC
+            LIMIT 10`,
+            params
+          ),
+          this.runQuery<{ rule_key: string; violations: string | number }>(
+            `SELECT rule_key, count() AS violations
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ${simWhere}
+              AND event_type = 'drift_detected'
+              AND rule_key != ''
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            GROUP BY rule_key
+            ORDER BY violations DESC
+            LIMIT 10`,
+            params
+          ),
+          this.runQuery<{
+            rule_key: string;
+            offending_value: string;
+            expected_value: string;
+            violations: string | number;
+            last_seen: string;
+            sample_file: string;
+            sample_company: string;
+          }>(
+            `SELECT
+              rule_key,
+              offending_value,
+              any(expected_value) AS expected_value,
+              count() AS violations,
+              max(ts) AS last_seen,
+              anyIf(file_path, file_path != '') AS sample_file,
+              any(company_id) AS sample_company
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ${simWhere}
+              AND event_type = 'drift_detected'
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            GROUP BY rule_key, offending_value
+            ORDER BY violations DESC
+            LIMIT 12`,
+            params
+          ),
+          this.runQuery<{
+            event_type: string;
+            tool_name: string;
+            rule_key: string;
+            error_message: string;
+            count: string | number;
+            last_seen: string;
+            sample_target: string;
+            sample_company: string;
+          }>(
+            `SELECT
+              event_type,
+              tool_name,
+              rule_key,
+              error_message,
+              count() AS count,
+              max(ts) AS last_seen,
+              anyIf(file_path, file_path != '') AS sample_target,
+              any(company_id) AS sample_company
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ${simWhere}
+              AND decision = 'error'
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            GROUP BY event_type, tool_name, rule_key, error_message
+            ORDER BY count DESC, last_seen DESC
+            LIMIT 12`,
+            params
+          ),
+          this.runQuery<{
+            tool_name: string;
+            event_type: string;
+            calls: string | number;
+            errors: string | number;
+            p95_ms: string | number;
+          }>(
+            `SELECT
+              tool_name,
+              event_type,
+              count() AS calls,
+              countIf(decision = 'error') AS errors,
+              round(quantile(0.95)(latency_ms)) AS p95_ms
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ${simWhere}
+              AND tool_name != ''
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            GROUP BY tool_name, event_type
+            ORDER BY calls DESC
+            LIMIT 12`,
+            params
+          ),
+          this.runQuery<{
+            company_id: string;
+            events: string | number;
+            drift_violations: string | number;
+            errors: string | number;
+            mcp_calls: string | number;
+            last_seen: string;
+          }>(
+            `SELECT
+              company_id,
+              count() AS events,
+              countIf(event_type = 'drift_detected') AS drift_violations,
+              countIf(decision = 'error') AS errors,
+              countIf(event_type = 'mcp_tool_call') AS mcp_calls,
+              max(ts) AS last_seen
+            FROM ${t}
+            WHERE ${simWhere}
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            GROUP BY company_id
+            ORDER BY events DESC
+            LIMIT 25`,
+            { hours: windowHours }
+          ),
+          this.runQuery<{
+            hour: string;
+            events: string | number;
+            injections: string | number;
+            blocks: string | number;
+            errors: string | number;
+          }>(
+            `SELECT hour, events, injections, blocks, errors
+            FROM (
+              SELECT
+                toStartOfHour(ts) AS bucket_ts,
+                formatDateTime(toStartOfHour(ts), ${windowHours > 24 ? "'%m-%d %H:00'" : "'%H:00'"}) AS hour,
+                count() AS events,
+                countIf(decision = 'inject_context') AS injections,
+                countIf(decision = 'block') AS blocks,
+                countIf(decision = 'error') AS errors
               FROM ${t}
-              WHERE company_id = {company_id:String}
-                AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR`,
-              params
-            ),
-            this.runQuery<{
-              decision: string;
-              calls: string | number;
-              p50_ms: string | number;
-              p95_ms: string | number;
-            }>(
-              `SELECT
-                decision,
-                count() AS calls,
-                round(quantile(0.5)(latency_ms)) AS p50_ms,
-                round(quantile(0.95)(latency_ms)) AS p95_ms
-              FROM ${t}
-              WHERE company_id = {company_id:String}
-                AND event_type = 'hook_classify'
+              WHERE ${companyWhere}
+                AND ${simWhere}
                 AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
-              GROUP BY decision
-              ORDER BY calls DESC`,
-              params
-            ),
-            this.runQuery<{ agent_client: string; calls: string | number }>(
-              `SELECT agent_client, count() AS calls
+              GROUP BY bucket_ts
+              ORDER BY bucket_ts DESC
+              LIMIT 24
+            )
+            ORDER BY bucket_ts ASC`,
+            params
+          ),
+          this.runQuery<TelemetryEventRow>(
+            `SELECT ts, company_id, event_type, agent_client, decision, tool_name, rule_key, latency_ms, token_matches, offending_value, expected_value, file_path, tree_path, error_message, session_id, is_simulated
+            FROM ${t}
+            WHERE ${companyWhere}
+              AND ${simWhere}
+              AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
+            ORDER BY ts DESC
+            LIMIT 40`,
+            recentParams
+          ),
+          this.runQuery<{
+            drifted_sessions: string | number;
+            healed_sessions: string | number;
+          }>(
+            `SELECT
+              countIf(had_drift > 0 AND had_stop > 0) AS drifted_sessions,
+              countIf(had_drift > 0 AND passed_stop > 0) AS healed_sessions
+            FROM (
+              SELECT
+                session_id,
+                countIf(event_type = 'drift_detected') AS had_drift,
+                countIf(event_type = 'stop_gate') AS had_stop,
+                countIf(event_type = 'stop_gate' AND decision IN ('allow', 'ok')) AS passed_stop
               FROM ${t}
-              WHERE company_id = {company_id:String}
+              WHERE ${companyWhere}
+                AND ${simWhere}
+                AND session_id != ''
                 AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
-              GROUP BY agent_client
-              ORDER BY calls DESC
-              LIMIT 8`,
-              params
-            ),
-            this.runQuery<{ rule_key: string; violations: string | number }>(
-              `SELECT rule_key, count() AS violations
-              FROM ${t}
-              WHERE company_id = {company_id:String}
-                AND event_type = 'drift_detected'
-                AND rule_key != ''
-                AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
-              GROUP BY rule_key
-              ORDER BY violations DESC
-              LIMIT 8`,
-              params
-            ),
-            this.runQuery<{
-              hour: string;
-              events: string | number;
-              injections: string | number;
-              blocks: string | number;
-            }>(
-              `SELECT hour, events, injections, blocks
-              FROM (
-                SELECT
-                  toStartOfHour(ts) AS bucket_ts,
-                  formatDateTime(toStartOfHour(ts), ${windowHours > 24 ? "'%m-%d %H:00'" : "'%H:00'"}) AS hour,
-                  count() AS events,
-                  countIf(decision = 'inject_context') AS injections,
-                  countIf(decision = 'block') AS blocks
-                FROM ${t}
-                WHERE company_id = {company_id:String}
-                  AND ts >= now64(3) - INTERVAL {hours:UInt16} HOUR
-                GROUP BY bucket_ts
-                ORDER BY bucket_ts DESC
-                LIMIT 24
-              )
-              ORDER BY bucket_ts ASC`,
-              params
-            ),
-            this.runQuery<TelemetryEventRow>(
-              `SELECT ts, company_id, event_type, agent_client, decision, tool_name, rule_key, latency_ms, token_matches
-              FROM ${t}
-              WHERE company_id = {company_id:String}
-              ORDER BY ts DESC
-              LIMIT 15`,
-              { company_id: companyId }
-            ),
-          ]);
+              GROUP BY session_id
+            )`,
+            params
+          ),
+        ]);
 
         this.lastError = null;
         const s = summaryRows[0];
         const hookCalls = Number(s?.hook_calls ?? 0);
         const hookInjections = Number(s?.hook_injections ?? 0);
         const hookP95Ms = Number.isFinite(Number(s?.hook_p95_ms)) ? Number(s?.hook_p95_ms) : 0;
+        const driftedSessions = Number(sessionRows[0]?.drifted_sessions ?? 0);
+        const healedSessions = Number(sessionRows[0]?.healed_sessions ?? 0);
 
         return {
           companyId,
@@ -576,13 +824,23 @@ export class ClickHouseTelemetry {
           storageMode: "clickhouse",
           queryMs: Math.max(1, Math.round(performance.now() - start)),
           lastError: null,
+          includeSimulated,
+          simulatedExcluded: includeSimulated ? 0 : Number(s?.simulated_excluded ?? 0),
           summary: {
             totalEvents: Number(s?.total_events ?? 0),
             hookCalls,
+            stopGateCalls: Number(s?.stop_gate_calls ?? 0),
             mcpCalls: Number(s?.mcp_calls ?? 0),
+            webActions: Number(s?.web_actions ?? 0),
+            extractJobs: Number(s?.extract_jobs ?? 0),
+            extractErrors: Number(s?.extract_errors ?? 0),
+            totalErrors: Number(s?.total_errors ?? 0),
             driftViolations: Number(s?.drift_violations ?? 0),
+            escalations: Number(s?.escalations ?? 0),
             injectionRatePct: hookCalls > 0 ? Math.round((hookInjections / hookCalls) * 100) : 0,
             hookP95Ms,
+            selfHealRatePct:
+              driftedSessions > 0 ? Math.round((healedSessions / driftedSessions) * 100) : null,
           },
           decisions: decisionRows.map((r) => ({
             decision: r.decision,
@@ -598,16 +856,58 @@ export class ClickHouseTelemetry {
             ruleKey: r.rule_key,
             violations: Number(r.violations),
           })),
+          topOffenders: offenderRows.map((r) => ({
+            ruleKey: r.rule_key || "brand-compliance",
+            offendingValue: r.offending_value || "",
+            expectedValue: r.expected_value || "",
+            violations: Number(r.violations),
+            lastSeen: String(r.last_seen || ""),
+            sampleFile: r.sample_file || "",
+            sampleCompany: r.sample_company || companyId,
+          })),
+          failureHotspots: failureRows.map((r) => ({
+            eventType: r.event_type,
+            toolName: r.tool_name || "",
+            ruleKey: r.rule_key || "",
+            errorMessage: r.error_message || "",
+            count: Number(r.count),
+            lastSeen: String(r.last_seen || ""),
+            sampleTarget: r.sample_target || "",
+            sampleCompany: r.sample_company || companyId,
+          })),
+          toolBreakdown: toolRows.map((r) => ({
+            toolName: r.tool_name,
+            eventType: r.event_type,
+            calls: Number(r.calls),
+            errors: Number(r.errors),
+            p95Ms: Number(r.p95_ms) || 0,
+          })),
+          brands: brandRows.map((r) => ({
+            companyId: r.company_id,
+            events: Number(r.events),
+            driftViolations: Number(r.drift_violations),
+            errors: Number(r.errors),
+            mcpCalls: Number(r.mcp_calls),
+            lastSeen: String(r.last_seen || ""),
+          })),
           hourly: hourlyRows.map((r) => ({
             hour: r.hour,
             events: Number(r.events),
             injections: Number(r.injections),
             blocks: Number(r.blocks),
+            errors: Number(r.errors),
           })),
           recentEvents: recentRows.map((r) => ({
             ...r,
             latency_ms: Number(r.latency_ms) || 0,
             token_matches: Number(r.token_matches) || 0,
+            offending_value: r.offending_value || "",
+            expected_value: r.expected_value || "",
+            file_path: r.file_path || "",
+            tree_path: r.tree_path || "",
+            error_message: r.error_message || "",
+            session_id: r.session_id || "",
+            is_simulated: Number(r.is_simulated) || 0,
           })),
         };
       } catch (err) {
@@ -616,32 +916,53 @@ export class ClickHouseTelemetry {
       }
     }
 
-    return this.computeMemoryAnalytics(companyId, windowHours, start);
+    return this.computeMemoryAnalytics(companyId, windowHours, includeSimulated, start);
   }
 
   private computeMemoryAnalytics(
     companyId: string,
     windowHours: number,
+    includeSimulated: boolean,
     start: number
   ): AnalyticsResponse {
+    const isAllBrands = companyId === "all";
     const cutoffMs = Date.now() - windowHours * 3_600_000;
-    const companyEvents = this.memoryBuffer.filter((ev) => {
-      if (ev.company_id !== companyId) return false;
+
+    const windowEvents = this.memoryBuffer.filter((ev) => {
       const evMs = Date.parse(ev.ts.replace(" ", "T") + "Z");
       return Number.isNaN(evMs) || evMs >= cutoffMs;
     });
 
+    const visibleAllBrands = windowEvents.filter(
+      (ev) => includeSimulated || !isLegacySimulatedRow(ev)
+    );
+
+    const scopedAll = isAllBrands
+      ? windowEvents
+      : windowEvents.filter((ev) => ev.company_id === companyId);
+
+    const simulatedExcluded = includeSimulated
+      ? 0
+      : scopedAll.filter((ev) => isLegacySimulatedRow(ev)).length;
+
+    const companyEvents = scopedAll.filter(
+      (ev) => includeSimulated || !isLegacySimulatedRow(ev)
+    );
+
     const hookEvents = companyEvents.filter((e) => e.event_type === "hook_classify");
+    const stopGateEvents = companyEvents.filter((e) => e.event_type === "stop_gate");
     const mcpEvents = companyEvents.filter((e) => e.event_type === "mcp_tool_call");
+    const webEvents = companyEvents.filter((e) => e.event_type === "web_action");
+    const extractEvents = companyEvents.filter((e) => e.event_type === "extract_job");
     const driftEvents = companyEvents.filter((e) => e.event_type === "drift_detected");
+    const errorEvents = companyEvents.filter((e) => e.decision === "error");
 
     const decisionMap = new Map<string, number[]>();
-    for (const ev of hookEvents) {
+    for (const ev of [...hookEvents, ...stopGateEvents]) {
       const list = decisionMap.get(ev.decision) ?? [];
       list.push(ev.latency_ms);
       decisionMap.set(ev.decision, list);
     }
-
     const decisions: DecisionBreakdown[] = [...decisionMap.entries()]
       .map(([decision, latencies]) => ({
         decision,
@@ -658,7 +979,7 @@ export class ClickHouseTelemetry {
     const clients: ClientBreakdown[] = [...clientCounts.entries()]
       .map(([agentClient, calls]) => ({ agentClient, calls }))
       .sort((a, b) => b.calls - a.calls)
-      .slice(0, 8);
+      .slice(0, 10);
 
     const ruleCounts = new Map<string, number>();
     for (const ev of driftEvents) {
@@ -668,7 +989,98 @@ export class ClickHouseTelemetry {
     const driftRules: DriftRuleBreakdown[] = [...ruleCounts.entries()]
       .map(([ruleKey, violations]) => ({ ruleKey, violations }))
       .sort((a, b) => b.violations - a.violations)
-      .slice(0, 8);
+      .slice(0, 10);
+
+    const offenderMap = new Map<string, OffenderBreakdown>();
+    for (const ev of driftEvents) {
+      const ruleKey = ev.rule_key || "brand-compliance";
+      const key = `${ruleKey}\u0000${ev.offending_value}`;
+      const existing = offenderMap.get(key) ?? {
+        ruleKey,
+        offendingValue: ev.offending_value,
+        expectedValue: ev.expected_value,
+        violations: 0,
+        lastSeen: ev.ts,
+        sampleFile: ev.file_path,
+        sampleCompany: ev.company_id,
+      };
+      existing.violations += 1;
+      if (ev.ts > existing.lastSeen) existing.lastSeen = ev.ts;
+      if (!existing.expectedValue && ev.expected_value) existing.expectedValue = ev.expected_value;
+      if (!existing.sampleFile && ev.file_path) existing.sampleFile = ev.file_path;
+      offenderMap.set(key, existing);
+    }
+    const topOffenders = [...offenderMap.values()]
+      .sort((a, b) => b.violations - a.violations)
+      .slice(0, 12);
+
+    const failureMap = new Map<string, FailureHotspot>();
+    for (const ev of errorEvents) {
+      const key = `${ev.event_type}\u0000${ev.tool_name}\u0000${ev.rule_key}\u0000${ev.error_message}`;
+      const existing = failureMap.get(key) ?? {
+        eventType: ev.event_type,
+        toolName: ev.tool_name,
+        ruleKey: ev.rule_key,
+        errorMessage: ev.error_message,
+        count: 0,
+        lastSeen: ev.ts,
+        sampleTarget: ev.file_path,
+        sampleCompany: ev.company_id,
+      };
+      existing.count += 1;
+      if (ev.ts > existing.lastSeen) existing.lastSeen = ev.ts;
+      if (!existing.sampleTarget && ev.file_path) existing.sampleTarget = ev.file_path;
+      failureMap.set(key, existing);
+    }
+    const failureHotspots = [...failureMap.values()]
+      .sort((a, b) => b.count - a.count || b.lastSeen.localeCompare(a.lastSeen))
+      .slice(0, 12);
+
+    const toolMap = new Map<string, { eventType: string; toolName: string; latencies: number[]; errors: number }>();
+    for (const ev of companyEvents) {
+      if (!ev.tool_name) continue;
+      const key = `${ev.event_type}\u0000${ev.tool_name}`;
+      const existing = toolMap.get(key) ?? {
+        eventType: ev.event_type,
+        toolName: ev.tool_name,
+        latencies: [],
+        errors: 0,
+      };
+      existing.latencies.push(ev.latency_ms);
+      if (ev.decision === "error") existing.errors += 1;
+      toolMap.set(key, existing);
+    }
+    const toolBreakdown: ToolBreakdown[] = [...toolMap.values()]
+      .map((item) => ({
+        toolName: item.toolName,
+        eventType: item.eventType,
+        calls: item.latencies.length,
+        errors: item.errors,
+        p95Ms: percentile(item.latencies, 0.95),
+      }))
+      .sort((a, b) => b.calls - a.calls)
+      .slice(0, 12);
+
+    const brandMap = new Map<string, BrandTelemetrySummary>();
+    for (const ev of visibleAllBrands) {
+      const existing = brandMap.get(ev.company_id) ?? {
+        companyId: ev.company_id,
+        events: 0,
+        driftViolations: 0,
+        errors: 0,
+        mcpCalls: 0,
+        lastSeen: ev.ts,
+      };
+      existing.events += 1;
+      if (ev.event_type === "drift_detected") existing.driftViolations += 1;
+      if (ev.decision === "error") existing.errors += 1;
+      if (ev.event_type === "mcp_tool_call") existing.mcpCalls += 1;
+      if (ev.ts > existing.lastSeen) existing.lastSeen = ev.ts;
+      brandMap.set(ev.company_id, existing);
+    }
+    const brands = [...brandMap.values()]
+      .sort((a, b) => b.events - a.events)
+      .slice(0, 25);
 
     const hourMap = new Map<string, { sortKey: number; bucket: HourlyBucket }>();
     for (const ev of companyEvents) {
@@ -683,11 +1095,12 @@ export class ClickHouseTelemetry {
           : `${String(bucketDate.getUTCHours()).padStart(2, "0")}:00`;
       const existing = hourMap.get(String(sortKey)) ?? {
         sortKey,
-        bucket: { hour: label, events: 0, injections: 0, blocks: 0 },
+        bucket: { hour: label, events: 0, injections: 0, blocks: 0, errors: 0 },
       };
       existing.bucket.events += 1;
       if (ev.decision === "inject_context") existing.bucket.injections += 1;
       if (ev.decision === "block") existing.bucket.blocks += 1;
+      if (ev.decision === "error") existing.bucket.errors += 1;
       hourMap.set(String(sortKey), existing);
     }
     const hourly = [...hourMap.values()]
@@ -695,10 +1108,33 @@ export class ClickHouseTelemetry {
       .slice(-24)
       .map((x) => x.bucket);
 
-    const recentEvents = [...this.memoryBuffer]
-      .filter((e) => e.company_id === companyId)
+    const sessionMap = new Map<string, { hadDrift: boolean; hadStop: boolean; passedStop: boolean }>();
+    for (const ev of companyEvents) {
+      if (!ev.session_id) continue;
+      const entry = sessionMap.get(ev.session_id) ?? {
+        hadDrift: false,
+        hadStop: false,
+        passedStop: false,
+      };
+      if (ev.event_type === "drift_detected") entry.hadDrift = true;
+      if (ev.event_type === "stop_gate") {
+        entry.hadStop = true;
+        if (ev.decision === "allow" || ev.decision === "ok") entry.passedStop = true;
+      }
+      sessionMap.set(ev.session_id, entry);
+    }
+    let driftedSessions = 0;
+    let healedSessions = 0;
+    for (const s of sessionMap.values()) {
+      if (s.hadDrift && s.hadStop) {
+        driftedSessions += 1;
+        if (s.passedStop) healedSessions += 1;
+      }
+    }
+
+    const recentEvents = [...companyEvents]
       .sort((a, b) => b.ts.localeCompare(a.ts))
-      .slice(0, 15);
+      .slice(0, 40);
 
     const hookInjections = hookEvents.filter((e) => e.decision === "inject_context").length;
 
@@ -708,32 +1144,65 @@ export class ClickHouseTelemetry {
       storageMode: "memory-fallback",
       queryMs: Math.max(1, Math.round(performance.now() - start)),
       lastError: this.lastError,
+      includeSimulated,
+      simulatedExcluded,
       summary: {
         totalEvents: companyEvents.length,
         hookCalls: hookEvents.length,
+        stopGateCalls: stopGateEvents.length,
         mcpCalls: mcpEvents.length,
+        webActions: webEvents.length,
+        extractJobs: extractEvents.length,
+        extractErrors: extractEvents.filter((e) => e.decision === "error").length,
+        totalErrors: errorEvents.length,
         driftViolations: driftEvents.length,
+        escalations: stopGateEvents.filter((e) => e.decision === "error").length,
         injectionRatePct:
           hookEvents.length > 0 ? Math.round((hookInjections / hookEvents.length) * 100) : 0,
         hookP95Ms: percentile(
           hookEvents.map((e) => e.latency_ms),
           0.95
         ),
+        selfHealRatePct:
+          driftedSessions > 0 ? Math.round((healedSessions / driftedSessions) * 100) : null,
       },
       decisions,
       clients,
       driftRules,
+      topOffenders,
+      failureHotspots,
+      toolBreakdown,
+      brands,
       hourly,
       recentEvents,
     };
   }
 
   async simulateBurst(companyIdRaw: string, countRaw = 12): Promise<TelemetryEventRow[]> {
-    const companyId = String(companyIdRaw || "finn").trim().slice(0, 64) || "finn";
+    const companyId = cleanText(companyIdRaw || "finn", 64) || "finn";
     const count = Math.max(1, Math.min(50, Math.round(Number(countRaw) || 12)));
     const clients = ["claude-code", "cursor", "codex"];
-    const rules = ["button-border-radius", "brand-primary-hex", "heading-font-family", "logo-dark-variant"];
-    const tools = ["get_design_tokens", "get_logo_assets", "get_component_template"];
+    const driftSamples = [
+      {
+        rule: "brand-palette-color",
+        offending: "bg-purple-600",
+        expected: "replace off-brand Tailwind class with #0072EA",
+        file: "src/components/PricingCard.tsx:48",
+      },
+      {
+        rule: "brand-font-family",
+        offending: "Roboto",
+        expected: "use a brand font family",
+        file: "src/styles/hero.css:14",
+      },
+      {
+        rule: "brand-voice-rule",
+        offending: 'formal "Sie"',
+        expected: 'use informal "Du" instead of formal "Sie"',
+        file: "src/pages/Checkout.tsx:89",
+      },
+    ];
+    const tools = ["get_brand_brief", "retrieve_brand_assets", "check_brand_compliance", "get_brand_photos"];
     const now = Date.now();
 
     const burst: TelemetryEventInput[] = [];
@@ -742,19 +1211,21 @@ export class ClickHouseTelemetry {
       const client = clients[Math.floor(Math.random() * clients.length)];
       const r = Math.random();
 
-      if (r < 0.55) {
+      if (r < 0.45) {
         const decision: TelemetryDecision =
-          r < 0.36 ? "inject_context" : r < 0.48 ? "allow" : "block";
+          r < 0.3 ? "inject_context" : r < 0.4 ? "allow" : "block";
         burst.push({
           ts,
           company_id: companyId,
           event_type: "hook_classify",
           agent_client: client,
           decision,
+          tool_name: "prompt_hook",
           latency_ms: 28 + Math.floor(Math.random() * 68),
           token_matches: decision === "allow" ? 0 : 4 + Math.floor(Math.random() * 12),
+          is_simulated: 1,
         });
-      } else if (r < 0.8) {
+      } else if (r < 0.75) {
         burst.push({
           ts,
           company_id: companyId,
@@ -764,17 +1235,26 @@ export class ClickHouseTelemetry {
           tool_name: tools[Math.floor(Math.random() * tools.length)],
           latency_ms: 12 + Math.floor(Math.random() * 24),
           token_matches: 8 + Math.floor(Math.random() * 14),
+          is_simulated: 1,
         });
       } else {
+        const sample = driftSamples[i % driftSamples.length];
         burst.push({
           ts,
           company_id: companyId,
           event_type: "drift_detected",
           agent_client: client,
-          decision: Math.random() < 0.4 ? "block" : "inject_context",
-          rule_key: rules[Math.floor(Math.random() * rules.length)],
+          decision: "block",
+          tool_name: "post_edit_check",
+          rule_key: sample.rule,
+          offending_value: sample.offending,
+          expected_value: sample.expected,
+          file_path: sample.file,
+          tree_path: "/portal",
+          error_message: `${sample.rule}: ${sample.offending} -> ${sample.expected}`,
           latency_ms: 35 + Math.floor(Math.random() * 40),
           token_matches: 3 + Math.floor(Math.random() * 5),
+          is_simulated: 1,
         });
       }
     }

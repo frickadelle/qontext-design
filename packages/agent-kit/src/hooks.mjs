@@ -38,15 +38,25 @@ function emitTelemetry(config, event) {
   }
 }
 
+function ruleKeyForKind(kind) {
+  if (kind === 'color') return 'brand-palette-color';
+  if (kind === 'font') return 'brand-font-family';
+  if (kind === 'voice') return 'brand-voice-rule';
+  return `brand-${kind || 'token'}`;
+}
+
 /** UserPromptSubmit: put the scoped design brief into context before the model starts. */
 export function onPrompt(input, profile, config) {
   const startedAt = Date.now();
   const prompt = String(input.prompt ?? '');
+  const sessionId = String(input.session_id || '');
   if (!UI_INTENT.test(prompt)) {
     emitTelemetry(config, {
       event_type: 'hook_classify',
       decision: 'allow',
       tool_name: 'prompt_hook',
+      tree_path: config.treePath || '/',
+      session_id: sessionId,
       latency_ms: Math.max(1, Date.now() - startedAt),
       token_matches: 0,
     });
@@ -59,6 +69,8 @@ export function onPrompt(input, profile, config) {
     event_type: 'hook_classify',
     decision: 'inject_context',
     tool_name: 'prompt_hook',
+    tree_path: treePath,
+    session_id: sessionId,
     latency_ms: Math.max(1, Date.now() - startedAt),
     token_matches: (profile.master?.colors?.length ?? 0) + (profile.master?.typography?.length ?? 0),
   });
@@ -71,6 +83,9 @@ export function onPostEdit(input, profile, config) {
   const file = input.tool_input?.file_path;
   if (!file || !CHECKED_EXTENSIONS.includes(extname(file).toLowerCase()) || !existsSync(file)) return PASS;
   const cwd = input.cwd || process.cwd();
+  const sessionId = String(input.session_id || '');
+  const fileName = basename(file);
+  const treePath = config.treePath || '/';
   writeState(cwd, input.session_id, withFile(readState(cwd, input.session_id), file)); // remembered for the Stop gate
   const result = checkText(readFileSync(file, 'utf8'), profile, config.treePath);
   const latencyMs = Math.max(1, Date.now() - startedAt);
@@ -79,17 +94,29 @@ export function onPostEdit(input, profile, config) {
       event_type: 'hook_classify',
       decision: 'allow',
       tool_name: 'post_edit_check',
+      file_path: fileName,
+      tree_path: treePath,
+      session_id: sessionId,
       latency_ms: latencyMs,
     });
     return PASS;
   }
-  emitTelemetry(config, {
-    event_type: 'drift_detected',
-    decision: 'block',
-    tool_name: 'post_edit_check',
-    rule_key: `brand-${result.violations[0]?.kind || 'token'}`,
-    latency_ms: latencyMs,
-  });
+  for (const v of result.violations.slice(0, 5)) {
+    const ruleKey = ruleKeyForKind(v.kind);
+    emitTelemetry(config, {
+      event_type: 'drift_detected',
+      decision: 'block',
+      tool_name: 'post_edit_check',
+      rule_key: ruleKey,
+      offending_value: v.value || '',
+      expected_value: v.fix || '',
+      file_path: v.line ? `${fileName}:${v.line}` : fileName,
+      tree_path: treePath,
+      error_message: `${ruleKey}: ${v.value} -> ${v.fix}`,
+      session_id: sessionId,
+      latency_ms: latencyMs,
+    });
+  }
   return { exitCode: 2, stdout: '', stderr: formatReport(file, result, profile.master.brandName) };
 }
 
@@ -143,22 +170,59 @@ async function escalateToHumanReview(config, treePath, failed) {
 }
 
 export async function onStop(input, profile, config, deps = { verify: verifyFile, takeScreenshots }) {
+  const startedAt = Date.now();
   const cwd = input.cwd || process.cwd();
+  const sessionId = String(input.session_id || '');
+  const treePath = config.treePath || '/';
   const state = readState(cwd, input.session_id);
   const files = state.files.filter((f) => existsSync(f)).slice(-MAX_VERIFIED_FILES);
   if (files.length === 0) return PASS;
+  const fileLabel = files.map((f) => basename(f)).join(', ');
   const results = await Promise.all(files.map((f) => deps.verify(f, profile, config.treePath)));
   const failed = results.filter((r) => !r.ok);
+  const latencyMs = Math.max(1, Date.now() - startedAt);
   if (failed.length > 0) {
+    const firstSummary = failed.map((r) => r.report.split('\n').slice(0, 2).join(' ')).join(' | ').slice(0, 260);
     if (state.stopRounds >= MAX_STOP_ROUNDS) {
       const escalated = await escalateToHumanReview(config, config.treePath, failed);
+      emitTelemetry(config, {
+        event_type: 'stop_gate',
+        decision: 'error',
+        tool_name: 'stop_gate_escalation',
+        rule_key: 'escalation-max-rounds',
+        file_path: fileLabel,
+        tree_path: treePath,
+        error_message: firstSummary || `Unresolved brand drift after ${MAX_STOP_ROUNDS} rounds`,
+        session_id: sessionId,
+        latency_ms: latencyMs,
+      });
       const note = escalated ? ' Escalated to human review in Qontext Changes.' : '';
       return { exitCode: 0, stdout: '', stderr: `qontext: design issues remain after ${MAX_STOP_ROUNDS} rounds; letting the agent stop.${note}` };
     }
     writeState(cwd, input.session_id, withStopRound(state));
+    emitTelemetry(config, {
+      event_type: 'stop_gate',
+      decision: 'block',
+      tool_name: 'stop_gate',
+      rule_key: 'unresolved-drift',
+      file_path: fileLabel,
+      tree_path: treePath,
+      error_message: firstSummary,
+      session_id: sessionId,
+      latency_ms: latencyMs,
+    });
     const header = `[qontext] Not done yet (round ${state.stopRounds + 1}/${MAX_STOP_ROUNDS}): the output must follow the design system before you finish.`;
     return { exitCode: 2, stdout: '', stderr: [header, ...failed.map((r) => r.report)].join('\n\n') };
   }
+  emitTelemetry(config, {
+    event_type: 'stop_gate',
+    decision: 'allow',
+    tool_name: 'stop_gate',
+    file_path: fileLabel,
+    tree_path: treePath,
+    session_id: sessionId,
+    latency_ms: latencyMs,
+  });
   const changedSinceReview = state.edits !== state.reviewedEdits;
   if (!changedSinceReview || state.reviews >= MAX_SELF_REVIEWS) return PASS;
   const shots = deps.takeScreenshots(files, cwd);

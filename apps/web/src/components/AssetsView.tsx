@@ -324,6 +324,7 @@ export default function AssetsView({
 
         {(scope === 'all' || scope === 'images') && (
           <AssetImagesSection
+            brandId={brandId}
             brandName={profile.master.brandName}
             images={images}
             filteredImages={filteredImages}
@@ -394,6 +395,7 @@ export default function AssetsView({
       </div>
 
       <AssetInspectorModal
+        brandId={brandId}
         image={inspectedImage}
         clusters={clusters}
         onClose={() => setInspectedImageId(null)}

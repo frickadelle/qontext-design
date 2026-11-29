@@ -33,7 +33,12 @@ function saturation([r, g, b]: [number, number, number]): number {
  */
 export function ensureStandaloneSvg(rawMarkup: string): string {
   let svg = rawMarkup.trim();
-  if (!/^<svg\b/i.test(svg)) return svg;
+  // Strip leading XML declarations, DOCTYPE, and editor comments (e.g. Adobe Illustrator exports)
+  const svgStart = svg.search(/<svg\b/i);
+  if (svgStart === -1) return svg;
+  if (svgStart > 0) svg = svg.slice(svgStart);
+  const svgEnd = svg.toLowerCase().lastIndexOf("</svg>");
+  if (svgEnd !== -1) svg = svg.slice(0, svgEnd + "</svg>".length);
   // Strip any script/foreignObject tags or inline event handlers before optimization
   svg = svg
     .replace(/<script\b[\s\S]*?<\/script>/gi, "")

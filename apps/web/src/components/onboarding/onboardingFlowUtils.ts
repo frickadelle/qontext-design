@@ -10,6 +10,9 @@ export interface CrawlStage {
 
 export interface LogoSvgSummary {
   statusKind: 'native-svg' | 'native-raster' | 'generated-vector';
+  hasExtractedLogo: boolean;
+  primarySrc: string | null;
+  primarySurface: 'dark' | 'light';
   headline: string;
   subline: string;
   badgeText: string;
@@ -170,8 +173,8 @@ export function isRasterLogo(logo?: BrandLogoAsset): boolean {
 
 function resolveAssetSrc(logo?: BrandLogoAsset): string | null {
   if (!logo) return null;
-  if (logo.svgMarkup && logo.svgMarkup.includes('<svg')) {
-    return svgMarkupToDataUrl(logo.svgMarkup);
+  if (logo.svgMarkup && /<svg\b/i.test(logo.svgMarkup)) {
+    return svgMarkupToDataUrl(ensureStandaloneSvg(logo.svgMarkup));
   }
   if (logo.dataUri) return logo.dataUri;
   if (logo.imageUrl) return logo.imageUrl;
@@ -213,6 +216,7 @@ export function resolveLogoSvgSummary(
       (onLight?.imageUrl && /\.svg(\?|$)/i.test(onLight.imageUrl))
   );
   const hasAnyRaster = !hasAnySvg && (isRasterLogo(onDark) || isRasterLogo(onLight) || isRasterLogo(mark));
+  const hasExtractedLogo = hasAnySvg || hasAnyRaster;
 
   const fallbackDark = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'dark'));
   const fallbackLight = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'light'));
@@ -233,14 +237,38 @@ export function resolveLogoSvgSummary(
       resolveAssetSrc(mark) ||
       fallbackLight;
 
+  // Pick the single primary extracted logo and its native contrasting surface (no forced dark/light variants).
+  const onLightDirect = resolveAssetSrc(onLight);
+  const onDarkDirect = resolveAssetSrc(onDark);
+  const markDirect = resolveAssetSrc(mark);
+
+  let primarySrc: string | null = null;
+  let primarySurface: 'dark' | 'light' = 'light';
+  if (preferDarkAsPrimary && onDarkDirect) {
+    primarySrc = onDarkDirect;
+    primarySurface = 'dark';
+  } else if (onLightDirect) {
+    primarySrc = onLightDirect;
+    primarySurface = 'light';
+  } else if (onDarkDirect) {
+    primarySrc = onDarkDirect;
+    primarySurface = 'dark';
+  } else if (markDirect) {
+    primarySrc = markDirect;
+    primarySurface = mark?.surface === 'dark' ? 'dark' : 'light';
+  }
+
   if (hasAnySvg) {
     return {
       statusKind: 'native-svg',
+      hasExtractedLogo,
+      primarySrc,
+      primarySurface,
       headline: 'Brand logo extracted',
       subline: verifiedByGemini
-        ? `Verified by Gemini from ${domain} and ready for dark and light surfaces.`
-        : `Fetched directly from ${domain} as a native SVG for dark and light surfaces.`,
-      badgeText: verifiedByGemini ? 'Gemini verified · SVG' : 'Extracted SVG · 2 variants',
+        ? `Main logo verified by Gemini from ${domain}.`
+        : `Main logo fetched directly from ${domain}.`,
+      badgeText: verifiedByGemini ? 'Gemini verified · SVG' : 'Extracted SVG',
       formatLabel: 'scalable vector',
       sourceLabel: verifiedByGemini ? `${domain} -> header SVG (Gemini verified)` : `${domain} -> header SVG`,
       verificationReason: verification?.reason,
@@ -254,11 +282,14 @@ export function resolveLogoSvgSummary(
   if (hasAnyRaster) {
     return {
       statusKind: 'native-raster',
+      hasExtractedLogo,
+      primarySrc,
+      primarySurface,
       headline: 'Brand logo extracted',
       subline: verifiedByGemini
-        ? `Verified by Gemini from ${domain} and kept directly in its original image format.`
-        : `Fetched directly from ${domain} in its original image format.`,
-      badgeText: verifiedByGemini ? 'Gemini verified · image' : 'Extracted logo · image',
+        ? `Main logo verified by Gemini from ${domain}.`
+        : `Main logo fetched directly from ${domain}.`,
+      badgeText: verifiedByGemini ? 'Gemini verified · image' : 'Extracted logo',
       formatLabel: 'original image',
       sourceLabel: verifiedByGemini ? `${domain} -> header image (Gemini verified)` : `${domain} -> header image`,
       verificationReason: verification?.reason,
@@ -271,11 +302,14 @@ export function resolveLogoSvgSummary(
 
   return {
     statusKind: 'generated-vector',
-    headline: 'Wordmark ready',
-    subline: `Upload an SVG or PNG logo, or continue with this clean wordmark for ${domain}.`,
-    badgeText: 'Wordmark',
-    formatLabel: 'wordmark',
-    sourceLabel: `${domain} -> wordmark`,
+    hasExtractedLogo: false,
+    primarySrc: null,
+    primarySurface: 'light',
+    headline: 'No main logo detected',
+    subline: `Could not automatically extract a verified logo from ${domain}. Upload your main SVG or PNG logo below.`,
+    badgeText: 'No logo extracted',
+    formatLabel: 'none',
+    sourceLabel: `${domain} -> no logo found`,
     verificationReason: verification?.reason,
     darkSrc,
     lightSrc,

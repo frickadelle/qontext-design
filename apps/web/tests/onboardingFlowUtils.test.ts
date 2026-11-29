@@ -28,11 +28,11 @@ describe('4-step onboarding flow helpers', () => {
       { url: 'https://www.finn.com/de-DE/imprint', status: 'ok' },
     ]);
 
-    assert.equal(stages.length, 4);
-    assert.equal(stages[0].runningLabel, 'Crawling finn.com/de-DE');
-    assert.equal(stages[1].doneLabel, 'Crawled finn.com/de-DE/subscribe/deals');
-    assert.equal(stages[2].doneLabel, 'Crawled finn.com/de-DE/imprint');
-    assert.ok(stages[3].doneLabel.includes('Verified brand logo'));
+    assert.equal(stages.length, 6);
+    assert.equal(stages[0].runningLabel, 'Scanning finn.com/de-DE');
+    assert.equal(stages[1].doneLabel, 'Scanned finn.com/de-DE/subscribe/deals');
+    assert.equal(stages[2].doneLabel, 'Scanned finn.com/de-DE/imprint');
+    assert.equal(stages[5].doneLabel, 'Brand logo captured');
   });
 
   test('supports native SVG, direct raster PNG logos, and Gemini verification status without F13', () => {
@@ -59,9 +59,32 @@ describe('4-step onboarding flow helpers', () => {
     const svgSummary = resolveLogoSvgSummary(finn, 'finn.com');
     assert.equal(svgSummary.headline, 'Brand logo extracted');
     assert.equal(svgSummary.statusKind, 'native-svg');
+    assert.equal(svgSummary.hasExtractedLogo, true);
+    assert.equal(svgSummary.primarySurface, 'light');
+    assert.ok(svgSummary.primarySrc?.startsWith('data:image/svg+xml'));
     assert.equal(svgSummary.badgeText, 'Gemini verified · SVG');
     assert.ok(svgSummary.darkSrc.startsWith('data:image/svg+xml'));
     assert.ok(svgSummary.lightSrc.startsWith('data:image/svg+xml'));
+
+    const darkOnlyStarProfile = {
+      ...SAMPLE_BRAND_PROFILES['existing-brand'],
+      logos: {
+        onDark: {
+          surface: 'dark' as const,
+          svgMarkup:
+            '<?xml version="1.0" encoding="utf-8"?>\n<!-- Generator: Adobe Illustrator -->\n<svg viewBox="0 0 29 28"><path fill="#FFFFFF" d="M14 0L28 28H0z"/></svg>',
+        },
+        verification: {
+          verifiedBy: 'gemini-vision' as const,
+          reason: 'Selected Mercedes-Benz three-pointed star.',
+        },
+      },
+    };
+    const darkOnlySummary = resolveLogoSvgSummary(darkOnlyStarProfile, 'mercedes-benz.com');
+    assert.equal(darkOnlySummary.hasExtractedLogo, true);
+    assert.equal(darkOnlySummary.primarySurface, 'dark');
+    assert.ok(darkOnlySummary.primarySrc?.startsWith('data:image/svg+xml'));
+    assert.ok(decodeURIComponent(darkOnlySummary.lightSrc).includes('#1a1a1a'));
 
     const rasterProfile = {
       ...SAMPLE_BRAND_PROFILES['existing-brand'],
@@ -75,7 +98,9 @@ describe('4-step onboarding flow helpers', () => {
     };
     const rasterSummary = resolveLogoSvgSummary(rasterProfile, 'meiller.com');
     assert.equal(rasterSummary.statusKind, 'native-raster');
+    assert.equal(rasterSummary.hasExtractedLogo, true);
     assert.equal(rasterSummary.badgeText, 'Gemini verified · image');
+    assert.equal(rasterSummary.primarySrc, 'data:image/png;base64,iVBORw0KGgo=');
     assert.equal(rasterSummary.lightSrc, 'data:image/png;base64,iVBORw0KGgo=');
     assert.equal(rasterSummary.darkSrc, 'data:image/png;base64,iVBORw0KGgo=');
     assert.ok(rasterSummary.lightFilename.endsWith('.png'));
@@ -92,7 +117,9 @@ describe('4-step onboarding flow helpers', () => {
     };
     const fallbackSummary = resolveLogoSvgSummary(missingLogoProfile, 'meiller.com');
     assert.equal(fallbackSummary.statusKind, 'generated-vector');
-    assert.equal(fallbackSummary.badgeText, 'Gemini filtered · fallback');
+    assert.equal(fallbackSummary.hasExtractedLogo, false);
+    assert.equal(fallbackSummary.primarySrc, null);
+    assert.equal(fallbackSummary.badgeText, 'No logo extracted');
   });
 
   test('prefers wide wordmark SVG over tiny 24x24 icon when deriving dark variant', () => {

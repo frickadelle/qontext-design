@@ -42,7 +42,11 @@ function saturation([r, g, b]: [number, number, number]): number {
 
 export function ensureStandaloneSvg(rawMarkup: string): string {
   let svg = rawMarkup.trim();
-  if (!/^<svg\b/i.test(svg)) return svg;
+  const svgStart = svg.search(/<svg\b/i);
+  if (svgStart === -1) return svg;
+  if (svgStart > 0) svg = svg.slice(svgStart);
+  const svgEnd = svg.toLowerCase().lastIndexOf('</svg>');
+  if (svgEnd !== -1) svg = svg.slice(0, svgEnd + '</svg>'.length);
   if (typeof window !== 'undefined' && typeof DOMPurify?.sanitize === 'function') {
     svg = DOMPurify.sanitize(svg, {
       USE_PROFILES: { svg: true, svgFilters: true },

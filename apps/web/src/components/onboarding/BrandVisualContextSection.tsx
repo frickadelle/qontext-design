@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Eye, EyeOff, Loader2, Plus, Tag, X } from 'lucide-react';
+import { CheckCircle2, Eye, EyeOff, Loader2, Plus, Tag, X } from 'lucide-react';
 import {
   ASSET_CATEGORIES,
   type AssetCategoryId,
@@ -8,12 +8,18 @@ import {
   resolveAssetCategory,
   resolveAssetDisplayTags,
 } from '../../lib/assetTaxonomy';
-import { saveBrandProfile, uploadBrandSources } from '../../lib/brandApi';
+import { type BrandSourcesUploadResult, saveBrandProfile, uploadBrandSources } from '../../lib/brandApi';
 import { resolvePhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
 import type { BrandImageAsset, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { AssetTagCombobox } from './AssetTagCombobox';
-import { type ActiveUploadJob, AssetUploadModal, getUploadStageInfo } from './AssetUploadModal';
+import {
+  type ActiveUploadJob,
+  AssetUploadModal,
+  getUploadStageInfo,
+  type UploadOutcomeItem,
+  type UploadOutcomeReport,
+} from './AssetUploadModal';
 
 export { resolveAssetDisplayTags as resolveAssetTags };
 
@@ -24,6 +30,138 @@ interface BrandVisualContextSectionProps {
   onSetImageRefState: (imageId: string, state: PhotoRefState) => void;
   /** Optional pre-upload hook (e.g. during onboarding) to persist unsaved profile edits before hitting `/sources`. */
   onBeforeUpload?: () => Promise<BrandSystemProfile | null | void>;
+}
+
+const DOMAIN_LIKE_RE = /^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}(?:[/:?#].*)?$/i;
+
+/** Parses comma/space/newline-separated URLs, automatically adding `https://` to bare domains like `finn.com`. */
+export function parseHarvestUrlInput(raw: string): { valid: string[]; invalid: string[] } {
+  const valid: string[] = [];
+  const invalid: string[] = [];
+  for (const token of raw.split(/[\n,\s]+/).map((s) => s.trim()).filter(Boolean)) {
+    const candidate = /^https?:\/\//i.test(token)
+      ? token
+      : DOMAIN_LIKE_RE.test(token)
+        ? `https://${token}`
+        : null;
+    if (!candidate) {
+      invalid.push(token);
+      continue;
+    }
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        valid.push(parsed.toString());
+      } else {
+        invalid.push(token);
+      }
+    } catch {
+      invalid.push(token);
+    }
+  }
+  return { valid: Array.from(new Set(valid)), invalid };
+}
+
+function buildOutcomeReport(res: BrandSourcesUploadResult): UploadOutcomeReport {
+  const failedCount = res.failed ?? 0;
+  const dedupedCount = res.deduped ?? 0;
+  const addedCount = res.addedImages ?? 0;
+  const ingestedCount = res.ingested ?? 0;
+  const items: UploadOutcomeItem[] = [];
+  const urlSources = (res.sources ?? []).filter((s) => s.kind === 'url');
+
+  for (const src of urlSources) {
+    if (src.status === 'failed') {
+      items.push({
+        name: src.name,
+        status: 'failed',
+        detail: src.error || 'Could not reach page or blocked',
+      });
+    } else if ((src.extractedImageCount ?? 0) === 0) {
+      items.push({
+        name: src.name,
+        status: 'failed',
+        detail: src.error || 'Page loaded, but no high-res images (>12 KB) found',
+      });
+    } else {
+      items.push({
+        name: src.name,
+        status: 'ready',
+        detail: `${src.extractedImageCount} image${src.extractedImageCount === 1 ? '' : 's'} extracted`,
+      });
+    }
+  }
+
+  for (const src of (res.sources ?? []).filter((s) => s.kind !== 'url').slice(0, 6)) {
+    if (src.status === 'failed') {
+      items.push({ name: src.name, status: 'failed', detail: src.error || 'Failed to ingest' });
+    } else if (src.status === 'deduped') {
+      items.push({ name: src.name, status: 'deduped', detail: 'Already in library (duplicate)' });
+    }
+  }
+
+  if (failedCount > 0 && addedCount === 0) {
+    const firstErr = urlSources.find((s) => s.error)?.error;
+    return {
+      headline: firstErr ? `Harvest failed: ${firstErr}` : 'Could not harvest assets from the provided source',
+      tone: 'error',
+      addedImages: addedCount,
+      deduped: dedupedCount,
+      failed: failedCount,
+      items,
+    };
+  }
+
+  if (addedCount === 0 && dedupedCount > 0) {
+    return {
+      headline:
+        dedupedCount === 1
+          ? 'This asset already exists in this Asset Library'
+          : `All ${dedupedCount} assets already exist in this Asset Library`,
+      tone: 'warning',
+      addedImages: 0,
+      deduped: dedupedCount,
+      failed: failedCount,
+      items,
+    };
+  }
+
+  if (addedCount === 0 && ingestedCount > 0) {
+    return {
+      headline: `Stored ${ingestedCount} brand source${ingestedCount === 1 ? '' : 's'} (tokens, fonts, or logos updated)`,
+      tone: 'success',
+      addedImages: 0,
+      deduped: dedupedCount,
+      failed: failedCount,
+      items,
+    };
+  }
+
+  if (addedCount === 0) {
+    return {
+      headline: 'No usable brand images (>12 KB) found at that URL — try uploading files or a folder directly',
+      tone: 'warning',
+      addedImages: 0,
+      deduped: dedupedCount,
+      failed: failedCount,
+      items,
+    };
+  }
+
+  const parts = [
+    `${addedCount} asset${addedCount === 1 ? '' : 's'} added & categorized`,
+    dedupedCount > 0 ? `${dedupedCount} duplicate${dedupedCount === 1 ? '' : 's'} skipped` : null,
+    failedCount > 0 ? `${failedCount} failed` : null,
+  ].filter(Boolean);
+
+  return {
+    headline: parts.join(' · '),
+    tone: failedCount > 0 ? 'warning' : 'success',
+    addedImages: addedCount,
+    deduped: dedupedCount,
+    failed: failedCount,
+    items,
+  };
 }
 
 function resolveThumbSrc(img: { dataUri?: string; url: string }): string {
@@ -52,6 +190,8 @@ export function BrandVisualContextSection({
   const [uploadOpen, setUploadOpen] = useState(false);
   const [urlInput, setUrlInput] = useState('');
   const [uploadJob, setUploadJob] = useState<ActiveUploadJob | null>(null);
+  const [outcome, setOutcome] = useState<UploadOutcomeReport | null>(null);
+  const [bannerNotice, setBannerNotice] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [addingTagForId, setAddingTagForId] = useState<string | null>(null);
@@ -145,14 +285,22 @@ export function BrandVisualContextSection({
   };
 
   const ingestFilesOrUrls = async (files: File[], rawUrls?: string) => {
-    const parsedUrls = (rawUrls ?? '')
-      .split(/[\n,\s]+/)
-      .map((u) => u.trim())
-      .filter((u) => /^https?:\/\//i.test(u));
+    const hasRawUrlText = Boolean(rawUrls?.trim());
+    const { valid: parsedUrls, invalid } = parseHarvestUrlInput(rawUrls ?? '');
 
+    if (files.length === 0 && parsedUrls.length === 0) {
+      if (hasRawUrlText || invalid.length > 0) {
+        setUploadError(
+          `Enter a valid website or Google Drive URL (e.g. finn.com or https://finn.com)${
+            invalid.length > 0 ? ` — could not parse "${invalid[0]}"` : ''
+          }.`
+        );
+      }
+      return;
+    }
+
+    const mode: 'files' | 'url' = files.length > 0 ? 'files' : 'url';
     const itemCount = files.length + parsedUrls.length;
-    if (itemCount === 0) return;
-
     const previewLabel =
       files.length > 0
         ? files.length === 1
@@ -161,26 +309,44 @@ export function BrandVisualContextSection({
               .slice(0, 2)
               .map((f) => f.name)
               .join(', ')}${files.length > 2 ? '…' : ''})`
-        : `${parsedUrls.length} URL${parsedUrls.length > 1 ? 's' : ''}`;
+        : parsedUrls
+            .map((u) => {
+              try {
+                return new URL(u).hostname.replace(/^www\./, '');
+              } catch {
+                return u;
+              }
+            })
+            .join(', ');
 
-    const estimatedSec = Math.min(28, 4 + itemCount * 2 + (parsedUrls.length > 0 ? 5 : 0));
+    const estimatedSec =
+      mode === 'url'
+        ? Math.min(35, 10 + parsedUrls.length * 6)
+        : Math.min(25, 4 + files.length * 2);
+
     setNowMs(Date.now());
-    setUploadJob({ itemCount, label: previewLabel, startedAt: Date.now(), estimatedSec });
+    setUploadJob({ mode, itemCount, label: previewLabel, startedAt: Date.now(), estimatedSec });
     setUploadError(null);
+    setOutcome(null);
+    setBannerNotice(null);
 
     try {
       const persisted = onBeforeUpload ? await onBeforeUpload() : null;
       const targetBrandId = persisted?.id || brandId;
       const res = await uploadBrandSources(targetBrandId, { files, urls: parsedUrls });
       if (parsedUrls.length > 0) setUrlInput('');
-      const msg = [
-        res.ingested > 0 ? `${res.ingested} stored` : null,
-        res.addedImages > 0 ? `${res.addedImages} categorized` : null,
-      ]
-        .filter(Boolean)
-        .join(' · ');
-      onProfileUpdated(res.profile, msg || 'Assets updated');
-      setUploadOpen(false);
+
+      const report = buildOutcomeReport(res);
+      onProfileUpdated(res.profile, report.headline);
+
+      if (report.tone === 'success' && (res.addedImages > 0 || res.ingested > 0)) {
+        setBannerNotice(`${previewLabel}: ${report.headline}`);
+        setUploadOpen(false);
+      } else {
+        // Keep modal open with clear per-source insights whenever a URL failed, returned 0 images, or hit duplicates.
+        setOutcome(report);
+        setUploadOpen(true);
+      }
     } catch (err) {
       setUploadError(err instanceof Error ? err.message : 'Asset upload failed');
       setUploadOpen(true);
@@ -222,6 +388,24 @@ export function BrandVisualContextSection({
         </div>
       )}
 
+      {/* Clear post-harvest / upload insight banner */}
+      {bannerNotice && !uploadJob && (
+        <div className="rounded-[10px] border border-[#10b981]/30 bg-[#10b981]/5 px-4 py-2.5 flex items-center justify-between gap-3 text-[12.5px]">
+          <span className="inline-flex items-center gap-2 text-[var(--foreground)] min-w-0">
+            <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0" strokeWidth={1.75} />
+            <span className="truncate">{bannerNotice}</span>
+          </span>
+          <button
+            type="button"
+            aria-label="Dismiss status"
+            onClick={() => setBannerNotice(null)}
+            className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+          </button>
+        </div>
+      )}
+
       {/* Top bar: Clean Design-System Category tabs (max 6) + Add Assets button */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter assets by category">
@@ -248,13 +432,20 @@ export function BrandVisualContextSection({
           })}
         </div>
 
-        <QButton variant="primary" size="sm" onClick={() => setUploadOpen(true)}>
+        <QButton
+          variant="primary"
+          size="sm"
+          onClick={() => {
+            setUploadError(null);
+            setUploadOpen(true);
+          }}
+        >
           {uploadJob ? (
             <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.75} />
           ) : (
             <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
           )}
-          <span>{uploadJob ? 'Uploading…' : 'Add assets'}</span>
+          <span>{uploadJob ? 'Processing…' : 'Add assets'}</span>
         </QButton>
       </div>
 
@@ -388,16 +579,21 @@ export function BrandVisualContextSection({
         </div>
       )}
 
-      {/* On-click Add Assets Pop-up Modal with Onboarding-style Progress */}
+      {/* On-click Add Assets Pop-up Modal with Onboarding-style Progress & Per-Source Insights */}
       {uploadOpen && (
         <AssetUploadModal
           brandName={profile.master.brandName}
           uploadJob={uploadJob}
+          outcome={outcome}
           nowMs={nowMs}
           urlInput={urlInput}
-          onChangeUrlInput={setUrlInput}
+          onChangeUrlInput={(next) => {
+            setUrlInput(next);
+            if (uploadError) setUploadError(null);
+          }}
           uploadError={uploadError}
           onIngest={(files, rawUrls) => void ingestFilesOrUrls(files, rawUrls)}
+          onClearOutcome={() => setOutcome(null)}
           onClose={() => setUploadOpen(false)}
         />
       )}

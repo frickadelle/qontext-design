@@ -56,7 +56,7 @@ export default function OnboardingView({
     SAMPLE_BRAND_PROFILES['existing-brand']
   );
   const [section, setSection] = useState<HubSection>('brandbook');
-  const [logoMode, setLogoMode] = useState<'dark' | 'light'>('dark');
+  const [logoMode, setLogoMode] = useState<'dark' | 'light'>('light');
   const [statusText, setStatusText] = useState<string | null>(null);
   const [isLoadingBrand, setIsLoadingBrand] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,12 +79,12 @@ export default function OnboardingView({
       if (!active) return;
       if (loaded) {
         setProfile(loaded);
-        setLogoMode(loaded.logos?.onLight && !loaded.logos?.onDark ? 'light' : 'dark');
+        setLogoMode(loaded.logos?.onLight ? 'light' : 'dark');
         setSection('brandbook');
         setMode('hub');
       } else if (workspaceId === 'finn') {
         setProfile(SAMPLE_BRAND_PROFILES['existing-brand']);
-        setLogoMode('dark');
+        setLogoMode('light');
         setSection('brandbook');
       } else {
         setError(`Could not load brand "${workspaceId}".`);
@@ -324,7 +324,9 @@ export default function OnboardingView({
 
   const brandSlug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
   const countLabel = brandsLoading && visibleBrands.length <= 1 ? '…' : String(visibleBrands.length);
-  const headerLogo = resolveLogoForSurface(profile.logos, logoMode);
+  const headerLightLogo = resolveLogoForSurface(profile.logos, 'light');
+  const headerDarkLogo = resolveLogoForSurface(profile.logos, 'dark');
+  const hasHeaderLogo = Boolean(headerLightLogo || headerDarkLogo);
 
   return (
     <div className="flex-1 flex min-w-0 h-full bg-[var(--background)]">
@@ -418,19 +420,6 @@ export default function OnboardingView({
             <header className="pb-5 mb-8 border-b border-[var(--border)] space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5 flex-wrap min-w-0">
-                  {headerLogo && (
-                    <span
-                      className={`inline-flex items-center justify-center h-9 px-3 rounded-[8px] border border-[var(--border)] shrink-0 ${
-                        logoMode === 'dark' ? 'bg-[#0f0f10]' : 'bg-[#fafafa]'
-                      }`}
-                    >
-                      <img
-                        src={headerLogo.src}
-                        alt={master.brandName}
-                        className="h-5 max-w-[120px] object-contain"
-                      />
-                    </span>
-                  )}
                   {editingBrandName ? (
                     <input
                       type="text"
@@ -453,15 +442,40 @@ export default function OnboardingView({
                       className="h-8 px-2.5 rounded-[6px] bg-[var(--card)] border border-[var(--input)] text-[18px] font-semibold tracking-[-0.02em] text-[var(--foreground)] outline-none w-[220px]"
                       autoFocus
                     />
+                  ) : hasHeaderLogo ? (
+                    <div className="inline-flex items-center gap-1.5 min-w-0 group">
+                      <span className="inline-flex items-center h-8 shrink-0">
+                        {headerLightLogo && (
+                          <img
+                            src={headerLightLogo.src}
+                            alt={master.brandName}
+                            className={`h-6 max-w-[140px] object-contain ${headerDarkLogo ? 'dark:hidden' : ''}`}
+                          />
+                        )}
+                        {headerDarkLogo && (
+                          <img
+                            src={headerDarkLogo.src}
+                            alt={master.brandName}
+                            className={`h-6 max-w-[140px] object-contain ${headerLightLogo ? 'hidden dark:block' : ''}`}
+                          />
+                        )}
+                      </span>
+                      <button
+                        type="button"
+                        title={`Rename ${master.brandName}`}
+                        aria-label="Rename brand"
+                        onClick={() => {
+                          setBrandNameDraft(master.brandName);
+                          setEditingBrandName(true);
+                        }}
+                        className="w-6 h-6 rounded-[5px] flex items-center justify-center text-[var(--muted-foreground)] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-all cursor-pointer shrink-0"
+                      >
+                        <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      </button>
+                    </div>
                   ) : (
                     <div className="inline-flex items-center gap-1.5 min-w-0 group">
-                      <h1
-                        className={
-                          headerLogo
-                            ? 'text-[16px] leading-[22px] font-medium tracking-[-0.015em] text-[var(--foreground)] truncate'
-                            : 'text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-[var(--foreground)] truncate'
-                        }
-                      >
+                      <h1 className="text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-[var(--foreground)] truncate">
                         {master.brandName}
                       </h1>
                       <button

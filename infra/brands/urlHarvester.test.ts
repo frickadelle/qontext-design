@@ -152,4 +152,26 @@ describe("URL & Google Drive Image Harvester", () => {
     expect(result.files).toHaveLength(2);
     expect(result.files.map((f) => f.name)).toEqual(["hero-1.jpg", "rendered-hero.jpg"]);
   });
+
+  test("normalizes bare domain inputs like finn.com to https://", async () => {
+    const img = fakeJpeg(16 * 1024, 9);
+    const seenUrls: string[] = [];
+    const mockFetch = (async (url: string) => {
+      seenUrls.push(url);
+      if (url === "https://finn.com") {
+        return new Response(`<html><body><img src="/hero.jpg" width="1200" height="800"/></body></html>`, {
+          status: 200,
+          headers: { "Content-Type": "text/html" },
+        });
+      }
+      if (url === "https://finn.com/hero.jpg") {
+        return new Response(img, { status: 200, headers: { "Content-Type": "image/jpeg" } });
+      }
+      return new Response("not found", { status: 404 });
+    }) as typeof fetch;
+
+    const result = await harvestUrlSource("finn.com", { fetchImpl: mockFetch });
+    expect(seenUrls[0]).toBe("https://finn.com");
+    expect(result.files).toHaveLength(1);
+  });
 });

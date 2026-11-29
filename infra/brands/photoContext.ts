@@ -24,7 +24,7 @@ const ROLES: BrandPhotoRole[] = ["product", "lifestyle", "people", "environment"
 const AUDIENCES = ["global", "external", "internal", "content"] as const;
 const VISION_MIME = /^data:(image\/(?:png|jpe?g|webp|heic|heif));base64,(.+)$/i;
 const RASTER_CONTENT_TYPE = /^image\/(png|jpe?g|webp|heic|heif)/i;
-const BATCH_SIZE = 8;
+const BATCH_SIZE = 6;
 const MAX_BATCHES = 12;
 const MAX_FETCH_BYTES = 6 * 1024 * 1024;
 
@@ -57,6 +57,15 @@ const MAP_SYSTEM_INSTRUCTION = [
   "- If brand visual guidelines are provided, strictly enforce every rule and hex color in clusters, signaturePalette, and antiSlopDonts.",
   "- referenceScore: 1-10 suitability as a style reference; goldenCandidate: true only for top 2-4 photos per cluster.",
   "- Use the photo id provided in the prompt for goldenReferenceIds, productReferenceIds, styleReferenceIds, and duplicateOrSimilarTo.",
+].join("\n");
+
+/** Compact Vision-only categorization prompt for multi-batch & incremental uploads (5x faster, ~600 output tokens). */
+const FAST_MAP_SYSTEM_INSTRUCTION = [
+  "You are a senior design-system librarian and brand art director. You get numbered visual assets uploaded to one company's design system.",
+  `Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","offBrand":false,"referenceScore":8,"goldenCandidate":true,"subject":"Concise 4-8 word title","description":"1 short sentence","caution":"","tags":["${CANONICAL_TAG_LIST}"]}]}`,
+  `- STRICT DESIGN-SYSTEM TAG VOCABULARY: For each asset's "tags", pick 1-2 tags ONLY from [${CANONICAL_TAGS.map((t) => `"${t}"`).join(", ")}]. NEVER invent freeform descriptive hashtags (no "candid", "night", "film grain", "celebration", "flashy photography", "team", "car", "lake", etc.).`,
+  '- Ask where this asset genuinely fits in the company website / design system: wide landing-page key visual -> "Hero"; physical product/vehicle/hardware reference -> "Product"; brand lifestyle/mood photography -> "Editorial"; social ad/post creative -> "Social"; brand wordmark/mark -> "Logo"; square browser/app icon -> "Favicon"; UI glyph/pictogram -> "Icon"; custom vector/3D graphic -> "Illustration"; surface texture/pattern/gradient -> "Background"; app/web screen capture -> "UI"; button/CTA/pill component specimen -> "Button".',
+  '- OFF-BRAND GATE: If an uploaded image clearly does NOT belong in a company design system (e.g. casual personal night-out photo, party snapshot, random vertical selfie, unrelated meme, low-res snapshot), set "offBrand": true, "tags": ["Off-brand"], "referenceScore": 1, "goldenCandidate": false, and explain briefly in "caution".',
 ].join("\n");
 
 const REDUCE_SYSTEM_INSTRUCTION = [
@@ -480,9 +489,16 @@ export async function analyzeBrandPhotos(
           },
           ...batch.map(({ inline }) => ({ inlineData: inline })),
         ];
+        const useCompactPrompt = batches.length > 1 || alreadyLabeledCount > 0 || Boolean(opts.skipReduce);
         try {
           const { data } = await gemini.generateStructuredJson(
-            { systemInstruction: MAP_SYSTEM_INSTRUCTION, userParts, temperature: 0.2, maxOutputTokens: 4096 },
+            {
+              systemInstruction: useCompactPrompt ? FAST_MAP_SYSTEM_INSTRUCTION : MAP_SYSTEM_INSTRUCTION,
+              userParts,
+              temperature: 0.2,
+              maxOutputTokens: useCompactPrompt ? 2048 : 8192,
+              thinkingBudget: 0,
+            },
             overrideKey
           );
           anyMapSucceeded = true;
@@ -553,6 +569,7 @@ export async function analyzeBrandPhotos(
           ],
           temperature: 0.2,
           maxOutputTokens: 8192,
+          thinkingBudget: 0,
         },
         overrideKey
       );

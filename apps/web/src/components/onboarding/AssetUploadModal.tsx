@@ -1,18 +1,34 @@
 import { useRef, useState } from 'react';
-import { Check, FolderUp, Link2, Loader2, Upload, X } from 'lucide-react';
+import { AlertTriangle, Check, CheckCircle2, FolderUp, Link2, Loader2, Upload, X } from 'lucide-react';
 import { QButton } from '../QButton';
 
 export interface ActiveUploadJob {
+  mode: 'files' | 'url';
   itemCount: number;
   label: string;
   startedAt: number;
   estimatedSec: number;
 }
 
-const UPLOAD_STAGES = [
+export interface UploadOutcomeItem {
+  name: string;
+  status: 'ready' | 'deduped' | 'failed';
+  detail: string;
+}
+
+export interface UploadOutcomeReport {
+  headline: string;
+  tone: 'success' | 'warning' | 'error';
+  addedImages: number;
+  deduped: number;
+  failed: number;
+  items: UploadOutcomeItem[];
+}
+
+const FILE_UPLOAD_STAGES = [
   {
-    title: 'Uploading & deduplicating assets',
-    detail: 'Hashing files and storing originals in Cloud Storage',
+    title: 'Uploading & deduplicating files',
+    detail: 'Hashing originals and storing assets in Cloud Storage',
   },
   {
     title: 'Categorizing with Gemini Vision',
@@ -20,39 +36,61 @@ const UPLOAD_STAGES = [
   },
   {
     title: 'Syncing Asset Library & MCP',
-    detail: 'Updating profile and agent retrieval index',
+    detail: 'Saving profile and updating agent retrieval index',
+  },
+] as const;
+
+const URL_HARVEST_STAGES = [
+  {
+    title: 'Fetching page & scanning media',
+    detail: 'Connecting to target URL, inspecting HTML, srcsets & image CDNs',
+  },
+  {
+    title: 'Downloading & categorizing with Gemini Vision',
+    detail: 'Filtering tiny icons and assigning design-system tags (Hero, Product, Editorial, Off-brand)',
+  },
+  {
+    title: 'Syncing Asset Library & MCP',
+    detail: 'Saving harvested assets and updating brand retrieval index',
   },
 ] as const;
 
 export function getUploadStageInfo(job: ActiveUploadJob, nowMs: number) {
+  const stages = job.mode === 'url' ? URL_HARVEST_STAGES : FILE_UPLOAD_STAGES;
   const elapsedSec = Math.max(0, (nowMs - job.startedAt) / 1000);
-  const est = Math.max(4, job.estimatedSec);
-  const stageIdx: 0 | 1 | 2 = elapsedSec < 1.5 ? 0 : elapsedSec < est * 0.82 ? 1 : 2;
-  const pct = Math.min(94, Math.max(8, Math.round((elapsedSec / est) * 92)));
+  const est = Math.max(5, job.estimatedSec);
+  const stageIdx: 0 | 1 | 2 =
+    elapsedSec < (job.mode === 'url' ? 3 : 1.5) ? 0 : elapsedSec < est * 0.82 ? 1 : 2;
+  const pct = Math.min(95, Math.max(8, Math.round((elapsedSec / est) * 92)));
   const remainingSec = Math.max(0, Math.ceil(est - elapsedSec));
-  const etaLabel = remainingSec > 0 ? `~${remainingSec}s left` : 'Finishing up…';
-  return { stageIdx, pct, remainingSec, etaLabel, currentStage: UPLOAD_STAGES[stageIdx] };
+  const etaLabel =
+    remainingSec > 0 ? `~${remainingSec}s left` : `${Math.round(elapsedSec)}s elapsed · finalizing…`;
+  return { stages, stageIdx, pct, remainingSec, elapsedSec: Math.round(elapsedSec), etaLabel, currentStage: stages[stageIdx] };
 }
 
 interface AssetUploadModalProps {
   brandName: string;
   uploadJob: ActiveUploadJob | null;
+  outcome: UploadOutcomeReport | null;
   nowMs: number;
   urlInput: string;
   onChangeUrlInput: (next: string) => void;
   uploadError: string | null;
   onIngest: (files: File[], rawUrls?: string) => void;
+  onClearOutcome: () => void;
   onClose: () => void;
 }
 
 export function AssetUploadModal({
   brandName,
   uploadJob,
+  outcome,
   nowMs,
   urlInput,
   onChangeUrlInput,
   uploadError,
   onIngest,
+  onClearOutcome,
   onClose,
 }: AssetUploadModalProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -68,12 +106,16 @@ export function AssetUploadModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[520px] rounded-[12px] bg-[var(--card)] border border-[var(--border)] shadow-2xl p-5 space-y-4"
+        className="w-full max-w-[540px] rounded-[12px] bg-[var(--card)] border border-[var(--border)] shadow-2xl p-5 space-y-4"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
           <h3 id="asset-library-heading" className="text-[15px] font-medium text-[var(--foreground)]">
-            {isUploading ? `Processing assets for ${brandName}` : `Add assets to ${brandName}`}
+            {isUploading
+              ? uploadJob?.mode === 'url'
+                ? `Harvesting assets for ${brandName}`
+                : `Processing assets for ${brandName}`
+              : `Add assets to ${brandName}`}
           </h3>
           <button
             type="button"
@@ -87,7 +129,6 @@ export function AssetUploadModal({
 
         {isUploading && uploadJob && progress ? (
           <div className="space-y-4">
-            {/* Onboarding-style live progress bar + ETA */}
             <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 min-w-0">
@@ -113,9 +154,8 @@ export function AssetUploadModal({
               </div>
             </div>
 
-            {/* Step-by-step checklist */}
             <div className="divide-y divide-[var(--border)] rounded-[10px] border border-[var(--border)] bg-[var(--background)]/60 px-3.5">
-              {UPLOAD_STAGES.map((stage, idx) => {
+              {progress.stages.map((stage, idx) => {
                 const done = idx < progress.stageIdx;
                 const active = idx === progress.stageIdx;
                 return (
@@ -152,7 +192,7 @@ export function AssetUploadModal({
 
             <div className="flex items-center justify-between gap-3 pt-1">
               <span className="text-[11.5px] text-[var(--muted-foreground)]">
-                Safe to close — upload keeps running in the background.
+                Safe to close — keeps running in the background.
               </span>
               <QButton variant="outline" size="sm" onClick={onClose}>
                 <span>Continue in background</span>
@@ -161,6 +201,65 @@ export function AssetUploadModal({
           </div>
         ) : (
           <>
+            {outcome && (
+              <div
+                className={`rounded-[10px] border p-3.5 space-y-2.5 ${
+                  outcome.tone === 'error'
+                    ? 'border-[#e5484d]/35 bg-[#e5484d]/5'
+                    : outcome.tone === 'warning'
+                      ? 'border-[#f59e0b]/35 bg-[#f59e0b]/5'
+                      : 'border-[#10b981]/35 bg-[#10b981]/5'
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--foreground)]">
+                    {outcome.tone === 'success' ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#10b981] shrink-0" strokeWidth={1.75} />
+                    ) : (
+                      <AlertTriangle
+                        className={`w-4 h-4 shrink-0 ${
+                          outcome.tone === 'error' ? 'text-[#e5484d]' : 'text-[#d97706] dark:text-[#fbbf24]'
+                        }`}
+                        strokeWidth={1.75}
+                      />
+                    )}
+                    <span>{outcome.headline}</span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss result"
+                    onClick={onClearOutcome}
+                    className="text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" strokeWidth={1.75} />
+                  </button>
+                </div>
+
+                {outcome.items.length > 0 && (
+                  <ul className="space-y-1 text-[11.5px] text-[var(--muted-foreground)] max-h-[120px] overflow-y-auto">
+                    {outcome.items.map((item, i) => (
+                      <li key={`${item.name}-${i}`} className="flex items-baseline justify-between gap-2">
+                        <span className="font-mono-code text-[11px] text-[var(--foreground)] truncate">
+                          {item.name}
+                        </span>
+                        <span
+                          className={`shrink-0 ${
+                            item.status === 'failed'
+                              ? 'text-[#e5484d]'
+                              : item.status === 'deduped'
+                                ? 'text-[var(--muted-foreground)]'
+                                : 'text-[#10b981]'
+                          }`}
+                        >
+                          {item.detail}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+
             <div
               onDragOver={(e) => {
                 e.preventDefault();
@@ -230,13 +329,13 @@ export function AssetUploadModal({
                 onIngest([], urlInput);
               }}
             >
-              <div className="flex-1 flex items-center gap-2 px-3 h-9 rounded-[8px] bg-[var(--background)] border border-[var(--border)]">
+              <div className="flex-1 flex items-center gap-2 px-3 h-9 rounded-[8px] bg-[var(--background)] border border-[var(--border)] focus-within:border-[var(--foreground)]/40 transition-colors">
                 <Link2 className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                 <input
                   type="text"
                   value={urlInput}
                   onChange={(e) => onChangeUrlInput(e.target.value)}
-                  placeholder="Or paste website / Google Drive URL to harvest…"
+                  placeholder="Or paste URL (e.g. finn.com, https://…, Google Drive)…"
                   aria-label="Harvest URL"
                   className="w-full bg-transparent text-[12.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
                 />
@@ -249,8 +348,9 @@ export function AssetUploadModal({
         )}
 
         {uploadError && (
-          <div className="text-[12px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">
-            {uploadError}
+          <div className="flex items-start gap-2 text-[12px] text-[#e5484d] border border-[#e5484d]/30 bg-[#e5484d]/5 rounded-[8px] px-3 py-2">
+            <AlertTriangle className="w-3.5 h-3.5 mt-0.5 shrink-0" strokeWidth={1.75} />
+            <span>{uploadError}</span>
           </div>
         )}
       </div>

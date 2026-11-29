@@ -345,7 +345,16 @@ export async function uploadBrandSources(
   });
   if (!res.ok) {
     const errText = await res.text().catch(() => '');
-    throw new Error(errText || `Upload failed (${res.status})`);
+    let message = `Upload failed (${res.status})`;
+    if (errText) {
+      try {
+        const parsed = JSON.parse(errText) as { error?: { message?: string }; message?: string };
+        message = parsed?.error?.message || parsed?.message || errText;
+      } catch {
+        message = errText;
+      }
+    }
+    throw new Error(message);
   }
   return (await res.json()) as BrandSourcesUploadResult;
 }

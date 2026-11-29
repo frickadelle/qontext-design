@@ -1,0 +1,239 @@
+/**
+ * MCP tool definitions and agent-routing instructions for qontext-core.
+ * Each tool description states both what it returns and WHEN a coding/design agent
+ * should pick it over sibling tools, keeping selection accuracy high across Claude,
+ * Cursor, Codex, and Windsurf.
+ */
+
+export interface McpToolSchema {
+  name: string;
+  description: string;
+  inputSchema: {
+    type: "object";
+    properties: Record<string, Record<string, unknown>>;
+    required: string[];
+  };
+}
+
+export const MCP_TOOLS: McpToolSchema[] = [
+  {
+    name: "get_brand_brief",
+    description:
+      "Fetch the brand's complete DESIGN.md overview, Unslop visual craft rules, and active treePath surface overrides. Use as the starting overview for a brand task; prefer the dedicated tools (get_brand_tokens, get_brand_components, get_brand_voice, get_brand_assets, get_brand_photos) when you need targeted machine-readable specs without loading the full document.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        treePath: { type: "string", description: "Brand context path, e.g. '/customer-web' or '/internal-tooling'" },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
+    name: "get_brand_tokens",
+    description:
+      "Fetch exact design tokens: hex color palette, typography scale, spacing/radii, control constraints (controlHeight, controlRadius), drop-in tokens.css (@import/@font-face + :root CSS variables), and optional W3C DTCG JSON. Call this whenever styling UI, CSS, Tailwind, HTML, or slides.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        treePath: { type: "string", description: "Optional surface scope, e.g. '/customer-web' or '/internal-tooling'" },
+        format: {
+          type: "string",
+          enum: ["css+json", "css", "json", "dtcg"],
+          description: "Output format (default 'css+json' returns structured tokens plus ready-to-paste tokens.css).",
+        },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
+    name: "get_brand_components",
+    description:
+      "Fetch button styling (CSS specCode, fill/text hex, border-radius, padding, height), measured control constraints, UI pattern components with variants, and UI icon style/SVG samples. Call this whenever building buttons, CTAs, inputs, cards, navbars, or selecting icons.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        kind: {
+          type: "string",
+          enum: ["all", "button", "icon", "pattern", "motion"],
+          description: "Filter component slice (default 'all').",
+        },
+        treePath: { type: "string", description: "Optional surface scope, e.g. '/customer-web' or '/internal-tooling'" },
+        includeSvgMarkup: {
+          type: "boolean",
+          description: "When true, include raw SVG markup for sampled UI icons (default false to keep context compact).",
+        },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
+    name: "get_brand_voice",
+    description:
+      "Fetch Tone of Voice and copywriting rules: tone keywords, pronoun stance (e.g. Du/Sie), heading casing, approved CTA verbs, banned words/habits, 1-5 voice spectrum axes, Do/Don't copy examples, and scoped surface copy rules. Call this before writing headlines, button labels, microcopy, emails, or social posts.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        treePath: { type: "string", description: "Optional surface scope, e.g. '/social' or '/customer-web'" },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+          description: "Optional target channel hint.",
+        },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
+    name: "get_brand_assets",
+    description:
+      "Fetch official brand logos (onDark, onLight, mark with strict surface-polarity placement rules), favicons, and loadable brand font stylesheets or self-hosted font URLs. Call this whenever placing a logo, setting up web fonts, or embedding brand marks.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        types: {
+          type: "array",
+          items: { type: "string", enum: ["logos", "icons", "favicons", "fonts"] },
+          description: "Asset types to include (default ['logos', 'favicons', 'fonts']).",
+        },
+        includeSvgMarkup: {
+          type: "boolean",
+          description: "When true, include inline SVG markup for logos/icons (default false; URLs are always returned).",
+        },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
+    name: "get_brand_photos",
+    description:
+      "Fetch visual style clusters, reference photography, motion guidelines, and ready-to-use Nano Banana (image) + Veo (video) generation prompts. Call this whenever generating brand images or videos or picking authentic photography. Pass 'subject' (and optional 'aspectRatio', 'durationSeconds', 'mediaType') to compose scene-specific composedNanoBananaPrompt and composedVeoPrompt paired with curated productRefs (attach max 1), styleRefs (attach 2-3), videoDirectives, and logoUrls.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        subject: {
+          type: "string",
+          description: "Scene or subject to generate (e.g. 'Woman picking up an electric SUV in Munich'); composes tailored Nano Banana and Veo prompts.",
+        },
+        mediaType: {
+          type: "string",
+          enum: ["both", "image", "video"],
+          description: "Target media type (default 'both' returns both Nano Banana image and Veo video prompts).",
+        },
+        durationSeconds: {
+          type: "number",
+          description: "Optional target video clip length in seconds for Veo (2-60, e.g. 5 or 8).",
+        },
+        query: { type: "string", description: "Optional semantic intent to rank matching reference photos and clusters" },
+        cluster: { type: "string", description: "Optional visual style cluster id or name" },
+        role: { type: "string", enum: ["product", "lifestyle", "people", "environment", "texture", "ui", "other"] },
+        aspectRatio: { type: "string", description: "Optional target framing/aspect ratio, e.g. '4:5', '16:9', '9:16'" },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+          description: "Optional target channel to prefer matching visual clusters.",
+        },
+        goldenOnly: { type: "boolean", description: "When true, return only curated Golden Reference photos" },
+        limit: { type: "number", description: "Max reference photos to return (1-20, default 6)" },
+      },
+      required: ["brandId"],
+    },
+  },
+  {
+    name: "retrieve_brand_assets",
+    description:
+      "Semantic + scoped RAG search across all indexed brand rules, guidelines, sub-layers, and assets. Use for open-ended or channel-specific questions not covered by the structured fetch tools above.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        query: { type: "string" },
+        treePath: { type: "string" },
+        audience: { type: "string", enum: ["global", "external", "internal", "content"] },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+        },
+        limit: { type: "number" },
+      },
+      required: ["brandId", "query"],
+    },
+  },
+  {
+    name: "check_brand_compliance",
+    description:
+      "Deterministically check generated HTML, CSS, TSX, or marketing copy against the brand's allowed hex palette, fonts, and voice rules. Always call before finishing UI or copy output.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        content: { type: "string" },
+        treePath: { type: "string" },
+      },
+      required: ["brandId", "content"],
+    },
+  },
+  {
+    name: "propose_brand_update",
+    description:
+      "Escalate an ambiguous visual/taste decision to a human designer or propose a new reusable brand token or rule.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string" },
+        kind: { type: "string", enum: ["escalation", "proposal"] },
+        title: { type: "string" },
+        summary: { type: "string" },
+        treePath: { type: "string" },
+        proposedRule: { type: "string" },
+      },
+      required: ["brandId", "title", "summary"],
+    },
+  },
+];
+
+export function buildToolsForBrand(defaultBrandId?: string): McpToolSchema[] {
+  const bound = defaultBrandId?.trim();
+  if (!bound) return MCP_TOOLS;
+  return MCP_TOOLS.map((tool) => ({
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: {
+        ...tool.inputSchema.properties,
+        brandId: {
+          ...tool.inputSchema.properties.brandId,
+          description: `Optional brand slug (defaults to '${bound}' for this endpoint).`,
+        },
+      },
+      required: tool.inputSchema.required.filter((field) => field !== "brandId"),
+    },
+  }));
+}
+
+export function buildMcpInstructions(defaultBrandId?: string): string {
+  const bound = defaultBrandId?.trim();
+  const header = bound
+    ? `Connected to Qontext Design for brand "${bound}" (brandId is optional; no arguments required for get_brand_brief).`
+    : `Connected to Qontext Design. Pass brandId to each tool (start with get_brand_brief with a brandId if you need the full overview).`;
+
+  return [
+    header,
+    `Tool routing (pick the focused tool for your task):`,
+    `- Full overview / surface rules: get_brand_brief`,
+    `- Colors, typography, spacing, tokens.css, DTCG: get_brand_tokens`,
+    `- Button CSS, UI patterns, control constraints, icons: get_brand_components`,
+    `- Tone of voice, pronoun (Du/Sie), CTA verbs, Do/Don't copy: get_brand_voice`,
+    `- Official logos (onDark/onLight/mark), favicons, font URLs: get_brand_assets`,
+    `- Image/video generation (Nano Banana / Veo prompt + reference photos): get_brand_photos (pass subject)`,
+    `- Open-ended / niche guideline search: retrieve_brand_assets`,
+    `- Final verification before finishing: check_brand_compliance`,
+    `Static files are also exposed as MCP resources (qontext://brand/{id}/design.md, tokens.css, tokens.dtcg.json).`,
+    `Follow the Unslop craft rules in get_brand_brief and NEVER print Qontext, extracted CI metadata, hex codes, or token specs in end-user copy or footers.`,
+  ].join("\n");
+}

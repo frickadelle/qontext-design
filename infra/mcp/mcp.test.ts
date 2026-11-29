@@ -15,15 +15,22 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     expect(initRes.result.serverInfo.name).toBe("qontext-design");
 
     const listRes = (await handleMcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list" }, deps)) as {
-      result: { tools: { name: string }[] };
+      result: { tools: { name: string; description: string }[] };
     };
     expect(listRes.result.tools.map((t) => t.name)).toEqual([
       "get_brand_brief",
-      "retrieve_brand_assets",
+      "get_brand_tokens",
+      "get_brand_components",
+      "get_brand_voice",
+      "get_brand_assets",
       "get_brand_photos",
+      "retrieve_brand_assets",
       "check_brand_compliance",
       "propose_brand_update",
     ]);
+    for (const tool of listRes.result.tools) {
+      expect(tool.description.length).toBeGreaterThan(40);
+    }
 
     const briefRes = (await handleMcpRequest(
       { jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "get_brand_brief", arguments: { brandId: "finn", treePath: "/internal-tooling" } } },
@@ -213,15 +220,161 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     )) as { result: { protocolVersion: string } };
     expect(init2511.result.protocolVersion).toBe("2025-11-25");
 
-    // Empty lists instead of -32601 for optional capabilities queried by clients
+    // Exposes brand DESIGN.md, tokens.css, and tokens.dtcg.json as MCP Resources
     const resList = (await handleMcpRequest({ jsonrpc: "2.0", id: 41, method: "resources/list" }, deps)) as {
-      result: { resources: unknown[] };
+      result: { resources: { uri: string; mimeType: string }[] };
     };
-    expect(resList.result.resources).toEqual([]);
+    expect(resList.result.resources.map((r) => r.uri)).toEqual([
+      "qontext://brand/finn/design.md",
+      "qontext://brand/finn/tokens.css",
+      "qontext://brand/finn/tokens.dtcg.json",
+    ]);
+
+    const tmplList = (await handleMcpRequest({ jsonrpc: "2.0", id: 411, method: "resources/templates/list" }, deps)) as {
+      result: { resourceTemplates: { uriTemplate: string }[] };
+    };
+    expect(tmplList.result.resourceTemplates.length).toBe(3);
+
+    const cssResource = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 412, method: "resources/read", params: { uri: "qontext://brand/finn/tokens.css" } },
+      deps
+    )) as { result: { contents: { mimeType: string; text: string }[] } };
+    expect(cssResource.result.contents[0].mimeType).toBe("text/css");
+    expect(cssResource.result.contents[0].text).toContain(":root");
 
     const promptList = (await handleMcpRequest({ jsonrpc: "2.0", id: 42, method: "prompts/list" }, deps)) as {
       result: { prompts: unknown[] };
     };
     expect(promptList.result.prompts).toEqual([]);
+  });
+
+  test("focused fetch tools expose tokens, components, voice, assets, and composed Nano Banana prompts", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const deps = { store, rag, defaultBrandId: "finn", origin: "https://qontext.example" };
+
+    // 1. get_brand_tokens (css+json)
+    const tokensRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 50, method: "tools/call", params: { name: "get_brand_tokens", arguments: { treePath: "/internal-tooling" } } },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const tokens = JSON.parse(tokensRes.result.content[0].text);
+    expect(tokens.brandId).toBe("finn");
+    expect(tokens.colors.length).toBeGreaterThan(0);
+    expect(tokens.tokensCss).toContain(":root");
+    expect(tokens.tokensCssUrl).toBe("https://qontext.example/api/brands/finn/tokens.css");
+    expect(tokens.activeScope?.treePath).toBe("/internal-tooling");
+
+    // 2. get_brand_components
+    const compRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 51, method: "tools/call", params: { name: "get_brand_components", arguments: { kind: "all", treePath: "/internal-tooling" } } },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const comps = JSON.parse(compRes.result.content[0].text);
+    expect(comps.buttons.length + comps.patterns.length).toBeGreaterThan(0);
+
+    // 3. get_brand_voice
+    const voiceRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 52, method: "tools/call", params: { name: "get_brand_voice", arguments: { channel: "web" } } },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const voice = JSON.parse(voiceRes.result.content[0].text);
+    expect(voice.toneKeywords.length).toBeGreaterThan(0);
+    expect(voice.voiceRules.length).toBeGreaterThan(0);
+    expect(voice.channel).toBe("web");
+
+    // 4. get_brand_assets
+    const assetsRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 53, method: "tools/call", params: { name: "get_brand_assets", arguments: { types: ["logos", "fonts"] } } },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const assets = JSON.parse(assetsRes.result.content[0].text);
+    expect(assets.logos.onDark.url).toBe("https://qontext.example/api/brands/finn/logos/dark.svg");
+    expect(assets.logos.onDark.placementRule).toContain("dark");
+    expect(assets.fonts.tokensCssUrl).toBe("https://qontext.example/api/brands/finn/tokens.css");
+
+    // 5. get_brand_photos with subject + aspectRatio composes tailored Nano Banana prompt
+    const finn = (await store.getBrand("finn"))!;
+    await store.saveBrand("finn", {
+      ...structuredClone(finn),
+      photoClusters: [
+        {
+          id: "editorial-lifestyle",
+          name: "Editorial Lifestyle",
+          summary: "Natural daylight mobility photography",
+          channels: ["instagram", "web"],
+          goldenReferenceIds: ["img-1"],
+          signaturePalette: ["#111111", "#FFFFFF", "#FF5A36"],
+          mediumAndOptics: "50mm lens, natural grain",
+          antiSlopDonts: ["neon glows", "stock-photo grins"],
+          lighting: "Soft overcast daylight",
+          color: "Clean neutral with coral accent",
+          composition: "Candid off-center framing",
+          people: "Authentic everyday drivers",
+          settings: "Munich urban streets",
+          mood: "Calm, confident",
+          avoid: ["CGI plastic skin"],
+          nanoBananaPrompt: "Editorial lifestyle photography in Munich with authentic daylight",
+          videoDirectives: {
+            cameraMotion: "Slow handheld push-in",
+            pacing: "Calm 2.5s cuts",
+            transitions: "Clean hard cuts",
+            avoid: "FPV drone flips",
+          },
+        },
+      ],
+    });
+
+    const photoRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 54,
+        method: "tools/call",
+        params: {
+          name: "get_brand_photos",
+          arguments: {
+            subject: "Woman picking up an electric SUV in Munich",
+            aspectRatio: "4:5",
+            durationSeconds: 8,
+            channel: "instagram",
+          },
+        },
+      },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const photos = JSON.parse(photoRes.result.content[0].text);
+    expect(photos.activeCluster.id).toBe("editorial-lifestyle");
+    expect(photos.composedNanoBananaPrompt).toContain("Woman picking up an electric SUV in Munich");
+    expect(photos.composedNanoBananaPrompt).toContain("4:5");
+    expect(photos.composedNanoBananaPrompt).toContain("#FF5A36");
+    expect(photos.composedNanoBananaPrompt).toContain("neon glows");
+    expect(photos.composedVeoPrompt).toContain("Woman picking up an electric SUV in Munich");
+    expect(photos.composedVeoPrompt).toContain("Slow handheld push-in");
+    expect(photos.composedVeoPrompt).toContain("Target duration: 8s");
+    expect(photos.composedVeoPrompt).toContain("FPV drone flips");
+
+    // Video-only mode omits image-only prompt fields
+    const veoOnlyRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 55,
+        method: "tools/call",
+        params: {
+          name: "get_brand_photos",
+          arguments: {
+            subject: "Electric SUV cruising along Isar river",
+            mediaType: "video",
+            durationSeconds: 6,
+            aspectRatio: "9:16",
+          },
+        },
+      },
+      deps
+    )) as { result: { content: { text: string }[] } };
+    const veoOnly = JSON.parse(veoOnlyRes.result.content[0].text);
+    expect(veoOnly.composedNanoBananaPrompt).toBeUndefined();
+    expect(veoOnly.composedVeoPrompt).toContain("Electric SUV cruising along Isar river");
+    expect(veoOnly.composedVeoPrompt).toContain("Target duration: 6s");
+    expect(veoOnly.composedVeoPrompt).toContain("9:16");
   });
 });

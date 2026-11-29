@@ -76,6 +76,7 @@ export interface RawIconSample {
   colorCss: string;
   width: number;
   height: number;
+  className?: string;
 }
 
 export interface RawFaviconSample {
@@ -99,6 +100,7 @@ export interface RawPageExtraction {
   images: RawImageSample[];
   favicons?: RawFaviconSample[];
   icons?: RawIconSample[];
+  iconLibraryHints?: string[];
   components?: RawComponentSample[];
   cardRadii?: string[];
   cssVariables?: Record<string, string>;
@@ -1046,6 +1048,7 @@ export function evaluatePageDom(): RawPageExtraction {
       svg.closest("a, button")?.getAttribute("aria-label") ||
       (svg.closest("a, button")?.textContent || "").trim().replace(/\s+/g, " ").slice(0, 28) ||
       `icon-${icons.length + 1}`;
+    const rawClass = typeof svg.className === "string" ? svg.className : svg.getAttribute("class") || "";
     icons.push({
       name,
       svgMarkup: markup,
@@ -1053,7 +1056,47 @@ export function evaluatePageDom(): RawPageExtraction {
       colorCss: detectedColor,
       width: Math.round(rect.width),
       height: Math.round(rect.height),
+      ...(rawClass.trim() ? { className: rawClass.trim().slice(0, 120) } : {}),
     });
+  }
+
+  // 7b. Detect reusable icon library signals (stylesheets, icon fonts, and DOM class signatures)
+  const iconLibraryHints: string[] = [];
+  const addIconHint = (id: string) => {
+    if (!iconLibraryHints.includes(id)) iconLibraryHints.push(id);
+  };
+  for (const link of Array.from(document.querySelectorAll("link[rel~='stylesheet'][href]"))) {
+    const href = (link.getAttribute("href") || "").toLowerCase();
+    if (href.includes("material+symbols") || href.includes("material-symbols")) addIconHint("google-material-symbols");
+    else if (href.includes("material+icons") || href.includes("fonts.googleapis.com/icon")) addIconHint("google-material-icons");
+    else if (href.includes("fontawesome") || href.includes("font-awesome")) addIconHint("fontawesome");
+    else if (href.includes("bootstrap-icons")) addIconHint("bootstrap-icons");
+    else if (href.includes("remixicon")) addIconHint("remixicon");
+    else if (href.includes("tabler-icons")) addIconHint("tabler");
+    else if (href.includes("phosphor")) addIconHint("phosphor");
+    else if (href.includes("lucide")) addIconHint("lucide");
+    else if (href.includes("feather")) addIconHint("feather");
+    else if (href.includes("iconify")) addIconHint("iconify");
+  }
+  const domIconSelectors: Array<[string, string]> = [
+    ["google-material-symbols", ".material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp"],
+    ["google-material-icons", ".material-icons, .material-icons-outlined, .material-icons-round, .material-icons-sharp"],
+    ["lucide", "svg.lucide, svg[class*='lucide-']"],
+    ["fontawesome", "svg.svg-inline--fa, i.fa-solid, i.fa-regular, i.fa-brands, i.fas, i.far, i.fab"],
+    ["tabler", "svg.icon-tabler, i.ti"],
+    ["phosphor", "i.ph, i.ph-bold, i.ph-fill, i.ph-duotone"],
+    ["bootstrap-icons", "i.bi, svg.bi"],
+    ["remixicon", "i[class*='ri-']"],
+    ["feather", "svg.feather"],
+    ["heroicons", "svg[data-slot='icon'], svg.heroicon"],
+    ["iconify", ".iconify, iconify-icon"],
+  ];
+  for (const [libId, sel] of domIconSelectors) {
+    try {
+      if (document.querySelector(sel)) addIconHint(libId);
+    } catch {
+      // ignore selector error
+    }
   }
 
   // 8. Additional UI Components (inputs, tabs, badges), card radii & :root CSS tokens
@@ -1186,6 +1229,7 @@ export function evaluatePageDom(): RawPageExtraction {
     images,
     favicons,
     icons,
+    ...(iconLibraryHints.length > 0 ? { iconLibraryHints } : {}),
     components,
     cardRadii,
     cssVariables,

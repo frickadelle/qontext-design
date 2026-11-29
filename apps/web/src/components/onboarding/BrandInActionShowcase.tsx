@@ -18,6 +18,7 @@ import { getGeminiApiKey } from '../../lib/gemini';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type { BrandImageAsset, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { resolveBrandRadiusPx } from './CornerRadiusShowcase';
 import { normalizeHexInput, pickReadableTextHex } from './onboardingFlowUtils';
 
 export type ShowcaseSurface = 'customer-portal' | 'internal-tooling' | 'social-media';
@@ -48,14 +49,6 @@ function formatFontStack(family: string): string {
     return `"${clean}", ui-monospace, SFMono-Regular, Menlo, monospace`;
   }
   return `"${clean}", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
-}
-
-function parsePxRadius(raw: string | undefined, fallbackPx: number, maxPx = 24): string {
-  if (!raw) return `${fallbackPx}px`;
-  const nums = raw.match(/\d+(?:\.\d+)?/g)?.map(Number).filter((n) => Number.isFinite(n) && n >= 0);
-  if (!nums || nums.length === 0) return `${fallbackPx}px`;
-  const chosen = nums.length >= 2 ? nums[nums.length - 1] : nums[0];
-  return `${Math.min(maxPx, Math.round(chosen))}px`;
 }
 
 function pickLibraryImages(profile: BrandSystemProfile): BrandImageAsset[] {
@@ -125,15 +118,12 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
   const bodyStack = formatFontStack(bodyFamily);
 
   const internalSub = subLayers.find((s) => /internal/i.test(`${s.id} ${s.treePath} ${s.name}`));
-  const controlRadiusRaw = master.spacing.find((s) =>
-    /control.*radius|button.*radius|radius/i.test(s.token)
-  )?.value;
-  const cardRadiusRaw = master.spacing.find((s) => /card.*radius/i.test(s.token))?.value;
-  const controlRadius = parsePxRadius(controlRadiusRaw, 6, 999);
-  const cardRadius = parsePxRadius(cardRadiusRaw, 12, 20);
+  const brandRadiusPx = resolveBrandRadiusPx(profile);
+  const controlRadius = `${brandRadiusPx}px`;
+  const cardRadius = `${Math.min(20, brandRadiusPx)}px`;
   const internalRadius = internalSub?.constraints?.controlRadius
     ? `${internalSub.constraints.controlRadius.min}px`
-    : '6px';
+    : controlRadius;
   const internalControlHeight = internalSub?.constraints?.controlHeight
     ? `${internalSub.constraints.controlHeight.max}px`
     : '30px';
@@ -151,8 +141,10 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
     ? [pickImage(1), pickImage(2), pickImage(3)].filter((x): x is BrandImageAsset => Boolean(x))
     : [];
 
-  const ctaLabel = master.intent.signals?.ctaVerbs?.[0] || 'Explore';
-  const tagline = master.tagline || `${brandName} — built to spec.`;
+  const ctaLabel = 'Lorem ipsum';
+  const loremHeadline = 'Lorem ipsum dolor sit amet, consectetur adipiscing.';
+  const loremBody =
+    'Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud.';
   const activeGenerated = generatedBySurface[surface];
 
   const handleGenerateLive = async () => {
@@ -328,9 +320,9 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                     </span>
                   )}
                   <nav className="hidden sm:flex items-center gap-5 text-[12.5px] font-medium" style={{ color: portalMuted }}>
-                    <span>Collection</span>
-                    <span>How it works</span>
-                    <span>Business</span>
+                    <span>Lorem</span>
+                    <span>Ipsum</span>
+                    <span>Dolor</span>
                   </nav>
                 </div>
                 <span
@@ -349,10 +341,10 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                     className="text-[28px] sm:text-[34px] leading-[1.1] font-semibold tracking-[-0.028em]"
                     style={{ fontFamily: headingStack }}
                   >
-                    {tagline}
+                    {loremHeadline}
                   </h3>
                   <p className="text-[14px] leading-[1.6] max-w-[400px]" style={{ color: portalMuted }}>
-                    {master.intent.targetAudience || `Crafted for ${brandName} customers with live brand tokens.`}
+                    {loremBody}
                   </p>
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <span
@@ -365,30 +357,22 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                       className="inline-flex items-center justify-center px-4 h-10 text-[13px] font-medium border"
                       style={{ borderColor: portalBorder, background: portalCardBg, borderRadius: controlRadius }}
                     >
-                      Compare models
+                      Dolor sit
                     </span>
                   </div>
                 </div>
 
-                {/* Real extracted hero photo or rich branded card */}
+                {/* Real extracted hero photo or clean branded placeholder */}
                 <div
                   className="overflow-hidden border"
                   style={{ background: portalCardBg, borderColor: portalBorder, borderRadius: cardRadius }}
                 >
                   {imgSrcOf(heroImg) ? (
-                    <div className="relative">
-                      <img
-                        src={imgSrcOf(heroImg)!}
-                        alt={heroImg?.subject || heroImg?.alt || `${brandName} hero`}
-                        className="w-full h-[240px] sm:h-[270px] object-cover"
-                      />
-                      {heroImg?.subject && (
-                        <div className="px-4 py-2.5 border-t text-[12px] flex items-center justify-between gap-2" style={{ borderColor: portalBorder, color: portalMuted }}>
-                          <span className="truncate">{heroImg.subject}</span>
-                          <span className="font-mono-code text-[10px] shrink-0">Asset Library</span>
-                        </div>
-                      )}
-                    </div>
+                    <img
+                      src={imgSrcOf(heroImg)!}
+                      alt={heroImg?.alt || `${brandName} asset`}
+                      className="w-full h-[240px] sm:h-[270px] object-cover"
+                    />
                   ) : (
                     <div
                       className="w-full h-[240px] sm:h-[270px] p-6 flex flex-col justify-between"
@@ -403,15 +387,9 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                         ) : (
                           <span className="text-[14px] font-semibold">{brandName}</span>
                         )}
-                        <span className="font-mono-code text-[11px] opacity-75">{primaryHex}</span>
                       </div>
-                      <div className="space-y-1.5">
-                        <div className="text-[20px] font-semibold tracking-tight" style={{ fontFamily: headingStack }}>
-                          {brandName} Hero Visual
-                        </div>
-                        <div className="text-[12px] opacity-80">
-                          Add brand photography in Visual Context above to populate this slot automatically.
-                        </div>
+                      <div className="text-[18px] font-semibold tracking-tight" style={{ fontFamily: headingStack }}>
+                        Lorem ipsum dolor sit
                       </div>
                     </div>
                   )}
@@ -432,13 +410,11 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                     >
                       <img
                         src={imgSrcOf(img)!}
-                        alt={img.subject || img.alt || `${brandName} asset`}
+                        alt={img.alt || `${brandName} asset`}
                         className="w-full h-[116px] object-cover"
                       />
                       <div className="px-3 py-2.5 flex items-center justify-between gap-2">
-                        <span className="text-[12px] font-medium truncate">
-                          {img.subject || img.alt || `${brandName} ${img.kind}`}
-                        </span>
+                        <span className="text-[12px] font-medium truncate">Lorem ipsum {i + 1}</span>
                         <span
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ background: primaryHex }}
@@ -470,14 +446,15 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                     )}
                   </div>
                   <div className="space-y-1 text-[12px]">
-                    {['Operations', 'Inventory', 'Bookings', 'Customers', 'Billing'].map((item, idx) => (
+                    {['Lorem', 'Ipsum', 'Dolor', 'Amet', 'Consectetur'].map((item, idx) => (
                       <div
                         key={item}
-                        className={`h-7 px-2.5 rounded-[6px] flex items-center gap-2 ${
+                        className={`h-7 px-2.5 flex items-center gap-2 ${
                           idx === 0
                             ? 'bg-white/[0.08] text-[#fafafa] font-medium'
                             : 'text-[#85858b]'
                         }`}
+                        style={{ borderRadius: internalRadius }}
                       >
                         <LayoutDashboard className="w-3.5 h-3.5 opacity-70" strokeWidth={1.5} />
                         <span>{item}</span>
@@ -494,7 +471,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
               <div className="flex flex-col min-w-0">
                 <div className="px-4 h-12 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3 bg-[#141417]">
                   <span className="text-[13px] font-medium text-[#fafafa] truncate">
-                    {brandName} Operations Queue
+                    Lorem ipsum
                   </span>
                   <div className="flex items-center gap-2">
                     <div
@@ -502,14 +479,14 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                       style={{ height: internalControlHeight, borderRadius: internalRadius }}
                     >
                       <Search className="w-3 h-3" strokeWidth={1.5} />
-                      <span>Search queue…</span>
+                      <span>Lorem…</span>
                     </div>
                     <span
                       className="inline-flex items-center gap-1 px-2.5 border border-[rgba(237,237,237,0.12)] text-[11px] text-[#d4d4d8]"
                       style={{ height: internalControlHeight, borderRadius: internalRadius }}
                     >
                       <SlidersHorizontal className="w-3 h-3" strokeWidth={1.5} />
-                      <span>Filter</span>
+                      <span>Ipsum</span>
                     </span>
                     <span
                       className="inline-flex items-center px-3 text-[11px] font-medium"
@@ -520,7 +497,7 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                         borderRadius: internalRadius,
                       }}
                     >
-                      + New entry
+                      + {ctaLabel}
                     </span>
                   </div>
                 </div>
@@ -528,13 +505,14 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                 <div className="p-4 space-y-4">
                   <div className="grid grid-cols-3 gap-2.5">
                     {[
-                      { label: 'Active units', value: '1,284', delta: '+4.2%' },
-                      { label: 'Ready today', value: '38', delta: '100% SLA' },
-                      { label: 'Utilization', value: '94.6%', delta: '+1.8%' },
+                      { label: 'Lorem', value: '1,284', delta: '+4.2%' },
+                      { label: 'Ipsum', value: '38', delta: '100%' },
+                      { label: 'Dolor', value: '94.6%', delta: '+1.8%' },
                     ].map((stat) => (
                       <div
                         key={stat.label}
-                        className="rounded-[8px] bg-[#16161a] border border-[rgba(237,237,237,0.07)] px-3 py-2.5"
+                        className="bg-[#16161a] border border-[rgba(237,237,237,0.07)] px-3 py-2.5"
+                        style={{ borderRadius: cardRadius }}
                       >
                         <div className="text-[11px] text-[#85858b]">{stat.label}</div>
                         <div className="flex items-baseline justify-between gap-2 mt-1">
@@ -549,18 +527,21 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                     ))}
                   </div>
 
-                  <div className="rounded-[8px] border border-[rgba(237,237,237,0.08)] overflow-hidden bg-[#141417]">
+                  <div
+                    className="border border-[rgba(237,237,237,0.08)] overflow-hidden bg-[#141417]"
+                    style={{ borderRadius: cardRadius }}
+                  >
                     <div className="grid grid-cols-[1.6fr_0.9fr_0.8fr_0.7fr] px-3.5 py-2 border-b border-[rgba(237,237,237,0.08)] text-[11px] text-[#85858b] font-medium">
-                      <span>Asset / Order</span>
-                      <span>Code</span>
+                      <span>Lorem</span>
+                      <span>ID</span>
                       <span>Status</span>
-                      <span className="text-right">Monthly</span>
+                      <span className="text-right">Ipsum</span>
                     </div>
                     {[
-                      { code: 'OPS-4821', title: 'Fleet Handover · Munich', status: 'Active', val: '€649', img: pickImage(0) },
-                      { code: 'OPS-4822', title: 'Corporate Batch · Berlin', status: 'Ready', val: '€1,290', img: pickImage(1) },
-                      { code: 'OPS-4823', title: 'Subscription Renewal', status: 'Active', val: '€519', img: pickImage(2) },
-                      { code: 'OPS-4824', title: 'Inspection Queue · Hamburg', status: 'Review', val: '€789', img: pickImage(3) },
+                      { code: 'ID-01', title: 'Lorem ipsum dolor', status: 'Active', val: '120', img: pickImage(0) },
+                      { code: 'ID-02', title: 'Consectetur adipiscing', status: 'Ready', val: '240', img: pickImage(1) },
+                      { code: 'ID-03', title: 'Sed do eiusmod', status: 'Active', val: '180', img: pickImage(2) },
+                      { code: 'ID-04', title: 'Tempor incididunt', status: 'Pending', val: '310', img: pickImage(3) },
                     ].map((row) => (
                       <div
                         key={row.code}
@@ -571,7 +552,8 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                             <img
                               src={imgSrcOf(row.img)!}
                               alt=""
-                              className="w-7 h-5 rounded-[4px] object-cover shrink-0 border border-white/10"
+                              className="w-7 h-5 object-cover shrink-0 border border-white/10"
+                              style={{ borderRadius: internalRadius }}
                             />
                           ) : (
                             <span
@@ -584,11 +566,11 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
                         <span className="font-mono-code text-[11px] text-[#85858b]">{row.code}</span>
                         <span>
                           <span
-                            className="inline-flex px-2 py-0.5 rounded-[4px] text-[10px] font-medium"
+                            className="inline-flex px-2 py-0.5 text-[10px] font-medium"
                             style={
                               row.status === 'Active'
-                                ? { background: `${primaryHex}26`, color: primaryHex }
-                                : { background: 'rgba(237,237,237,0.08)', color: '#a1a1a6' }
+                                ? { background: `${primaryHex}26`, color: primaryHex, borderRadius: internalRadius }
+                                : { background: 'rgba(237,237,237,0.08)', color: '#a1a1a6', borderRadius: internalRadius }
                             }
                           >
                             {row.status}
@@ -605,17 +587,17 @@ export function BrandInActionShowcase({ profile }: BrandInActionShowcaseProps) {
             </div>
           )}
 
-          {/* 3. SOCIAL MEDIA (Instagram 4:5 Feed Ad + Campaign Story Spread) */}
+          {/* 3. SOCIAL MEDIA (Instagram 4:5 Feed Ad + Carousel Spread) */}
           {surface === 'social-media' && (
             <div className="rounded-[12px] bg-[var(--surface-subtle)] border border-[var(--border)] p-5 sm:p-7 flex flex-wrap justify-center gap-6">
               {[
-                { label: 'Instagram Feed · 4:5', img: pickImage(0), headline: tagline },
+                { label: '4:5 · Slide 1', img: pickImage(0), headline: loremHeadline },
                 ...(libraryImages.length > 1
                   ? [
                       {
-                        label: 'Carousel Slide 2 · 4:5',
+                        label: '4:5 · Slide 2',
                         img: pickImage(1),
-                        headline: pickImage(1)?.subject || `${brandName} — ${ctaLabel}`,
+                        headline: 'Ut enim ad minim veniam, quis nostrud.',
                       },
                     ]
                   : []),

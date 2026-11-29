@@ -104,7 +104,7 @@ export function Sidebar({
     /* Borderless on the right — the inset paper box provides the crisp 1px edge */
     <aside
       className={`${
-        collapsed ? 'w-[60px]' : 'w-[240px]'
+        collapsed ? 'w-[56px]' : 'w-[196px]'
       } shrink-0 bg-[var(--sidebar)] flex flex-col select-none transition-[width] duration-150 relative z-20`}
     >
       {/* Top workspace switcher — 56px header on 4px grid */}

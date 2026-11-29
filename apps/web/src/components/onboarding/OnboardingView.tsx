@@ -4,6 +4,7 @@ import {
   Check,
   Folder,
   FolderOpen,
+  Images,
   Plus,
   Terminal,
 } from 'lucide-react';
@@ -21,11 +22,14 @@ import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 const BrandArtifactsExplorer = lazy(() =>
   import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
 );
+const BrandVisualContextSection = lazy(() =>
+  import('./BrandVisualContextSection').then((m) => ({ default: m.BrandVisualContextSection }))
+);
 const OnboardingIntake = lazy(() =>
   import('./OnboardingIntake').then((m) => ({ default: m.OnboardingIntake }))
 );
 
-type HubSection = 'brandbook' | 'setup';
+type HubSection = 'brandbook' | 'assets' | 'setup';
 
 interface OnboardingViewProps {
   workspaceId: string;
@@ -352,21 +356,25 @@ export default function OnboardingView({
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-3 flex-wrap min-w-0">
                   {headerLogo ? (
-                    <span
-                      className={`inline-flex items-center justify-center h-8 px-2.5 rounded-[6px] border border-[var(--border)] shrink-0 ${
-                        logoMode === 'dark' ? 'bg-[#0f0f10]' : 'bg-[#fafafa]'
-                      }`}
-                    >
-                      <img
-                        src={headerLogo.src}
-                        alt={master.brandName}
-                        className="h-4 max-w-[96px] object-contain"
-                      />
-                    </span>
-                  ) : null}
-                  <h1 className="text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-[var(--foreground)] truncate">
-                    {master.brandName}
-                  </h1>
+                    <>
+                      <h1 className="sr-only">{master.brandName}</h1>
+                      <span
+                        className={`inline-flex items-center justify-center h-9 px-3 rounded-[8px] border border-[var(--border)] shrink-0 ${
+                          logoMode === 'dark' ? 'bg-[#0f0f10]' : 'bg-[#fafafa]'
+                        }`}
+                      >
+                        <img
+                          src={headerLogo.src}
+                          alt={master.brandName}
+                          className="h-5 max-w-[120px] object-contain"
+                        />
+                      </span>
+                    </>
+                  ) : (
+                    <h1 className="text-[22px] leading-[28px] font-semibold tracking-[-0.02em] text-[var(--foreground)] truncate">
+                      {master.brandName}
+                    </h1>
+                  )}
                   <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
                     {statusText ?? `/api/brands/${brandSlug}`}
                   </span>
@@ -385,12 +393,13 @@ export default function OnboardingView({
               </div>
 
               <div
-                className="inline-flex bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[8px] p-[3px] gap-[3px]"
+                className="inline-flex flex-wrap bg-[var(--surface-subtle)] border border-[var(--border)] rounded-[8px] p-[3px] gap-[3px]"
                 role="tablist"
                 aria-label={`${master.brandName} sections`}
               >
                 {([
                   { id: 'brandbook' as const, label: 'Brandbook', icon: BookOpen },
+                  { id: 'assets' as const, label: 'Asset Library', icon: Images },
                   { id: 'setup' as const, label: 'Setup Instructions', icon: Terminal },
                 ]).map((tab) => {
                   const active = section === tab.id;
@@ -434,6 +443,19 @@ export default function OnboardingView({
                   }}
                 />
               </Suspense>
+            ) : section === 'assets' ? (
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
+                <BrandVisualContextSection
+                  key={profile.id}
+                  profile={profile}
+                  onCopy={copyText}
+                  onProfileUpdated={(next, msg) => {
+                    setProfile(next);
+                    flashStatus(msg);
+                  }}
+                  onSetImageRefState={handleSetImageRefState}
+                />
+              </Suspense>
             ) : (
               <BrandSpecimenRoot
                 key={profile.id}
@@ -445,11 +467,6 @@ export default function OnboardingView({
                 onUpdateTypography={handleUpdateTypography}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
-                onProfileUpdated={(next, msg) => {
-                  setProfile(next);
-                  flashStatus(msg);
-                }}
-                onSetImageRefState={handleSetImageRefState}
               />
             )}
           </div>

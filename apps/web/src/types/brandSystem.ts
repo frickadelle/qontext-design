@@ -203,6 +203,10 @@ export interface BrandPhotoCluster {
   audience?: 'global' | 'external' | 'internal' | 'content';
   channels?: string[];
   goldenReferenceIds: string[];
+  /** Exact product/object anchor references (pick max 1 per generation to avoid blended geometry). */
+  productReferenceIds?: string[];
+  /** Lighting, color grading, framing, and environment references (pick 2–3 per generation). */
+  styleReferenceIds?: string[];
   lighting: string;
   color: string;
   composition: string;

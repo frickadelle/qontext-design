@@ -23,8 +23,8 @@ const ROLES: BrandPhotoRole[] = ["product", "lifestyle", "people", "environment"
 const AUDIENCES = ["global", "external", "internal", "content"] as const;
 const VISION_MIME = /^data:(image\/(?:png|jpe?g|webp|heic|heif));base64,(.+)$/i;
 const RASTER_CONTENT_TYPE = /^image\/(png|jpe?g|webp|heic|heif)/i;
-const BATCH_SIZE = 10;
-const MAX_BATCHES = 6;
+const BATCH_SIZE = 5;
+const MAX_BATCHES = 12;
 const MAX_FETCH_BYTES = 6 * 1024 * 1024;
 
 export interface AnalyzeBrandPhotosOptions {
@@ -36,19 +36,23 @@ export interface AnalyzeBrandPhotosOptions {
 const MAP_SYSTEM_INSTRUCTION = [
   "You are a senior brand art director. You get numbered brand photos from one company.",
   'Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","referenceScore":8,"goldenCandidate":true,"duplicateOrSimilarTo":null,"subject":"...","description":"...","anchorObjects":["..."],"lighting":"...","colorMood":"...","composition":"...","peopleAndPose":"...","setting":"...","useFor":["..."],"caution":"","tags":["..."]}],',
-  '"clusters":[{"id":"editorial-lifestyle","name":"Editorial Lifestyle","summary":"...","audience":"external|content|internal|global","channels":["web","instagram","slides"],"goldenReferenceIds":["img-1"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
+  '"clusters":[{"id":"editorial-lifestyle","name":"Editorial Lifestyle","summary":"...","audience":"external|content|internal|global","channels":["web","instagram","slides"],"goldenReferenceIds":["img-1"],"productReferenceIds":["img-1"],"styleReferenceIds":["img-2"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
   '"style":{"summary":"...","lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"generationPrompt":"...","recurringSimilarities":[{"pattern":"...","evidence":"..."}],"anchorSubjects":["..."],"videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}}',
   "- Separate distinct visual worlds into distinct clusters (e.g. editorial lifestyle vs. studio product cutouts vs. B2B) so studio cutouts, UI screenshots, and low-res UGC selfies NEVER pollute lifestyle generation prompts.",
+  "- Separate productReferenceIds (exact physical product/vehicle/hardware anchors — generators use max 1 to avoid blended Frankenstein geometry) from styleReferenceIds (2-3 lighting, framing, color-grading, and environment references).",
+  "- Anti-AI-slop rule for nanoBananaPrompt: NEVER use buzzwords like 'epic', 'cinematic', 'dramatic storm', 'lens flare', 'ultra-detailed', 'hyperrealistic', or 'HDR'. Use grounded documentary photography terms (honest natural daylight, focal length, concrete materials, real framing).",
   "- referenceScore: 1-10 suitability as a style reference; goldenCandidate: true only for top 2-4 photos per cluster.",
-  "- Use the photo id provided in the prompt for goldenReferenceIds and duplicateOrSimilarTo.",
+  "- Use the photo id provided in the prompt for goldenReferenceIds, productReferenceIds, styleReferenceIds, and duplicateOrSimilarTo.",
 ].join("\n");
 
 const REDUCE_SYSTEM_INSTRUCTION = [
   "You are a senior brand art director synthesizing visual clusters across a brand's full labeled photo library.",
-  'Return ONLY valid JSON: {"clusters":[{"id":"...","name":"...","summary":"...","audience":"external|content|internal|global","channels":["web","instagram"],"goldenReferenceIds":["id-1","id-2"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
+  'Return ONLY valid JSON: {"clusters":[{"id":"...","name":"...","summary":"...","audience":"external|content|internal|global","channels":["web","instagram"],"goldenReferenceIds":["id-1","id-2"],"productReferenceIds":["id-1"],"styleReferenceIds":["id-2"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
   '"assignments":[{"id":"img-1","clusterId":"editorial-lifestyle","goldenCandidate":true,"excluded":false}],',
   '"style":{"summary":"...","lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"generationPrompt":"...","recurringSimilarities":[{"pattern":"...","evidence":"..."}],"anchorSubjects":["..."],"videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}}',
-  "- Pick only 2-4 diverse Golden Reference IDs per cluster; mark UI screenshots, low-res UGC selfies, and duplicates as excluded=true or goldenCandidate=false.",
+  "- Separate productReferenceIds (exact product/object geometry anchors) from styleReferenceIds (lighting/mood/environment refs). Pick only 2-4 diverse Golden Reference IDs per cluster.",
+  "- Anti-AI-slop rule: NEVER use 'epic', 'cinematic', 'dramatic storm', 'lens flare', 'HDR', or 'hyperrealistic' in nanoBananaPrompt. Enforce grounded natural daylight and concrete photographic specs.",
+  "- Mark UI screenshots, low-res UGC selfies, and near-duplicates as excluded=true or goldenCandidate=false.",
 ].join("\n");
 
 export function isSafePublicImageUrl(rawUrl: string): boolean {
@@ -190,6 +194,12 @@ function parseClusters(raw: unknown, validIds: Set<string>, excludedIds: Set<str
     const golden = strList(r.goldenReferenceIds, 6, 80).filter(
       (gid) => (!validIds.size || validIds.has(gid)) && !excludedIds.has(gid)
     );
+    const productRefs = strList(r.productReferenceIds, 4, 80).filter(
+      (gid) => (!validIds.size || validIds.has(gid)) && !excludedIds.has(gid)
+    );
+    const styleRefs = strList(r.styleReferenceIds, 4, 80).filter(
+      (gid) => (!validIds.size || validIds.has(gid)) && !excludedIds.has(gid)
+    );
     const cluster: BrandPhotoCluster = {
       id,
       name: name || id,
@@ -197,6 +207,8 @@ function parseClusters(raw: unknown, validIds: Set<string>, excludedIds: Set<str
       audience: pick(r.audience, AUDIENCES, "content"),
       channels: strList(r.channels, 6, 30),
       goldenReferenceIds: golden,
+      ...(productRefs.length ? { productReferenceIds: productRefs } : {}),
+      ...(styleRefs.length ? { styleReferenceIds: styleRefs } : {}),
       lighting: str(r.lighting),
       color: str(r.color),
       composition: str(r.composition),

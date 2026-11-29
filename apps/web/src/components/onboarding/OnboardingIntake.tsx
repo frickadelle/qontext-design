@@ -7,6 +7,7 @@ import {
   extractBrandFromTokensJson,
   extractBrandFromUrl,
   isFigmaUrl,
+  saveBrandProfile,
 } from '../../lib/brandApi';
 import {
   fetchGeminiStatus,
@@ -15,6 +16,7 @@ import {
   setStoredGeminiApiKey,
 } from '../../lib/gemini';
 import { readFileAsOnboardingAsset, runOnboardingExtraction } from '../../lib/onboardingAgent';
+import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
 import type {
   BrandSystemProfile,
   UploadedOnboardingAsset,
@@ -24,6 +26,7 @@ import { ColorPaletteStepCard } from './ColorPaletteStepCard';
 import { LivePreviewReadyCard } from './LivePreviewReadyCard';
 import { LogoSvgStepCard } from './LogoSvgStepCard';
 import { CrawlProgressCard, UrlEntryCard } from './OnboardingStepCards';
+import { SourcesDumpStepCard } from './SourcesDumpStepCard';
 import {
   buildCrawledStagesFromPages,
   buildPendingCrawlStages,
@@ -32,14 +35,15 @@ import {
   normalizeWebsiteUrl,
 } from './onboardingFlowUtils';
 
-type FlowStep = 1 | 2 | 3 | 4 | 5;
+type FlowStep = 1 | 2 | 3 | 4 | 5 | 6;
 
 const STEP_LABELS: { id: FlowStep; label: string }[] = [
   { id: 1, label: '1. URL' },
   { id: 2, label: '2. Crawl' },
   { id: 3, label: '3. Colors' },
   { id: 4, label: '4. Logo' },
-  { id: 5, label: '5. Preview' },
+  { id: 5, label: '5. Sources' },
+  { id: 6, label: '6. Preview' },
 ];
 
 interface OnboardingIntakeProps {
@@ -80,6 +84,30 @@ export function OnboardingIntake({
   const [crawlComplete, setCrawlComplete] = useState(false);
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
+  const syncedProfileRef = useRef<BrandSystemProfile | null>(null);
+
+  const ensureProfileSaved = async (): Promise<BrandSystemProfile | null> => {
+    if (!profile) return null;
+    if (syncedProfileRef.current === profile) return profile;
+    const saved = await saveBrandProfile(profile);
+    if (saved?.profile) {
+      syncedProfileRef.current = saved.profile;
+      setProfile(saved.profile);
+      return saved.profile;
+    }
+    return profile;
+  };
+
+  const handleSetImageRefState = (imageId: string, nextState: PhotoRefState) => {
+    setProfile((prev) => {
+      if (!prev) return prev;
+      const next = applyPhotoRefState(prev, imageId, nextState);
+      void saveBrandProfile(next).then((saved) => {
+        if (saved?.profile) syncedProfileRef.current = saved.profile;
+      });
+      return next;
+    });
+  };
 
   useEffect(() => {
     let active = true;
@@ -171,6 +199,7 @@ export function OnboardingIntake({
       },
     };
     setError(null);
+    syncedProfileRef.current = null;
     setProfile(starter);
     setCrawlComplete(true);
     setStep(3);
@@ -341,7 +370,11 @@ export function OnboardingIntake({
                   key={item.id}
                   type="button"
                   disabled={!reachable}
-                  onClick={() => reachable && setStep(item.id)}
+                  onClick={() => {
+                    if (!reachable) return;
+                    if (item.id === 5) void ensureProfileSaved();
+                    setStep(item.id);
+                  }}
                   className={`h-6 px-2 rounded-[6px] font-mono-code text-[11px] whitespace-nowrap shrink-0 transition-colors ${
                     step === item.id
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)]'
@@ -369,9 +402,17 @@ export function OnboardingIntake({
         </div>
       </header>
 
-      <div className="q-onboarding-dither flex-1 overflow-y-auto flex items-start sm:items-center justify-center px-4 sm:px-6 py-6 sm:py-10">
+      <div
+        className={`q-onboarding-dither flex-1 overflow-y-auto flex justify-center px-4 sm:px-6 py-6 sm:py-10 ${
+          step === 5 ? 'items-start' : 'items-start sm:items-center'
+        }`}
+      >
         <div className="q-onboarding-halo" aria-hidden="true" />
-        <div className="relative z-10 w-full max-w-[540px] space-y-4">
+        <div
+          className={`relative z-10 w-full space-y-4 transition-[max-width] duration-200 ${
+            step === 5 ? 'max-w-[820px]' : 'max-w-[540px]'
+          }`}
+        >
           {showKeyInput && !envKeyPresent && (
             <div className="flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-2.5">
               <input
@@ -455,17 +496,35 @@ export function OnboardingIntake({
                 });
               }}
               onBack={() => setStep(3)}
-              onContinue={() => setStep(5)}
+              onContinue={() => {
+                void ensureProfileSaved();
+                setStep(5);
+              }}
             />
           )}
 
           {step === 5 && profile && (
+            <SourcesDumpStepCard
+              profile={profile}
+              onBeforeUpload={ensureProfileSaved}
+              onProfileUpdated={(next) => {
+                syncedProfileRef.current = next;
+                setProfile(next);
+              }}
+              onSetImageRefState={handleSetImageRefState}
+              onBack={() => setStep(4)}
+              onSkip={() => setStep(6)}
+              onContinue={() => setStep(6)}
+            />
+          )}
+
+          {step === 6 && profile && (
             <LivePreviewReadyCard
               profile={profile}
               domain={domain}
               mcpUrl={mcpUrl}
               initCommand={initCommand}
-              onBack={() => setStep(4)}
+              onBack={() => setStep(5)}
               onOpenHub={() => void handleComplete()}
             />
           )}

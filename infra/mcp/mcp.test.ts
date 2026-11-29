@@ -31,6 +31,8 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     )) as { result: { content: { text: string }[] } };
     expect(briefRes.result.content[0].text).toContain("FINN");
     expect(briefRes.result.content[0].text).toContain("/internal-tooling");
+    expect(briefRes.result.content[0].text).toContain("Unslop");
+    expect(briefRes.result.content[0].text).toContain("Zero internal metadata leakage");
 
     const ragRes = (await handleMcpRequest(
       { jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "retrieve_brand_assets", arguments: { brandId: "finn", query: "compact button", treePath: "/internal-tooling" } } },

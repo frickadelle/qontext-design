@@ -93,6 +93,14 @@ describe('check', () => {
     expect(result.violations.some((v) => v.value === 'bg-purple-600')).toBe(true);
     expect(result.violations.some((v) => v.kind === 'voice' && /Du/.test(v.fix))).toBe(true);
   });
+  test('catches internal Qontext/CI metadata and raw token specs leaked into end-user copy', () => {
+    const leaked = '<footer>Mercedes-Benz Auto Abo · Qontext CI (#0078D6 / 2px radius)</footer>';
+    const result = checkText(leaked, profile);
+    expect(result.ok).toBe(false);
+    expect(result.violations.some((v) => v.kind === 'meta-leak')).toBe(true);
+    const cleanFooter = '<footer>Mercedes-Benz Mobility AG · Impressum · Datenschutz</footer>';
+    expect(checkText(cleanFooter, profile).ok).toBe(true);
+  });
 });
 
 describe('hooks', () => {

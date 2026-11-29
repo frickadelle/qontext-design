@@ -116,10 +116,10 @@ steps:
             --no-allow-unauthenticated \
             --cpu=2 \
             --memory=2Gi \
-            --concurrency=2 \
+            --concurrency=1 \
             --timeout=120 \
             --min-instances=0 \
-            --max-instances=4 \
+            --max-instances=8 \
             --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID},GCP_REGION=${_REGION},GCS_ASSETS_BUCKET=$${ASSETS_BUCKET},GEMINI_LOCATION=${_GEMINI_LOCATION}" \
             "$${SECRET_FLAGS[@]}"; then
 
@@ -161,4 +161,4 @@ steps:
             "$${SECRET_FLAGS[@]}"
         fi
 
-timeout: 600s
+timeout: 900s

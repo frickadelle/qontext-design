@@ -129,8 +129,9 @@ export async function handleAuthAndOAuthRoute(
 
   // --- RFC 9728 Protected Resource Metadata ---
   if (
-    url.pathname === "/.well-known/oauth-protected-resource" ||
-    url.pathname.startsWith("/.well-known/oauth-protected-resource/")
+    enforced &&
+    (url.pathname === "/.well-known/oauth-protected-resource" ||
+      url.pathname.startsWith("/.well-known/oauth-protected-resource/"))
   ) {
     if (req.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: { ...securityHeaders, ...OAUTH_CORS_HEADERS } });
@@ -151,7 +152,7 @@ export async function handleAuthAndOAuthRoute(
   }
 
   // --- RFC 8414 Authorization Server Metadata ---
-  if (url.pathname === "/.well-known/oauth-authorization-server") {
+  if (enforced && url.pathname === "/.well-known/oauth-authorization-server") {
     if (req.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: { ...securityHeaders, ...OAUTH_CORS_HEADERS } });
     }

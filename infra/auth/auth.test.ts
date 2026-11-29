@@ -196,6 +196,42 @@ describe("Auth v2: named users, personal MCP tokens, dynamic team allowlist & 1-
     expect(unauth.status).toBe(401);
     expect(unauth.headers.get("www-authenticate")).toContain("/.well-known/oauth-protected-resource/mcp/finn");
 
+    const prevAuthFlag = process.env.QONTEXT_AUTH_REQUIRED;
+    try {
+      process.env.QONTEXT_AUTH_REQUIRED = "false";
+      expect(
+        await handleAuthAndOAuthRoute(
+          new Request("https://qontext.example/.well-known/oauth-protected-resource/mcp/finn"),
+          new URL("https://qontext.example/.well-known/oauth-protected-resource/mcp/finn"),
+          deps
+        )
+      ).toBeNull();
+      expect(
+        await handleAuthAndOAuthRoute(
+          new Request("https://qontext.example/.well-known/oauth-authorization-server"),
+          new URL("https://qontext.example/.well-known/oauth-authorization-server"),
+          deps
+        )
+      ).toBeNull();
+
+      process.env.QONTEXT_AUTH_REQUIRED = "true";
+      const prMetaRes = (await handleAuthAndOAuthRoute(
+        new Request("https://qontext.example/.well-known/oauth-protected-resource/mcp/finn"),
+        new URL("https://qontext.example/.well-known/oauth-protected-resource/mcp/finn"),
+        deps
+      ))!;
+      expect(prMetaRes.status).toBe(200);
+      const asMetaRes = (await handleAuthAndOAuthRoute(
+        new Request("https://qontext.example/.well-known/oauth-authorization-server"),
+        new URL("https://qontext.example/.well-known/oauth-authorization-server"),
+        deps
+      ))!;
+      expect(asMetaRes.status).toBe(200);
+    } finally {
+      if (prevAuthFlag === undefined) delete process.env.QONTEXT_AUTH_REQUIRED;
+      else process.env.QONTEXT_AUTH_REQUIRED = prevAuthFlag;
+    }
+
     // Pre-login Julius in browser
     const { user } = await authStore.upsertUserOnLogin({
       phoneNormalized: "491602465291",

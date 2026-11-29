@@ -19,6 +19,7 @@ import {
   normalizeRadiusToken,
 } from "./components";
 import type { RawPageExtraction } from "./domExtract";
+import { isInterstitialTitle } from "./httpFallback";
 import {
   extractSiteStems,
   isLogoAssetBlocked,
@@ -104,18 +105,89 @@ export function classifySurfaceFromBg(bgCss: string): { surface: LogoSurface; ba
   };
 }
 
+const ICON_OR_HASH_FONT_RE =
+  /(?:^|[\s._-])(?:icons?|icomoon|fontawesome|font\s*awesome|material\s*(?:icons?|symbols)|glyphicons|bootstrap-icons|lucide|feather|remixicon|tabler|heroicons?|phosphor|slick|swiper|dashicons|geistnumbers)(?:$|[\s._-])|^[0-9a-f]{8,}(?:$|[._\s-])/i;
+
 function cleanFontFamily(raw: string): string {
-  const first = raw.split(",")[0] ?? raw;
-  return first.replace(/["']/g, "").trim() || "sans-serif";
+  for (const part of raw.split(",")) {
+    const cleaned = part.replace(/["']/g, "").trim();
+    if (!cleaned || ICON_OR_HASH_FONT_RE.test(cleaned)) continue;
+    return cleaned;
+  }
+  return "sans-serif";
 }
 
-function deriveBrandName(domain: string, title: string): string {
-  const cleanTitle = title.split(/[|\-–—·:]/)[0]?.trim();
-  if (cleanTitle && cleanTitle.length >= 2 && cleanTitle.length <= 28) {
-    return cleanTitle;
+function isUsableFontFamily(raw: string): boolean {
+  const cleaned = cleanFontFamily(raw);
+  return cleaned !== "sans-serif" && !ICON_OR_HASH_FONT_RE.test(cleaned);
+}
+
+const GENERIC_SUBDOMAINS = new Set(["www", "eu", "de", "en", "us", "uk", "fr", "about", "shop", "store", "app", "my", "m", "web", "global"]);
+
+function domainBrandFallback(domain: string): string {
+  const labels = domain
+    .replace(/^www\./i, "")
+    .split(".")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const meaningful =
+    labels.find((l) => !GENERIC_SUBDOMAINS.has(l.toLowerCase()) && l.length >= 2 && !/^(com|net|org|io|de|uk|co|app|dev|ai|eu|ch|at|tech|so|hq)$/i.test(l)) ??
+    labels[0] ??
+    domain;
+  return meaningful.charAt(0).toUpperCase() + meaningful.slice(1);
+}
+
+function cleanBrandSegment(raw: string): string {
+  return raw
+    .replace(/^(?:startseite|home|homepage|offizielle|official|welcome to|willkommen bei)\s+/i, "")
+    .replace(/\s+(?:de\s+website|website|homepage|deutschland|germany|online-?shop|official\s+site|official\s+website|se\s*\+\s*co\.?\s*kg|gmbh|ag|inc\.?)$/i, "")
+    .replace(/\s+black\s+friday.*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function deriveBrandName(domain: string, title: string, siteName?: string): string {
+  const siteStems = extractSiteStems(domain);
+  const fallback = domainBrandFallback(domain);
+
+  // 1. Prefer structured og:site_name / JSON-LD Organization.name when clean & non-generic
+  const cleanSite = cleanBrandSegment(siteName || "");
+  if (
+    cleanSite.length >= 2 &&
+    cleanSite.length <= 32 &&
+    !isInterstitialTitle(cleanSite) &&
+    !/^(?:home|startseite|welcome|index|default|website)$/i.test(cleanSite)
+  ) {
+    return cleanSite;
   }
-  const stem = domain.replace(/^www\./, "").split(".")[0] ?? domain;
-  return stem.charAt(0).toUpperCase() + stem.slice(1);
+
+  // 2. Reject WAF / error / interstitial titles immediately
+  if (!title.trim() || isInterstitialTitle(title)) {
+    return fallback;
+  }
+
+  // 3. Split title on spaced separators or colon-space (never mid-word hyphens like "Online-Bezahldienst")
+  const rawSegments = title
+    .split(/\s*[|–—·\\]\s*|\s+-\s+|:\s+/)
+    .map((s) => cleanBrandSegment(s))
+    .filter((s) => s.length >= 2 && s.length <= 36 && !isInterstitialTitle(s));
+
+  // Prefer the segment explicitly containing one of the site's domain stems (e.g. "... | Stripe" -> "Stripe")
+  const stemMatch = rawSegments
+    .filter((seg) => {
+      const compact = seg.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      return siteStems.some((stem) => compact.includes(stem));
+    })
+    .sort((a, b) => a.length - b.length)[0];
+  if (stemMatch) return stemMatch;
+
+  // Otherwise use first concise segment only if it looks like a real brand name (<= 3 words, <= 24 chars)
+  const first = rawSegments[0];
+  if (first && first.length <= 24 && first.split(/\s+/).length <= 3 && !/^(?:online|home|startseite|welcome|agentic|klimalösungen)/i.test(first)) {
+    return first;
+  }
+
+  return fallback;
 }
 
 export function aggregateExtractions(
@@ -126,7 +198,7 @@ export function aggregateExtractions(
 ): ExtractedBrandData {
   const domain = rootUrl.hostname.replace(/^www\./, "");
   const landing = rawPages[0];
-  const brandName = deriveBrandName(domain, landing?.title ?? "");
+  const brandName = deriveBrandName(domain, landing?.title ?? "", landing?.siteName);
   const tagline = landing?.description ?? "";
 
   // 1. Deduplicate, Rank & Safely Pair Canonical Brand Logos first (so logo SVG brand colors inform palette election)
@@ -405,12 +477,13 @@ export function aggregateExtractions(
     .sort((a, b) => b[1].occurrences - a[1].occurrences)[0];
   pushColor(borderCandidate, "border", "Hairline dividers & inputs");
 
-  // 4. Aggregate Typography
+  // 4. Aggregate Typography (filtering out icon fonts & Next.js hash artifacts)
   const typography: ExtractedTypography[] = [];
   const seenRoles = new Set<string>();
   for (const page of rawPages) {
     for (const t of page.typography) {
       if (seenRoles.has(t.role)) continue;
+      if (!isUsableFontFamily(t.family)) continue;
       seenRoles.add(t.role);
       typography.push({
         role: t.role,

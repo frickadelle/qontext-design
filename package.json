@@ -10,7 +10,7 @@
     "dev": "vite apps/web",
     "build": "bun run --filter @qontext/web build",
     "typecheck": "bun run --filter @qontext/web typecheck",
-    "test": "bun test infra/auth infra/telemetry infra/ai infra/rag infra/brands infra/mcp scripts packages/agent-kit services/extractor/src",
+    "test": "bun test infra/telemetry infra/ai infra/rag infra/brands infra/mcp scripts packages/agent-kit services/extractor/src",
     "sync": "bash scripts/sync-main.sh",
     "sync:check": "bash scripts/check-main-drift.sh --force"
   },

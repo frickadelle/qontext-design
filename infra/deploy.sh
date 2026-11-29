@@ -107,12 +107,6 @@ secret_flag_if_ready() {
     "CLICKHOUSE_URL:clickhouse-url"
     "CLICKHOUSE_USER:clickhouse-user"
     "CLICKHOUSE_PASSWORD:clickhouse-password"
-    "VONAGE_API_KEY:vonage-api-key"
-    "VONAGE_API_SECRET:vonage-api-secret"
-    "VONAGE_APPLICATION_ID:vonage-application-id"
-    "VONAGE_PRIVATE_KEY:vonage-private-key"
-    "QONTEXT_AUTH_SECRET:qontext-auth-secret"
-    "QONTEXT_ALLOWED_PHONES:qontext-allowed-phones"
   )
   local entry env_name secret_name
   for entry in "${mappings[@]}"; do

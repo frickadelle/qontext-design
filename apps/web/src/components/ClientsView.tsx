@@ -82,7 +82,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
     <PageScroll withSubnav>
       {/* Inner sub-navigation aligned identically with Billing */}
       <div className="w-[184px] shrink-0 select-none">
-        <h2 className="text-[15px] font-semibold text-[#ededed] px-2.5 mb-3.5 leading-[34px]">
+        <h2 className="text-[15px] font-semibold text-[var(--foreground)] px-2.5 mb-3.5 leading-[34px]">
           Clients
         </h2>
         <div className="space-y-0.5">
@@ -102,12 +102,12 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 onClick={() => setSubTab(item.id)}
                 className={`w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2.5 text-[13.5px] transition-colors cursor-pointer ${
                   active
-                    ? 'bg-[#232325]/70 text-[#ededed] font-medium'
-                    : 'text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/40'
+                    ? 'bg-[var(--secondary)]/70 text-[var(--foreground)] font-medium'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/40'
                 }`}
               >
                 <Icon
-                  className={`w-4 h-4 ${active ? 'text-[#8b96fd]' : 'text-[#85858b]'}`}
+                  className={`w-4 h-4 ${active ? 'text-[var(--primary-text)]' : 'text-[var(--muted-foreground)]'}`}
                 />
                 <span>{item.label}</span>
               </button>
@@ -132,10 +132,10 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
 
             <SectionCard className="mb-6 grid grid-cols-1 lg:grid-cols-2 gap-7 items-center">
               <div>
-                <h2 className="text-[15px] font-semibold text-[#ededed] mb-2">
+                <h2 className="text-[15px] font-semibold text-[var(--foreground)] mb-2">
                   Create an API key to connect Qontext to your tool.
                 </h2>
-                <p className="text-[13.5px] text-[#85858b] leading-[1.6] mb-4">
+                <p className="text-[13.5px] text-[var(--muted-foreground)] leading-[1.6] mb-4">
                   API keys let your AI tools, like Claude Code, Codex, or any AI
                   application, reach the right context repository. Connect the tools
                   your team already uses, and Qontext serves each one exactly the
@@ -144,19 +144,19 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 <a
                   href="#api-docs"
                   onClick={(e) => e.preventDefault()}
-                  className="inline-flex items-center gap-1.5 text-[13.5px] text-[#8b96fd] hover:underline font-medium"
+                  className="inline-flex items-center gap-1.5 text-[13.5px] text-[var(--primary-text)] hover:underline font-medium"
                 >
                   <span>More about API keys in Qontext</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
               </div>
 
-              <div className="relative rounded-[10px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] p-4 font-mono-code text-[12px] leading-[1.65] overflow-x-auto">
+              <div className="relative rounded-[10px] bg-[var(--sidebar)] border border-[var(--border)] p-4 font-mono-code text-[12px] leading-[1.65] overflow-x-auto">
                 <button
                   type="button"
                   onClick={() => handleCopy('curl', CURL_SNIPPET)}
                   title="Copy cURL snippet"
-                  className="absolute top-2.5 right-2.5 p-1.5 rounded-[7px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                  className="absolute top-2.5 right-2.5 p-1.5 rounded-[7px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                 >
                   {copiedId === 'curl' ? (
                     <Check className="w-3.5 h-3.5 text-[#00d294]" />
@@ -165,7 +165,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                   )}
                 </button>
                 <pre className="m-0 text-[#cad5e2] whitespace-pre">
-                  <span className="text-[#ededed]">curl \</span>
+                  <span className="text-[var(--foreground)]">curl \</span>
                   {'\n'}
                   {'  --request POST \\\n'}
                   {'  --url https://api.qontext.ai/v1/search/hybrid \\\n'}
@@ -190,25 +190,25 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             </SectionCard>
 
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-[260px] h-8 rounded-[8px] bg-white/[0.03] border border-[rgba(237,237,237,0.14)] px-3 flex items-center gap-2 focus-within:border-white/30">
-                <Search className="w-3.5 h-3.5 text-[#85858b]" />
+              <div className="w-[260px] h-8 rounded-[8px] bg-white/[0.03] border border-[var(--input)] px-3 flex items-center gap-2 focus-within:border-white/30">
+                <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search API keys"
-                  className="bg-transparent text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none flex-1"
+                  className="bg-transparent text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none flex-1"
                 />
               </div>
               <QButton variant="outline" size="icon" title="Filter API keys">
-                <ListFilter className="w-4 h-4 text-[#a1a1a6]" />
+                <ListFilter className="w-4 h-4 text-[var(--ink-secondary)]" />
               </QButton>
             </div>
 
-            <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#141415] overflow-hidden">
+            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] overflow-hidden">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-[rgba(237,237,237,0.08)] text-[12.5px] text-[#85858b]">
+                  <tr className="border-b border-[var(--border)] text-[12.5px] text-[var(--muted-foreground)]">
                     <th className="py-3 px-4 font-normal">Name</th>
                     <th className="py-3 px-4 font-normal">API Key</th>
                     <th className="py-3 px-4 font-normal">Status</th>
@@ -221,11 +221,11 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                   {filteredKeys.map((row) => (
                     <tr key={row.id} className="hover:bg-white/[0.02] text-[13.5px]">
                       <td className="py-3.5 px-4">
-                        <div className="font-medium text-[#ededed]">{row.name}</div>
-                        <div className="text-[12px] text-[#85858b]">{row.subtitle}</div>
+                        <div className="font-medium text-[var(--foreground)]">{row.name}</div>
+                        <div className="text-[12px] text-[var(--muted-foreground)]">{row.subtitle}</div>
                       </td>
                       <td className="py-3.5 px-4">
-                        <code className="font-mono-code text-[12px] px-2 py-1 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] text-[#a1a1a6]">
+                        <code className="font-mono-code text-[12px] px-2 py-1 rounded-[6px] bg-[var(--card)] border border-[var(--border)] text-[var(--ink-secondary)]">
                           {row.maskedKey}
                         </code>
                       </td>
@@ -236,10 +236,10 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                         </span>
                       </td>
                       <td className="py-3.5 px-4">
-                        <div className="text-[#ededed]">{row.createdBy}</div>
-                        <div className="text-[12px] text-[#85858b]">{row.createdAt}</div>
+                        <div className="text-[var(--foreground)]">{row.createdBy}</div>
+                        <div className="text-[12px] text-[var(--muted-foreground)]">{row.createdAt}</div>
                       </td>
-                      <td className="py-3.5 px-4 text-[#85858b]">{row.expiry}</td>
+                      <td className="py-3.5 px-4 text-[var(--muted-foreground)]">{row.expiry}</td>
                       <td className="py-3.5 px-4 text-right">
                         <QButton
                           variant="ghost"
@@ -272,10 +272,10 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
 
             <SectionCard className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
               <div className="max-w-[440px]">
-                <h2 className="text-[15px] font-medium text-[#ededed] mb-2">
+                <h2 className="text-[15px] font-medium text-[var(--foreground)] mb-2">
                   Connect AI tools to your context repository
                 </h2>
-                <p className="text-[14px] text-[#a1a1a6] leading-[1.55] mb-4">
+                <p className="text-[14px] text-[var(--ink-secondary)] leading-[1.55] mb-4">
                   AI tools — like Claude, ChatGPT, or Gemini — retrieve context from
                   your context repository through the Qontext MCP server. Point your AI
                   tool at the server URL on the right to give it access.
@@ -283,7 +283,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 <a
                   href="#mcp-docs"
                   onClick={(e) => e.preventDefault()}
-                  className="inline-flex items-center gap-2 text-[13px] text-[#8b96fd] hover:underline font-medium"
+                  className="inline-flex items-center gap-2 text-[13px] text-[var(--primary-text)] hover:underline font-medium"
                 >
                   <span>More about MCP clients in Qontext</span>
                   <ExternalLink className="w-4 h-4" strokeWidth={1.5} />
@@ -291,15 +291,15 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
               </div>
 
               <div className="shrink-0 space-y-2">
-                <div className="flex items-center justify-between gap-4 rounded-[8px] bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] px-3 py-2">
-                  <code className="font-mono-code text-[12px] text-[#a1a1a6]">
+                <div className="flex items-center justify-between gap-4 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] px-3 py-2">
+                  <code className="font-mono-code text-[12px] text-[var(--ink-secondary)]">
                     {MCP_URL}
                   </code>
                   <button
                     type="button"
                     onClick={() => handleCopy('mcp', MCP_URL)}
                     title="Copy MCP URL"
-                    className="p-1 rounded-[6px] text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                    className="p-1 rounded-[6px] text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
                   >
                     {copiedId === 'mcp' ? (
                       <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
@@ -313,7 +313,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                     <div
                       key={name}
                       title={name}
-                      className="h-14 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] flex items-center justify-center text-[13px] font-medium text-[#a1a1a6]"
+                      className="h-14 rounded-[10px] bg-[var(--card)] border border-[var(--border)] flex items-center justify-center text-[13px] font-medium text-[var(--ink-secondary)]"
                     >
                       {name}
                     </div>
@@ -323,25 +323,25 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             </SectionCard>
 
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-[260px] h-8 rounded-[8px] bg-white/[0.03] border border-[rgba(237,237,237,0.14)] px-3 flex items-center gap-2 focus-within:border-white/30">
-                <Search className="w-3.5 h-3.5 text-[#85858b]" />
+              <div className="w-[260px] h-8 rounded-[8px] bg-white/[0.03] border border-[var(--input)] px-3 flex items-center gap-2 focus-within:border-white/30">
+                <Search className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
                 <input
                   type="text"
                   value={mcpSearch}
                   onChange={(e) => setMcpSearch(e.target.value)}
                   placeholder="Search MCP clients"
-                  className="bg-transparent text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none flex-1"
+                  className="bg-transparent text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none flex-1"
                 />
               </div>
               <QButton variant="outline" size="icon" title="Filter MCP clients">
-                <ListFilter className="w-4 h-4 text-[#a1a1a6]" />
+                <ListFilter className="w-4 h-4 text-[var(--ink-secondary)]" />
               </QButton>
             </div>
 
-            <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#141415] overflow-hidden mb-3">
+            <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] overflow-hidden mb-3">
               <table className="w-full border-collapse text-left">
                 <thead>
-                  <tr className="border-b border-[rgba(237,237,237,0.08)] text-[12.5px] text-[#85858b]">
+                  <tr className="border-b border-[var(--border)] text-[12.5px] text-[var(--muted-foreground)]">
                     <th className="py-3 px-4 font-normal">Name</th>
                     <th className="py-3 px-4 font-normal">Client</th>
                     <th className="py-3 px-4 font-normal">Connected By</th>
@@ -352,12 +352,12 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 <tbody className="divide-y divide-white/[0.07]">
                   {filteredMcp.map((row) => (
                     <tr key={row.id} className="hover:bg-white/[0.02] text-[13.5px]">
-                      <td className="py-3.5 px-4 font-medium text-[#ededed]">
+                      <td className="py-3.5 px-4 font-medium text-[var(--foreground)]">
                         {row.name}
                       </td>
-                      <td className="py-3.5 px-4 text-[#85858b]">{row.client}</td>
-                      <td className="py-3.5 px-4 text-[#85858b]">{row.connectedBy}</td>
-                      <td className="py-3.5 px-4 text-[#85858b]">{row.connectedOn}</td>
+                      <td className="py-3.5 px-4 text-[var(--muted-foreground)]">{row.client}</td>
+                      <td className="py-3.5 px-4 text-[var(--muted-foreground)]">{row.connectedBy}</td>
+                      <td className="py-3.5 px-4 text-[var(--muted-foreground)]">{row.connectedOn}</td>
                       <td className="py-3.5 px-4 text-right">
                         <QButton variant="ghost" size="icon">
                           <MoreVertical className="w-4 h-4" />
@@ -369,12 +369,12 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
               </table>
             </div>
 
-            <div className="flex items-center justify-between text-[12.5px] text-[#85858b]">
+            <div className="flex items-center justify-between text-[12.5px] text-[var(--muted-foreground)]">
               <div className="flex items-center gap-2">
                 <span>Rows per page:</span>
                 <QButton variant="outline" size="sm">
                   <span>20</span>
-                  <ChevronDown className="w-3.5 h-3.5 text-[#85858b]" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[var(--muted-foreground)]" />
                 </QButton>
               </div>
               <div className="flex items-center gap-2">
@@ -392,10 +392,10 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
 
             <SectionCard className="mb-5 flex items-center justify-between gap-6">
               <div className="max-w-[460px]">
-                <h2 className="text-[15px] font-semibold text-[#ededed] mb-2">
+                <h2 className="text-[15px] font-semibold text-[var(--foreground)] mb-2">
                   Let Qontext help your team in Slack.
                 </h2>
-                <p className="text-[13.5px] text-[#85858b] leading-[1.6] mb-5">
+                <p className="text-[13.5px] text-[var(--muted-foreground)] leading-[1.6] mb-5">
                   Mention the Qontext bot in Slack and it answers your team&apos;s
                   questions from this workspace&apos;s knowledge, right in the thread.
                   It reads only what you let it read.
@@ -405,7 +405,7 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                   <a
                     href="#tag-docs"
                     onClick={(e) => e.preventDefault()}
-                    className="inline-flex items-center gap-1.5 text-[13.5px] text-[#8b96fd] hover:underline font-medium"
+                    className="inline-flex items-center gap-1.5 text-[13.5px] text-[var(--primary-text)] hover:underline font-medium"
                   >
                     <span>More about Qontext Tag</span>
                     <ExternalLink className="w-3.5 h-3.5" />
@@ -415,10 +415,10 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             </SectionCard>
 
             <SectionCard className="mb-5">
-              <h2 className="text-[15px] font-semibold text-[#ededed] mb-1.5">
+              <h2 className="text-[15px] font-semibold text-[var(--foreground)] mb-1.5">
                 Instructions
               </h2>
-              <p className="text-[13.5px] text-[#85858b] mb-4">
+              <p className="text-[13.5px] text-[var(--muted-foreground)] mb-4">
                 Instructions guide the tone and format of Qontext Tag answers. They do
                 not change what Qontext Tag can read.
               </p>
@@ -426,10 +426,10 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
                 value={tagInstructions}
                 onChange={(e) => setTagInstructions(e.target.value.slice(0, 4000))}
                 placeholder="Answer in English. Keep answers short."
-                className="w-full h-24 rounded-[10px] bg-[#0f0f10] border border-[rgba(237,237,237,0.14)] p-3 text-[13.5px] text-[#ededed] placeholder:text-[#85858b] outline-none focus:border-white/30 resize-y"
+                className="w-full h-24 rounded-[10px] bg-[var(--sidebar)] border border-[var(--input)] p-3 text-[13.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none focus:border-white/30 resize-y"
               />
               <div className="flex items-center justify-end gap-3 mt-3">
-                <span className="text-[12px] text-[#85858b] tabular-nums">
+                <span className="text-[12px] text-[var(--muted-foreground)] tabular-nums">
                   {tagInstructions.length} / 4,000
                 </span>
                 <QButton
@@ -443,10 +443,10 @@ export function ClientsView({ apiKeys }: ClientsViewProps) {
             </SectionCard>
 
             <SectionCard>
-              <h2 className="text-[15px] font-semibold text-[#ededed]">
+              <h2 className="text-[15px] font-semibold text-[var(--foreground)]">
                 Access controls
               </h2>
-              <p className="text-[13.5px] text-[#85858b] mt-1">
+              <p className="text-[13.5px] text-[var(--muted-foreground)] mt-1">
                 Configure which Context folders Qontext Tag can cite inside Slack
                 channels.
               </p>

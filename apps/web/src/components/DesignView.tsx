@@ -14,7 +14,7 @@ export function DesignView({ workspaceId, onPublishBrandToContext }: DesignViewP
     <ErrorBoundary resetKey={workspaceId} label="Design">
       <Suspense
         fallback={
-          <div className="flex-1 h-full flex items-center justify-center bg-[#141415] text-[13px] text-[#85858b]">
+          <div className="flex-1 h-full flex items-center justify-center bg-[var(--background)] text-[13px] text-[var(--muted-foreground)]">
             Loading design system…
           </div>
         }

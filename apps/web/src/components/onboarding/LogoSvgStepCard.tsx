@@ -73,16 +73,16 @@ export function LogoSvgStepCard({
   return (
     <div className="space-y-4">
       <div className="space-y-1">
-        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[#ededed]">
+        <h1 className="text-[20px] leading-[26px] font-medium tracking-[-0.02em] text-[var(--foreground)]">
           Review brand logo
         </h1>
-        <p className="text-[13px] text-[#a1a1a6]">
+        <p className="text-[13px] text-[var(--ink-secondary)]">
           Logo extracted from {domain}. Upload your own if this isn&apos;t the right one.
         </p>
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
-        <div className="h-[120px] rounded-[8px] border border-[rgba(237,237,237,0.08)] bg-[#0f0f10] flex items-center justify-center p-5">
+        <div className="h-[120px] rounded-[8px] border border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-center p-5">
           <img
             src={summary.darkSrc}
             alt={`${profile.master.brandName} logo`}
@@ -121,7 +121,7 @@ export function LogoSvgStepCard({
               {isUploading ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" strokeWidth={1.5} />
               ) : (
-                <Upload className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+                <Upload className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               )}
               <span>{isUploading ? 'Uploading…' : 'Upload logo'}</span>
             </QButton>

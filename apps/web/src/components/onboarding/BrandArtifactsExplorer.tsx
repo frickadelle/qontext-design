@@ -120,7 +120,7 @@ export function BrandArtifactsExplorer({
     <section
       id="files"
       aria-labelledby="agent-connect-heading"
-      className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] divide-y divide-[rgba(237,237,237,0.08)]"
+      className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] divide-y divide-[rgba(237,237,237,0.08)]"
     >
       {/* 1. Connect coding agents — direct action */}
       <div className="p-5 space-y-4">
@@ -128,17 +128,17 @@ export function BrandArtifactsExplorer({
           <div>
             <h2
               id="agent-connect-heading"
-              className="text-[14px] leading-[20px] font-medium text-[#ededed]"
+              className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]"
             >
               Use in your coding agent
             </h2>
-            <p className="text-[12px] leading-[16px] text-[#85858b] mt-1">
+            <p className="text-[12px] leading-[16px] text-[var(--muted-foreground)] mt-1">
               Connect {profile.master.brandName} live via MCP or drop rules into your repo
             </p>
           </div>
 
           <div
-            className="inline-flex bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[8px] p-1 gap-1"
+            className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[8px] p-1 gap-1"
             role="tablist"
             aria-label="Coding agent target"
           >
@@ -159,8 +159,8 @@ export function BrandArtifactsExplorer({
                   onClick={() => setAgentClient(id)}
                   className={`h-7 px-3 rounded-[6px] text-[12px] leading-[16px] transition-colors cursor-pointer ${
                     selected
-                      ? 'bg-[#232325] text-[#ededed] font-medium'
-                      : 'text-[#85858b] hover:text-[#ededed]'
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {label}
@@ -171,8 +171,8 @@ export function BrandArtifactsExplorer({
         </div>
 
         {agentClient === 'claude' && (
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-2 pl-3">
-            <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[#ededed] overflow-x-auto whitespace-nowrap">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
+            <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--foreground)] overflow-x-auto whitespace-nowrap">
               {claudeCmd}
             </code>
             <QButton
@@ -192,12 +192,12 @@ export function BrandArtifactsExplorer({
         )}
 
         {agentClient === 'cursor' && (
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] px-4 py-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-[8px] bg-[var(--background)] border border-[var(--border)] px-4 py-3">
             <div className="min-w-0">
-              <div className="font-mono-code text-[13px] text-[#ededed] truncate">
+              <div className="font-mono-code text-[13px] text-[var(--foreground)] truncate">
                 .cursor/rules/brand-design.mdc
               </div>
-              <p className="text-[12px] text-[#85858b] mt-0.5">
+              <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
                 Place in your repository to enforce colors, fonts, and copy automatically
               </p>
             </div>
@@ -210,7 +210,7 @@ export function BrandArtifactsExplorer({
                 {copiedId === 'cursor-rules' ? (
                   <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
                 ) : (
-                  <Copy className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                  <Copy className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
                 )}
                 <span>{copiedId === 'cursor-rules' ? 'Copied' : 'Copy'}</span>
               </QButton>
@@ -227,8 +227,8 @@ export function BrandArtifactsExplorer({
         )}
 
         {agentClient === 'mcp' && (
-          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-3 space-y-3">
-            <pre className="font-mono-code text-[12px] leading-[18px] text-[#a1a1a6] overflow-x-auto">
+          <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3 space-y-3">
+            <pre className="font-mono-code text-[12px] leading-[18px] text-[var(--ink-secondary)] overflow-x-auto">
               {mcpJson}
             </pre>
             <div className="flex items-center justify-end gap-2">
@@ -252,12 +252,12 @@ export function BrandArtifactsExplorer({
       {/* 2. Actionable export & edit file rows */}
       <div className="p-5 space-y-3">
         <div className="flex items-center justify-between gap-4">
-          <h3 className="text-[13px] leading-[20px] font-medium text-[#a1a1a6]">
+          <h3 className="text-[13px] leading-[20px] font-medium text-[var(--ink-secondary)]">
             Brand files
           </h3>
         </div>
 
-        <div className="divide-y divide-[rgba(237,237,237,0.08)] border border-[rgba(237,237,237,0.08)] rounded-[8px] bg-[#141415]">
+        <div className="divide-y divide-[rgba(237,237,237,0.08)] border border-[var(--border)] rounded-[8px] bg-[var(--background)]">
           {files.map((file) => {
             const isEditing = editingId === file.id;
             const isCopied = copiedId === file.id;
@@ -268,14 +268,14 @@ export function BrandArtifactsExplorer({
               >
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="font-mono-code text-[13px] font-medium text-[#ededed]">
+                    <span className="font-mono-code text-[13px] font-medium text-[var(--foreground)]">
                       {file.filename}
                     </span>
                     {customContent[file.id] !== undefined && (
                       <span className="font-mono-code text-[11px] text-[#4cc38a]">Edited</span>
                     )}
                   </div>
-                  <p className="text-[12px] text-[#85858b] mt-0.5 truncate">{file.summary}</p>
+                  <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5 truncate">{file.summary}</p>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
@@ -285,7 +285,7 @@ export function BrandArtifactsExplorer({
                       size="sm"
                       onClick={() => (isEditing ? setEditingId(null) : openEditor(file))}
                     >
-                      <Pencil className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                      <Pencil className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
                       <span>{isEditing ? 'Close' : 'Edit'}</span>
                     </QButton>
                   )}
@@ -297,7 +297,7 @@ export function BrandArtifactsExplorer({
                     {isCopied ? (
                       <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
                     ) : (
-                      <Copy className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                      <Copy className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
                     )}
                     <span>{isCopied ? 'Copied' : 'Copy'}</span>
                   </QButton>
@@ -306,7 +306,7 @@ export function BrandArtifactsExplorer({
                     size="sm"
                     onClick={() => downloadTextFile(file.filename, file.content, file.mimeType)}
                   >
-                    <Download className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                    <Download className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
                     <span>Download</span>
                   </QButton>
                 </div>
@@ -317,16 +317,16 @@ export function BrandArtifactsExplorer({
 
         {/* Focused inline editor — only opens when the user chooses to edit a file */}
         {activeEditingFile && (
-          <div className="rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.14)] p-4 space-y-3">
+          <div className="rounded-[8px] bg-[var(--background)] border border-[var(--input)] p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-mono-code text-[13px] font-medium text-[#ededed]">
+              <span className="font-mono-code text-[13px] font-medium text-[var(--foreground)]">
                 Editing {activeEditingFile.filename}
               </span>
               <button
                 type="button"
                 onClick={() => setEditingId(null)}
                 aria-label="Close editor"
-                className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[#85858b] hover:text-[#ededed] hover:bg-[#232325] transition-colors cursor-pointer"
+                className="w-7 h-7 rounded-[6px] inline-flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" strokeWidth={1.5} />
               </button>
@@ -337,7 +337,7 @@ export function BrandArtifactsExplorer({
               onChange={(e) => setDraftText(e.target.value)}
               rows={12}
               spellCheck={false}
-              className="w-full rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.10)] p-3 font-mono-code text-[12px] leading-[18px] text-[#ededed] outline-none focus:border-[rgba(237,237,237,0.28)] resize-y"
+              className="w-full rounded-[6px] bg-[var(--card)] border border-[var(--border)] p-3 font-mono-code text-[12px] leading-[18px] text-[var(--foreground)] outline-none focus:border-[rgba(237,237,237,0.28)] resize-y"
             />
 
             <div className="flex items-center justify-end gap-2">

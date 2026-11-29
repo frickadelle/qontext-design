@@ -47,7 +47,7 @@ export function LiveCrawlPill({
   return (
     <div className="space-y-3">
       <div
-        className="h-11 px-3.5 rounded-[8px] bg-[#141415] border border-[rgba(237,237,237,0.12)] flex items-center justify-between gap-3 transition-colors duration-300"
+        className="h-11 px-3.5 rounded-[8px] bg-[var(--background)] border border-[var(--input)] flex items-center justify-between gap-3 transition-colors duration-300"
         role="status"
         aria-live="polite"
       >
@@ -108,21 +108,21 @@ export function LiveCrawlPill({
             {exiting !== null && (
               <span
                 key={`out-${transitionId}`}
-                className="q-pill-out absolute inset-0 flex items-center font-mono-code text-[12px] text-[#a1a1a6] truncate pointer-events-none"
+                className="q-pill-out absolute inset-0 flex items-center font-mono-code text-[12px] text-[var(--ink-secondary)] truncate pointer-events-none"
               >
                 {exiting}
               </span>
             )}
             <span
               key={`in-${transitionId}`}
-              className={`${exiting !== null ? 'q-pill-in' : ''} absolute inset-0 flex items-center font-mono-code text-[12px] text-[#ededed] truncate`}
+              className={`${exiting !== null ? 'q-pill-in' : ''} absolute inset-0 flex items-center font-mono-code text-[12px] text-[var(--foreground)] truncate`}
             >
               {displayed}
             </span>
           </div>
         </div>
 
-        <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums shrink-0">
+        <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums shrink-0">
           {completedCount} / {totalCount}
         </span>
       </div>

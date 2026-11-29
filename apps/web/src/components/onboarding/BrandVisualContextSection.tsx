@@ -116,18 +116,18 @@ export function BrandVisualContextSection({
     <section
       id="visual-context"
       aria-labelledby="visual-context-heading"
-      className="rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] p-5 space-y-5"
+      className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-5"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <h2 id="visual-context-heading" className="text-[14px] leading-[20px] font-medium text-[#ededed]">
+          <h2 id="visual-context-heading" className="text-[14px] leading-[20px] font-medium text-[var(--foreground)]">
             Visual context &amp; brand sources
           </h2>
-          <p className="text-[12px] text-[#85858b] mt-0.5">
+          <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
             Drop images, folders, ZIPs, PDFs, SVGs, .md rules, or paste website / Drive URLs — distilled into Style &amp; Product refs for Nano Banana and MCP.
           </p>
         </div>
-        <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+        <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
           {activeStyleCount} style · {activeProductCount} product · {clusters.length} clusters
         </span>
       </div>
@@ -147,14 +147,14 @@ export function BrandVisualContextSection({
         }}
         className={`rounded-[10px] border border-dashed p-4 transition-colors ${
           isDragging
-            ? 'border-[#ededed]/40 bg-[#232325]/60'
-            : 'border-[rgba(237,237,237,0.14)] bg-[#141415]'
+            ? 'border-[#ededed]/40 bg-[var(--secondary)]/60'
+            : 'border-[var(--input)] bg-[var(--background)]'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Upload className="w-4 h-4 text-[#a1a1a6] shrink-0" strokeWidth={1.5} />
-            <span className="text-[13px] text-[#ededed]">
+            <Upload className="w-4 h-4 text-[var(--ink-secondary)] shrink-0" strokeWidth={1.5} />
+            <span className="text-[13px] text-[var(--foreground)]">
               {isUploading
                 ? 'Harvesting assets, storing in bucket & distilling clusters…'
                 : 'Drop photos, a folder, ZIP, PDF, SVG, or .md/.txt guidelines'}
@@ -162,11 +162,11 @@ export function BrandVisualContextSection({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => fileInputRef.current?.click()}>
-              <Upload className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+              <Upload className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
               <span>Files / ZIP / MD</span>
             </QButton>
             <QButton variant="outline" size="sm" disabled={isUploading} onClick={() => folderInputRef.current?.click()}>
-              <FolderUp className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+              <FolderUp className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
               <span>Folder</span>
             </QButton>
           </div>
@@ -198,21 +198,21 @@ export function BrandVisualContextSection({
         />
 
         <form
-          className="mt-3 pt-3 border-t border-[rgba(237,237,237,0.08)] flex flex-wrap gap-2"
+          className="mt-3 pt-3 border-t border-[var(--border)] flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void ingestFilesOrUrls([], urlInput);
           }}
         >
-          <div className="flex-1 min-w-[220px] flex items-center gap-2 px-3 h-8 rounded-[7px] bg-[#19191b] border border-[rgba(237,237,237,0.10)]">
-            <Link2 className="w-3.5 h-3.5 text-[#85858b] shrink-0" strokeWidth={1.5} />
+          <div className="flex-1 min-w-[220px] flex items-center gap-2 px-3 h-8 rounded-[7px] bg-[var(--card)] border border-[var(--border)]">
+            <Link2 className="w-3.5 h-3.5 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
             <input
               type="text"
               value={urlInput}
               onChange={(e) => setUrlInput(e.target.value)}
               placeholder="Paste website, Google Drive, or direct image URLs…"
               aria-label="Brand source URLs"
-              className="w-full bg-transparent text-[12px] text-[#ededed] placeholder:text-[#6f6f76] outline-none"
+              className="w-full bg-transparent text-[12px] text-[var(--foreground)] placeholder:text-[#6f6f76] outline-none"
             />
           </div>
           <QButton type="submit" variant="primary" size="sm" disabled={isUploading || !urlInput.trim()}>
@@ -221,7 +221,7 @@ export function BrandVisualContextSection({
         </form>
 
         {(uploadSummary || uploadError) && (
-          <div className={`mt-2.5 text-[12px] ${uploadError ? 'text-[#e5484d]' : 'text-[#a1a1a6]'}`}>
+          <div className={`mt-2.5 text-[12px] ${uploadError ? 'text-[#e5484d]' : 'text-[var(--ink-secondary)]'}`}>
             {uploadError ?? uploadSummary}
           </div>
         )}
@@ -233,16 +233,16 @@ export function BrandVisualContextSection({
               return (
                 <span
                   key={`${s.id}-${s.status}`}
-                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] font-mono-code text-[11px] text-[#a1a1a6]"
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[6px] bg-[var(--card)] border border-[var(--border)] font-mono-code text-[11px] text-[var(--ink-secondary)]"
                   title={s.error || s.sourceUrl || s.name}
                 >
-                  <span className="truncate max-w-[160px] text-[#ededed]">{s.name}</span>
+                  <span className="truncate max-w-[160px] text-[var(--foreground)]">{s.name}</span>
                   <span
                     className={
                       badge.tone === 'error'
                         ? 'text-[#e5484d]'
                         : badge.tone === 'muted'
-                          ? 'text-[#85858b]'
+                          ? 'text-[var(--muted-foreground)]'
                           : 'text-[#34d399]'
                     }
                   >
@@ -252,7 +252,7 @@ export function BrandVisualContextSection({
               );
             })}
             {sources.length > 8 && (
-              <span className="font-mono-code text-[11px] text-[#85858b] self-center">
+              <span className="font-mono-code text-[11px] text-[var(--muted-foreground)] self-center">
                 +{sources.length - 8} more
               </span>
             )}
@@ -261,13 +261,13 @@ export function BrandVisualContextSection({
 
         {guidelines.length > 0 && (
           <div className="mt-3 pt-3 border-t border-[rgba(237,237,237,0.06)] flex flex-wrap items-center gap-2">
-            <span className="font-mono-code text-[12px] text-[#85858b]">
+            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
               Active rules
             </span>
             {guidelines.slice(0, 4).map((g, idx) => (
               <span
                 key={idx}
-                className="px-2 py-0.5 rounded-[4px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] text-[12px] text-[#a1a1a6] truncate max-w-[280px]"
+                className="px-2 py-0.5 rounded-[4px] bg-[var(--card)] border border-[var(--border)] text-[12px] text-[var(--ink-secondary)] truncate max-w-[280px]"
                 title={g}
               >
                 {g}
@@ -288,8 +288,8 @@ export function BrandVisualContextSection({
               onClick={() => setActiveClusterId('all')}
               className={`px-3 py-1 rounded-[6px] text-[12px] transition-colors cursor-pointer tabular-nums ${
                 activeClusterId === 'all'
-                  ? 'bg-[#232325] text-[#ededed] font-medium'
-                  : 'text-[#85858b] hover:text-[#ededed]'
+                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
               }`}
             >
               All photos ({images.length})
@@ -303,22 +303,22 @@ export function BrandVisualContextSection({
                 onClick={() => setActiveClusterId(c.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[6px] text-[12px] transition-colors cursor-pointer tabular-nums ${
                   activeClusterId === c.id
-                    ? 'bg-[#232325] text-[#ededed] font-medium'
-                    : 'text-[#85858b] hover:text-[#ededed]'
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                 }`}
               >
                 <span>{c.name}</span>
-                <span className="font-mono-code text-[#85858b]">{c.goldenReferenceIds.length}</span>
+                <span className="font-mono-code text-[var(--muted-foreground)]">{c.goldenReferenceIds.length}</span>
               </button>
             ))}
           </div>
 
           {activeCluster && (
-            <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 space-y-3">
+            <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-[13px] font-medium text-[#ededed]">{activeCluster.name}</span>
+                    <span className="text-[13px] font-medium text-[var(--foreground)]">{activeCluster.name}</span>
                     <span className="inline-flex items-center gap-1 font-mono-code text-[12px] text-[#4cc38a] tabular-nums">
                       <Star className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>{activeCluster.styleReferenceIds?.length ?? activeCluster.goldenReferenceIds.length} style</span>
@@ -328,7 +328,7 @@ export function BrandVisualContextSection({
                       <span>{activeCluster.productReferenceIds?.length ?? 0} product</span>
                     </span>
                   </div>
-                  <p className="text-[12px] text-[#a1a1a6] mt-1">{activeCluster.summary}</p>
+                  <p className="text-[12px] text-[var(--ink-secondary)] mt-1">{activeCluster.summary}</p>
                 </div>
                 {activeCluster.nanoBananaPrompt && (
                   <QButton
@@ -336,7 +336,7 @@ export function BrandVisualContextSection({
                     size="sm"
                     onClick={() => onCopy(activeCluster.nanoBananaPrompt, `${activeCluster.name} prompt`)}
                   >
-                    <Copy className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+                    <Copy className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
                     <span>Copy Nano Banana prompt</span>
                   </QButton>
                 )}
@@ -345,13 +345,13 @@ export function BrandVisualContextSection({
               {/* Visual DNA: Signature Palette Swatches + Optics + Lighting/Color + Anti-Slop Don'ts */}
               {activeCluster.signaturePalette && activeCluster.signaturePalette.length > 0 && (
                 <div className="flex flex-wrap items-center gap-2" aria-label="Cluster signature palette">
-                  <span className="font-mono-code text-[12px] text-[#85858b]">Palette</span>
+                  <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">Palette</span>
                   {activeCluster.signaturePalette.map((hex) => (
                     <button
                       key={hex}
                       type="button"
                       onClick={() => onCopy(hex, hex)}
-                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-[#19191b] border border-[rgba(237,237,237,0.10)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[#ededed] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-[var(--card)] border border-[var(--border)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[var(--foreground)] transition-colors cursor-pointer"
                       title={`Copy ${hex}`}
                     >
                       <span
@@ -364,17 +364,17 @@ export function BrandVisualContextSection({
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2 text-[12px] font-mono-code text-[#a1a1a6]">
+              <div className="flex flex-wrap gap-2 text-[12px] font-mono-code text-[var(--ink-secondary)]">
                 {activeCluster.mediumAndOptics && (
-                  <span className="px-2 py-0.5 rounded-[4px] bg-[#19191b] text-[#ededed]">
+                  <span className="px-2 py-0.5 rounded-[4px] bg-[var(--card)] text-[var(--foreground)]">
                     Optics: {activeCluster.mediumAndOptics}
                   </span>
                 )}
                 {activeCluster.lighting && (
-                  <span className="px-2 py-0.5 rounded-[4px] bg-[#19191b]">Light: {activeCluster.lighting}</span>
+                  <span className="px-2 py-0.5 rounded-[4px] bg-[var(--card)]">Light: {activeCluster.lighting}</span>
                 )}
                 {activeCluster.color && (
-                  <span className="px-2 py-0.5 rounded-[4px] bg-[#19191b]">Color: {activeCluster.color}</span>
+                  <span className="px-2 py-0.5 rounded-[4px] bg-[var(--card)]">Color: {activeCluster.color}</span>
                 )}
                 {clusterDonts.length > 0 && (
                   <span className="px-2 py-0.5 rounded-[4px] bg-[#2a1c1d] border border-[#e5484d]/25 text-[#f28b8d]">
@@ -389,13 +389,13 @@ export function BrandVisualContextSection({
 
       {/* Fallback shared photoStyle summary when no separate clusters exist yet */}
       {clusters.length === 0 && profile.photoStyle?.summary && (
-        <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.08)] p-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[var(--border)] p-4 flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1 min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[#ededed]">
-              <Sparkles className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+            <div className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--foreground)]">
+              <Sparkles className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
               <span>Distilled photo style</span>
             </div>
-            <p className="text-[12px] text-[#a1a1a6]">{profile.photoStyle.summary}</p>
+            <p className="text-[12px] text-[var(--ink-secondary)]">{profile.photoStyle.summary}</p>
           </div>
           {profile.photoStyle.generationPrompt && (
             <QButton
@@ -403,7 +403,7 @@ export function BrandVisualContextSection({
               size="sm"
               onClick={() => onCopy(profile.photoStyle!.generationPrompt, 'photo style prompt')}
             >
-              <Copy className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+              <Copy className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
               <span>Copy prompt</span>
             </QButton>
           )}
@@ -421,15 +421,15 @@ export function BrandVisualContextSection({
             return (
               <div
                 key={img.id}
-                className={`rounded-[10px] border overflow-hidden bg-[#141415] flex flex-col transition-opacity ${
+                className={`rounded-[10px] border overflow-hidden bg-[var(--background)] flex flex-col transition-opacity ${
                   excluded
                     ? 'border-[rgba(237,237,237,0.05)] opacity-55'
                     : isProductRef
                       ? 'border-[#f5b942]/30'
-                      : 'border-[rgba(237,237,237,0.10)]'
+                      : 'border-[var(--border)]'
                 }`}
               >
-                <div className="relative h-[132px] bg-[#0f0f10]">
+                <div className="relative h-[132px] bg-[var(--sidebar)]">
                   <img
                     src={thumb}
                     alt={img.subject || img.alt || 'Brand reference'}
@@ -454,18 +454,18 @@ export function BrandVisualContextSection({
                     )}
                   </div>
                   {img.referenceScore !== undefined && (
-                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-[4px] bg-black/75 text-[#a1a1a6] font-mono-code text-[11px] tabular-nums">
+                    <span className="absolute top-2 right-2 px-2 py-0.5 rounded-[4px] bg-black/75 text-[var(--ink-secondary)] font-mono-code text-[11px] tabular-nums">
                       {img.referenceScore}/10
                     </span>
                   )}
                 </div>
                 <div className="p-3 flex-1 flex flex-col justify-between gap-2">
                   <div>
-                    <div className="text-[13px] font-medium text-[#ededed] line-clamp-2">
+                    <div className="text-[13px] font-medium text-[var(--foreground)] line-clamp-2">
                       {img.subject || img.alt || img.id}
                     </div>
                     {img.anchorObjects?.length ? (
-                      <div className="text-[12px] text-[#85858b] mt-1 truncate">
+                      <div className="text-[12px] text-[var(--muted-foreground)] mt-1 truncate">
                         {img.anchorObjects.join(' · ')}
                       </div>
                     ) : null}
@@ -492,7 +492,7 @@ export function BrandVisualContextSection({
                           className={`px-2 py-1 rounded-[4px] border text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                             active
                               ? activeClass
-                              : 'bg-[#19191b] text-[#85858b] border-[rgba(237,237,237,0.08)] hover:text-[#ededed]'
+                              : 'bg-[var(--card)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]'
                           }`}
                         >
                           {opt.label}
@@ -506,7 +506,7 @@ export function BrandVisualContextSection({
           })}
         </div>
       ) : (
-        <div className="rounded-[10px] bg-[#141415] border border-[rgba(237,237,237,0.06)] px-4 py-6 text-center text-[13px] text-[#85858b]">
+        <div className="rounded-[10px] bg-[var(--background)] border border-[rgba(237,237,237,0.06)] px-4 py-6 text-center text-[13px] text-[var(--muted-foreground)]">
           No reference photos yet. Drop images, a folder, ZIP, PDF, .md rules, or paste a website URL above to build visual style clusters.
         </div>
       )}

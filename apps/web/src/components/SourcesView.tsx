@@ -24,12 +24,12 @@ interface SourcesViewProps {
 
 function ProviderBadge({ provider }: { provider: DataSourceRow['provider'] }) {
   if (provider === 'confluence') {
-    return <BookOpen className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />;
+    return <BookOpen className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />;
   }
   if (provider === 'slack') {
-    return <Hash className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />;
+    return <Hash className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />;
   }
-  return <Globe className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />;
+  return <Globe className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />;
 }
 
 const CONNECTOR_TILES = [
@@ -62,10 +62,10 @@ export function SourcesView({ sources }: SourcesViewProps) {
       {/* Hero banner card */}
       <SectionCard className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
         <div className="max-w-[440px]">
-          <h2 className="text-[15px] font-medium text-[#ededed] mb-2">
+          <h2 className="text-[15px] font-medium text-[var(--foreground)] mb-2">
             Connect your data sources
           </h2>
-          <p className="text-[14px] text-[#a1a1a6] leading-[1.55] mb-4">
+          <p className="text-[14px] text-[var(--ink-secondary)] leading-[1.55] mb-4">
             Connectors sync data from the tools your team already uses, like Google
             Drive, Notion, or Confluence, straight into your context repository.
             Connect them once, and Qontext keeps it up to date automatically.
@@ -73,7 +73,7 @@ export function SourcesView({ sources }: SourcesViewProps) {
           <a
             href="#sources-docs"
             onClick={(e) => e.preventDefault()}
-            className="inline-flex items-center gap-2 text-[13px] text-[#8b96fd] hover:underline font-medium"
+            className="inline-flex items-center gap-2 text-[13px] text-[var(--primary-text)] hover:underline font-medium"
           >
             <span>More about data sources</span>
             <ExternalLink className="w-4 h-4" strokeWidth={1.5} />
@@ -89,7 +89,7 @@ export function SourcesView({ sources }: SourcesViewProps) {
                 key={tile.name}
                 type="button"
                 title={tile.name}
-                className="w-14 h-14 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] hover:border-[rgba(237,237,237,0.20)] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-14 h-14 rounded-[10px] bg-[var(--card)] border border-[var(--border)] hover:border-[rgba(237,237,237,0.20)] text-[var(--ink-secondary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <Icon className="w-[18px] h-[18px]" strokeWidth={1.5} />
               </button>
@@ -103,7 +103,7 @@ export function SourcesView({ sources }: SourcesViewProps) {
                 key={tile.name}
                 type="button"
                 title={tile.name}
-                className="w-14 h-14 rounded-[10px] bg-[#19191b] border border-[rgba(237,237,237,0.08)] hover:border-[rgba(237,237,237,0.20)] text-[#a1a1a6] hover:text-[#ededed] flex items-center justify-center transition-colors cursor-pointer"
+                className="w-14 h-14 rounded-[10px] bg-[var(--card)] border border-[var(--border)] hover:border-[rgba(237,237,237,0.20)] text-[var(--ink-secondary)] hover:text-[var(--foreground)] flex items-center justify-center transition-colors cursor-pointer"
               >
                 <Icon className="w-[18px] h-[18px]" strokeWidth={1.5} />
               </button>
@@ -113,10 +113,10 @@ export function SourcesView({ sources }: SourcesViewProps) {
       </SectionCard>
 
       {/* Sources table */}
-      <div className="rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#141415] overflow-hidden">
+      <div className="rounded-[12px] border border-[var(--border)] bg-[var(--background)] overflow-hidden">
         <table className="w-full border-collapse text-left">
           <thead>
-            <tr className="border-b border-[rgba(237,237,237,0.08)] text-[12px] text-[#85858b]">
+            <tr className="border-b border-[var(--border)] text-[12px] text-[var(--muted-foreground)]">
               <th className="py-3 pl-5 pr-2 w-10 font-normal" />
               <th className="py-3 px-3 font-normal">Name</th>
               <th className="py-3 px-3 font-normal">Syncs</th>
@@ -129,16 +129,16 @@ export function SourcesView({ sources }: SourcesViewProps) {
             {sources.map((src) => (
               <tr
                 key={src.id}
-                className="hover:bg-[#19191b] transition-colors text-[14px]"
+                className="hover:bg-[var(--card)] transition-colors text-[14px]"
               >
                 <td className="py-3 pl-5 pr-2">
                   <ProviderBadge provider={src.provider} />
                 </td>
-                <td className="py-3 px-3 font-medium text-[#ededed]">{src.name}</td>
+                <td className="py-3 px-3 font-medium text-[var(--foreground)]">{src.name}</td>
                 <td className="py-3 px-3">
-                  <div className="text-[#ededed]">{src.syncFrequency}</div>
+                  <div className="text-[var(--foreground)]">{src.syncFrequency}</div>
                   {src.lastSync && (
-                    <div className="text-[12px] text-[#85858b] mt-0.5 tabular-nums">
+                    <div className="text-[12px] text-[var(--muted-foreground)] mt-0.5 tabular-nums">
                       {src.lastSync}
                     </div>
                   )}
@@ -150,16 +150,16 @@ export function SourcesView({ sources }: SourcesViewProps) {
                       <span>Sync enabled</span>
                     </span>
                   ) : (
-                    <span className="text-[12px] text-[#85858b]">Not configured</span>
+                    <span className="text-[12px] text-[var(--muted-foreground)]">Not configured</span>
                   )}
                 </td>
                 <td className="py-3 px-3">
                   {src.continuousUpdates ? (
-                    <span className="font-mono-code text-[12px] text-[#a1a1a6]">
+                    <span className="font-mono-code text-[12px] text-[var(--ink-secondary)]">
                       {src.continuousUpdates}
                     </span>
                   ) : (
-                    <span className="text-[#85858b]">—</span>
+                    <span className="text-[var(--muted-foreground)]">—</span>
                   )}
                 </td>
                 <td className="py-3 px-4 text-right">

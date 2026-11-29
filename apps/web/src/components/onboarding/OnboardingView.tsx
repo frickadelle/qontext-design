@@ -280,7 +280,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
   if (mode === 'import') {
     return (
-      <Suspense fallback={<div className="flex-1 bg-[#141415]" />}>
+      <Suspense fallback={<div className="flex-1 bg-[var(--background)]" />}>
         <OnboardingIntake
           onCompleteProfile={handleCompleteImport}
           onBack={() => setMode('hub')}
@@ -303,12 +303,12 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             onClick={() => setSelectedPath(node.path)}
             className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
               active
-                ? 'bg-[#232325] text-[#ededed] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                : 'text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/50'
+                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
             }`}
           >
             <span className="flex items-center gap-2 min-w-0">
-              <Icon className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
+              <Icon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
               <span className="text-[14px] truncate">{node.label}</span>
             </span>
             {hasGap && (
@@ -316,7 +316,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             )}
           </button>
           {node.children && node.children.length > 0 && (
-            <div className="ml-3 pl-2 mt-1 space-y-1 border-l border-[rgba(237,237,237,0.08)]">
+            <div className="ml-3 pl-2 mt-1 space-y-1 border-l border-[var(--border)]">
               {renderFolderTree(node.children)}
             </div>
           )}
@@ -328,11 +328,11 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
   const isCleanSetup = selectedPath === CLEAN_SETUP_PATH;
 
   return (
-    <div className="flex-1 flex min-w-0 h-full bg-[#141415]">
-      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex-col p-4 gap-6 select-none">
+    <div className="flex-1 flex min-w-0 h-full bg-[var(--background)]">
+      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[var(--surface-subtle)] border-r border-[var(--border)] flex-col p-4 gap-6 select-none">
         <div className="flex items-baseline justify-between px-2">
-          <span className="text-[12px] leading-[16px] text-[#85858b]">Folders</span>
-          <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b] tabular-nums">
+          <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">Folders</span>
+          <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] tabular-nums">
             {flatNodes.length + 2}
           </span>
         </div>
@@ -340,8 +340,8 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
         <nav className="flex-1 overflow-y-auto space-y-1" aria-label="Brand folders">
           {renderFolderTree(profile.contextTree)}
 
-          <div className="pt-4 mt-4 border-t border-[rgba(237,237,237,0.08)] space-y-1">
-            <div className="px-2 pb-1 text-[11px] font-mono-code text-[#85858b]">
+          <div className="pt-4 mt-4 border-t border-[var(--border)] space-y-1">
+            <div className="px-2 pb-1 text-[11px] font-mono-code text-[var(--muted-foreground)]">
               Clean v2 (Compare)
             </div>
             {[
@@ -357,11 +357,11 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                   onClick={() => setSelectedPath(item.path)}
                   className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-white/30 ${
                     active
-                      ? 'bg-[#232325] text-[#ededed] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                      : 'text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/50'
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
                   }`}
                 >
-                  <ItemIcon className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
+                  <ItemIcon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                   <span className="text-[14px] truncate">{item.label}</span>
                 </button>
               );
@@ -369,33 +369,33 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
           </div>
         </nav>
 
-        <div className="pt-4 border-t border-[rgba(237,237,237,0.08)] space-y-1">
+        <div className="pt-4 border-t border-[var(--border)] space-y-1">
           <QButton variant="outline" className="w-full justify-center" onClick={() => setMode('import')}>
-            <Plus className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+            <Plus className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
             <span>Import brand</span>
           </QButton>
           <button
             type="button"
             onClick={handleOpenBrandBook}
-            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
-            <BookOpen className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+            <BookOpen className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
             <span>Open Brand Book</span>
           </button>
           <a
             href={`/api/brands/${encodeURIComponent(brandSlug)}/design.md`}
             target="_blank"
             rel="noreferrer"
-            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/60 flex items-center justify-center gap-2 transition-colors"
+            className="w-full h-8 px-2 rounded-[8px] text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/60 flex items-center justify-center gap-2 transition-colors"
           >
-            <Download className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+            <Download className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
             <span>Open DESIGN.md</span>
           </a>
         </div>
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <div className="lg:hidden border-b border-[rgba(237,237,237,0.08)] bg-[#121213] px-3 py-2 flex items-center gap-2 shrink-0">
+        <div className="lg:hidden border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 flex items-center gap-2 shrink-0">
           <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
             {[
               ...flatNodes.map((n) => ({ id: n.id, path: n.path, label: n.label })),
@@ -410,8 +410,8 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                   onClick={() => setSelectedPath(node.path)}
                   className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#232325] text-[#ededed] font-medium'
-                      : 'text-[#85858b] hover:text-[#ededed]'
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                      : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
                   {node.label}
@@ -420,16 +420,16 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             })}
           </div>
           <QButton variant="outline" size="sm" className="shrink-0" onClick={() => setMode('import')}>
-            <Plus className="w-3.5 h-3.5 text-[#a1a1a6]" strokeWidth={1.5} />
+            <Plus className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
             <span>Import</span>
           </QButton>
         </div>
 
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 pb-10 sm:pb-12">
           <div className="max-w-[1040px] mx-auto">
-            <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[rgba(237,237,237,0.08)]">
+            <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[var(--border)]">
               <div className="flex items-baseline gap-3 flex-wrap">
-                <h1 className="text-[24px] leading-[28px] font-medium text-[#ededed]">
+                <h1 className="text-[24px] leading-[28px] font-medium text-[var(--foreground)]">
                   {isCleanBrandbook
                     ? `${master.brandName} · Brandbook`
                     : isCleanSetup
@@ -438,7 +438,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                         ? master.brandName
                         : selectedNode.label}
                 </h1>
-                <span className="font-mono-code text-[12px] leading-[16px] text-[#85858b]">
+                <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
                   {statusText ??
                     (isCleanBrandbook
                       ? `/api/brands/${brandSlug}`
@@ -452,7 +452,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
 
               <div className="flex flex-wrap items-center gap-2">
                 <QButton variant="outline" size="sm" onClick={handleOpenBrandBook}>
-                  <BookOpen className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+                  <BookOpen className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
                   <span>Brand book</span>
                 </QButton>
                 <QButton variant="primary" size="sm" onClick={handleSyncToContext}>
@@ -469,7 +469,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
             )}
 
             {isCleanSetup ? (
-              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.06)]" />}>
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
                 <SetupInstructionsPanel profile={profile} onCopy={copyText} />
               </Suspense>
             ) : isCleanBrandbook ? (
@@ -516,7 +516,7 @@ export default function OnboardingView({ workspaceId, onPublishToContext }: Onbo
                 }}
               />
             ) : (
-              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[#19191b] border border-[rgba(237,237,237,0.06)]" />}>
+              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
                 <BrandFolderPanel
                   activeSub={activeSub}
                   activeGap={activeGap}

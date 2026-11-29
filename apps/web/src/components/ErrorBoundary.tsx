@@ -33,16 +33,16 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     if (!this.state.error) return this.props.children;
 
     return (
-      <div className="flex-1 h-full flex items-center justify-center bg-[#141415] p-6">
-        <div className="max-w-[440px] w-full rounded-[14px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-6">
-          <div className="flex items-center gap-2.5 text-[#ededed] font-semibold text-[15px] mb-2">
+      <div className="flex-1 h-full flex items-center justify-center bg-[var(--background)] p-6">
+        <div className="max-w-[440px] w-full rounded-[14px] border border-[var(--border)] bg-[var(--card)] p-6">
+          <div className="flex items-center gap-2.5 text-[var(--foreground)] font-semibold text-[15px] mb-2">
             <ShieldAlert className="w-4 h-4 text-rose-400 shrink-0" />
             <span>Failed to load {this.props.label ?? 'this view'}</span>
           </div>
-          <p className="text-[13px] text-[#85858b] mb-4">
+          <p className="text-[13px] text-[var(--muted-foreground)] mb-4">
             A new version may have just deployed. Reload the page to fetch the latest bundle.
           </p>
-          <p className="text-[12px] font-mono text-rose-300/90 bg-[#0f0f10] border border-[rgba(237,237,237,0.08)] rounded-[8px] px-3 py-2 mb-4 break-words">
+          <p className="text-[12px] font-mono text-rose-300/90 bg-[var(--sidebar)] border border-[var(--border)] rounded-[8px] px-3 py-2 mb-4 break-words">
             {this.state.error.message || 'Unexpected rendering error'}
           </p>
           <div className="flex items-center gap-2">

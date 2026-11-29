@@ -75,8 +75,8 @@ export function ContextView({
     <SplitPane>
       <SplitSidebar>
         <SplitHeader>
-          <span className="text-[13px] font-medium text-[#ededed]">Context</span>
-          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums">
+          <span className="text-[13px] font-medium text-[var(--foreground)]">Context</span>
+          <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums">
             {tree.length} folders
           </span>
         </SplitHeader>
@@ -92,15 +92,15 @@ export function ContextView({
             }}
             className={`w-full h-8 px-2.5 rounded-[8px] flex items-center justify-between text-[13px] transition-colors mb-1 cursor-pointer ${
               selectedMode === 'structure'
-                ? 'bg-[#232325] text-[#ededed] font-medium'
-                : 'text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/50'
+                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
             }`}
           >
             <span className="flex items-center gap-2">
-              <StructureTreeIcon className="w-4 h-4 text-[#85858b]" />
+              <StructureTreeIcon className="w-4 h-4 text-[var(--muted-foreground)]" />
               <span>Structure</span>
             </span>
-            <span className="text-[12px] text-[#85858b]">Set up</span>
+            <span className="text-[12px] text-[var(--muted-foreground)]">Set up</span>
           </button>
 
           {/* Folders */}
@@ -112,12 +112,12 @@ export function ContextView({
                   <button
                     type="button"
                     onClick={() => toggleFolder(folder.id)}
-                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2 text-[13px] text-[#a1a1a6] hover:text-[#ededed] hover:bg-[#232325]/50 transition-colors text-left cursor-pointer"
+                    className="w-full h-8 px-2.5 rounded-[8px] flex items-center gap-2 text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50 transition-colors text-left cursor-pointer"
                   >
                     {isOpen ? (
-                      <FolderOpen className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
+                      <FolderOpen className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                     ) : (
-                      <Folder className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
+                      <Folder className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                     )}
                     <span className="truncate">{folder.name}</span>
                   </button>
@@ -138,11 +138,11 @@ export function ContextView({
                             }}
                             className={`w-full h-8 px-2 rounded-[8px] flex items-center gap-2 text-[13px] transition-colors text-left cursor-pointer ${
                               isSelected
-                                ? 'bg-[#232325] text-[#ededed] font-medium'
-                                : 'text-[#85858b] hover:text-[#ededed] hover:bg-[#232325]/50'
+                                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                                : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
                             }`}
                           >
-                            <FileText className="w-4 h-4 text-[#85858b] shrink-0" strokeWidth={1.5} />
+                            <FileText className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
                             <span className="truncate">{file.name}</span>
                           </button>
                         );
@@ -156,17 +156,17 @@ export function ContextView({
         </div>
 
         {/* Bottom action bar */}
-        <div className="p-3 border-t border-[rgba(237,237,237,0.08)] flex items-center gap-2">
+        <div className="p-3 border-t border-[var(--border)] flex items-center gap-2">
           <QButton
             variant="outline"
             onClick={handleQuickNewFile}
             className="flex-1 justify-center"
           >
-            <Plus className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+            <Plus className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
             <span className="truncate">New file or folder</span>
           </QButton>
           <QButton variant="outline" size="icon" title="Storage settings">
-            <Settings className="w-4 h-4 text-[#a1a1a6]" strokeWidth={1.5} />
+            <Settings className="w-4 h-4 text-[var(--ink-secondary)]" strokeWidth={1.5} />
           </QButton>
         </div>
       </SplitSidebar>
@@ -175,27 +175,27 @@ export function ContextView({
         <SplitHeader className="px-6">
           <div className="flex items-center gap-2 min-w-0">
             {selectedMode === 'none' && (
-              <span className="font-mono-code text-[12px] text-[#85858b]">
+              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
                 Workspace files and rules
               </span>
             )}
             {selectedMode === 'structure' && (
               <>
-                <span className="text-[13px] font-medium text-[#ededed]">
+                <span className="text-[13px] font-medium text-[var(--foreground)]">
                   Structure
                 </span>
-                <Info className="w-4 h-4 text-[#85858b]" strokeWidth={1.5} />
+                <Info className="w-4 h-4 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               </>
             )}
             {selectedMode === 'file' && selectedEntry && (
               <div className="flex items-center gap-1.5 text-[13px] truncate">
-                <span className="text-[#85858b]">{selectedEntry.parentName}</span>
-                <span className="text-[#85858b]">/</span>
-                <span className="text-[#ededed] font-medium truncate">
+                <span className="text-[var(--muted-foreground)]">{selectedEntry.parentName}</span>
+                <span className="text-[var(--muted-foreground)]">/</span>
+                <span className="text-[var(--foreground)] font-medium truncate">
                   {selectedEntry.file.name}
                 </span>
                 {selectedEntry.file.updatedAt && (
-                  <span className="ml-2 font-mono-code text-[12px] text-[#85858b]">
+                  <span className="ml-2 font-mono-code text-[12px] text-[var(--muted-foreground)]">
                     {selectedEntry.file.updatedAt}
                   </span>
                 )}
@@ -228,7 +228,7 @@ export function ContextView({
               size="icon"
               onClick={onToggleChat}
               title="Toggle chat"
-              className={chatOpen ? 'bg-[#232325] text-[#ededed]' : ''}
+              className={chatOpen ? 'bg-[var(--secondary)] text-[var(--foreground)]' : ''}
             >
               <MessageCircle className="w-4 h-4" strokeWidth={1.5} />
             </QButton>
@@ -254,7 +254,7 @@ export function ContextView({
                   setDirty(true);
                 }}
                 placeholder="Describe how files in this folder should be organized — placement rules, naming, what goes where"
-                className="w-full h-full min-h-[420px] bg-transparent text-[14px] leading-relaxed text-[#a1a1a6] placeholder:text-[#85858b] outline-none resize-none"
+                className="w-full h-full min-h-[420px] bg-transparent text-[14px] leading-relaxed text-[var(--ink-secondary)] placeholder:text-[var(--muted-foreground)] outline-none resize-none"
               />
             </div>
           )}
@@ -267,7 +267,7 @@ export function ContextView({
                   onUpdateFile(selectedEntry.file.id, e.target.value);
                   setDirty(true);
                 }}
-                className="w-full h-full min-h-[460px] bg-transparent text-[14px] leading-relaxed text-[#a1a1a6] font-mono-code outline-none resize-none"
+                className="w-full h-full min-h-[460px] bg-transparent text-[14px] leading-relaxed text-[var(--ink-secondary)] font-mono-code outline-none resize-none"
               />
             </div>
           )}

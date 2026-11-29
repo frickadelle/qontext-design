@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 /**
- * Unified Qontext Inset Paper Container (#141415 rounded box floating on #0f0f10 shell)
+ * Unified Qontext Inset Paper Container (rounded box floating on --sidebar shell)
  */
 export function InsetPanel({
   children,
@@ -12,7 +12,7 @@ export function InsetPanel({
 }) {
   return (
     <div
-      className={`h-full bg-[#141415] border border-[rgba(237,237,237,0.08)] rounded-[14px] overflow-hidden flex min-w-0 ${className}`}
+      className={`h-full bg-[var(--background)] border border-[var(--border)] rounded-[14px] overflow-hidden flex min-w-0 shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:shadow-none ${className}`}
     >
       {children}
     </div>
@@ -28,7 +28,7 @@ export function SplitPane({
   className?: string;
 }) {
   return (
-    <div className={`flex-1 flex min-w-0 h-full bg-[#141415] ${className}`}>
+    <div className={`flex-1 flex min-w-0 h-full bg-[var(--background)] ${className}`}>
       {children}
     </div>
   );
@@ -44,7 +44,7 @@ export function SplitSidebar({
 }) {
   return (
     <aside
-      className={`w-[240px] shrink-0 bg-[#121213] border-r border-[rgba(237,237,237,0.08)] flex flex-col select-none ${className}`}
+      className={`w-[240px] shrink-0 bg-[var(--surface-subtle)] border-r border-[var(--border)] flex flex-col select-none ${className}`}
     >
       {children}
     </aside>
@@ -60,7 +60,7 @@ export function SplitMain({
   className?: string;
 }) {
   return (
-    <div className={`flex-1 flex flex-col min-w-0 bg-[#141415] ${className}`}>
+    <div className={`flex-1 flex flex-col min-w-0 bg-[var(--background)] ${className}`}>
       {children}
     </div>
   );
@@ -76,7 +76,7 @@ export function SplitHeader({
 }) {
   return (
     <div
-      className={`h-14 px-4 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-2 shrink-0 ${className}`}
+      className={`h-14 px-4 border-b border-[var(--border)] flex items-center justify-between gap-2 shrink-0 ${className}`}
     >
       {children}
     </div>
@@ -96,8 +96,8 @@ export function EmptyState({
   return (
     <div className="m-auto text-center pb-14 select-none px-6">
       <div className="flex justify-center mb-4">{illustration}</div>
-      <h2 className="text-[15px] font-medium text-[#ededed] mb-1">{title}</h2>
-      <p className="text-[13px] text-[#85858b] max-w-[42ch]">{description}</p>
+      <h2 className="text-[15px] font-medium text-[var(--foreground)] mb-1">{title}</h2>
+      <p className="text-[13px] text-[var(--muted-foreground)] max-w-[42ch]">{description}</p>
     </div>
   );
 }
@@ -114,7 +114,7 @@ export function PageScroll({
   withSubnav?: boolean;
 }) {
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-[#141415]">
+    <div className="flex-1 h-full overflow-y-auto bg-[var(--background)]">
       <div
         className={`max-w-[1040px] mx-auto px-4 sm:px-8 lg:px-10 pt-6 sm:pt-10 lg:pt-14 pb-12 sm:pb-16 ${
           withSubnav ? 'flex flex-col md:flex-row gap-6 md:gap-10 items-start' : ''
@@ -136,7 +136,7 @@ export function PageHeader({
 }) {
   return (
     <div className="flex items-center justify-between gap-4 mb-6 min-h-[34px]">
-      <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[#ededed] leading-tight">
+      <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-[var(--foreground)] leading-tight">
         {title}
       </h1>
       {action}
@@ -154,7 +154,7 @@ export function SectionCard({
 }) {
   return (
     <div
-      className={`rounded-[12px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-6 ${className}`}
+      className={`rounded-[12px] border border-[var(--border)] bg-[var(--card)] p-6 ${className}`}
     >
       {children}
     </div>

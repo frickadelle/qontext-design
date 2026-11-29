@@ -322,20 +322,20 @@ export function OnboardingIntake({
   const initCommand = `npx @qontext/agent-kit init --source ${origin}/api/brands/${brandSlug}`;
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 h-full bg-[#141415] overflow-hidden">
-      <header className="h-12 px-3 sm:px-5 border-b border-[rgba(237,237,237,0.08)] flex items-center justify-between gap-3 shrink-0">
+    <div className="flex-1 flex flex-col min-w-0 h-full bg-[var(--background)] overflow-hidden">
+      <header className="h-12 px-3 sm:px-5 border-b border-[var(--border)] flex items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0 whitespace-nowrap">
           <button
             type="button"
             onClick={onBack}
-            className="h-7 inline-flex items-center gap-1.5 text-[13px] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer shrink-0"
+            className="h-7 inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer shrink-0"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
             <span>Back</span>
           </button>
           <span className="text-[rgba(237,237,237,0.14)] shrink-0">/</span>
-          <span className="text-[13px] font-medium text-[#ededed] truncate">Import brand</span>
-          <span className="font-mono-code text-[12px] text-[#85858b] tabular-nums shrink-0">
+          <span className="text-[13px] font-medium text-[var(--foreground)] truncate">Import brand</span>
+          <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums shrink-0">
             {step} / {STEP_LABELS.length}
           </span>
         </div>
@@ -352,10 +352,10 @@ export function OnboardingIntake({
                   onClick={() => reachable && setStep(item.id)}
                   className={`h-6 px-2 rounded-[6px] font-mono-code text-[11px] whitespace-nowrap shrink-0 transition-colors ${
                     step === item.id
-                      ? 'bg-[#232325] text-[#ededed] border border-[rgba(237,237,237,0.08)]'
+                      ? 'bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)]'
                       : reachable
-                        ? 'text-[#85858b] hover:text-[#ededed] cursor-pointer'
-                        : 'text-[#85858b]/40 cursor-default'
+                        ? 'text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer'
+                        : 'text-[var(--muted-foreground)]/40 cursor-default'
                   }`}
                 >
                   {item.label}
@@ -368,9 +368,9 @@ export function OnboardingIntake({
             <button
               type="button"
               onClick={() => setShowKeyInput((v) => !v)}
-              className="h-7 inline-flex items-center gap-1.5 text-[12px] px-2.5 rounded-[6px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] text-[#a1a1a6] hover:text-[#ededed] transition-colors cursor-pointer shrink-0"
+              className="h-7 inline-flex items-center gap-1.5 text-[12px] px-2.5 rounded-[6px] border border-[var(--border)] bg-[var(--card)] text-[var(--ink-secondary)] hover:text-[var(--foreground)] transition-colors cursor-pointer shrink-0"
             >
-              <KeyRound className="w-3.5 h-3.5 text-[#85858b]" strokeWidth={1.5} />
+              <KeyRound className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               <span className={`w-1.5 h-1.5 rounded-full ${hasAnyKey ? 'bg-[#4cc38a]' : 'bg-[#e5a93c]'}`} />
             </button>
           )}
@@ -381,13 +381,13 @@ export function OnboardingIntake({
         <div className="q-onboarding-halo" aria-hidden="true" />
         <div className="relative z-10 w-full max-w-[540px] space-y-4">
           {showKeyInput && !envKeyPresent && (
-            <div className="flex items-center gap-2 rounded-[10px] border border-[rgba(237,237,237,0.08)] bg-[#19191b] p-2.5">
+            <div className="flex items-center gap-2 rounded-[10px] border border-[var(--border)] bg-[var(--card)] p-2.5">
               <input
                 type="password"
                 value={keyDraft}
                 onChange={(e) => setKeyDraft(e.target.value)}
                 placeholder="Optional Gemini API key (for PDFs)"
-                className="flex-1 h-8 px-2.5 rounded-[6px] bg-[#141415] border border-[rgba(237,237,237,0.12)] text-[13px] text-[#ededed] placeholder:text-[#85858b] outline-none"
+                className="flex-1 h-8 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] text-[13px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
               />
               <QButton
                 variant="primary"

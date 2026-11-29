@@ -34,8 +34,8 @@ import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 const BrandFolderPanel = lazy(() =>
   import('./BrandFolderPanel').then((m) => ({ default: m.BrandFolderPanel }))
 );
-const SetupInstructionsPanel = lazy(() =>
-  import('./SetupInstructionsPanel').then((m) => ({ default: m.SetupInstructionsPanel }))
+const BrandArtifactsExplorer = lazy(() =>
+  import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
 );
 const OnboardingIntake = lazy(() =>
   import('./OnboardingIntake').then((m) => ({ default: m.OnboardingIntake }))
@@ -176,6 +176,28 @@ export default function OnboardingView({
   const handleUpdateColor = (index: number, hex: string) => {
     const colors = profile.master.colors.map((c, i) => (i === index ? { ...c, hex } : c));
     void persistProfile({ ...profile, master: { ...profile.master, colors } }, `Updated ${hex}`);
+  };
+
+  const handleUpdateTypography = (role: 'heading' | 'body', family: string) => {
+    const nextTypo = [...profile.master.typography];
+    if (role === 'heading') {
+      if (nextTypo[0]) {
+        nextTypo[0] = { ...nextTypo[0], family };
+      } else {
+        nextTypo.push({ role: 'Heading', family, weight: '600', size: '36px', lineHeight: '1.15', sample: profile.master.brandName });
+      }
+    } else {
+      const bodyIdx = nextTypo.findIndex((t) => /body/i.test(t.role));
+      if (bodyIdx >= 0) {
+        nextTypo[bodyIdx] = { ...nextTypo[bodyIdx], family };
+      } else {
+        nextTypo.push({ role: 'Body', family, weight: '400', size: '16px', lineHeight: '1.5', sample: profile.master.tagline });
+      }
+    }
+    void persistProfile(
+      { ...profile, master: { ...profile.master, typography: nextTypo } },
+      `Updated ${role} font to ${family}`
+    );
   };
 
   const handleAddVoiceRule = (rule: string) => {
@@ -506,7 +528,14 @@ export default function OnboardingView({
 
             {isCleanSetup ? (
               <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
-                <SetupInstructionsPanel profile={profile} onCopy={copyText} />
+                <BrandArtifactsExplorer
+                  profile={profile}
+                  onCopy={copyText}
+                  onPublishFile={(filename, content) => {
+                    onPublishToContext(filename, content);
+                    flashStatus(`Saved /design-system/${filename} to Context`);
+                  }}
+                />
               </Suspense>
             ) : isCleanBrandbook ? (
               <BrandSpecimenRoot
@@ -516,6 +545,7 @@ export default function OnboardingView({
                 onChangeLogoMode={setLogoMode}
                 onCopy={copyText}
                 onUpdateColor={handleUpdateColor}
+                onUpdateTypography={handleUpdateTypography}
                 onUpdateVoiceAxis={handleUpdateVoiceAxis}
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}
@@ -537,6 +567,7 @@ export default function OnboardingView({
                 onChangeLogoMode={setLogoMode}
                 onCopy={copyText}
                 onUpdateColor={handleUpdateColor}
+                onUpdateTypography={handleUpdateTypography}
                 onUpdateVoiceAxis={handleUpdateVoiceAxis}
                 onAddVoiceRule={handleAddVoiceRule}
                 onResolveQuestion={handleResolveQuestion}

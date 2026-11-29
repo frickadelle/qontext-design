@@ -31,6 +31,7 @@ interface BrandSpecimenRootProps {
   onChangeLogoMode: (mode: 'dark' | 'light') => void;
   onCopy: (value: string, label: string) => void;
   onUpdateColor: (index: number, hex: string) => void;
+  onUpdateTypography?: (role: 'heading' | 'body', family: string) => void;
   onUpdateVoiceAxis?: (axisId: string, value: number) => void;
   onAddVoiceRule: (rule: string) => void;
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
@@ -66,6 +67,7 @@ export function BrandSpecimenRoot({
   onChangeLogoMode,
   onCopy,
   onUpdateColor,
+  onUpdateTypography,
   onUpdateVoiceAxis,
   onAddVoiceRule,
   onResolveQuestion,
@@ -78,6 +80,8 @@ export function BrandSpecimenRoot({
   const logoUploadRef = useRef<HTMLInputElement | null>(null);
   const [editingColorIdx, setEditingColorIdx] = useState<number | null>(null);
   const [hexDraft, setHexDraft] = useState('');
+  const [editingFontRole, setEditingFontRole] = useState<'heading' | 'body' | null>(null);
+  const [fontDraft, setFontDraft] = useState('');
 
   const brandSlug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
   const primaryDisplayFont = master.typography[0]?.family ?? 'Geist';
@@ -399,36 +403,97 @@ export function BrandSpecimenRoot({
             </div>
           </div>
 
-          {/* Typography */}
-          <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 flex flex-col gap-4">
+          {/* Typography (aligned specimen + inline editable Heading/Body fonts) */}
+          <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0">
             <div className="flex items-center justify-between h-6">
               <span className="text-[13px] font-medium text-[var(--ink-secondary)]">Typography</span>
+              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">
+                {onUpdateTypography ? 'Click to copy or edit' : 'Click to copy'}
+              </span>
             </div>
 
-            <div className="flex flex-col divide-y divide-[rgba(237,237,237,0.08)]">
-              <div className="py-3 first:pt-0 flex items-center justify-between gap-3">
-                <span className="text-[14px] text-[var(--ink-secondary)]">Heading</span>
-                <button
-                  type="button"
-                  onClick={() => onCopy(primaryDisplayFont, primaryDisplayFont)}
-                  className="px-2.5 py-1 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[var(--foreground)] transition-colors cursor-pointer"
-                >
-                  {primaryDisplayFont}
-                </button>
-              </div>
-              <div className="py-3 flex items-center justify-between gap-3">
-                <span className="text-[14px] text-[var(--ink-secondary)]">Body</span>
-                <button
-                  type="button"
-                  onClick={() => onCopy(primaryBodyFont, primaryBodyFont)}
-                  className="px-2.5 py-1 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[13px] text-[var(--foreground)] transition-colors cursor-pointer"
-                >
-                  {primaryBodyFont}
-                </button>
-              </div>
+            <div className="rounded-[8px] border border-[var(--border)] bg-[var(--background)] px-3.5 py-3 flex items-baseline justify-between gap-3">
+              <span
+                className="text-[28px] leading-[1] font-semibold tracking-[-0.03em] text-[var(--foreground)] shrink-0"
+                style={{ fontFamily: `"${primaryDisplayFont}", Inter, -apple-system, BlinkMacSystemFont, sans-serif` }}
+              >
+                Aa
+              </span>
+              <span
+                className="text-[13px] leading-[18px] text-[var(--muted-foreground)] truncate"
+                style={{ fontFamily: `"${primaryBodyFont}", Inter, -apple-system, BlinkMacSystemFont, sans-serif` }}
+              >
+                {primaryDisplayFont} / {primaryBodyFont}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-[64px_1fr] items-center gap-x-3 gap-y-2.5">
+              {([
+                { role: 'heading' as const, label: 'Heading', value: primaryDisplayFont },
+                { role: 'body' as const, label: 'Body', value: primaryBodyFont },
+              ]).map((row) => {
+                const isEditing = editingFontRole === row.role;
+                return (
+                  <div key={row.role} className="contents">
+                    <span className="text-[13px] text-[var(--ink-secondary)]">{row.label}</span>
+                    <div className="flex items-center justify-end gap-1.5 min-w-0">
+                      {isEditing ? (
+                        <input
+                          type="text"
+                          value={fontDraft}
+                          onChange={(e) => setFontDraft(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' && fontDraft.trim()) {
+                              onUpdateTypography?.(row.role, fontDraft.trim());
+                              setEditingFontRole(null);
+                            } else if (e.key === 'Escape') {
+                              setEditingFontRole(null);
+                            }
+                          }}
+                          aria-label={`${row.label} font family`}
+                          className="w-full max-w-[160px] h-7 px-2 rounded-[6px] bg-[var(--background)] border border-[var(--input)] font-mono-code text-[12px] text-[var(--foreground)] outline-none"
+                          autoFocus
+                        />
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => onCopy(row.value, row.value)}
+                          className="h-7 px-2.5 rounded-[6px] bg-[var(--background)] border border-[var(--input)] hover:border-[rgba(237,237,237,0.24)] font-mono-code text-[12px] text-[var(--foreground)] truncate max-w-[160px] transition-colors cursor-pointer"
+                          title={row.value}
+                        >
+                          {row.value}
+                        </button>
+                      )}
+                      {onUpdateTypography && (
+                        <button
+                          type="button"
+                          title={isEditing ? `Save ${row.label} font` : `Edit ${row.label} font`}
+                          onClick={() => {
+                            if (isEditing) {
+                              if (fontDraft.trim()) onUpdateTypography(row.role, fontDraft.trim());
+                              setEditingFontRole(null);
+                            } else {
+                              setEditingFontRole(row.role);
+                              setFontDraft(row.value);
+                            }
+                          }}
+                          className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+                        >
+                          {isEditing ? (
+                            <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          ) : (
+                            <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+
               {typeScaleSizes.length > 0 && (
-                <div className="py-3 last:pb-0 flex items-center justify-between gap-3 flex-wrap">
-                  <span className="text-[14px] text-[var(--ink-secondary)]">Scale</span>
+                <div className="contents">
+                  <span className="text-[13px] text-[var(--ink-secondary)] self-start pt-1">Scale</span>
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
                     {typeScaleSizes.map((size) => (
                       <button

@@ -1,6 +1,5 @@
 import { useRef, useState } from 'react';
 import { Loader2, Upload } from 'lucide-react';
-import { F13_ACCEPTED_IMAGE_TYPES, readReferenceImageFile } from '../../lib/f13';
 import type { BrandLogoAsset, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import {
@@ -8,10 +7,30 @@ import {
   tintMonochromeSvg,
 } from './onboardingFlowUtils';
 
+const ACCEPTED_RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const MAX_LOGO_BYTES = 5 * 1024 * 1024;
+
+function readRasterFileAsDataUrl(file: File): Promise<string> {
+  if (file.size > MAX_LOGO_BYTES) {
+    return Promise.reject(new Error('Logo file exceeds the 5 MB limit.'));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result !== 'string') {
+        reject(new Error('Could not read the uploaded logo file.'));
+        return;
+      }
+      resolve(reader.result);
+    };
+    reader.onerror = () => reject(new Error('Could not read the uploaded logo file.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 interface LogoSvgStepCardProps {
   profile: BrandSystemProfile;
   domain: string;
-  convertedByF13?: boolean;
   onUpdateLogo: (logos: { onDark: BrandLogoAsset; onLight: BrandLogoAsset }) => void;
   onBack: () => void;
   onContinue: () => void;
@@ -20,7 +39,6 @@ interface LogoSvgStepCardProps {
 export function LogoSvgStepCard({
   profile,
   domain,
-  convertedByF13 = false,
   onUpdateLogo,
   onBack,
   onContinue,
@@ -28,8 +46,12 @@ export function LogoSvgStepCard({
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const [surface, setSurface] = useState<'light' | 'dark'>(() =>
+    profile.logos?.onLight || !profile.logos?.onDark ? 'light' : 'dark'
+  );
 
-  const summary = resolveLogoSvgSummary(profile, domain, convertedByF13);
+  const summary = resolveLogoSvgSummary(profile, domain);
+  const activeSrc = surface === 'light' ? summary.lightSrc : summary.darkSrc;
 
   const handleUploadLogo = async (files: FileList | null) => {
     const file = files?.[0];
@@ -49,13 +71,13 @@ export function LogoSvgStepCard({
       return;
     }
 
-    if (F13_ACCEPTED_IMAGE_TYPES.has(file.type)) {
+    if (ACCEPTED_RASTER_TYPES.has(file.type)) {
       setIsUploading(true);
       try {
-        const refImg = await readReferenceImageFile(file);
+        const dataUrl = await readRasterFileAsDataUrl(file);
         onUpdateLogo({
-          onDark: { surface: 'dark', dataUri: refImg.dataUrl },
-          onLight: { surface: 'light', dataUri: refImg.dataUrl },
+          onDark: { surface: 'dark', dataUri: dataUrl },
+          onLight: { surface: 'light', dataUri: dataUrl },
         });
       } catch (err) {
         setUploadError(
@@ -77,14 +99,44 @@ export function LogoSvgStepCard({
           Review brand logo
         </h1>
         <p className="text-[13px] text-[var(--ink-secondary)]">
-          Logo extracted from {domain}. Upload your own if this isn&apos;t the right one.
+          {summary.sourceLabel}. Upload your own if this isn&apos;t the right one.
         </p>
       </div>
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
-        <div className="h-[120px] rounded-[8px] border border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-center p-5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-mono-code text-[11.5px] text-[var(--muted-foreground)]">
+            {summary.badgeText}
+          </span>
+          <div
+            className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]"
+            role="group"
+            aria-label="Logo preview surface"
+          >
+            {(['light', 'dark'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setSurface(m)}
+                className={`px-2 py-0.5 rounded-[4px] text-[11.5px] capitalize transition-colors cursor-pointer ${
+                  surface === m
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)]'
+                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+                }`}
+              >
+                {m}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div
+          className={`h-[120px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-5 transition-colors ${
+            surface === 'dark' ? 'bg-[#141415]' : 'bg-[#ffffff]'
+          }`}
+        >
           <img
-            src={summary.darkSrc}
+            src={activeSrc}
             alt={`${profile.master.brandName} logo`}
             className="max-h-14 max-w-[260px] object-contain select-none"
           />

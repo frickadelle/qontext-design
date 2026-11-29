@@ -29,6 +29,7 @@ import {
   buildCrawledStagesFromPages,
   buildPendingCrawlStages,
   type CrawlStage,
+  type ExtractionSourceKind,
   extractDisplayDomain,
   normalizeWebsiteUrl,
 } from './onboardingFlowUtils';
@@ -79,9 +80,9 @@ export function OnboardingIntake({
   const [stageIdx, setStageIdx] = useState(0);
   const [stagePhase, setStagePhase] = useState<'running' | 'done'>('running');
   const [crawlComplete, setCrawlComplete] = useState(false);
+  const [sourceKind, setSourceKind] = useState<ExtractionSourceKind>('website');
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
-  const [convertedByF13, setConvertedByF13] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -96,7 +97,13 @@ export function OnboardingIntake({
   useEffect(() => {
     if (step !== 2 || crawlComplete || stages.length === 0) return;
 
-    const delay = stagePhase === 'running' ? 1150 : 480;
+    const delay = profile
+      ? stagePhase === 'running'
+        ? 420
+        : 260
+      : stagePhase === 'running'
+        ? 1450
+        : 520;
     const timer = window.setTimeout(() => {
       if (profile) {
         if (stagePhase === 'running') {
@@ -173,7 +180,6 @@ export function OnboardingIntake({
       },
     };
     setError(null);
-    setConvertedByF13(false);
     setProfile(starter);
     setCrawlComplete(true);
     setStep(3);
@@ -193,12 +199,38 @@ export function OnboardingIntake({
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
-    const activeDomain = extractDisplayDomain(activeRawUrl || 'brand');
+
+    const isFigma = isFigmaUrl(activeRawUrl);
+    const isSingleJson =
+      !normalized &&
+      uploads.length === 1 &&
+      uploads[0].name.toLowerCase().endsWith('.json') &&
+      Boolean(uploads[0].textContent);
+    const isSinglePdf =
+      !normalized &&
+      uploads.length === 1 &&
+      (uploads[0].mimeType.includes('pdf') || uploads[0].name.toLowerCase().endsWith('.pdf')) &&
+      Boolean(uploads[0].base64Data || uploads[0].rawFile);
+
+    const detectedSource: ExtractionSourceKind = isFigma
+      ? 'figma'
+      : isSingleJson
+        ? 'tokens'
+        : isSinglePdf
+          ? 'pdf'
+          : !normalized && uploads.length > 0
+            ? 'files'
+            : 'website';
+
+    const activeDomain =
+      isSingleJson || isSinglePdf
+        ? uploads[0].name
+        : extractDisplayDomain(activeRawUrl || uploads[0]?.name || 'brand');
 
     setError(null);
     setProfile(null);
-    setConvertedByF13(false);
-    setStages(buildPendingCrawlStages(activeDomain));
+    setSourceKind(detectedSource);
+    setStages(buildPendingCrawlStages(activeDomain, detectedSource));
     setStageIdx(0);
     setStagePhase('running');
     setCrawlComplete(false);
@@ -209,24 +241,19 @@ export function OnboardingIntake({
       let crawledPages: Array<{ url?: string; status?: string }> | undefined;
       let alreadyTriedUrlExtract = false;
 
-      if (isFigmaUrl(activeRawUrl)) {
+      if (isFigma) {
         const rawExtracted = await extractBrandFromFigma(activeRawUrl, figmaToken);
         if (runIdRef.current !== currentRun) return;
         resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
-      } else if (!normalized && uploads.length === 1 && uploads[0].name.toLowerCase().endsWith('.json') && uploads[0].textContent) {
-        const parsedTokens = JSON.parse(uploads[0].textContent) as Record<string, unknown>;
+      } else if (isSingleJson) {
+        const parsedTokens = JSON.parse(uploads[0].textContent!) as Record<string, unknown>;
         const rawExtracted = await extractBrandFromTokensJson(parsedTokens, {
           brandName: uploads[0].name.replace(/\.json$/i, ''),
           sourceName: uploads[0].name,
         });
         if (runIdRef.current !== currentRun) return;
         resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
-      } else if (
-        !normalized &&
-        uploads.length === 1 &&
-        (uploads[0].mimeType.includes('pdf') || uploads[0].name.toLowerCase().endsWith('.pdf')) &&
-        (uploads[0].base64Data || uploads[0].rawFile)
-      ) {
+      } else if (isSinglePdf) {
         const pdfUpload = uploads[0];
         const rawExtracted = await extractBrandFromPdf({
           pdfBase64: pdfUpload.base64Data,
@@ -333,7 +360,7 @@ export function OnboardingIntake({
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
             <span>Back</span>
           </button>
-          <span className="text-[rgba(237,237,237,0.14)] shrink-0">/</span>
+          <span className="text-[var(--border)] shrink-0">/</span>
           <span className="text-[13px] font-medium text-[var(--foreground)] truncate">Import brand</span>
           <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] tabular-nums shrink-0">
             {step} / {STEP_LABELS.length}
@@ -402,83 +429,83 @@ export function OnboardingIntake({
             </div>
           )}
 
-          {step === 1 && (
-            <UrlEntryCard
-              urlInput={urlInput}
-              onChangeUrl={setUrlInput}
-              figmaToken={figmaToken}
-              onChangeFigmaToken={setFigmaToken}
-              intentBrief={intentBrief}
-              onChangeIntentBrief={setIntentBrief}
-              uploads={uploads}
-              onSelectFiles={(files) => void handleFiles(files)}
-              onRemoveUpload={(id) => setUploads((prev) => prev.filter((u) => u.id !== id))}
-              error={uploadError || error}
-              onSubmit={(override) => void handleStartExtraction(override)}
-              onStartIntentPreset={handleStartIntentPreset}
-            />
-          )}
+          <div key={step} className="q-step-enter">
+            {step === 1 && (
+              <UrlEntryCard
+                urlInput={urlInput}
+                onChangeUrl={setUrlInput}
+                figmaToken={figmaToken}
+                onChangeFigmaToken={setFigmaToken}
+                intentBrief={intentBrief}
+                onChangeIntentBrief={setIntentBrief}
+                uploads={uploads}
+                onSelectFiles={(files) => void handleFiles(files)}
+                onRemoveUpload={(id) => setUploads((prev) => prev.filter((u) => u.id !== id))}
+                error={uploadError || error}
+                onSubmit={(override) => void handleStartExtraction(override)}
+                onStartIntentPreset={handleStartIntentPreset}
+              />
+            )}
 
-          {step === 2 && (
-            <CrawlProgressCard
-              domain={domain}
-              profile={profile}
-              liveLabel={liveLabel}
-              crawlComplete={crawlComplete}
-              stepComplete={stagePhase === 'done'}
-              completedCount={completedCount}
-              totalCount={stages.length}
-              onCancel={() => {
-                runIdRef.current += 1;
-                abortRef.current?.abort();
-                setStep(1);
-              }}
-              onContinue={() => setStep(3)}
-            />
-          )}
+            {step === 2 && (
+              <CrawlProgressCard
+                domain={domain}
+                sourceKind={sourceKind}
+                profile={profile}
+                liveLabel={liveLabel}
+                crawlComplete={crawlComplete}
+                stepComplete={stagePhase === 'done'}
+                completedCount={completedCount}
+                totalCount={stages.length}
+                onCancel={() => {
+                  runIdRef.current += 1;
+                  abortRef.current?.abort();
+                  setStep(1);
+                }}
+                onContinue={() => setStep(3)}
+              />
+            )}
 
-          {step === 3 && profile && (
-            <ColorPaletteStepCard
-              brandName={profile.master.brandName}
-              colors={profile.master.colors}
-              onChangeColors={(colors) =>
-                setProfile({ ...profile, master: { ...profile.master, colors } })
-              }
-              onBack={() => setStep(1)}
-              onContinue={() => setStep(4)}
-            />
-          )}
+            {step === 3 && profile && (
+              <ColorPaletteStepCard
+                brandName={profile.master.brandName}
+                colors={profile.master.colors}
+                onChangeColors={(colors) =>
+                  setProfile({ ...profile, master: { ...profile.master, colors } })
+                }
+                onBack={() => setStep(1)}
+                onContinue={() => setStep(4)}
+              />
+            )}
 
-          {step === 4 && profile && (
-            <LogoSvgStepCard
-              profile={profile}
-              domain={domain}
-              convertedByF13={convertedByF13}
-              onUpdateLogo={(logos) => {
-                setConvertedByF13(false);
-                setProfile({
-                  ...profile,
-                  logos: {
-                    ...profile.logos,
-                    ...logos,
-                  },
-                });
-              }}
-              onBack={() => setStep(3)}
-              onContinue={() => setStep(5)}
-            />
-          )}
+            {step === 4 && profile && (
+              <LogoSvgStepCard
+                profile={profile}
+                domain={domain}
+                onUpdateLogo={(logos) => {
+                  setProfile({
+                    ...profile,
+                    logos: {
+                      ...profile.logos,
+                      ...logos,
+                    },
+                  });
+                }}
+                onBack={() => setStep(3)}
+                onContinue={() => setStep(5)}
+              />
+            )}
 
-          {step === 5 && profile && (
-            <LivePreviewReadyCard
-              profile={profile}
-              domain={domain}
-              convertedByF13={convertedByF13}
-              initCommand={initCommand}
-              onBack={() => setStep(4)}
-              onOpenHub={() => void handleComplete()}
-            />
-          )}
+            {step === 5 && profile && (
+              <LivePreviewReadyCard
+                profile={profile}
+                domain={domain}
+                initCommand={initCommand}
+                onBack={() => setStep(4)}
+                onOpenHub={() => void handleComplete()}
+              />
+            )}
+          </div>
         </div>
       </div>
     </div>

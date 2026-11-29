@@ -1,6 +1,8 @@
 import { ensureStandaloneSvg, isMonochromeSvg } from '../../lib/logoAsset';
 import type { BrandLogoAsset, BrandSystemProfile } from '../../types/brandSystem';
 
+export type ExtractionSourceKind = 'website' | 'figma' | 'pdf' | 'tokens' | 'files';
+
 export interface CrawlStage {
   id: string;
   runningLabel: string;
@@ -9,7 +11,7 @@ export interface CrawlStage {
 }
 
 export interface LogoSvgSummary {
-  statusKind: 'converted-f13' | 'native-svg' | 'generated-vector';
+  statusKind: 'native-svg' | 'raster-image' | 'generated-wordmark';
   headline: string;
   badgeText: string;
   sourceLabel: string;
@@ -49,19 +51,44 @@ export function formatCrawledPath(pageUrl: string, fallbackDomain: string): stri
   }
 }
 
-export function buildPendingCrawlStages(domain: string): CrawlStage[] {
-  return [
-    { id: 'home', runningLabel: `Crawling ${domain}`, doneLabel: `Crawled ${domain}`, phase: 'running' },
-    { id: 'features', runningLabel: `Crawling ${domain}/features`, doneLabel: `Crawled ${domain}/features`, phase: 'running' },
-    { id: 'pricing', runningLabel: `Crawling ${domain}/pricing`, doneLabel: `Crawled ${domain}/pricing`, phase: 'running' },
-    { id: 'docs', runningLabel: `Crawling ${domain}/docs`, doneLabel: `Crawled ${domain}/docs`, phase: 'running' },
-    {
-      id: 'svg',
-      runningLabel: 'Converting logo to SVG & extracting tokens',
-      doneLabel: 'Converted logo to SVG & extracted tokens',
-      phase: 'running',
-    },
-  ];
+export function buildPendingCrawlStages(
+  target: string,
+  sourceKind: ExtractionSourceKind = 'website'
+): CrawlStage[] {
+  switch (sourceKind) {
+    case 'figma':
+      return [
+        { id: 'figma-fetch', runningLabel: 'Reading Figma file & styles', doneLabel: 'Read Figma file & styles', phase: 'running' },
+        { id: 'figma-tokens', runningLabel: 'Extracting variables, colors & typography', doneLabel: 'Extracted variables, colors & typography', phase: 'running' },
+        { id: 'tokens', runningLabel: 'Building DESIGN.md & Brand RAG', doneLabel: 'Built DESIGN.md & Brand RAG', phase: 'running' },
+      ];
+    case 'pdf':
+      return [
+        { id: 'pdf-parse', runningLabel: `Reading ${target}`, doneLabel: `Read ${target}`, phase: 'running' },
+        { id: 'pdf-visuals', runningLabel: 'Extracting colors, fonts & embedded visuals', doneLabel: 'Extracted colors, fonts & embedded visuals', phase: 'running' },
+        { id: 'tokens', runningLabel: 'Building DESIGN.md & Brand RAG', doneLabel: 'Built DESIGN.md & Brand RAG', phase: 'running' },
+      ];
+    case 'tokens':
+      return [
+        { id: 'tokens-parse', runningLabel: `Parsing ${target}`, doneLabel: `Parsed ${target}`, phase: 'running' },
+        { id: 'tokens-map', runningLabel: 'Mapping colors, typography & spacing', doneLabel: 'Mapped colors, typography & spacing', phase: 'running' },
+        { id: 'tokens', runningLabel: 'Building DESIGN.md & Brand RAG', doneLabel: 'Built DESIGN.md & Brand RAG', phase: 'running' },
+      ];
+    case 'files':
+      return [
+        { id: 'files-read', runningLabel: 'Reading attached brand files', doneLabel: 'Read attached brand files', phase: 'running' },
+        { id: 'files-synth', runningLabel: 'Synthesizing colors, voice & brand rules', doneLabel: 'Synthesized colors, voice & brand rules', phase: 'running' },
+        { id: 'tokens', runningLabel: 'Building DESIGN.md & Brand RAG', doneLabel: 'Built DESIGN.md & Brand RAG', phase: 'running' },
+      ];
+    case 'website':
+    default:
+      return [
+        { id: 'home', runningLabel: `Loading ${target}`, doneLabel: `Loaded ${target}`, phase: 'running' },
+        { id: 'styles', runningLabel: 'Measuring colors, typography & webfonts', doneLabel: 'Measured colors, typography & webfonts', phase: 'running' },
+        { id: 'logos', runningLabel: 'Extracting header logo & brand imagery', doneLabel: 'Extracted header logo & brand imagery', phase: 'running' },
+        { id: 'tokens', runningLabel: 'Building DESIGN.md & Brand RAG', doneLabel: 'Built DESIGN.md & Brand RAG', phase: 'running' },
+      ];
+  }
 }
 
 export function buildCrawledStagesFromPages(
@@ -70,28 +97,36 @@ export function buildCrawledStagesFromPages(
 ): CrawlStage[] {
   const validPages = (pagesCrawled ?? [])
     .filter((p) => typeof p.url === 'string' && p.url.trim())
-    .slice(0, 8);
+    .slice(0, 6);
 
   if (validPages.length === 0) {
-    return buildPendingCrawlStages(domain);
+    return buildPendingCrawlStages(domain, 'website');
   }
 
   const pageStages: CrawlStage[] = validPages.map((page, idx) => {
     const label = formatCrawledPath(page.url!, domain);
     return {
       id: `page-${idx}`,
-      runningLabel: `Crawling ${label}`,
-      doneLabel: `Crawled ${label}`,
+      runningLabel: `Scanning ${label}`,
+      doneLabel: `Scanned ${label}`,
       phase: 'done',
     };
   });
 
-  pageStages.push({
-    id: 'svg',
-    runningLabel: 'Converting logo to SVG & extracting tokens',
-    doneLabel: 'Converted logo to SVG & extracted tokens',
-    phase: 'done',
-  });
+  pageStages.push(
+    {
+      id: 'assets',
+      runningLabel: 'Extracting colors, fonts & header logo',
+      doneLabel: 'Extracted colors, fonts & header logo',
+      phase: 'done',
+    },
+    {
+      id: 'tokens',
+      runningLabel: 'Building DESIGN.md & Brand RAG',
+      doneLabel: 'Built DESIGN.md & Brand RAG',
+      phase: 'done',
+    }
+  );
 
   return pageStages;
 }
@@ -181,8 +216,7 @@ function resolveAssetSrc(logo?: BrandLogoAsset): string | null {
 
 export function resolveLogoSvgSummary(
   profile: BrandSystemProfile,
-  domain: string,
-  convertedByF13: boolean
+  domain: string
 ): LogoSvgSummary {
   const brandName = profile.master.brandName || domain;
   const slug =
@@ -211,6 +245,15 @@ export function resolveLogoSvgSummary(
       onLight?.dataUri?.startsWith('data:image/svg+xml')
   );
 
+  const hasAnyRaster = Boolean(
+    isRasterLogo(onDark) ||
+      isRasterLogo(onLight) ||
+      isRasterLogo(mark) ||
+      onDark?.imageUrl ||
+      onLight?.imageUrl ||
+      mark?.imageUrl
+  );
+
   const fallbackDark = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'dark'));
   const fallbackLight = svgMarkupToDataUrl(buildWordmarkSvg(brandName, 'light'));
 
@@ -228,12 +271,12 @@ export function resolveLogoSvgSummary(
       resolveAssetSrc(mark) ||
       fallbackLight;
 
-  if (convertedByF13) {
+  if (hasAnySvg) {
     return {
-      statusKind: 'converted-f13',
-      headline: 'Logo converted to SVG',
-      badgeText: 'Raster -> SVG · 2 variants',
-      sourceLabel: `${domain} -> F13 Espresso SVG`,
+      statusKind: 'native-svg',
+      headline: 'Native SVG logo',
+      badgeText: 'Vector SVG',
+      sourceLabel: `Extracted from ${domain}`,
       darkSrc,
       lightSrc,
       darkFilename: `${slug}-white.svg`,
@@ -241,24 +284,24 @@ export function resolveLogoSvgSummary(
     };
   }
 
-  if (hasAnySvg) {
+  if (hasAnyRaster) {
     return {
-      statusKind: 'native-svg',
-      headline: 'Logo converted to SVG',
-      badgeText: 'SVG vector · 2 variants',
-      sourceLabel: `${domain} -> normalized SVG`,
+      statusKind: 'raster-image',
+      headline: 'Brand logo image',
+      badgeText: 'Extracted image',
+      sourceLabel: `Extracted from ${domain}`,
       darkSrc,
       lightSrc,
-      darkFilename: `${slug}-white.svg`,
-      lightFilename: `${slug}-black.svg`,
+      darkFilename: `${slug}-dark.png`,
+      lightFilename: `${slug}-light.png`,
     };
   }
 
   return {
-    statusKind: 'generated-vector',
-    headline: 'Logo converted to SVG',
-    badgeText: 'Vector SVG · 2 variants',
-    sourceLabel: `${domain} -> clean SVG wordmark`,
+    statusKind: 'generated-wordmark',
+    headline: 'Wordmark fallback',
+    badgeText: 'Wordmark fallback',
+    sourceLabel: `No logo detected on ${domain}`,
     darkSrc,
     lightSrc,
     darkFilename: `${slug}-white.svg`,

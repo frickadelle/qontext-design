@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { SAMPLE_BRAND_PROFILES } from '../src/data/onboardingPresets.ts';
 import {
   buildCrawledStagesFromPages,
+  buildPendingCrawlStages,
   contrastRatio,
   extractDisplayDomain,
   isRasterLogo,
@@ -13,7 +14,7 @@ import {
   tintMonochromeSvg,
 } from '../src/components/onboarding/onboardingFlowUtils.ts';
 
-describe('4-step onboarding flow helpers', () => {
+describe('onboarding flow helpers', () => {
   test('normalizes bare domains and extracts clean display domain', () => {
     assert.equal(normalizeWebsiteUrl('finn.com'), 'https://finn.com');
     assert.equal(normalizeWebsiteUrl('https://www.finn.com/de-DE'), 'https://www.finn.com/de-DE');
@@ -21,21 +22,37 @@ describe('4-step onboarding flow helpers', () => {
     assert.equal(extractDisplayDomain('https://www.finn.com/de-DE/autos'), 'finn.com');
   });
 
-  test('builds live crawl stages from real crawled page URLs plus SVG step', () => {
+  test('builds truthful source-aware pending stages without fake SVG conversion', () => {
+    const webStages = buildPendingCrawlStages('finn.com', 'website');
+    assert.equal(webStages.length, 4);
+    assert.equal(webStages[0].runningLabel, 'Loading finn.com');
+    assert.ok(webStages.every((s) => !/converting logo to svg/i.test(s.runningLabel)));
+    assert.ok(webStages.some((s) => /DESIGN\.md/i.test(s.runningLabel)));
+
+    const pdfStages = buildPendingCrawlStages('brandbook.pdf', 'pdf');
+    assert.equal(pdfStages[0].runningLabel, 'Reading brandbook.pdf');
+
+    const figmaStages = buildPendingCrawlStages('figma.com', 'figma');
+    assert.ok(/figma/i.test(figmaStages[0].runningLabel));
+  });
+
+  test('builds live crawl stages from real crawled page URLs plus extraction stages', () => {
     const stages = buildCrawledStagesFromPages('finn.com', [
       { url: 'https://www.finn.com/de-DE', status: 'ok' },
       { url: 'https://www.finn.com/de-DE/subscribe/deals', status: 'ok' },
       { url: 'https://www.finn.com/de-DE/imprint', status: 'ok' },
     ]);
 
-    assert.equal(stages.length, 4);
-    assert.equal(stages[0].runningLabel, 'Crawling finn.com/de-DE');
-    assert.equal(stages[1].doneLabel, 'Crawled finn.com/de-DE/subscribe/deals');
-    assert.equal(stages[2].doneLabel, 'Crawled finn.com/de-DE/imprint');
-    assert.ok(stages[3].doneLabel.includes('SVG'));
+    assert.equal(stages.length, 5);
+    assert.equal(stages[0].runningLabel, 'Scanning finn.com/de-DE');
+    assert.equal(stages[1].doneLabel, 'Scanned finn.com/de-DE/subscribe/deals');
+    assert.equal(stages[2].doneLabel, 'Scanned finn.com/de-DE/imprint');
+    assert.ok(stages[3].doneLabel.includes('header logo'));
+    assert.ok(stages[4].doneLabel.includes('DESIGN.md'));
+    assert.ok(stages.every((s) => !/converting logo to svg/i.test(s.runningLabel)));
   });
 
-  test('detects raster vs native SVG logos and builds light/dark SVG summaries', () => {
+  test('detects native SVG, raster image, and wordmark fallback logos accurately', () => {
     assert.equal(
       isRasterLogo({ surface: 'light', dataUri: 'data:image/png;base64,iVBORw0KGgo=' }),
       true
@@ -46,11 +63,26 @@ describe('4-step onboarding flow helpers', () => {
     );
 
     const finn = SAMPLE_BRAND_PROFILES['existing-brand'];
-    const converted = resolveLogoSvgSummary(finn, 'finn.com', true);
-    assert.equal(converted.headline, 'Logo converted to SVG');
-    assert.equal(converted.statusKind, 'converted-f13');
-    assert.ok(converted.darkSrc.startsWith('data:image/svg+xml'));
-    assert.ok(converted.lightSrc.startsWith('data:image/svg+xml'));
+    const nativeSvg = resolveLogoSvgSummary(finn, 'finn.com');
+    assert.equal(nativeSvg.statusKind, 'native-svg');
+    assert.equal(nativeSvg.badgeText, 'Vector SVG');
+    assert.ok(nativeSvg.darkSrc.startsWith('data:image/svg+xml'));
+    assert.ok(nativeSvg.lightSrc.startsWith('data:image/svg+xml'));
+
+    const rasterBrand = {
+      ...finn,
+      logos: {
+        onLight: { surface: 'light' as const, dataUri: 'data:image/png;base64,iVBORw0KGgo=' },
+      },
+    };
+    const rasterSummary = resolveLogoSvgSummary(rasterBrand, 'example.com');
+    assert.equal(rasterSummary.statusKind, 'raster-image');
+    assert.equal(rasterSummary.badgeText, 'Extracted image');
+
+    const noLogoBrand = { ...finn, logos: undefined };
+    const fallbackSummary = resolveLogoSvgSummary(noLogoBrand, 'example.com');
+    assert.equal(fallbackSummary.statusKind, 'generated-wordmark');
+    assert.equal(fallbackSummary.badgeText, 'Wordmark fallback');
   });
 
   test('prefers wide wordmark SVG over tiny 24x24 icon when deriving dark variant', () => {
@@ -68,7 +100,7 @@ describe('4-step onboarding flow helpers', () => {
         },
       },
     };
-    const summary = resolveLogoSvgSummary(finn, 'finn.com', false);
+    const summary = resolveLogoSvgSummary(finn, 'finn.com');
     const decodedDark = decodeURIComponent(summary.darkSrc);
     assert.ok(decodedDark.includes('viewBox="0 0 75 26"'));
     assert.ok(decodedDark.includes('#ededed'));

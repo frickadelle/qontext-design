@@ -3,6 +3,7 @@ import { FileCode2, FileImage, FileText, Upload, X } from 'lucide-react';
 import type { BrandSystemProfile, UploadedOnboardingAsset } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { LiveCrawlPill } from './LiveCrawlPill';
+import { type ExtractionSourceKind, resolveLogoSvgSummary } from './onboardingFlowUtils';
 
 const DEMO_DOMAINS = ['finn.com', 'linear.app', 'stripe.com'];
 
@@ -46,7 +47,7 @@ export function UrlEntryCard({
           Import brand context
         </h1>
         <p className="text-[13px] text-[var(--ink-secondary)]">
-          Enter a website or Figma file URL, or upload a brand PDF or Tokens Studio / W3C DTCG JSON.
+          Enter a website or Figma URL, or attach a brand PDF, SVG, CSS, or W3C DTCG / Tokens Studio JSON.
         </p>
       </div>
 
@@ -109,7 +110,7 @@ export function UrlEntryCard({
         >
           <span className="inline-flex items-center gap-2 min-w-0">
             <Upload className="w-3.5 h-3.5 shrink-0" strokeWidth={1.5} />
-            <span className="truncate">Optional: attach tokens.json, brand PDF, logos, or screenshots</span>
+            <span className="truncate">Optional: attach brand PDF, tokens.json, CSS, logos, or screenshots</span>
           </span>
           <span className="font-mono-code text-[11px] shrink-0">Add file</span>
         </button>
@@ -218,6 +219,7 @@ export function UrlEntryCard({
 
 interface CrawlProgressCardProps {
   domain: string;
+  sourceKind?: ExtractionSourceKind;
   profile: BrandSystemProfile | null;
   liveLabel: string;
   crawlComplete: boolean;
@@ -228,8 +230,17 @@ interface CrawlProgressCardProps {
   onContinue: () => void;
 }
 
+const RUNNING_SUBTITLE: Record<ExtractionSourceKind, string> = {
+  website: 'Measuring live styles, webfonts, header logo, and brand imagery.',
+  figma: 'Reading Figma styles, variables, and typography tokens.',
+  pdf: 'Extracting palette, typography, and embedded visuals from your PDF.',
+  tokens: 'Parsing design tokens into colors, typography, and spacing.',
+  files: 'Analyzing attached brand files and synthesizing your brand system.',
+};
+
 export function CrawlProgressCard({
   domain,
+  sourceKind = 'website',
   profile,
   liveLabel,
   crawlComplete,
@@ -242,23 +253,24 @@ export function CrawlProgressCard({
   const uniqueFonts = profile
     ? Array.from(new Set(profile.master.typography.map((t) => t.family).filter(Boolean))).slice(0, 2)
     : [];
+  const logoSummary = profile ? resolveLogoSvgSummary(profile, domain) : null;
 
   const [slowHint, setSlowHint] = useState(false);
 
   useEffect(() => {
-    if (crawlComplete || profile) {
+    if (crawlComplete || profile || sourceKind !== 'website') {
       setSlowHint(false);
       return;
     }
     const timer = window.setTimeout(() => setSlowHint(true), 12_000);
     return () => window.clearTimeout(timer);
-  }, [crawlComplete, profile, domain]);
+  }, [crawlComplete, profile, domain, sourceKind]);
 
   useEffect(() => {
     if (!crawlComplete || !profile) return;
     const timer = window.setTimeout(() => {
       onContinue();
-    }, 400);
+    }, 650);
     return () => window.clearTimeout(timer);
   }, [crawlComplete, profile, onContinue]);
 
@@ -270,8 +282,8 @@ export function CrawlProgressCard({
         </h1>
         <p className="text-[13px] text-[var(--ink-secondary)]">
           {crawlComplete
-            ? 'Tokens, typography, and SVG logos are ready to review.'
-            : 'Reading live pages, computed styles, and vectorizing logos.'}
+            ? 'Colors, typography, logo, and DESIGN.md are ready to review.'
+            : RUNNING_SUBTITLE[sourceKind]}
         </p>
       </div>
 
@@ -290,11 +302,11 @@ export function CrawlProgressCard({
           </p>
         )}
 
-        <div className="divide-y divide-[rgba(237,237,237,0.08)]">
+        <div className="divide-y divide-[var(--border)]">
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
             <span className="text-[var(--ink-secondary)]">Colors</span>
             {profile && profile.master.colors.length > 0 ? (
-              <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex items-center gap-1.5 q-step-enter">
                 {profile.master.colors.slice(0, 5).map((c) => (
                   <span
                     key={`${c.name}-${c.hex}`}
@@ -305,14 +317,21 @@ export function CrawlProgressCard({
                 ))}
               </span>
             ) : (
-              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">Detecting…</span>
+              <span className="font-mono-code text-[12px] text-[var(--muted-foreground)]">Measuring…</span>
             )}
           </div>
 
           <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
             <span className="text-[var(--ink-secondary)]">Typography</span>
             <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] truncate">
-              {uniqueFonts.length > 0 ? uniqueFonts.join(', ') : 'Detecting…'}
+              {uniqueFonts.length > 0 ? uniqueFonts.join(', ') : 'Measuring…'}
+            </span>
+          </div>
+
+          <div className="h-[34px] flex items-center justify-between gap-3 text-[13px]">
+            <span className="text-[var(--ink-secondary)]">Logo &amp; context</span>
+            <span className="font-mono-code text-[12px] text-[var(--muted-foreground)] truncate">
+              {logoSummary ? `${logoSummary.badgeText} · DESIGN.md` : 'Detecting…'}
             </span>
           </div>
         </div>

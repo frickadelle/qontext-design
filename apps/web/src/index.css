@@ -264,6 +264,21 @@ body,
   }
 }
 
+@keyframes q-step-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.q-step-enter {
+  animation: q-step-enter 220ms var(--ease-out) both;
+}
+
 .q-pill-in {
   animation: q-pill-in 260ms var(--ease-out) 70ms both;
 }
@@ -277,6 +292,7 @@ body,
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .q-step-enter,
   .q-pill-in,
   .q-pill-out,
   .q-check-draw,

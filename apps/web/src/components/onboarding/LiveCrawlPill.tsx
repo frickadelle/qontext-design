@@ -68,12 +68,12 @@ export function LiveCrawlPill({
                   cx="8"
                   cy="8"
                   r="6"
-                  stroke="rgba(237,237,237,0.16)"
+                  stroke="var(--border)"
                   strokeWidth="1.75"
                 />
                 <path
                   d="M8 2a6 6 0 0 1 6 6"
-                  stroke="#ededed"
+                  stroke="var(--foreground)"
                   strokeWidth="1.75"
                   strokeLinecap="round"
                 />
@@ -87,7 +87,7 @@ export function LiveCrawlPill({
               aria-hidden="true"
             >
               <svg
-                className="w-3.5 h-3.5 text-[#4cc38a]"
+                className="w-3.5 h-3.5 text-[var(--success)]"
                 viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"
@@ -127,10 +127,10 @@ export function LiveCrawlPill({
         </span>
       </div>
 
-      <div className="h-[2px] rounded-full bg-[rgba(237,237,237,0.08)] overflow-hidden">
+      <div className="h-[2.5px] rounded-full bg-[var(--border)] overflow-hidden">
         <div
           className={`h-full rounded-full transition-[width,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-            isComplete ? 'bg-[#4cc38a]' : 'bg-[#ededed]'
+            isComplete ? 'bg-[var(--success)]' : 'bg-[var(--primary)]'
           }`}
           style={{ width: `${pct}%` }}
         />

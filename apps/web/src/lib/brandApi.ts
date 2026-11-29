@@ -1,4 +1,25 @@
-import type { BrandReviewItem, BrandSourceRecord, BrandSystemProfile } from '../types/brandSystem';
+import type {
+  BrandReviewItem,
+  BrandSourceRecord,
+  BrandSystemProfile,
+  BrandVoiceAxis,
+  BrandVoiceExample,
+} from '../types/brandSystem';
+
+export interface ToneOfVoicePatch {
+  tagline?: string;
+  targetAudience?: string;
+  brandValues?: string[];
+  toneKeywords?: string[];
+  voiceRules?: string[];
+  avoid?: string[];
+  ctaVerbs?: string[];
+  pronoun?: string;
+  headingCase?: string;
+  axes?: BrandVoiceAxis[];
+  axisUpdate?: { id: string; value: number };
+  examples?: BrandVoiceExample[];
+}
 import type { BrandSummary } from './brandCatalog';
 import { getGeminiApiKey } from './gemini';
 
@@ -48,6 +69,48 @@ export async function saveBrandProfile(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify(profile),
+    });
+    if (!res.ok) return null;
+    const saved = (await res.json()) as { profile: BrandSystemProfile; mode: 'firestore' | 'memory' };
+    notifyBrandUpdated(saved.profile.id);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+export async function patchBrandProfile(
+  brandId: string,
+  patch: Record<string, unknown>
+): Promise<{ profile: BrandSystemProfile; mode: 'firestore' | 'memory'; appliedFields: string[] } | null> {
+  try {
+    const res = await fetch(`/api/brands/${encodeURIComponent(brandId || 'finn')}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return null;
+    const saved = (await res.json()) as {
+      profile: BrandSystemProfile;
+      mode: 'firestore' | 'memory';
+      appliedFields: string[];
+    };
+    notifyBrandUpdated(saved.profile.id);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+export async function patchBrandToneOfVoice(
+  brandId: string,
+  patch: ToneOfVoicePatch
+): Promise<{ profile: BrandSystemProfile; mode: 'firestore' | 'memory' } | null> {
+  try {
+    const res = await fetch(`/api/brands/${encodeURIComponent(brandId || 'finn')}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ tone: patch }),
     });
     if (!res.ok) return null;
     const saved = (await res.json()) as { profile: BrandSystemProfile; mode: 'firestore' | 'memory' };
@@ -237,7 +300,7 @@ function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortS
 
 export async function extractBrandFromUrl(
   url: string,
-  opts: { brandName?: string; maxPages?: number; signal?: AbortSignal; timeoutMs?: number } = {}
+  opts: { brandName?: string; maxPages?: number; maxDepth?: number; signal?: AbortSignal; timeoutMs?: number } = {}
 ): Promise<ExtractedProfileResponse | null> {
   const res = await fetch('/api/extract', {
     method: 'POST',
@@ -245,6 +308,7 @@ export async function extractBrandFromUrl(
     body: JSON.stringify({
       url,
       maxPages: opts.maxPages ?? 3,
+      maxDepth: opts.maxDepth ?? 2,
       includeDesignMd: true,
       includeDtcg: true,
       includeImageDataUris: true,

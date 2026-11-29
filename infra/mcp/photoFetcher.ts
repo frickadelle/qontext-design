@@ -28,17 +28,21 @@ function composeNanoBananaPrompt(
   profile: BrandSystemProfile,
   cluster: BrandPhotoCluster | null,
   subject: string,
-  aspectRatio?: string
+  aspectRatio?: string,
+  refCues: { referencePrompt?: string; cameraAndOptics?: string }[] = []
 ): string | null {
   const basePrompt = cluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || "";
-  if (!subject) return basePrompt || null;
+  const leadRefPrompt = refCues.map((r) => r.referencePrompt).find(Boolean);
+  const leadOptics = cluster?.mediumAndOptics || refCues.map((r) => r.cameraAndOptics).find(Boolean);
+  if (!subject) return basePrompt || leadRefPrompt || null;
 
   const lighting = cluster?.lighting || profile.photoStyle?.lighting;
   const parts: string[] = [
     subject.trim().replace(/\.$/, ""),
     ...(basePrompt ? [basePrompt.trim().replace(/\.$/, "")] : []),
+    ...(leadRefPrompt ? [`Visual style reference DNA: ${leadRefPrompt.trim().replace(/\.$/, "")}`] : []),
     ...(lighting ? [`Lighting: ${lighting}`] : []),
-    ...(cluster?.mediumAndOptics ? [`Optics & medium: ${cluster.mediumAndOptics}`] : []),
+    ...(leadOptics ? [`Optics & medium: ${leadOptics}`] : []),
     ...(cluster?.signaturePalette?.length
       ? [`Color grading palette: ${cluster.signaturePalette.join(", ")}`]
       : []),
@@ -59,21 +63,25 @@ function composeVeoPrompt(
   profile: BrandSystemProfile,
   cluster: BrandPhotoCluster | null,
   subject: string,
-  opts: { aspectRatio?: string; durationSeconds?: number }
+  opts: { aspectRatio?: string; durationSeconds?: number },
+  refCues: { referencePrompt?: string; cameraAndOptics?: string }[] = []
 ): string | null {
   const directives = cluster?.videoDirectives || profile.photoStyle?.videoDirectives;
   const baseStyle = cluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || "";
-  if (!subject && !directives) return null;
+  const leadRefPrompt = refCues.map((r) => r.referencePrompt).find(Boolean);
+  const leadOptics = cluster?.mediumAndOptics || refCues.map((r) => r.cameraAndOptics).find(Boolean);
+  if (!subject && !directives && !leadRefPrompt) return null;
 
   const lighting = cluster?.lighting || profile.photoStyle?.lighting;
   const parts: string[] = [
     ...(subject ? [subject.trim().replace(/\.$/, "")] : []),
     ...(baseStyle ? [baseStyle.trim().replace(/\.$/, "")] : []),
+    ...(leadRefPrompt ? [`Visual style reference DNA: ${leadRefPrompt.trim().replace(/\.$/, "")}`] : []),
     ...(directives?.cameraMotion ? [`Camera motion: ${directives.cameraMotion}`] : []),
     ...(directives?.pacing ? [`Pacing: ${directives.pacing}`] : []),
     ...(directives?.transitions ? [`Transitions: ${directives.transitions}`] : []),
     ...(lighting ? [`Lighting: ${lighting}`] : []),
-    ...(cluster?.mediumAndOptics ? [`Optics & medium: ${cluster.mediumAndOptics}`] : []),
+    ...(leadOptics ? [`Optics & medium: ${leadOptics}`] : []),
     ...(cluster?.signaturePalette?.length
       ? [`Color grading palette: ${cluster.signaturePalette.join(", ")}`]
       : []),
@@ -93,6 +101,51 @@ function composeVeoPrompt(
     parts.push(`Avoid: ${avoidList.join(", ")}`);
   }
   return parts.length ? parts.join(". ") + "." : null;
+}
+
+function buildBrandMediaContext(
+  profile: BrandSystemProfile,
+  activeCluster: BrandPhotoCluster | null,
+  photos: {
+    id: string;
+    role: string;
+    subject?: string;
+    referencePrompt?: string;
+    cameraAndOptics?: string;
+    anchorObjects?: string[];
+  }[]
+): string {
+  const brandName = profile.master.brandName || profile.id;
+  const lines: string[] = [`Visual media identity for ${brandName}:`];
+  const summary = activeCluster?.summary || profile.photoStyle?.summary;
+  if (summary) lines.push(`- Overview: ${summary}`);
+  const optics = activeCluster?.mediumAndOptics || photos.map((p) => p.cameraAndOptics).find(Boolean);
+  if (optics) lines.push(`- Camera & optics: ${optics}`);
+  const lighting = activeCluster?.lighting || profile.photoStyle?.lighting;
+  if (lighting) lines.push(`- Lighting: ${lighting}`);
+  const color = activeCluster?.color || profile.photoStyle?.color;
+  if (color) lines.push(`- Color & grade: ${color}`);
+  if (activeCluster?.signaturePalette?.length) {
+    lines.push(`- Signature palette: ${activeCluster.signaturePalette.join(", ")}`);
+  }
+  const settings = activeCluster?.settings || profile.photoStyle?.settings;
+  if (settings) lines.push(`- Settings: ${settings}`);
+  const anchors = Array.from(new Set(photos.flatMap((p) => p.anchorObjects ?? []))).slice(0, 6);
+  if (anchors.length) lines.push(`- Recurring subjects/objects: ${anchors.join(", ")}`);
+  const donts = activeCluster?.antiSlopDonts?.length
+    ? activeCluster.antiSlopDonts
+    : activeCluster?.avoid?.length
+      ? activeCluster.avoid
+      : profile.photoStyle?.avoid ?? [];
+  if (donts.length) lines.push(`- Avoid: ${donts.join(", ")}`);
+  const promptSamples = photos.filter((p) => p.referencePrompt).slice(0, 3);
+  if (promptSamples.length) {
+    lines.push(`- Reverse-engineered asset reference prompts:`);
+    for (const sample of promptSamples) {
+      lines.push(`  • [${sample.role}${sample.subject ? ` — ${sample.subject}` : ""}]: ${sample.referencePrompt}`);
+    }
+  }
+  return lines.join("\n");
 }
 
 export async function fetchBrandPhotos(
@@ -214,9 +267,14 @@ export async function fetchBrandPhotos(
     ...(img.goldenCandidate !== undefined ? { goldenCandidate: img.goldenCandidate } : {}),
     subject: img.subject,
     description: img.description,
+    ...(img.referencePrompt ? { referencePrompt: img.referencePrompt } : {}),
+    ...(img.cameraAndOptics ? { cameraAndOptics: img.cameraAndOptics } : {}),
     ...(img.anchorObjects?.length ? { anchorObjects: img.anchorObjects } : {}),
     ...(img.lighting ? { lighting: img.lighting } : {}),
     ...(img.colorMood ? { colorMood: img.colorMood } : {}),
+    ...(img.composition ? { composition: img.composition } : {}),
+    ...(img.peopleAndPose ? { peopleAndPose: img.peopleAndPose } : {}),
+    ...(img.setting ? { setting: img.setting } : {}),
     ...(img.useFor?.length ? { useFor: img.useFor } : {}),
     tags: resolvedTagsById.get(img.id) ?? [],
     width: img.width,
@@ -240,18 +298,35 @@ export async function fetchBrandPhotos(
     )
     .slice(0, 3);
 
+  const selectedRefCues = [...styleRefs, ...productRefs, ...photos];
+  const referencePrompts = photos
+    .filter((p) => Boolean(p.referencePrompt))
+    .map((p) => ({
+      id: p.id,
+      role: p.role,
+      subject: p.subject,
+      referencePrompt: p.referencePrompt!,
+      ...(p.cameraAndOptics ? { cameraAndOptics: p.cameraAndOptics } : {}),
+      url: p.url,
+    }));
+  const brandMediaContext = buildBrandMediaContext(profile, activeCluster, photos);
+
   const nanoBananaPrompt = activeCluster?.nanoBananaPrompt || profile.photoStyle?.generationPrompt || null;
   const composedNanoBananaPrompt =
-    mediaType === "video" ? null : composeNanoBananaPrompt(profile, activeCluster, subject, aspectRatio);
+    mediaType === "video"
+      ? null
+      : composeNanoBananaPrompt(profile, activeCluster, subject, aspectRatio, selectedRefCues);
   const videoDirectives = activeCluster?.videoDirectives || profile.photoStyle?.videoDirectives || null;
   const composedVeoPrompt =
     mediaType === "image"
       ? null
-      : composeVeoPrompt(profile, activeCluster, subject, { aspectRatio, durationSeconds });
+      : composeVeoPrompt(profile, activeCluster, subject, { aspectRatio, durationSeconds }, selectedRefCues);
   const motionAssets = (profile.assets ?? []).filter((a) => a.category === "motion");
 
   return {
     brandId: profile.id,
+    brandMediaContext,
+    referencePrompts,
     clusters,
     activeCluster,
     style: profile.photoStyle ?? null,
@@ -262,7 +337,7 @@ export async function fetchBrandPhotos(
     ...(composedVeoPrompt ? { composedVeoPrompt } : {}),
     ...(mediaType !== "image" && motionAssets.length ? { motionAssets } : {}),
     generationGuidance:
-      "Image (Nano Banana): attach at most 1 productRef (exact geometry) + 2-3 styleRefs (lighting/mood/framing). Video (Veo): use composedVeoPrompt with 1 productRef or styleRef as the start-frame / ingredient reference and follow videoDirectives.",
+      "Image (Nano Banana / Flux / Midjourney / Higgsfield): reuse brandMediaContext + referencePrompts to preserve the brand's exact scraped photography look; attach at most 1 productRef (exact geometry) + 2-3 styleRefs (lighting/mood/framing). Video (Veo): use composedVeoPrompt with 1 productRef or styleRef as the start-frame / ingredient reference and follow videoDirectives.",
     productRefs,
     styleRefs,
     logoUrls: buildLogoUrls(profile, deps.origin),

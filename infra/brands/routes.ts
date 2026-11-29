@@ -3,7 +3,11 @@
  * escalation routes mounted on qontext-core.
  */
 import type { ExtractedBrandData } from "../../packages/schema/src/index";
-import type { BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
+import type {
+  BrandSystemProfile,
+  BrandVoiceAxis,
+  BrandVoiceExample,
+} from "../../apps/web/src/types/brandSystem";
 import { renderBrandBookHtml } from "../../apps/web/src/lib/brandExports";
 import type { GeminiClient } from "../ai/gemini";
 import type { BrandRagService } from "../rag/service";
@@ -17,6 +21,7 @@ import {
   renderChannelDeliverableMarkdown,
 } from "./deliverables";
 import { analyzeBrandPhotos } from "./photoContext";
+import { applyBrandPatch, type BrandPatchPayload } from "./patch";
 import { runBrandPlayground } from "./playground";
 import { indexBrandProfileInRag } from "./ragIndexer";
 import { handleBrandSourcesRoute, resolvePublicOrigin } from "./sources";
@@ -50,6 +55,156 @@ function safeDecodeSegment(raw: string): string | null {
   } catch {
     return null;
   }
+}
+
+export interface ToneOfVoicePatch {
+  tagline?: string;
+  targetAudience?: string;
+  brandValues?: string[];
+  toneKeywords?: string[];
+  voiceRules?: string[];
+  avoid?: string[];
+  ctaVerbs?: string[];
+  pronoun?: string;
+  headingCase?: string;
+  axes?: BrandVoiceAxis[];
+  axisUpdate?: { id: string; value: number };
+  examples?: BrandVoiceExample[];
+}
+
+function sanitizeStringList(input: unknown, max: number, maxLen = 140): string[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const item of input) {
+    if (typeof item !== "string") continue;
+    const cleaned = item.replace(/\s+/g, " ").trim().slice(0, maxLen);
+    if (!cleaned) continue;
+    const key = cleaned.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(cleaned);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function applyToneOfVoicePatch(
+  existing: BrandSystemProfile,
+  patch: ToneOfVoicePatch
+): BrandSystemProfile {
+  const prevIntent = existing.master.intent;
+  const prevSignals = prevIntent.signals ?? {};
+
+  const nextTagline =
+    typeof patch.tagline === "string"
+      ? patch.tagline.replace(/\s+/g, " ").trim().slice(0, 220)
+      : existing.master.tagline;
+
+  const nextTargetAudience =
+    typeof patch.targetAudience === "string"
+      ? patch.targetAudience.replace(/\s+/g, " ").trim().slice(0, 220)
+      : prevIntent.targetAudience;
+
+  const nextBrandValues = Array.isArray(patch.brandValues)
+    ? sanitizeStringList(patch.brandValues, 8, 80)
+    : prevIntent.brandValues;
+
+  const nextToneKeywords = Array.isArray(patch.toneKeywords)
+    ? sanitizeStringList(patch.toneKeywords, 8, 60)
+    : prevIntent.toneKeywords;
+
+  const nextVoiceRules = Array.isArray(patch.voiceRules)
+    ? sanitizeStringList(patch.voiceRules, 10, 160)
+    : prevIntent.voiceRules;
+
+  const nextAvoid = Array.isArray(patch.avoid)
+    ? sanitizeStringList(patch.avoid, 10, 160)
+    : prevSignals.avoid;
+
+  const nextCtaVerbs = Array.isArray(patch.ctaVerbs)
+    ? sanitizeStringList(patch.ctaVerbs, 12, 48)
+    : prevSignals.ctaVerbs;
+
+  const nextPronoun =
+    typeof patch.pronoun === "string"
+      ? patch.pronoun.replace(/\s+/g, " ").trim().slice(0, 60)
+      : prevSignals.pronoun;
+
+  const nextHeadingCase =
+    typeof patch.headingCase === "string"
+      ? patch.headingCase.replace(/\s+/g, " ").trim().slice(0, 60)
+      : prevSignals.headingCase;
+
+  let nextAxes = prevSignals.axes;
+  if (Array.isArray(patch.axes)) {
+    const sanitized: BrandVoiceAxis[] = [];
+    for (const raw of patch.axes) {
+      if (!raw || typeof raw !== "object") continue;
+      const left = typeof raw.left === "string" ? raw.left.trim().slice(0, 28) : "";
+      const right = typeof raw.right === "string" ? raw.right.trim().slice(0, 28) : "";
+      const num = Number(raw.value);
+      if (!left || !right || !Number.isFinite(num)) continue;
+      const id =
+        typeof raw.id === "string" && raw.id.trim()
+          ? raw.id.trim().toLowerCase().slice(0, 24)
+          : `${left.toLowerCase()}-${right.toLowerCase()}`;
+      sanitized.push({
+        id,
+        left,
+        right,
+        value: Math.max(1, Math.min(5, Math.round(num))),
+      });
+      if (sanitized.length >= 6) break;
+    }
+    nextAxes = sanitized;
+  }
+  if (patch.axisUpdate && typeof patch.axisUpdate.id === "string" && Number.isFinite(Number(patch.axisUpdate.value))) {
+    const clamped = Math.max(1, Math.min(5, Math.round(Number(patch.axisUpdate.value))));
+    const baseAxes = nextAxes ?? [];
+    nextAxes = baseAxes.map((ax) => (ax.id === patch.axisUpdate!.id ? { ...ax, value: clamped } : ax));
+  }
+
+  let nextExamples = prevSignals.examples;
+  if (Array.isArray(patch.examples)) {
+    const sanitized: BrandVoiceExample[] = [];
+    for (const raw of patch.examples) {
+      if (!raw || typeof raw !== "object") continue;
+      const context = typeof raw.context === "string" ? raw.context.trim().slice(0, 48) : "";
+      const say = typeof raw.say === "string" ? raw.say.trim().slice(0, 140) : "";
+      const avoid = typeof raw.avoid === "string" ? raw.avoid.trim().slice(0, 140) : "";
+      if (!context || !say || !avoid) continue;
+      sanitized.push({ context, say, avoid });
+      if (sanitized.length >= 4) break;
+    }
+    nextExamples = sanitized;
+  }
+
+  return {
+    ...existing,
+    master: {
+      ...existing.master,
+      tagline: nextTagline,
+      intent: {
+        ...prevIntent,
+        targetAudience: nextTargetAudience,
+        brandValues: nextBrandValues,
+        toneKeywords: nextToneKeywords,
+        voiceRules: nextVoiceRules,
+        toneStatus: "ready",
+        toneSource: "manual",
+        signals: {
+          ...prevSignals,
+          ...(nextPronoun !== undefined ? { pronoun: nextPronoun } : {}),
+          ...(nextHeadingCase !== undefined ? { headingCase: nextHeadingCase } : {}),
+          ...(nextCtaVerbs !== undefined ? { ctaVerbs: nextCtaVerbs } : {}),
+          ...(nextAvoid !== undefined ? { avoid: nextAvoid } : {}),
+          ...(nextAxes !== undefined ? { axes: nextAxes } : {}),
+          ...(nextExamples !== undefined ? { examples: nextExamples } : {}),
+        },
+      },
+    },
+  };
 }
 
 export function saveAndEnrichBrand(
@@ -237,6 +392,34 @@ export async function handleBrandRoute(
     return Response.json(profile, { headers: jsonHeaders() });
   }
 
+  if (!sub && req.method === "PATCH") {
+    try {
+      const existing = await store.getBrand(brandId);
+      if (!existing) {
+        return Response.json(
+          { error: { code: "not_found", message: `Brand "${brandId}" not found.` } },
+          { status: 404, headers: jsonHeaders() }
+        );
+      }
+      const patch = (await req.json()) as BrandPatchPayload;
+      if (!patch || typeof patch !== "object") {
+        return Response.json(
+          { error: { code: "invalid_patch", message: "Expected a JSON patch object." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const { profile: patched, appliedFields } = applyBrandPatch(existing, patch);
+      const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      const saved = await saveAndEnrichBrand(brandId, patched, deps, overrideKey);
+      return Response.json({ ...saved, appliedFields }, { headers: jsonHeaders() });
+    } catch {
+      return Response.json(
+        { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
+  }
+
   if (!sub && req.method === "PUT") {
     try {
       const profile = (await req.json()) as BrandSystemProfile;
@@ -263,6 +446,59 @@ export async function handleBrandRoute(
       }
       const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
       const saved = await saveAndEnrichBrand(brandId, profileToPersist, deps, overrideKey);
+      return Response.json(saved, { headers: jsonHeaders() });
+    } catch {
+      return Response.json(
+        { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
+  }
+
+  if ((!sub || sub === "tone") && req.method === "PATCH") {
+    try {
+      const existing = await store.getBrand(brandId);
+      if (!existing) {
+        return Response.json(
+          { error: { code: "not_found", message: `Brand "${brandId}" not found.` } },
+          { status: 404, headers: jsonHeaders() }
+        );
+      }
+      const body = (await req.json()) as
+        | (ToneOfVoicePatch & {
+            tone?: ToneOfVoicePatch;
+            intent?: Partial<BrandSystemProfile["master"]["intent"]>;
+          })
+        | null;
+      if (!body || typeof body !== "object") {
+        return Response.json(
+          { error: { code: "invalid_patch", message: "Expected a JSON patch body." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const nestedTone = body.tone && typeof body.tone === "object" ? body.tone : {};
+      const nestedIntent = body.intent && typeof body.intent === "object" ? body.intent : {};
+      const nestedSignals =
+        nestedIntent.signals && typeof nestedIntent.signals === "object" ? nestedIntent.signals : {};
+
+      const mergedPatch: ToneOfVoicePatch = {
+        tagline: nestedTone.tagline ?? body.tagline,
+        targetAudience: nestedTone.targetAudience ?? nestedIntent.targetAudience ?? body.targetAudience,
+        brandValues: nestedTone.brandValues ?? nestedIntent.brandValues ?? body.brandValues,
+        toneKeywords: nestedTone.toneKeywords ?? nestedIntent.toneKeywords ?? body.toneKeywords,
+        voiceRules: nestedTone.voiceRules ?? nestedIntent.voiceRules ?? body.voiceRules,
+        avoid: nestedTone.avoid ?? nestedSignals.avoid ?? body.avoid,
+        ctaVerbs: nestedTone.ctaVerbs ?? nestedSignals.ctaVerbs ?? body.ctaVerbs,
+        pronoun: nestedTone.pronoun ?? nestedSignals.pronoun ?? body.pronoun,
+        headingCase: nestedTone.headingCase ?? nestedSignals.headingCase ?? body.headingCase,
+        axes: nestedTone.axes ?? nestedSignals.axes ?? body.axes,
+        axisUpdate: nestedTone.axisUpdate ?? body.axisUpdate,
+        examples: nestedTone.examples ?? nestedSignals.examples ?? body.examples,
+      };
+
+      const updated = applyToneOfVoicePatch(existing, mergedPatch);
+      const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      const saved = await saveAndEnrichBrand(brandId, updated, deps, overrideKey);
       return Response.json(saved, { headers: jsonHeaders() });
     } catch {
       return Response.json(

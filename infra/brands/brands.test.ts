@@ -6,6 +6,7 @@ import { BrandRagService } from "../rag/service";
 import { extractedToBrandProfile, serializeProfileToDesignMd } from "./bridge";
 import { runBrandPlayground } from "./playground";
 import { handleBrandRoute } from "./routes";
+import { SAMPLE_BRAND_PROFILES } from "../../apps/web/src/data/onboardingPresets";
 import { BrandStore } from "./store";
 
 const SAMPLE_EXTRACTED: ExtractedBrandData = {
@@ -264,5 +265,82 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     expect(pg.baseline.totalViolations).toBeGreaterThan(0);
     expect(pg.qontext.totalViolations).toBe(0);
     expect(pg.qontext.judge.overallScore).toBeGreaterThanOrEqual(80);
+  });
+});
+
+describe("BrandStore cold start", () => {
+  test("getBrand waits for Firestore instead of serving the in-memory FINN seed", async () => {
+    const stored = { ...structuredClone(SAMPLE_BRAND_PROFILES["existing-brand"]), id: "finn", images: [{ id: "img-1", url: "https://cdn.example/1.jpg", kind: "hero", alt: "x" }] };
+    const fetchImpl = (async () => {
+      await new Promise((r) => setTimeout(r, 20));
+      return Response.json({ documents: [{ fields: { json: { stringValue: JSON.stringify(stored) } } }] });
+    }) as unknown as typeof fetch;
+    const store = new BrandStore({ projectId: "p", accessToken: "t", fetchImpl });
+    const [a, b] = await Promise.all([store.getBrand("finn"), store.getBrand("finn")]);
+    expect(a?.images?.length).toBe(1);
+    expect(b?.images?.length).toBe(1);
+  });
+});
+
+describe("PATCH /api/brands/:id Tone of Voice partial updates", () => {
+  test("merges partial tone of voice fields (tagline, axes, ctaVerbs, voiceRules, avoid) and persists", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const deps = {
+      store,
+      rag,
+      jsonHeaders: () => ({ "Content-Type": "application/json" }),
+      securityHeaders: {},
+    };
+
+    const patchRes = await handleBrandRoute(
+      new Request("http://localhost/api/brands/finn", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          tone: {
+            tagline: "Cars by subscription, zero hassle.",
+            pronoun: "Du (informal)",
+            ctaVerbs: ["Configure", "Subscribe", "Explore"],
+            voiceRules: ["Keep headlines under 8 words", "Lead with clarity"],
+            avoid: ["Corporate jargon", "Exclamation spam"],
+            axes: [
+              { id: "formality", left: "Formal", right: "Casual", value: 4 },
+              { id: "directness", left: "Reserved", right: "Bold", value: 99 },
+            ],
+          },
+        }),
+      }),
+      new URL("http://localhost/api/brands/finn"),
+      deps
+    );
+    expect(patchRes?.status).toBe(200);
+    const body = (await patchRes!.json()) as { profile: typeof SAMPLE_BRAND_PROFILES["existing-brand"] };
+    expect(body.profile.master.tagline).toBe("Cars by subscription, zero hassle.");
+    expect(body.profile.master.intent.toneSource).toBe("manual");
+    expect(body.profile.master.intent.toneStatus).toBe("ready");
+    expect(body.profile.master.intent.signals?.pronoun).toBe("Du (informal)");
+    expect(body.profile.master.intent.signals?.ctaVerbs).toEqual(["Configure", "Subscribe", "Explore"]);
+    expect(body.profile.master.intent.voiceRules).toEqual(["Keep headlines under 8 words", "Lead with clarity"]);
+    expect(body.profile.master.intent.signals?.avoid).toEqual(["Corporate jargon", "Exclamation spam"]);
+    expect(body.profile.master.intent.signals?.axes).toEqual([
+      { id: "formality", left: "Formal", right: "Casual", value: 4 },
+      { id: "directness", left: "Reserved", right: "Bold", value: 5 },
+    ]);
+
+    // Verify single-axis shortcut via /api/brands/:id/tone
+    const axisRes = await handleBrandRoute(
+      new Request("http://localhost/api/brands/finn/tone", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ axisUpdate: { id: "formality", value: 2 } }),
+      }),
+      new URL("http://localhost/api/brands/finn/tone"),
+      deps
+    );
+    expect(axisRes?.status).toBe(200);
+    const updated = await store.getBrand("finn");
+    expect(updated?.master.intent.signals?.axes?.[0]?.value).toBe(2);
+    expect(updated?.master.tagline).toBe("Cars by subscription, zero hassle.");
   });
 });

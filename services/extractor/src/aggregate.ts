@@ -21,6 +21,7 @@ import {
 } from "./components";
 import type { RawPageExtraction } from "./domExtract";
 import { isInterstitialTitle } from "./httpFallback";
+import { detectIconLibrary } from "./iconLibrary";
 import {
   extractSiteStems,
   isLogoAssetBlocked,
@@ -668,17 +669,21 @@ export function aggregateExtractions(
     }
   }
   const totalIcons = styleCounts.filled + styleCounts.outlined + styleCounts.mixed;
+  const detectedLibrary = detectIconLibrary(rawPages);
   const iconStyle: IconStyleSummary | undefined =
-    totalIcons > 0
+    totalIcons > 0 || detectedLibrary
       ? {
           style:
-            styleCounts.filled >= styleCounts.outlined && styleCounts.filled >= styleCounts.mixed
-              ? "filled"
-              : styleCounts.outlined >= styleCounts.mixed
-                ? "outlined"
-                : "mixed",
+            totalIcons === 0
+              ? "outlined"
+              : styleCounts.filled >= styleCounts.outlined && styleCounts.filled >= styleCounts.mixed
+                ? "filled"
+                : styleCounts.outlined >= styleCounts.mixed
+                  ? "outlined"
+                  : "mixed",
           dominantColorHex: [...iconColorCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0],
           count: totalIcons,
+          ...(detectedLibrary ?? {}),
         }
       : undefined;
 

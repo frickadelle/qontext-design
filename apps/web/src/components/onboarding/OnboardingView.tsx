@@ -10,7 +10,13 @@ import {
   Terminal,
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
-import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../lib/brandApi';
+import {
+  fetchBrandProfile,
+  patchBrandToneOfVoice,
+  saveBrandProfile,
+  type BrandSummary,
+  type ToneOfVoicePatch,
+} from '../../lib/brandApi';
 import { DEFAULT_FINN_SUMMARY } from '../../lib/brandCatalog';
 import { recolorMonochromeSvg, resolveLogoForSurface, svgToDataUri } from '../../lib/logoAsset';
 import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
@@ -141,6 +147,26 @@ export default function OnboardingView({
     };
   }, [workspaceId]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let active = true;
+    const onBrandUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ workspaceId?: string }>).detail;
+      if (savingRef.current) return;
+      if (detail?.workspaceId && detail.workspaceId !== workspaceId) return;
+      void fetchBrandProfile(workspaceId).then((loaded) => {
+        if (active && loaded) {
+          setProfile(loaded);
+        }
+      });
+    };
+    window.addEventListener('qontext:brand-updated', onBrandUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('qontext:brand-updated', onBrandUpdated);
+    };
+  }, [workspaceId]);
+
   // Poll while background LLM Tone-of-Voice extraction is in progress so Brand Home updates live.
   useEffect(() => {
     if (mode !== 'hub' || !profile.id || profile.master.intent.toneStatus !== 'extracting') return;
@@ -176,6 +202,50 @@ export default function OnboardingView({
       window.clearInterval(timer);
     };
   }, [mode, profile.id, profile.master.intent.toneStatus]);
+
+  // Poll while background 5-level deep crawl is enriching the Asset Library.
+  useEffect(() => {
+    if (mode !== 'hub' || !profile.id || profile.deepCrawlStatus !== 'crawling') return;
+    let active = true;
+    let attempts = 0;
+    const brandId = profile.id;
+
+    const poll = async () => {
+      attempts += 1;
+      const loaded = await fetchBrandProfile(brandId);
+      if (!active || !loaded) return;
+      if (loaded.deepCrawlStatus !== 'crawling') {
+        setProfile((prev) =>
+          prev.id === brandId
+            ? {
+                ...prev,
+                images: loaded.images ?? prev.images,
+                favicons: loaded.favicons ?? prev.favicons,
+                icons: loaded.icons ?? prev.icons,
+                iconStyle: loaded.iconStyle ?? prev.iconStyle,
+                fontStylesheetUrls: loaded.fontStylesheetUrls ?? prev.fontStylesheetUrls,
+                assets: loaded.assets ?? prev.assets,
+                deepCrawlStatus: loaded.deepCrawlStatus,
+              }
+            : prev
+        );
+        if (loaded.deepCrawlStatus === 'ready') {
+          flashStatus('Deep crawl complete — new assets added');
+        }
+        window.clearInterval(timer);
+      } else if (attempts >= 35) {
+        window.clearInterval(timer);
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [mode, profile.id, profile.deepCrawlStatus]);
 
   const { master } = profile;
 
@@ -302,6 +372,48 @@ export default function OnboardingView({
       { ...profile, constraints, master: { ...profile.master, spacing } },
       `Updated radius to ${value}`
     );
+  };
+
+  const handleUpdateTone = (patch: ToneOfVoicePatch) => {
+    const prevIntent = profile.master.intent;
+    const prevSignals = prevIntent.signals ?? {};
+    const optimistic: BrandSystemProfile = {
+      ...profile,
+      master: {
+        ...profile.master,
+        tagline: patch.tagline !== undefined ? patch.tagline : profile.master.tagline,
+        intent: {
+          ...prevIntent,
+          ...(patch.targetAudience !== undefined ? { targetAudience: patch.targetAudience } : {}),
+          ...(patch.brandValues !== undefined ? { brandValues: patch.brandValues } : {}),
+          ...(patch.toneKeywords !== undefined ? { toneKeywords: patch.toneKeywords } : {}),
+          ...(patch.voiceRules !== undefined ? { voiceRules: patch.voiceRules } : {}),
+          toneStatus: 'ready',
+          toneSource: 'manual',
+          signals: {
+            ...prevSignals,
+            ...(patch.pronoun !== undefined ? { pronoun: patch.pronoun } : {}),
+            ...(patch.headingCase !== undefined ? { headingCase: patch.headingCase } : {}),
+            ...(patch.ctaVerbs !== undefined ? { ctaVerbs: patch.ctaVerbs } : {}),
+            ...(patch.avoid !== undefined ? { avoid: patch.avoid } : {}),
+            ...(patch.axes !== undefined ? { axes: patch.axes } : {}),
+            ...(patch.examples !== undefined ? { examples: patch.examples } : {}),
+          },
+        },
+      },
+    };
+    setProfile(optimistic);
+    savingRef.current = true;
+    setIsSaving(true);
+    void patchBrandToneOfVoice(profile.id || 'finn', patch)
+      .then((saved) => {
+        if (saved?.profile) setProfile(saved.profile);
+        flashStatus(saved ? 'Updated tone of voice · RAG indexed' : 'Updated tone of voice');
+      })
+      .finally(() => {
+        savingRef.current = false;
+        setIsSaving(false);
+      });
   };
 
   const handleUpdateVoiceAxis = (axisId: string, value: number) => {
@@ -644,6 +756,12 @@ export default function OnboardingView({
                     >
                       <TabIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>{tab.label}</span>
+                      {tab.id === 'assets' && profile.deepCrawlStatus === 'crawling' && (
+                        <span
+                          className="size-1.5 rounded-full bg-[var(--foreground)]/60 animate-pulse"
+                          title="Deep-crawling 5 site levels for more assets…"
+                        />
+                      )}
                     </button>
                   );
                 })}
@@ -689,6 +807,7 @@ export default function OnboardingView({
                 onUpdateScaleSize={handleUpdateScaleSize}
                 onUpdateRadius={handleUpdateRadius}
                 onUpdateVoiceAxis={handleUpdateVoiceAxis}
+                onUpdateTone={handleUpdateTone}
                 onResolveQuestion={handleResolveQuestion}
                 onUploadLogo={handleUploadLogo}
               />

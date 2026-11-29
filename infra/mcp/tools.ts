@@ -111,7 +111,7 @@ export const MCP_TOOLS: McpToolSchema[] = [
   {
     name: "get_brand_photos",
     description:
-      "Fetch visual style clusters, reference photography, motion guidelines, and ready-to-use Nano Banana (image) + Veo (video) generation prompts. Call this whenever generating brand images or videos or picking authentic photography. Pass 'subject' (and optional 'aspectRatio', 'durationSeconds', 'mediaType') to compose scene-specific composedNanoBananaPrompt and composedVeoPrompt paired with curated productRefs (attach max 1), styleRefs (attach 2-3), videoDirectives, and logoUrls.",
+      "Fetch the brand's descriptive media visual identity (brandMediaContext), Higgsfield-style reverse-engineered per-asset referencePrompts, visual style clusters, reference photography, motion guidelines, and ready-to-use Nano Banana (image) + Veo (video) generation prompts. Call this whenever generating brand images or videos in any model (Nano Banana, Flux, Midjourney, Higgsfield, Veo) or picking authentic photography. Pass 'subject' (and optional 'aspectRatio', 'durationSeconds', 'mediaType') to compose scene-specific composedNanoBananaPrompt and composedVeoPrompt paired with curated productRefs (attach max 1), styleRefs (attach 2-3), videoDirectives, and logoUrls.",
     inputSchema: {
       type: "object",
       properties: {
@@ -148,6 +148,30 @@ export const MCP_TOOLS: McpToolSchema[] = [
         limit: { type: "number", description: "Max reference photos to return (1-20, default 6)" },
       },
       required: ["brandId"],
+    },
+  },
+  {
+    name: "get_brand_image",
+    description:
+      "Default tool when you need an image for a deliverable (social post, banner, email hero). Pass 'context' describing what you are building (e.g. 'Black Friday offer, Instagram 4:5'). Returns decision 'reused' with an existing Asset Library photo when one fits, otherwise decision 'generated' with a new Nano Banana image built from the brand's references that is also added to the Asset Library. Always includes 'reason' and 'promptUsed'.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        brandId: { type: "string", description: "Brand slug, e.g. 'finn'" },
+        context: { type: "string", description: "What you are building and why, e.g. 'Black Friday offer, 20% off, Instagram feed post'." },
+        subject: { type: "string", description: "Optional concrete scene to render if a new image is needed." },
+        aspectRatio: { type: "string", description: "Aspect ratio for a generated image, e.g. '1:1', '4:5', '16:9', '9:16'. Pass it here; a ratio written only in 'context' is ignored." },
+        channel: {
+          type: "string",
+          enum: ["all", "web", "internal-app", "instagram", "linkedin", "tv", "slides", "email"],
+          description: "Optional target channel to select matching visual style cluster.",
+        },
+        includeImageContent: {
+          type: "boolean",
+          description: "When true (default), a generated image is also returned as an inline MCP image block.",
+        },
+      },
+      required: ["brandId", "context"],
     },
   },
   {
@@ -306,7 +330,8 @@ export function buildMcpInstructions(defaultBrandId?: string): string {
     `- Ready-to-use channel kits (slides, email, instagram, linkedin, tv, web, internal-app): get_brand_deliverable`,
     `- Official logos (onDark/onLight/mark), favicons, font URLs: get_brand_assets`,
     `- Image/video prompts & existing reference photos (read-only): get_brand_photos (pass subject)`,
-    `- Generate a real on-brand PNG image (Nano Banana): generate_brand_image (pass subject)`,
+    `- Image for a deliverable (reuse a fitting asset, else generate + add to Asset Library): get_brand_image (pass context)`,
+    `- Force a brand-new PNG image (Nano Banana): generate_brand_image (pass subject)`,
     `- Generate a real on-brand MP4 video (Veo): generate_brand_video (start with subject, poll with operationName)`,
     `- Open-ended / niche guideline search: retrieve_brand_assets`,
     `- Final verification before finishing: check_brand_compliance`,

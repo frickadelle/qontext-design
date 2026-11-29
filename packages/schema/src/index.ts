@@ -7,6 +7,7 @@ export interface ExtractAuthSession {
 export interface ExtractRequest {
   url: string;
   maxPages?: number;
+  maxDepth?: number;
   includeImageDataUris?: boolean;
   includeDesignMd?: boolean;
   includeDtcg?: boolean;
@@ -103,6 +104,14 @@ export interface IconStyleSummary {
   style: "filled" | "outlined" | "mixed";
   dominantColorHex?: string;
   count: number;
+  /** Detected reusable icon library name (e.g. "Google Material Symbols", "Lucide", "Font Awesome"). */
+  library?: string;
+  /** Installable npm/CDN package identifier for recycling icons from the same library. */
+  libraryPackage?: string;
+  /** Reference catalog URL for the detected icon library. */
+  libraryUrl?: string;
+  /** True when icons come from a standard, reusable icon library rather than one-off custom SVGs. */
+  recyclable?: boolean;
 }
 
 export interface VisualCoverageSummary {

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowUp,
-  ChevronDown,
-  KeyRound,
+  CheckCircle2,
   Loader2,
+  RotateCcw,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -14,46 +14,85 @@ import type {
   DesignCanvasNode,
 } from '../types';
 import { EmptyChatIllustration } from './Icons';
-import { askGemini, fetchGeminiStatus, getGeminiApiKey } from '../lib/gemini';
-import { ChatKeyDrawer } from './ChatKeyDrawer';
+import { askGemini, fetchGeminiStatus } from '../lib/gemini';
 import { QButton } from './QButton';
+
+interface ExtendedChatMessage extends ChatMessage {
+  updatedFields?: string[];
+}
 
 interface ChatPanelProps {
   mode: 'context' | 'design';
   workspaceId: string;
+  brandName?: string;
   contextTree: ContextNode[];
   activeBoard?: DesignBoard;
   onClose: () => void;
+  onBrandUpdated?: () => void;
   onAddGeneratedNode?: (node: Omit<DesignCanvasNode, 'id' | 'x' | 'y'>) => void;
+}
+
+const SUGGESTION_PROMPTS = [
+  'Make the tone of voice slightly more casual and direct',
+  'Add "Start now" and "Explore" to our CTA verbs',
+  'Tighten our tagline / value proposition',
+];
+
+function formatFieldLabel(field: string): string {
+  const map: Record<string, string> = {
+    brandName: 'Brand name',
+    tagline: 'Value proposition',
+    targetAudience: 'Audience',
+    brandValues: 'Values',
+    toneKeywords: 'Tone keywords',
+    voiceRules: 'Voice rules',
+    visualGuidelines: 'Visual guidelines',
+    'signals.pronoun': 'Pronoun stance',
+    'signals.headingCase': 'Heading case',
+    'signals.ctaVerbs': 'CTA verbs',
+    'signals.avoid': 'Avoid list',
+    'signals.axes': 'Voice sliders',
+    'signals.examples': 'Copy examples',
+  };
+  return map[field] ?? field;
 }
 
 export function ChatPanel({
   mode,
   workspaceId,
+  brandName,
   contextTree,
   activeBoard,
   onClose,
+  onBrandUpdated,
   onAddGeneratedNode,
 }: ChatPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [messages, setMessages] = useState<ExtendedChatMessage[]>([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [keyModalOpen, setKeyModalOpen] = useState(false);
-  const [geminiServerConfigured, setGeminiServerConfigured] = useState(false);
+  const [serverConfigured, setServerConfigured] = useState<boolean | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let active = true;
     fetchGeminiStatus()
       .then((status) => {
-        if (active) setGeminiServerConfigured(status.configured);
+        if (active) setServerConfigured(status.configured);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setServerConfigured(false);
+      });
     return () => {
       active = false;
     };
   }, []);
 
-  const geminiConfigured = geminiServerConfigured || Boolean(getGeminiApiKey());
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, loading]);
+
   const canSend = !loading && Boolean(input.trim());
 
   const sendPrompt = async (promptText: string) => {
@@ -88,6 +127,15 @@ export function ChatPanel({
         onAddGeneratedNode(result.generatedNode);
       }
 
+      if (result.brandUpdated) {
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(
+            new CustomEvent('qontext:brand-updated', { detail: { workspaceId } })
+          );
+        }
+        onBrandUpdated?.();
+      }
+
       setMessages((prev) => [
         ...prev,
         {
@@ -97,15 +145,16 @@ export function ChatPanel({
           timestamp: 'Just now',
           model: 'gemini-3.8-flash',
           durationMs: result.durationMs,
+          updatedFields: result.brandUpdated ? result.updatedFields : undefined,
         },
       ]);
     } catch (err) {
       const msg =
         err instanceof Error && err.message === 'NO_API_KEY'
-          ? 'Add a Gemini API key via the key icon above to start chatting.'
+          ? 'Brand Assistant is unavailable in this local dev environment because GEMINI_API_KEY is not set on the backend.'
           : err instanceof Error
             ? err.message
-            : 'Request failed.';
+            : 'Request failed. Please try again.';
       setMessages((prev) => [
         ...prev,
         {
@@ -122,72 +171,70 @@ export function ChatPanel({
   };
 
   return (
-    <aside className="w-[344px] shrink-0 bg-[var(--background)] border-l border-[var(--border)] flex flex-col h-full">
-      <div className="h-12 px-4 flex items-center justify-between shrink-0">
-        <button
-          type="button"
-          onClick={() => setMessages([])}
-          className="flex items-center gap-1.5 text-[14px] font-medium text-[var(--foreground)] hover:text-white transition-colors cursor-pointer"
-        >
-          <span>{mode === 'design' ? 'Design chat' : 'New chat'}</span>
-          <ChevronDown className="w-4 h-4 text-[var(--muted-foreground)]" />
-        </button>
+    <aside className="w-full bg-[var(--background)] flex flex-col h-full">
+      <div className="h-12 px-4 flex items-center justify-between border-b border-[var(--border)] shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
+          <span className="text-[14px] font-medium text-[var(--foreground)] truncate">
+            Brand Assistant
+          </span>
+          {brandName && (
+            <span className="px-1.5 py-0.5 rounded-[6px] bg-[var(--card)] border border-[var(--border)] text-[11px] text-[var(--muted-foreground)] truncate max-w-[110px]">
+              {brandName}
+            </span>
+          )}
+        </div>
 
-        <div className="flex items-center gap-1">
-          <div className="h-6 px-2 rounded-[7px] bg-[var(--card)] border border-[var(--border)] text-[11.5px] text-[var(--muted-foreground)] flex items-center gap-1.5 mr-1">
-            <Sparkles className="w-3 h-3 shrink-0" />
-            <span>Gemini 3.8</span>
-            <span
-              className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                geminiConfigured ? 'bg-[#00d294]' : 'bg-[#85858b]'
-              }`}
-            />
-          </div>
-          <QButton
-            variant="ghost"
-            size="icon"
-            onClick={() => setKeyModalOpen((v) => !v)}
-            title={
-              geminiConfigured
-                ? 'Gemini API key configured'
-                : 'Configure Gemini API key'
-            }
-          >
-            <KeyRound
-              className={`w-3.5 h-3.5 ${
-                geminiConfigured ? 'text-[#00d294]' : 'text-[var(--muted-foreground)]'
-              }`}
-            />
-          </QButton>
-          <QButton variant="ghost" size="icon" onClick={onClose} title="Close chat">
+        <div className="flex items-center gap-1 shrink-0">
+          {messages.length > 0 && (
+            <QButton
+              variant="ghost"
+              size="icon"
+              onClick={() => setMessages([])}
+              title="New conversation"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+            </QButton>
+          )}
+          <QButton variant="ghost" size="icon" onClick={onClose} title="Close Brand Assistant">
             <X className="w-4 h-4" />
           </QButton>
         </div>
       </div>
 
-      {keyModalOpen && (
-        <ChatKeyDrawer
-          geminiServerConfigured={geminiServerConfigured}
-          geminiConfigured={geminiConfigured}
-          onClose={() => setKeyModalOpen(false)}
-        />
+      {serverConfigured === false && (
+        <div className="mx-3 mt-2.5 px-3 py-2 rounded-[8px] bg-[var(--card)] border border-[var(--border)] text-[11.5px] text-[var(--muted-foreground)]">
+          Server-side <code className="font-mono-code">GEMINI_API_KEY</code> is not configured in
+          this local environment.
+        </div>
       )}
 
       {/* Messages or empty state */}
-      <div className="flex-1 overflow-y-auto px-4 py-3 flex flex-col">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-3 flex flex-col">
         {messages.length === 0 ? (
-          <div className="m-auto text-center max-w-[270px] pb-6 select-none">
-            <div className="flex justify-center mb-4">
+          <div className="m-auto text-center max-w-[280px] pb-4 select-none">
+            <div className="flex justify-center mb-3.5">
               <EmptyChatIllustration className="w-16 h-13" />
             </div>
             <h3 className="text-[15px] font-semibold text-[var(--foreground)] mb-1.5">
-              {mode === 'design' ? 'Ask about your design' : 'Ask about your context'}
+              Ask or edit your brand
             </h3>
-            <p className="text-[13px] text-[var(--muted-foreground)] leading-relaxed">
-              {mode === 'design'
-                ? 'Generate artboards, refine components, or ground designs in your context repository.'
-                : 'Search, summarize, or update the files in your context repository.'}
+            <p className="text-[12.5px] text-[var(--muted-foreground)] leading-relaxed mb-4">
+              Ask questions about {brandName || 'your brand'} or tell me to update Tone of Voice,
+              CTA verbs, Do&apos;s &amp; Don&apos;ts, or Value Proposition.
             </p>
+            <div className="space-y-1.5 text-left">
+              {SUGGESTION_PROMPTS.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => void sendPrompt(suggestion)}
+                  className="w-full px-3 py-2 rounded-[9px] bg-[var(--card)] hover:bg-[var(--secondary)] border border-[var(--border)] text-[12px] text-[var(--foreground)] text-left transition-colors cursor-pointer"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           <div className="space-y-3">
@@ -201,13 +248,7 @@ export function ChatPanel({
                 }`}
               >
                 <div className="text-[11px] text-[var(--muted-foreground)] mb-1 font-medium flex items-center justify-between gap-2">
-                  <span>
-                    {m.role === 'user'
-                      ? 'You'
-                      : mode === 'design'
-                        ? 'Qontext Design · Gemini'
-                        : 'Qontext · Gemini'}
-                  </span>
+                  <span>{m.role === 'user' ? 'You' : 'Brand Assistant'}</span>
                   {m.durationMs ? (
                     <span className="font-mono-code text-[10.5px]">
                       {(m.durationMs / 1000).toFixed(1)}s
@@ -215,6 +256,12 @@ export function ChatPanel({
                   ) : null}
                 </div>
                 <div>{m.text}</div>
+                {m.updatedFields && m.updatedFields.length > 0 && (
+                  <div className="mt-2 pt-2 border-t border-[var(--border)] flex items-center gap-1.5 flex-wrap text-[11px] text-[#00a876]">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Saved: {m.updatedFields.map(formatFieldLabel).join(', ')}</span>
+                  </div>
+                )}
               </div>
             ))}
             {loading && (
@@ -233,14 +280,14 @@ export function ChatPanel({
           e.preventDefault();
           void sendPrompt(input);
         }}
-        className="p-3 pt-2 shrink-0 space-y-2"
+        className="p-3 pt-2 shrink-0"
       >
         <div className="bg-[var(--card)] border border-[var(--input)] focus-within:border-[var(--primary)] rounded-[12px] px-3.5 py-2 flex items-center gap-2 transition-colors">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask anything..."
+            placeholder="Ask or tweak brand context..."
             className="flex-1 bg-transparent text-[13.5px] text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] outline-none"
           />
           <button
@@ -256,3 +303,5 @@ export function ChatPanel({
     </aside>
   );
 }
+
+export default ChatPanel;

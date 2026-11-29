@@ -149,7 +149,8 @@ export function buildCopyContextFromExtracted(extracted: ExtractedBrandData): st
     );
   }
   if (extracted.iconStyle) {
-    lines.push(`Icon style: ${extracted.iconStyle.style}`);
+    const lib = extracted.iconStyle.library ? ` (${extracted.iconStyle.library})` : "";
+    lines.push(`Icon style: ${extracted.iconStyle.style}${lib}`);
   }
 
   return lines.join("\n").slice(0, 2400);

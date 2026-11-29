@@ -23,6 +23,7 @@ import {
   fetchBrandTokens,
   fetchBrandVoice,
 } from "./fetchers";
+import { handleGetBrandImage } from "./brandImageTool";
 import { handleGenerateBrandImage, handleGenerateBrandVideo } from "./mediaTools";
 import { fetchBrandPhotos } from "./photoFetcher";
 import { buildMcpPromptMessages, MCP_PROMPTS } from "./prompts";
@@ -282,10 +283,11 @@ export async function handleMcpRequest(
       return ok(id, jsonResult(payload));
     }
 
-    if (name === "generate_brand_image") {
+    if (name === "generate_brand_image" || name === "get_brand_image") {
       const profile = await deps.store.getBrand(brandId);
       if (!profile) return ok(id, textResult(await brandNotFoundText(deps.store, brandId), true));
-      const res = await handleGenerateBrandImage(profile, args, {
+      const handle = name === "get_brand_image" ? handleGetBrandImage : handleGenerateBrandImage;
+      const res = await handle(profile, args, {
         store: deps.store,
         rag: deps.rag,
         assetStore: deps.assetStore,

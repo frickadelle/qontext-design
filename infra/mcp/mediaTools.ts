@@ -198,6 +198,10 @@ export async function handleGenerateBrandImage(
             model: generated.model,
             clusterId: photoKit.activeCluster?.id ?? null,
             referenceIds: selectedRefs.map((r) => r.id),
+            referencePromptsUsed: selectedRefs
+              .filter((r) => Boolean(r.referencePrompt))
+              .map((r) => ({ id: r.id, referencePrompt: r.referencePrompt })),
+            brandMediaContext: photoKit.brandMediaContext,
             promptUsed: prompt,
             ...(generated.caption ? { caption: generated.caption } : {}),
           },
@@ -322,6 +326,7 @@ export async function handleGenerateBrandVideo(
               model: started.model,
               clusterId: photoKit.activeCluster?.id ?? null,
               startFrameRefId: leadRef?.id ?? null,
+              brandMediaContext: photoKit.brandMediaContext,
               promptUsed: prompt,
               nextStep: "Veo video generation started. Call generate_brand_video with this operationName after ~15-30 seconds to collect the MP4 URL.",
             },

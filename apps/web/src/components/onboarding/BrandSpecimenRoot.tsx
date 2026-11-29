@@ -33,6 +33,7 @@ function loadGoogleFontPreview(family: string) {
   link.href = `https://fonts.googleapis.com/css2?family=${encodeURIComponent(clean)}:wght@400;500;600;700&display=swap`;
   document.head.appendChild(link);
 }
+import type { ToneOfVoicePatch } from '../../lib/brandApi';
 import { resolveLogoForSurface } from '../../lib/logoAsset';
 import type {
   BrandColorToken,
@@ -60,6 +61,7 @@ interface BrandSpecimenRootProps {
   onUpdateScaleSize?: (oldSize: string, newSizePx: string) => void;
   onUpdateRadius?: (radiusPx: number) => void;
   onUpdateVoiceAxis?: (axisId: string, value: number) => void;
+  onUpdateTone?: (patch: ToneOfVoicePatch) => void;
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
 }
@@ -94,6 +96,7 @@ export function BrandSpecimenRoot({
   onUpdateScaleSize,
   onUpdateRadius,
   onUpdateVoiceAxis,
+  onUpdateTone,
   onResolveQuestion,
   onUploadLogo,
 }: BrandSpecimenRootProps) {
@@ -555,7 +558,11 @@ export function BrandSpecimenRoot({
         onUpdateRadius={onUpdateRadius}
       />
 
-      <ToneOfVoiceShowcase profile={profile} onUpdateAxis={onUpdateVoiceAxis} />
+      <ToneOfVoiceShowcase
+        profile={profile}
+        onUpdateAxis={onUpdateVoiceAxis}
+        onUpdateTone={onUpdateTone}
+      />
 
       <LazySection minHeight={360}>
         <BrandInActionShowcase profile={profile} />

@@ -233,7 +233,7 @@ export function buildBrandChannelDeliverable(
       aspectRatios: ["4:5", "9:16", "1:1"],
       rules: [
         "Leave top 14% and bottom 20% clear of text/logos on 9:16 Reels/Stories.",
-        "Use real brand photography or generate_brand_image with channel='instagram'.",
+        "Call get_brand_image with context (e.g. 'Black Friday offer') and channel='instagram'; it reuses a fitting library photo or generates one.",
         "Keep on-image copy <= 6 words with >= 4.5:1 contrast over calm negative space.",
       ],
       starter: {

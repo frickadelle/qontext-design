@@ -328,4 +328,80 @@ describe("photo context", () => {
     expect(hero?.tags).toEqual(["Hero"]);
     expect(hero?.excluded).toBeUndefined();
   });
+
+  test("extracts Higgsfield-style reverse-engineered referencePrompt + cameraAndOptics and surfaces brandMediaContext in MCP & DESIGN.md", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const profile = (await store.getBrand("finn")) as BrandSystemProfile;
+    profile.master.brandName = "MEILLER Kipper";
+    profile.images = [
+      { id: "mk-1", url: "https://www.meiller.com/hero-tipper.jpg", dataUri: JPEG, kind: "hero", alt: "Three-way tipper" },
+    ];
+    const calls: { body?: Record<string, unknown> }[] = [];
+    const gemini = geminiReturning(
+      {
+        photos: [
+          {
+            index: 0,
+            role: "product",
+            referenceScore: 9,
+            goldenCandidate: true,
+            subject: "Yellow three-way tipper truck on gravel quarry",
+            description: "Commercial heavy-duty tipper in working quarry.",
+            referencePrompt:
+              "Low-angle 35mm commercial photograph of a heavy-duty yellow steel three-way tipper truck parked on wet gravel in an active quarry, crisp overcast daylight highlighting matte galvanized steel and hydraulic cylinders, industrial neutral-grey and signal-yellow color grading.",
+            cameraAndOptics: "Low-angle 35mm commercial DSLR, f/5.6 deep focus",
+            anchorObjects: ["MEILLER yellow tipper body", "hydraulic cylinder"],
+            lighting: "Crisp overcast industrial daylight",
+            colorMood: "Neutral slate grey with signal-yellow steel accents",
+            composition: "Three-quarter front-left low angle with open quarry sky",
+            setting: "Active gravel quarry and construction site",
+            tags: ["Product", "Hero"],
+          },
+        ],
+        style: {
+          summary: "Grounded industrial commercial photography of tipper trucks in real construction environments.",
+          lighting: "Crisp overcast daylight",
+          color: "Slate grey gravel with industrial yellow and steel accents",
+          composition: "Low-angle three-quarter hero framing",
+          people: "Occasional site operators in safety gear",
+          settings: "Quarries and roadworks",
+          mood: "Engineered, rugged, dependable",
+          avoid: ["CGI studio glow", "neon reflections"],
+          generationPrompt: "Industrial commercial photograph of MEILLER tipper equipment on an active construction site.",
+        },
+      },
+      calls
+    );
+
+    const out = await analyzeBrandPhotos(profile, gemini);
+    expect(out.images?.[0].referencePrompt).toContain("Low-angle 35mm commercial photograph");
+    expect(out.images?.[0].cameraAndOptics).toContain("35mm");
+
+    const md = serializeProfileToDesignMd(out);
+    expect(md).toContain("Reference prompt: Low-angle 35mm commercial photograph");
+
+    await store.saveBrand("meiller", out);
+    await indexBrandProfileInRag(rag, { ...out, id: "meiller" });
+
+    const mcpRes = (await handleMcpRequest(
+      {
+        jsonrpc: "2.0",
+        id: 42,
+        method: "tools/call",
+        params: {
+          name: "get_brand_photos",
+          arguments: { brandId: "meiller", subject: "Hooklift truck loading a steel container at dusk" },
+        },
+      },
+      { store, rag }
+    )) as { result: { content: { text: string }[] } };
+    const payload = JSON.parse(mcpRes.result.content[0].text);
+    expect(payload.brandMediaContext).toContain("Visual media identity for MEILLER Kipper:");
+    expect(payload.brandMediaContext).toContain("Low-angle 35mm commercial photograph");
+    expect(payload.referencePrompts).toHaveLength(1);
+    expect(payload.referencePrompts[0].referencePrompt).toContain("signal-yellow color grading");
+    expect(payload.composedNanoBananaPrompt).toContain("Hooklift truck loading a steel container at dusk");
+    expect(payload.composedNanoBananaPrompt).toContain("Visual style reference DNA:");
+  });
 });

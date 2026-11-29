@@ -1,7 +1,13 @@
 import { chromium, type Browser, type BrowserContext } from "playwright-core";
 import type { BotProtectionInfo, ExtractAuthSession, ExtractedBrandData, ExtractedPageSummary, ExtractRequest } from "@qontext/schema";
 import { aggregateExtractions } from "./aggregate";
-import { parseSitemapUrls, selectRepresentativeSubpages, type CandidateLink, type PageArchetype } from "./archetypes";
+import {
+  normalizeDedupeKey,
+  parseSitemapUrls,
+  selectRepresentativeSubpages,
+  type CandidateLink,
+  type PageArchetype,
+} from "./archetypes";
 import {
   deriveControlConstraints,
   enrichBrandDataWithDembrandt,
@@ -385,6 +391,7 @@ async function crawlSitePages(
   browser: Browser,
   rootUrl: URL,
   maxPages: number,
+  maxDepth = 5,
   auth?: ExtractAuthSession
 ): Promise<{
   rawPages: RawPageExtraction[];
@@ -406,30 +413,71 @@ async function crawlSitePages(
     // Layer 1: Landing page (+ rendered viewport pixel coverage) + optional sitemap.xml discovery in parallel
     const [landingRes, sitemapLinks] = await Promise.all([
       crawlSinglePage(context, rootUrl.toString(), "landing", true, rootUrl.origin, originAuthHeaders, PAGE_TIMEOUT_MS),
-      maxPages > 1 ? fetchSitemapCandidates(rootUrl) : Promise.resolve([]),
+      maxPages > 1 && maxDepth > 1 ? fetchSitemapCandidates(rootUrl) : Promise.resolve([]),
     ]);
     const rawPages: RawPageExtraction[] = [];
     const summaries: ExtractedPageSummary[] = [landingRes.summary];
     if (landingRes.raw) rawPages.push(landingRes.raw);
 
-    // Layer 2: Smart Archetype Subpages (batched 2 at a time, capped by overall CRAWL_BUDGET_MS)
-    if (landingRes.raw && maxPages > 1) {
-      const mergedLinks = [...landingRes.raw.links, ...sitemapLinks];
-      const subpages = selectRepresentativeSubpages(rootUrl, mergedLinks, maxPages - 1);
-      for (let i = 0; i < subpages.length; i += 2) {
+    // Layers 2..maxDepth: Smart Multi-Layer Archetype BFS (batched 2 at a time, capped by CRAWL_BUDGET_MS)
+    if (landingRes.raw && maxPages > 1 && maxDepth > 1) {
+      const visitedKeys = new Set<string>([normalizeDedupeKey(rootUrl)]);
+      try {
+        if (landingRes.raw.url) visitedKeys.add(normalizeDedupeKey(new URL(landingRes.raw.url)));
+      } catch {
+        // ignore malformed final URL
+      }
+
+      let frontierLinks: CandidateLink[] = [...landingRes.raw.links, ...sitemapLinks];
+      let crawledSubpages = 0;
+      const totalSubpageBudget = maxPages - 1;
+
+      for (let layer = 2; layer <= maxDepth && crawledSubpages < totalSubpageBudget; layer++) {
         const remainingMs = CRAWL_BUDGET_MS - (Date.now() - crawlStartedAt);
         if (remainingMs < 2_500) break;
-        const batchTimeoutMs = Math.min(SUBPAGE_TIMEOUT_MS, remainingMs);
-        const batch = subpages.slice(i, i + 2);
-        const results = await Promise.all(
-          batch.map((sp) =>
-            crawlSinglePage(context, sp.url, sp.archetype, false, rootUrl.origin, originAuthHeaders, batchTimeoutMs)
-          )
-        );
-        for (const r of results) {
-          summaries.push(r.summary);
-          if (r.raw) rawPages.push(r.raw);
+
+        const remainingSlots = totalSubpageBudget - crawledSubpages;
+        const remainingLayers = maxDepth - layer + 1;
+        const layerLimit = Math.max(1, Math.ceil(remainingSlots / remainingLayers));
+        const subpages = selectRepresentativeSubpages(rootUrl, frontierLinks, layerLimit, {
+          maxPathDepth: Math.max(5, maxDepth),
+          excludeKeys: visitedKeys,
+        });
+        if (subpages.length === 0) break;
+
+        const nextFrontierLinks: CandidateLink[] = [];
+        for (let i = 0; i < subpages.length; i += 2) {
+          const batchRemainingMs = CRAWL_BUDGET_MS - (Date.now() - crawlStartedAt);
+          if (batchRemainingMs < 2_500) break;
+          const batchTimeoutMs = Math.min(SUBPAGE_TIMEOUT_MS, batchRemainingMs);
+          const batch = subpages.slice(i, i + 2);
+          for (const sp of batch) {
+            try {
+              visitedKeys.add(normalizeDedupeKey(new URL(sp.url)));
+            } catch {
+              // ignore
+            }
+          }
+          const results = await Promise.all(
+            batch.map((sp) =>
+              crawlSinglePage(context, sp.url, sp.archetype, false, rootUrl.origin, originAuthHeaders, batchTimeoutMs)
+            )
+          );
+          for (const r of results) {
+            summaries.push(r.summary);
+            crawledSubpages++;
+            if (r.raw) {
+              rawPages.push(r.raw);
+              nextFrontierLinks.push(...r.raw.links);
+              try {
+                if (r.raw.url) visitedKeys.add(normalizeDedupeKey(new URL(r.raw.url)));
+              } catch {
+                // ignore
+              }
+            }
+          }
         }
+        frontierLinks = nextFrontierLinks;
       }
     }
 
@@ -452,7 +500,8 @@ export async function runBrandExtraction(
   const startedAt = Date.now();
   const rootUrl = await resolveReachableRootUrl(normalizeAndValidateUrl(req.url));
 
-  const maxPages = Math.max(1, Math.min(8, Math.trunc(req.maxPages ?? 5)));
+  const maxPages = Math.max(1, Math.min(12, Math.trunc(req.maxPages ?? 8)));
+  const maxDepth = Math.max(1, Math.min(5, Math.trunc(req.maxDepth ?? 5)));
   const includeImageDataUris = req.includeImageDataUris !== false;
 
   const browser: Browser = await chromium.launch({
@@ -462,7 +511,7 @@ export async function runBrandExtraction(
   });
 
   try {
-    // Run Smart 2-Layer Archetype Crawl FIRST so heavy containers never OOM from
+    // Run Smart Multi-Layer Archetype Crawl (default 5 levels) FIRST so heavy containers never OOM from
     // competing simultaneous Chromium navigations, then optionally enrich with dembrandt
     // when budget permits.
     const {
@@ -471,7 +520,7 @@ export async function runBrandExtraction(
       visualCoverage,
       headerScreenshotBase64,
       blockedByBotProtection: earlyChallenge,
-    } = await crawlSitePages(browser, rootUrl, maxPages, req.auth);
+    } = await crawlSitePages(browser, rootUrl, maxPages, maxDepth, req.auth);
 
     // Cloudflare challenge on the landing page: return right away so the UI shows manual onboarding.
     // shortcut: skips the sibling .com and HTTP fallbacks, which hit the same challenge for datacenter IPs.

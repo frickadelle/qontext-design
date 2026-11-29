@@ -189,6 +189,10 @@ export interface BrandIconStyleSummary {
   style: 'filled' | 'outlined' | 'mixed';
   dominantColorHex?: string;
   count: number;
+  library?: string;
+  libraryPackage?: string;
+  libraryUrl?: string;
+  recyclable?: boolean;
 }
 
 export interface BrandQuestion {
@@ -231,6 +235,10 @@ export interface BrandImageAsset {
   duplicateOrSimilarTo?: string;
   /** Recurring brand objects/products visible in the image (e.g. "BMW iX", "FINN license plate"). */
   anchorObjects?: string[];
+  /** Higgsfield-style reverse-engineered generative prompt to recreate this image's visual aesthetic in any image/video model. */
+  referencePrompt?: string;
+  /** Camera angle, focal length, lens optics, and medium/sensor aesthetic (e.g. "35mm low-angle commercial daylight"). */
+  cameraAndOptics?: string;
   lighting?: string;
   colorMood?: string;
   composition?: string;
@@ -400,6 +408,8 @@ export interface BrandSystemProfile {
   favicons?: BrandFaviconAsset[];
   icons?: BrandIconAsset[];
   iconStyle?: BrandIconStyleSummary;
+  /** Background 5-level deep crawl status after fast initial onboarding scrape. */
+  deepCrawlStatus?: 'crawling' | 'ready' | 'failed';
   photoStyle?: BrandPhotoStyle;
   photoClusters?: BrandPhotoCluster[];
   /** Concise visual art-direction guidelines distilled from ingested notes and markdown files. */

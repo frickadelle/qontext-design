@@ -98,4 +98,47 @@ describe("deep website asset extraction", () => {
     expect(parsed.images.length).toBe(13);
     expect(parsed.images.some((i) => i.url.includes("1600.jpg"))).toBe(true);
   });
+
+  test("detects reusable icon library from stylesheets, DOM hints, and SVG classes", () => {
+    const googleExtracted = aggregateExtractions(
+      new URL("https://happyops.example/"),
+      [
+        makePage({
+          fontStylesheetUrls: ["https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined"],
+          iconLibraryHints: ["google-material-symbols"],
+        }),
+      ],
+      [],
+      50
+    );
+    expect(googleExtracted.iconStyle?.library).toBe("Google Material Symbols");
+    expect(googleExtracted.iconStyle?.libraryPackage).toBe("material-symbols");
+    expect(googleExtracted.iconStyle?.recyclable).toBe(true);
+
+    const lucideExtracted = aggregateExtractions(
+      new URL("https://acme.example/"),
+      [
+        makePage({
+          icons: [
+            {
+              name: "search",
+              svgMarkup: '<svg class="lucide lucide-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/></svg>',
+              style: "outlined",
+              colorCss: "rgb(20, 20, 21)",
+              width: 20,
+              height: 20,
+              className: "lucide lucide-search",
+            },
+          ],
+        }),
+      ],
+      [],
+      50
+    );
+    expect(lucideExtracted.iconStyle?.library).toBe("Lucide");
+    expect(lucideExtracted.iconStyle?.libraryPackage).toBe("lucide-react");
+    expect(lucideExtracted.iconStyle?.recyclable).toBe(true);
+    const profile = extractedToBrandProfile(lucideExtracted);
+    expect(profile.iconStyle?.library).toBe("Lucide");
+  });
 });

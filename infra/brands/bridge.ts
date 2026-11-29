@@ -223,14 +223,19 @@ export function extractedToBrandProfile(
   }
 
   if (extracted.icons?.length && extracted.iconStyle) {
+    const libLabel = extracted.iconStyle.library
+      ? `${extracted.iconStyle.library}${extracted.iconStyle.libraryPackage ? ` (${extracted.iconStyle.libraryPackage})` : ""}`
+      : null;
     assets.push({
       id: `asset-${id}-icons`,
-      title: `${brandName} UI icons (${extracted.iconStyle.style}${extracted.iconStyle.dominantColorHex ? ` · ${extracted.iconStyle.dominantColorHex}` : ""})`,
+      title: `${brandName} UI icons (${[extracted.iconStyle.library, extracted.iconStyle.style, extracted.iconStyle.dominantColorHex].filter(Boolean).join(" · ")})`,
       category: "component",
       treePath: "/",
       contextLabel: `${brandName} (Master)`,
-      tags: ["icon", "svg", extracted.iconStyle.style, id],
-      description: `Live UI icons use a ${extracted.iconStyle.style} style${extracted.iconStyle.dominantColorHex ? ` in ${extracted.iconStyle.dominantColorHex}` : ""} (${extracted.iconStyle.count} sampled). Match this icon weight and color instead of generic thin outline icons.`,
+      tags: ["icon", "svg", extracted.iconStyle.style, ...(extracted.iconStyle.libraryPackage ? [extracted.iconStyle.libraryPackage] : []), id],
+      description: libLabel
+        ? `Live UI icons come from ${libLabel} in a ${extracted.iconStyle.style} style${extracted.iconStyle.dominantColorHex ? ` (${extracted.iconStyle.dominantColorHex})` : ""} (${extracted.iconStyle.count} sampled). Reuse icons directly from ${libLabel} to stay 100% consistent.`
+        : `Live UI icons use a ${extracted.iconStyle.style} style${extracted.iconStyle.dominantColorHex ? ` in ${extracted.iconStyle.dominantColorHex}` : ""} (${extracted.iconStyle.count} sampled). Match this icon weight and color instead of generic thin outline icons.`,
       specCode: extracted.icons.slice(0, 3).map((ic) => `<!-- ${ic.name} -->\n${ic.svgMarkup}`).join("\n"),
       swatches: extracted.iconStyle.dominantColorHex ? [extracted.iconStyle.dominantColorHex] : undefined,
       sourceFile: extracted.url,
@@ -376,7 +381,11 @@ export function extractedToBrandProfile(
             ? [`Light-mode brand (${extracted.visualCoverage.lightPct}% light viewport) — do NOT build a dark-mode or black SaaS hero`]
             : []),
           ...(extracted.iconStyle
-            ? [`Icons: match the site's ${extracted.iconStyle.style} icon style${extracted.iconStyle.dominantColorHex ? ` in ${extracted.iconStyle.dominantColorHex}` : ""} instead of generic thin outline icons`]
+            ? [
+                extracted.iconStyle.library
+                  ? `Icons: reuse ${extracted.iconStyle.library}${extracted.iconStyle.libraryPackage ? ` (${extracted.iconStyle.libraryPackage})` : ""} in ${extracted.iconStyle.style} style${extracted.iconStyle.dominantColorHex ? ` (${extracted.iconStyle.dominantColorHex})` : ""}`
+                  : `Icons: match the site's ${extracted.iconStyle.style} icon style${extracted.iconStyle.dominantColorHex ? ` in ${extracted.iconStyle.dominantColorHex}` : ""} instead of generic thin outline icons`,
+              ]
             : []),
         ],
         constraints: extracted.constraints,
@@ -635,7 +644,7 @@ export function serializeProfileToDesignMd(
             .map((img) => {
               const tags = resolveAssetDisplayTags(img, profile);
               const tagLabel = tags.length ? `[${tags.join(", ")}]` : `[${img.role ?? img.kind}]`;
-              return `- **${tagLabel}**${img.refRole ? ` (${img.refRole} ref)` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : img.alt ? ` — ${img.alt}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`;
+              return `- **${tagLabel}**${img.refRole ? ` (${img.refRole} ref)` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : img.alt ? ` — ${img.alt}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}${img.referencePrompt ? `\n  - Reference prompt: ${img.referencePrompt}` : ""}`;
             }),
         ]
       : []),

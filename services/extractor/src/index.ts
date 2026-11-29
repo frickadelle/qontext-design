@@ -48,7 +48,8 @@ const server = Bun.serve({
         const data = await runBrandExtraction(
           {
             url: body.url,
-            maxPages: typeof body.maxPages === "number" ? body.maxPages : 5,
+            maxPages: typeof body.maxPages === "number" ? body.maxPages : 8,
+            maxDepth: typeof body.maxDepth === "number" ? body.maxDepth : 5,
             includeImageDataUris: body.includeImageDataUris !== false,
             includeDesignMd: body.includeDesignMd !== false,
             includeDtcg: body.includeDtcg !== false,

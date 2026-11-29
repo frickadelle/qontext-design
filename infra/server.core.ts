@@ -19,6 +19,9 @@ import { handleAuthAndOAuthRoute } from "./auth/routes";
 import { getAuthStore } from "./auth/store";
 import { getVonageVerifyClient } from "./auth/vonage";
 import { extractedToBrandProfile } from "./brands/bridge";
+import { applyBrandPatch } from "./brands/patch";
+import { mergeDeepCrawlIntoProfile } from "./brands/deepCrawl";
+import { analyzeBrandPhotos } from "./brands/photoContext";
 import { handleBrandRoute, saveAndEnrichBrand } from "./brands/routes";
 import { indexBrandProfileInRag } from "./brands/ragIndexer";
 import { resolvePublicOrigin } from "./brands/sources";
@@ -217,12 +220,68 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
   return Math.min(max, Math.max(min, Math.trunc(num)));
 }
 
+const inFlightDeepCrawlBrands = new Set<string>();
+
+function scheduleBackgroundDeepCrawl(
+  brandId: string,
+  targetUrl: string,
+  opts: { brandName?: string; overrideGeminiKey?: string }
+): void {
+  if (!EXTRACTOR_URL || !targetUrl || inFlightDeepCrawlBrands.has(brandId)) return;
+  inFlightDeepCrawlBrands.add(brandId);
+
+  void (async () => {
+    try {
+      const idToken = await getCloudRunIdToken(EXTRACTOR_URL);
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (idToken) headers.Authorization = `Bearer ${idToken}`;
+      if (opts.overrideGeminiKey) headers["x-gemini-api-key"] = opts.overrideGeminiKey;
+
+      const res = await fetch(`${EXTRACTOR_URL}/extract`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          url: targetUrl,
+          maxPages: 8,
+          maxDepth: 5,
+          includeDesignMd: true,
+          includeDtcg: true,
+          includeImageDataUris: true,
+        }),
+        signal: AbortSignal.timeout(115_000),
+      });
+      if (!res.ok) throw new Error(`Deep crawl HTTP ${res.status}`);
+      const deepExtracted = (await res.json()) as ExtractedBrandData;
+      if (deepExtracted.blockedByBotProtection?.detected) {
+        throw new Error("Deep crawl blocked by bot protection");
+      }
+
+      const deepProfile = extractedToBrandProfile(deepExtracted, { brandId, brandName: opts.brandName });
+      const latest = await brandStore.getBrand(brandId);
+      if (!latest) return;
+
+      let merged = mergeDeepCrawlIntoProfile(latest, deepProfile);
+      merged = await analyzeBrandPhotos(merged, gemini, opts.overrideGeminiKey, { assetStore }).catch(() => merged);
+      const saved = await brandStore.saveBrand(brandId, merged);
+      await indexBrandProfileInRag(rag, saved.profile, opts.overrideGeminiKey);
+    } catch {
+      const latest = await brandStore.getBrand(brandId).catch(() => null);
+      if (latest && latest.deepCrawlStatus === "crawling") {
+        await brandStore.saveBrand(brandId, { ...latest, deepCrawlStatus: "failed" }).catch(() => undefined);
+      }
+    } finally {
+      inFlightDeepCrawlBrands.delete(brandId);
+    }
+  })();
+}
+
 async function attachSavedProfile(
   req: Request,
   extracted: ExtractedBrandData,
-  opts: { brandId?: string; brandName?: string } = {}
+  opts: { brandId?: string; brandName?: string; deepCrawlStatus?: "crawling" } = {}
 ) {
-  const mapped = extractedToBrandProfile(extracted, opts);
+  const baseMapped = extractedToBrandProfile(extracted, opts);
+  const mapped = opts.deepCrawlStatus ? { ...baseMapped, deepCrawlStatus: opts.deepCrawlStatus } : baseMapped;
   const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
   const saved = await saveAndEnrichBrand(
     mapped.id,
@@ -824,6 +883,7 @@ const server = Bun.serve({
           workspaceId = body.workspaceId.trim();
         }
         const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+        const activeBrand = await brandStore.getBrand(workspaceId);
         const chatReq: GeminiChatRequest = {
           mode: body.mode === "design" ? "design" : "context",
           prompt: typeof body.prompt === "string" ? body.prompt : "",
@@ -837,6 +897,31 @@ const server = Bun.serve({
             body.activeBoard && typeof body.activeBoard === "object"
               ? (body.activeBoard as GeminiChatRequest["activeBoard"])
               : undefined,
+          brandProfile: activeBrand ?? undefined,
+          onApplyBrandPatch: activeBrand
+            ? async (patch) => {
+                const latest = (await brandStore.getBrand(workspaceId)) ?? activeBrand;
+                const { profile: patched, appliedFields } = applyBrandPatch(latest, patch);
+                if (appliedFields.length > 0) {
+                  await saveAndEnrichBrand(
+                    workspaceId,
+                    patched,
+                    {
+                      store: brandStore,
+                      rag,
+                      gemini,
+                      assetStore,
+                      extractorUrl: EXTRACTOR_URL,
+                      telemetry,
+                      jsonHeaders,
+                      securityHeaders: SECURITY_HEADERS,
+                    },
+                    overrideKey
+                  );
+                }
+                return { appliedFields };
+              }
+            : undefined,
         };
         const result = await gemini.chat(chatReq, overrideKey);
         telemetry.track({
@@ -1159,10 +1244,14 @@ const server = Bun.serve({
         let shouldSave = url.searchParams.get("save") === "1";
         let brandId: string | undefined;
         let brandName: string | undefined;
+        let requestedMaxPages: number | undefined;
+        let requestedMaxDepth: number | undefined;
+        let hasAuth = false;
         try {
           const parsed = JSON.parse(rawBody) as {
             url?: string;
             maxPages?: number;
+            maxDepth?: number;
             forceRefresh?: boolean;
             auth?: unknown;
             workspaceId?: string;
@@ -1174,6 +1263,9 @@ const server = Bun.serve({
           if (typeof parsed.url === "string" && parsed.url.trim()) {
             targetUrl = parsed.url.trim();
           }
+          if (typeof parsed.maxPages === "number") requestedMaxPages = parsed.maxPages;
+          if (typeof parsed.maxDepth === "number") requestedMaxDepth = parsed.maxDepth;
+          if (parsed.auth) hasAuth = true;
           if (typeof parsed.companyId === "string" && parsed.companyId.trim()) {
             companyId = parsed.companyId.trim();
           } else if (typeof parsed.workspaceId === "string" && parsed.workspaceId.trim()) {
@@ -1289,7 +1381,21 @@ const server = Bun.serve({
           });
         }
         if (upstream.ok && shouldSave && parsedExtracted) {
-          const payload = await attachSavedProfile(req, parsedExtracted, { brandId, brandName });
+          const shouldDeepCrawl =
+            Boolean(targetUrl) &&
+            !hasAuth &&
+            ((requestedMaxDepth ?? 2) < 5 || (requestedMaxPages ?? 3) < 8);
+          const payload = await attachSavedProfile(req, parsedExtracted, {
+            brandId,
+            brandName,
+            ...(shouldDeepCrawl ? { deepCrawlStatus: "crawling" as const } : {}),
+          });
+          if (shouldDeepCrawl && payload.profile?.id) {
+            scheduleBackgroundDeepCrawl(payload.profile.id, targetUrl, {
+              brandName,
+              overrideGeminiKey: overrideGeminiKey || undefined,
+            });
+          }
           return Response.json(payload, { headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }) });
         }
         return new Response(text, {

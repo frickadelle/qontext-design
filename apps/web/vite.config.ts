@@ -20,16 +20,6 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           secure: true,
         },
-        '/.well-known': {
-          target: apiProxyTarget,
-          changeOrigin: true,
-          secure: true,
-        },
-        '/oauth': {
-          target: apiProxyTarget,
-          changeOrigin: true,
-          secure: true,
-        },
       },
     },
   };

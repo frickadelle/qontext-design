@@ -10,10 +10,8 @@ import { ChatPanel } from './components/ChatPanel';
 import { InsetPanel } from './components/PageShell';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { fetchBrandList, type BrandSummary } from './lib/brandApi';
-import { fetchAuthMe, logoutSession, type AuthMeResponse } from './lib/authApi';
 import { DEFAULT_FINN_SUMMARY, mergeAndSortBrandExtracts } from './lib/brandCatalog';
 import { lazyWithRetry } from './lib/lazyWithRetry';
-import { VonageAuthGate } from './components/VonageAuthGate';
 
 const AnalyticsView = lazyWithRetry(() => import('./components/AnalyticsView'), 'analytics');
 import {
@@ -38,8 +36,6 @@ export function App() {
   const [workspaceId, setWorkspaceId] = useState<string>(readInitialWorkspaceId);
   const [brands, setBrands] = useState<BrandSummary[]>([DEFAULT_FINN_SUMMARY]);
   const [brandsLoading, setBrandsLoading] = useState(true);
-  const [auth, setAuth] = useState<AuthMeResponse | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window === 'undefined') return 'light';
     try {
@@ -53,13 +49,6 @@ export function App() {
   );
   const [chatOpen, setChatOpen] = useState(false);
 
-  const loadAuth = useCallback(async () => {
-    const me = await fetchAuthMe();
-    setAuth(me);
-    setAuthLoading(false);
-    return me;
-  }, []);
-
   const loadBrands = useCallback(async () => {
     const list = await fetchBrandList();
     setBrands(mergeAndSortBrandExtracts(list));
@@ -67,25 +56,14 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    void loadAuth().then((me) => {
-      if (!me.enforced || me.authenticated) {
-        void loadBrands();
-      } else {
-        setBrandsLoading(false);
-      }
-    });
+    void loadBrands();
     if (typeof window === 'undefined') return;
     const onUpdated = () => {
       void loadBrands();
     };
     window.addEventListener('qontext:brand-updated', onUpdated);
     return () => window.removeEventListener('qontext:brand-updated', onUpdated);
-  }, [loadAuth, loadBrands]);
-
-  const handleLogout = useCallback(async () => {
-    await logoutSession();
-    await loadAuth();
-  }, [loadAuth]);
+  }, [loadBrands]);
 
   const handleSelectWorkspace = useCallback((nextId: string) => {
     const cleanId = nextId.trim() || 'finn';
@@ -205,25 +183,6 @@ export function App() {
     chatOpen &&
     (activeSection === 'context' || activeSection === 'changes');
 
-  if (authLoading) {
-    return (
-      <div className="h-screen w-screen bg-[var(--sidebar)] text-[var(--muted-foreground)] flex items-center justify-center text-[13.5px]">
-        Checking Vonage 2FA session…
-      </div>
-    );
-  }
-
-  if (auth?.enforced && !auth.authenticated) {
-    return (
-      <VonageAuthGate
-        auth={auth}
-        onAuthenticated={() => {
-          void loadAuth().then(() => loadBrands());
-        }}
-      />
-    );
-  }
-
   return (
     /* Outer Qontext shell hosting the borderless sidebar + floating inset paper boxes */
     <div className="h-screen w-screen overflow-hidden bg-[var(--sidebar)] text-[var(--foreground)] flex">
@@ -236,9 +195,6 @@ export function App() {
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
         theme={theme}
         onToggleTheme={() => setTheme((t) => (t === 'light' ? 'dark' : 'light'))}
-        authPhone={auth?.principal?.phoneMasked ?? null}
-        authEnforced={Boolean(auth?.enforced)}
-        onLogout={handleLogout}
       />
 
       <main className="flex-1 flex min-w-0 h-full p-2 pl-0 gap-2 bg-[var(--sidebar)] overflow-hidden">
@@ -264,14 +220,7 @@ export function App() {
 
           {activeSection === 'sources' && <SourcesView sources={INITIAL_SOURCES} />}
 
-          {activeSection === 'clients' && (
-            <ClientsView
-              apiKeys={INITIAL_API_KEYS}
-              workspaceId={workspaceId}
-              brands={brands}
-              auth={auth}
-            />
-          )}
+          {activeSection === 'clients' && <ClientsView apiKeys={INITIAL_API_KEYS} />}
 
           {activeSection === 'billing' && <BillingView />}
 

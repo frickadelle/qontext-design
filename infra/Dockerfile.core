@@ -27,7 +27,6 @@ COPY --from=build /app/package.json ./package.json
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/infra/server.core.ts ./infra/server.core.ts
 COPY --from=build /app/infra/ai ./infra/ai
-COPY --from=build /app/infra/auth ./infra/auth
 COPY --from=build /app/infra/brands ./infra/brands
 COPY --from=build /app/infra/mcp ./infra/mcp
 COPY --from=build /app/infra/rag ./infra/rag

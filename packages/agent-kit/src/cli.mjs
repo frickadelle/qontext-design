@@ -16,7 +16,7 @@ import { HOOK_HANDLERS } from './hooks.mjs';
 import { init } from './init.mjs';
 import { resolveTreePath, retrieve } from './scope.mjs';
 import { findBrowser, screenshot } from './render.mjs';
-import { buildAuthHeaders, loadProfile, readConfig } from './source.mjs';
+import { loadProfile, readConfig } from './source.mjs';
 import { verifyFile } from './verify.mjs';
 
 function parseArgs(argv) {
@@ -32,7 +32,7 @@ async function runHook(name) {
   if (!handler) throw new Error(`Unknown hook "${name}". Use: ${Object.keys(HOOK_HANDLERS).join(', ')}`);
   const input = JSON.parse(readFileSync(0, 'utf8') || '{}');
   const config = readConfig(input.cwd || process.cwd());
-  const profile = await loadProfile(config.source, input.cwd || process.cwd(), config.apiKey);
+  const profile = await loadProfile(config.source, input.cwd || process.cwd());
   return handler(input, profile, config);
 }
 
@@ -56,7 +56,7 @@ async function main() {
   }
 
   const config = readConfig(cwd);
-  const profile = await loadProfile(config.source, cwd, config.apiKey);
+  const profile = await loadProfile(config.source, cwd);
   const intent = flags.intent ?? rest.join(' ');
   const treePath = flags.path ?? resolveTreePath(profile, intent, config.treePath);
 
@@ -69,7 +69,7 @@ async function main() {
         const origin = new URL(config.source).origin;
         const ragRes = await fetch(`${origin}/api/rag/retrieve`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(config.apiKey) },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ companyId: decodeURIComponent(brandApiMatch[1]), query: intent, treePath, limit: 6 }),
           signal: AbortSignal.timeout(3000),
         });

@@ -25,6 +25,7 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
       "get_brand_voice",
       "get_brand_assets",
       "get_brand_photos",
+      "get_brand_image",
       "generate_brand_image",
       "generate_brand_video",
       "get_brand_deliverable",
@@ -504,6 +505,53 @@ describe("Stateless MCP endpoint (POST /mcp)", () => {
     expect(vidReady.videoUrl).toContain("https://qontext.example/api/brands/finn/media/gen-video-");
     expect(vidReady.mimeType).toBe("video/mp4");
     expect(await assetStore.getObject(vidReady.gcsUri)).not.toBeNull();
+  });
+
+  test("get_brand_image reuses a fitting library photo, else generates and adds it to the Asset Library", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const assetStore = new GcsAssetStore({ projectId: "", bucket: "", accessToken: "" });
+    const finn = (await store.getBrand("finn"))!;
+    await store.saveBrand("finn", {
+      ...structuredClone(finn),
+      images: [{ id: "img-bf", url: "https://cdn.example/bf.jpg", kind: "hero", alt: "Black Friday sale hero", subject: "Black Friday sale hero" }],
+    });
+    const fakePngBase64 = Buffer.from([0x89, 0x50, 0x4e, 0x47]).toString("base64");
+    let judgeMatch: string | null = "img-bf";
+    const mediaFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes("image") && url.includes(":generateContent")) {
+        return Response.json({ candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: fakePngBase64 } }] } }] });
+      }
+      if (url.includes(":generateContent")) {
+        const text = JSON.stringify({ matchId: judgeMatch, reason: judgeMatch ? "Same occasion." : "No Easter visual." });
+        return Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
+      }
+      return new Response("Not found", { status: 404 });
+    }) as typeof fetch;
+    const deps = { store, rag, assetStore, defaultBrandId: "finn", origin: "https://qontext.example", geminiApiKey: "test-key", mediaFetch };
+    const call = async (context: string) =>
+      (await handleMcpRequest(
+        { jsonrpc: "2.0", id: 70, method: "tools/call", params: { name: "get_brand_image", arguments: { context, channel: "instagram" } } },
+        deps
+      )) as { result: { isError: boolean; content: { type: string; text?: string }[] } };
+
+    const reused = await call("Black Friday offer, Instagram 4:5");
+    expect(reused.result.isError).toBe(false);
+    const reusedMeta = JSON.parse(reused.result.content[0].text!);
+    expect(reusedMeta.decision).toBe("reused");
+    expect(reusedMeta.imageUrl).toBe("https://cdn.example/bf.jpg");
+
+    judgeMatch = null;
+    const generated = await call("Easter campaign, Instagram 4:5");
+    expect(generated.result.isError).toBe(false);
+    const genMeta = JSON.parse(generated.result.content[0].text!);
+    expect(genMeta.decision).toBe("generated");
+    expect(genMeta.addedToAssetLibrary).toBe(true);
+    expect(generated.result.content[1].type).toBe("image");
+    const images = (await store.getBrand("finn"))!.images ?? [];
+    const added = images.find((img) => img.id === genMeta.assetId);
+    expect(added?.customTags).toEqual(["Generated", "Easter campaign, Instagram 4:5"]);
   });
 
   test("get_brand_photos exposes Asset Library tags, availableTags counts, and filters by tag/tags", async () => {

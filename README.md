@@ -266,6 +266,7 @@ Connect any MCP client (Claude Code, Cursor, Codex) to:
 | `get_brand_photos` | Visually clustered photography & Golden Reference photos from GCS + Vector RAG. |
 | `get_brand_deliverable` | Ready-to-execute deliverable brief across 7 channels (`web`, `email`, `linkedin`, `instagram`, `slides`, `internal-app`, `tv`). |
 | `retrieve_brand_assets` | Semantic 768-dim vector search across brand assets, tokens, and imagery. |
+| `get_brand_image` | Pass `context` (e.g. "Black Friday offer, Instagram"): reuses a fitting Asset Library photo (Gemini fit check), otherwise generates one via Nano Banana and adds it to the Asset Library. |
 | `generate_brand_image` | Generate on-brand imagery via Gemini Nano Banana (`gemini-2.5-flash-image`) grounded in brand tokens & Golden References. |
 | `generate_brand_video` | Start/poll on-brand video generation via Veo (`veo-2.0-generate-001`). |
 | `check_brand_compliance` | Deterministic token/color/font compliance check against the active brand system. |

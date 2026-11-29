@@ -125,7 +125,7 @@ export function buildMcpPromptMessages(
               ``,
               renderChannelDeliverableMarkdown(d),
               ``,
-              `Call get_brand_photos (or generate_brand_image with channel="${ch}") for visual assets, then check_brand_compliance on the final copy.`,
+              `Call get_brand_image with context and channel="${ch}" for visual assets, then check_brand_compliance on the final copy.`,
             ].join("\n"),
           },
         },

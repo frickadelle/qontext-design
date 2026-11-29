@@ -91,7 +91,13 @@ steps:
           "CLICKHOUSE_URL:clickhouse-url" \
           "CLICKHOUSE_USER:clickhouse-user" \
           "CLICKHOUSE_PASSWORD:clickhouse-password" \
-          "AIKIDO_TOKEN:aikido-token"; do
+          "AIKIDO_TOKEN:aikido-token" \
+          "VONAGE_API_KEY:vonage-api-key" \
+          "VONAGE_API_SECRET:vonage-api-secret" \
+          "VONAGE_APPLICATION_ID:vonage-application-id" \
+          "VONAGE_PRIVATE_KEY:vonage-private-key" \
+          "QONTEXT_AUTH_SECRET:qontext-auth-secret" \
+          "QONTEXT_ALLOWED_PHONES:qontext-allowed-phones"; do
           env_name="$${entry%%:*}"
           secret_name="$${entry#*:}"
           if gcloud secrets versions list "$${secret_name}" --filter="state=ENABLED" \

@@ -193,3 +193,10 @@ Short, high-signal Architecture Decision Records (ADRs) for `frickadelle/qontext
 - **Why:** F13 vectorization was already retired from onboarding (ADR-021) and is no longer part of the product scope; keeping unused proxies, secrets, and chat controls added surface area and confusion.
 - **Consequence / Exit:** `ChatPanel` runs cleanly on `gemini-3.8-flash` only, `qontext-core` drops an external dependency and secret binding, and the web bundle shrinks further under the 150 KiB Brotli budget.
 - **Source:** `chore/remove-f13-espresso` PR
+
+## ADR-024 · Vonage Verify v2 2FA, Scoped MCP API Keys & MCP OAuth 2.1 (2026-11-29)
+- **Status:** Accepted
+- **Decision:** Protect `qontext-core` (`infra/auth/`) with fail-closed Vonage Verify v2 authentication (supporting Basic Auth SMS/WhatsApp OTP and JWT Silent Auth, phone allowlisting, and anti-SMS-pumping rate limits), HMAC-signed HttpOnly session cookies, Firestore-persisted SHA-256-hashed brand-scoped Bearer API keys (`qtx_live_...`), and full MCP OAuth 2.1 discovery + Dynamic Client Registration + PKCE `S256` consent (`/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `/oauth/register`, `/oauth/authorize`, `/oauth/token`).
+- **Why:** `qontext-core` previously exposed `/mcp`, `/api/brands/*`, `/api/gemini/*`, and `/api/extract*` unauthenticated on the public internet; placing Vonage 2FA at the human trust boundary (web login, key minting step-up, and OAuth consent) secures both the UI and automated AI agents without blocking background MCP tool calls.
+- **Consequence / Exit:** Activates automatically once `vonage-api-key` and `vonage-api-secret` (or JWT app credentials) exist in GCP Secret Manager, while remaining 100% offline-testable in CI via mock mode; read-only brand assets (`tokens.css`, `logos/*`, `media/*`) continue rendering via HMAC `?sig=` URLs.
+- **Source:** [`infra/auth/vonage.ts`](../infra/auth/vonage.ts), [`infra/auth/routes.ts`](../infra/auth/routes.ts), [`apps/web/src/components/VonageAuthGate.tsx`](../apps/web/src/components/VonageAuthGate.tsx)

@@ -177,6 +177,50 @@ export default function OnboardingView({
     };
   }, [mode, profile.id, profile.master.intent.toneStatus]);
 
+  // Poll while background 5-level deep crawl is enriching the Asset Library.
+  useEffect(() => {
+    if (mode !== 'hub' || !profile.id || profile.deepCrawlStatus !== 'crawling') return;
+    let active = true;
+    let attempts = 0;
+    const brandId = profile.id;
+
+    const poll = async () => {
+      attempts += 1;
+      const loaded = await fetchBrandProfile(brandId);
+      if (!active || !loaded) return;
+      if (loaded.deepCrawlStatus !== 'crawling') {
+        setProfile((prev) =>
+          prev.id === brandId
+            ? {
+                ...prev,
+                images: loaded.images ?? prev.images,
+                favicons: loaded.favicons ?? prev.favicons,
+                icons: loaded.icons ?? prev.icons,
+                iconStyle: loaded.iconStyle ?? prev.iconStyle,
+                fontStylesheetUrls: loaded.fontStylesheetUrls ?? prev.fontStylesheetUrls,
+                assets: loaded.assets ?? prev.assets,
+                deepCrawlStatus: loaded.deepCrawlStatus,
+              }
+            : prev
+        );
+        if (loaded.deepCrawlStatus === 'ready') {
+          flashStatus('Deep crawl complete — new assets added');
+        }
+        window.clearInterval(timer);
+      } else if (attempts >= 35) {
+        window.clearInterval(timer);
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [mode, profile.id, profile.deepCrawlStatus]);
+
   const { master } = profile;
 
   const flashStatus = (msg: string) => {
@@ -644,6 +688,12 @@ export default function OnboardingView({
                     >
                       <TabIcon className="w-3.5 h-3.5" strokeWidth={1.5} />
                       <span>{tab.label}</span>
+                      {tab.id === 'assets' && profile.deepCrawlStatus === 'crawling' && (
+                        <span
+                          className="size-1.5 rounded-full bg-[var(--foreground)]/60 animate-pulse"
+                          title="Deep-crawling 5 site levels for more assets…"
+                        />
+                      )}
                     </button>
                   );
                 })}

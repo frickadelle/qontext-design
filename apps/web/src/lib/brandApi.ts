@@ -244,8 +244,8 @@ export async function extractBrandFromUrl(
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify({
       url,
-      maxPages: opts.maxPages ?? 8,
-      maxDepth: opts.maxDepth ?? 5,
+      maxPages: opts.maxPages ?? 3,
+      maxDepth: opts.maxDepth ?? 2,
       includeDesignMd: true,
       includeDtcg: true,
       includeImageDataUris: true,

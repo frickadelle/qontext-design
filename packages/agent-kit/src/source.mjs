@@ -13,7 +13,13 @@ export function readConfig(cwd = process.cwd()) {
   return {
     source: process.env.QONTEXT_SOURCE || fromFile.source || '',
     treePath: process.env.QONTEXT_TREE_PATH || fromFile.treePath || '/',
+    apiKey: process.env.QONTEXT_API_KEY || fromFile.apiKey || '',
   };
+}
+
+export function buildAuthHeaders(apiKey = process.env.QONTEXT_API_KEY) {
+  const clean = String(apiKey || '').trim();
+  return clean ? { Authorization: `Bearer ${clean}` } : {};
 }
 
 export function assertProfile(value) {
@@ -23,10 +29,13 @@ export function assertProfile(value) {
   return value;
 }
 
-export async function loadProfile(source, cwd = process.cwd()) {
+export async function loadProfile(source, cwd = process.cwd(), apiKey = process.env.QONTEXT_API_KEY) {
   if (!source) throw new Error('No Qontext source configured. Run `qontext init --source <file-or-url>` or set QONTEXT_SOURCE.');
   if (/^https?:\/\//i.test(source)) {
-    const res = await fetch(source, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    const res = await fetch(source, {
+      headers: buildAuthHeaders(apiKey),
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
     if (!res.ok) throw new Error(`Qontext source responded ${res.status} for ${source}`);
     return assertProfile(await res.json());
   }

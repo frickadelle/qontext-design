@@ -6,7 +6,7 @@ import { renderBrief } from './brief.mjs';
 import { CHECKED_EXTENSIONS, checkText, formatReport } from './check.mjs';
 import { resolveTreePath } from './scope.mjs';
 import { findBrowser, RENDERABLE_EXTENSIONS, screenshot } from './render.mjs';
-import { CONFIG_DIR } from './source.mjs';
+import { buildAuthHeaders, CONFIG_DIR } from './source.mjs';
 import { readState, STATE_DIR, withFile, withReview, withStopRound, writeState } from './state.mjs';
 import { verifyFile } from './verify.mjs';
 
@@ -25,7 +25,7 @@ function emitTelemetry(config, event) {
     const companyId = decodeURIComponent(match[1]);
     void fetch(`${origin}/api/telemetry/events`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(config?.apiKey) },
       body: JSON.stringify({
         company_id: companyId,
         agent_client: process.env.QONTEXT_AGENT_CLIENT || 'claude-code',
@@ -152,7 +152,7 @@ async function escalateToHumanReview(config, treePath, failed) {
     const brandId = decodeURIComponent(match[1]);
     const res = await fetch(`${origin}/api/brands/${encodeURIComponent(brandId)}/reviews`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...buildAuthHeaders(config?.apiKey) },
       body: JSON.stringify({
         kind: 'escalation',
         treePath,

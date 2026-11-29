@@ -14,6 +14,7 @@ import { DEFAULT_FINN_SUMMARY, mergeAndSortBrandExtracts } from './lib/brandCata
 import { lazyWithRetry } from './lib/lazyWithRetry';
 
 const AnalyticsView = lazyWithRetry(() => import('./components/AnalyticsView'), 'analytics');
+const AssetsView = lazyWithRetry(() => import('./components/AssetsView'), 'assets');
 import {
   INITIAL_API_KEYS,
   INITIAL_CONTEXT_TREE,
@@ -249,6 +250,20 @@ export function App() {
               onSelectWorkspace={handleSelectWorkspace}
               onPublishBrandToContext={handlePublishBrandToContext}
             />
+          )}
+
+          {activeSection === 'assets' && (
+            <ErrorBoundary resetKey={`${activeSection}:${workspaceId}`} label="Assets">
+              <Suspense
+                fallback={
+                  <div className="flex-1 h-full flex items-center justify-center bg-[var(--background)] text-[13px] text-[var(--muted-foreground)]">
+                    Loading assets…
+                  </div>
+                }
+              >
+                <AssetsView workspaceId={workspaceId} />
+              </Suspense>
+            </ErrorBoundary>
           )}
         </InsetPanel>
 

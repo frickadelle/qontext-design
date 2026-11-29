@@ -11,6 +11,7 @@ import {
 import type { NavSection } from '../types';
 import {
   AnalyticsChartIcon,
+  AssetsLibraryIcon,
   ChangesDiffIcon,
   ContextBooksIcon,
   CreditsCoinsIcon,
@@ -76,6 +77,11 @@ export function Sidebar({
       id: 'design',
       label: 'Design',
       icon: <DesignPaletteIcon className="w-[16px] h-[16px] shrink-0" />,
+    },
+    {
+      id: 'assets',
+      label: 'Assets',
+      icon: <AssetsLibraryIcon className="w-[16px] h-[16px] shrink-0" />,
     },
     {
       id: 'changes',

@@ -65,6 +65,17 @@ export function DesignPaletteIcon({ className = 'w-4 h-4', ...props }: IconProps
   );
 }
 
+/** Monochrome image-frame icon matching Qontext "Assets" nav item */
+export function AssetsLibraryIcon({ className = 'w-4 h-4', ...props }: IconProps) {
+  return (
+    <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+      <rect x="2.75" y="3" width="12.5" height="12" rx="2" />
+      <circle cx="6.75" cy="7" r="1.2" />
+      <path d="M15 11.75l-3.1-3.1a1 1 0 00-1.42 0L4.75 14.4" />
+    </svg>
+  );
+}
+
 /** Monochrome bar-chart icon matching Qontext "Analytics" nav item */
 export function AnalyticsChartIcon({ className = 'w-4 h-4', ...props }: IconProps) {
   return (

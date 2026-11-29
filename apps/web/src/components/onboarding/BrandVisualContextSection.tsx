@@ -14,6 +14,8 @@ interface BrandVisualContextSectionProps {
   onCopy: (value: string, label: string) => void;
   onProfileUpdated: (next: BrandSystemProfile, message: string) => void;
   onSetImageRefState: (imageId: string, state: PhotoRefState) => void;
+  /** Optional pre-upload hook (e.g. during onboarding) to persist unsaved profile edits before hitting `/sources`. */
+  onBeforeUpload?: () => Promise<BrandSystemProfile | null | void>;
 }
 
 const REF_OPTIONS: { value: PhotoRefState; label: string }[] = [
@@ -34,6 +36,7 @@ export function BrandVisualContextSection({
   onCopy,
   onProfileUpdated,
   onSetImageRefState,
+  onBeforeUpload,
 }: BrandVisualContextSectionProps) {
   const brandId = profile.id || 'finn';
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -86,7 +89,9 @@ export function BrandVisualContextSection({
     setUploadError(null);
     setUploadSummary(null);
     try {
-      const res = await uploadBrandSources(brandId, { files, urls: parsedUrls });
+      const persisted = onBeforeUpload ? await onBeforeUpload() : null;
+      const targetBrandId = persisted?.id || brandId;
+      const res = await uploadBrandSources(targetBrandId, { files, urls: parsedUrls });
       setSources((prev) => [...res.sources, ...prev.filter((p) => !res.sources.some((n) => n.id === p.id))]);
       if (parsedUrls.length > 0) setUrlInput('');
       const msg = [

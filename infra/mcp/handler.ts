@@ -188,8 +188,8 @@ export async function handleMcpRequest(
       capabilities: { tools: {} },
       serverInfo: { name: "qontext-design", version: "0.4.0" },
       instructions: bound
-        ? `Connected to Qontext Design for brand "${bound}". Before designing or writing UI/copy, call get_brand_brief (no arguments required), retrieve_brand_assets for components/tokens, get_brand_photos for reference imagery, and check_brand_compliance before finishing.`
-        : "Connected to Qontext Design. Call get_brand_brief with a brandId before designing or writing UI/copy, retrieve_brand_assets for components/tokens, and check_brand_compliance before finishing.",
+        ? `Connected to Qontext Design for brand "${bound}". Before designing or writing UI/copy, call get_brand_brief (no arguments required), retrieve_brand_assets for components/tokens, get_brand_photos for reference imagery, and check_brand_compliance before finishing. Follow the Unslop craft rules in get_brand_brief and NEVER print Qontext, extracted CI metadata, hex codes, or token specs in end-user copy or footers.`
+        : "Connected to Qontext Design. Call get_brand_brief with a brandId before designing or writing UI/copy, retrieve_brand_assets for components/tokens, and check_brand_compliance before finishing. Follow the Unslop craft rules in get_brand_brief and NEVER print Qontext, extracted CI metadata, hex codes, or token specs in end-user copy or footers.",
     });
   }
 

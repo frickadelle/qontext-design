@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MEILLER Black Friday Week</title>
+<!-- Brand sourced from https://www.meiller.com/de/ (CSS + logo SVG, 2026-11-29): Teko + Barlow, #FEE54B / #343338 / #5C5B60, square corners -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@300;400;500;600;700&family=Teko:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--yellow:#FEE54B;--ink:#343338;--gray:#5C5B60;--mid:#818085;--line:#D8D8DB;--light:#EFEFEF;--black:#000;--white:#fff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Barlow',sans-serif;color:var(--ink);background:var(--white);font-size:17px;line-height:1.5}
+a{color:inherit}
+.teko{font-family:'Teko',sans-serif;font-weight:400;line-height:.95}
+.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+/* promo bar */
+.promo{background:var(--black);color:var(--white);text-align:center;font-weight:500;font-size:15px;padding:9px 16px}
+.promo b{color:var(--yellow);letter-spacing:.04em}
+/* header */
+header{background:var(--white);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:78px;gap:24px}
+header img{height:56px;display:block}
+nav{display:flex;gap:28px;font-weight:500;font-size:16px}
+nav a{text-decoration:none}
+nav a:hover{color:var(--gray);text-decoration:underline;text-decoration-color:var(--yellow);text-decoration-thickness:3px}
+/* buttons, matching meiller.com .button */
+.button{display:inline-flex;align-items:center;gap:12px;font-family:'Teko',sans-serif;font-size:26px;line-height:26px;padding:14px 28px 10px;background:var(--yellow);color:var(--black);border:1px solid var(--yellow);border-radius:0;text-decoration:none;cursor:pointer;transition:all .35s}
+.button:hover{background:var(--gray);border-color:var(--gray);color:var(--white)}
+.button-inverted{background:var(--line);border-color:var(--line)}
+.button.small{font-size:22px;line-height:22px;padding:11px 20px 8px}
+/* hero */
+.hero{position:relative;background:var(--ink) url('https://www.meiller.com/media/_processed_/2/d/csm_keyvisual-tectris-tectrum-trigenius-2560x1440_97c17f5779.png') center/cover no-repeat;color:var(--white);min-height:600px;display:flex;align-items:center}
+.hero::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.88) 0%,rgba(0,0,0,.65) 45%,rgba(0,0,0,.05) 80%)}
+.hero .wrap{position:relative;width:100%;padding-top:64px;padding-bottom:64px}
+.kicker{display:inline-block;background:var(--yellow);color:var(--black);font-family:'Teko',sans-serif;font-size:24px;padding:6px 14px 2px;margin-bottom:22px}
+.hero h1{font-family:'Teko',sans-serif;font-weight:500;font-size:clamp(64px,9vw,128px);line-height:.85;max-width:720px}
+.hero h1 span{color:var(--yellow)}
+.hero p.lead{font-size:20px;max-width:540px;margin:22px 0 30px;color:#e6e6e8}
+.code-row{display:flex;flex-wrap:wrap;gap:14px;align-items:stretch;margin-bottom:18px}
+.code{display:flex;align-items:center;border:2px dashed var(--yellow);background:rgba(0,0,0,.35)}
+.code span{font-family:'Teko',sans-serif;font-size:34px;letter-spacing:.08em;padding:10px 18px 4px;color:var(--yellow)}
+.code button{font-family:'Barlow',sans-serif;font-weight:600;font-size:15px;background:var(--white);color:var(--black);border:0;padding:0 18px;height:100%;cursor:pointer;min-height:54px}
+.code button:hover{background:var(--light)}
+.valid{font-weight:600;font-size:16px;display:flex;align-items:center;gap:8px}
+.valid::before{content:"";width:10px;height:10px;background:var(--yellow);display:inline-block}
+/* deals */
+.deals{background:var(--light);padding:88px 0}
+.deals h2{font-family:'Teko',sans-serif;font-weight:400;font-size:clamp(44px,5vw,64px);line-height:.9}
+.deals .sub{color:var(--gray);margin:10px 0 40px;max-width:640px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px}
+.card{background:var(--white);display:flex;flex-direction:column;position:relative}
+.card .img{aspect-ratio:3/2;background:var(--line) center/cover no-repeat}
+.badge{position:absolute;top:0;left:0;background:var(--yellow);color:var(--black);font-family:'Teko',sans-serif;font-size:34px;padding:8px 16px 2px}
+.card .body{padding:26px 26px 28px;display:flex;flex-direction:column;flex:1}
+.card .cat{font-size:14px;font-weight:600;color:var(--mid);text-transform:uppercase;letter-spacing:.06em}
+.card h3{font-family:'Teko',sans-serif;font-weight:400;font-size:34px;line-height:1;margin:6px 0 10px}
+.card p{color:var(--gray);font-size:16px;flex:1}
+.price{display:flex;align-items:baseline;gap:14px;margin:22px 0 20px;border-top:1px solid var(--line);padding-top:18px}
+.price s{color:var(--mid);font-size:18px}
+.price strong{font-family:'Teko',sans-serif;font-weight:500;font-size:44px;line-height:1;color:var(--black)}
+.price small{font-size:13px;color:var(--mid)}
+.note{font-size:13px;color:var(--mid);margin-top:28px}
+footer{background:var(--ink);color:#c9c8cc;padding:36px 0;font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+/* VIP signup, docked */
+.vip{position:fixed;right:24px;bottom:24px;width:360px;max-width:calc(100vw - 32px);background:var(--ink);color:var(--white);z-index:20;box-shadow:0 18px 50px rgba(0,0,0,.35);border-top:6px solid var(--yellow)}
+.vip[hidden]{display:none}
+.vip .in{padding:24px 24px 22px}
+.vip .close{position:absolute;top:10px;right:10px;width:34px;height:34px;background:transparent;border:0;color:var(--white);font-size:26px;line-height:1;cursor:pointer}
+.vip .close:hover{color:var(--yellow)}
+.vip .tag{font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--yellow)}
+.vip h4{font-family:'Teko',sans-serif;font-weight:400;font-size:38px;line-height:.95;margin:6px 0 8px}
+.vip p{font-size:15px;color:#d8d8db;margin-bottom:16px}
+.vip label{position:absolute;left:-9999px}
+.vip input{width:100%;font:inherit;font-size:16px;padding:12px 14px;border:1px solid var(--line);border-radius:0;margin-bottom:10px}
+.vip input:focus{outline:3px solid var(--yellow);outline-offset:0}
+.vip .button{width:100%;justify-content:center}
+.vip .fine{font-size:12px;color:var(--mid);margin:10px 0 0}
+.vip .ok{font-weight:600;color:var(--yellow)}
+@media (max-width:960px){.grid{grid-template-columns:1fr 1fr}nav{display:none}}
+@media (max-width:640px){.wrap{padding:0 16px}.grid{grid-template-columns:1fr}.hero{min-height:auto}.hero::before{background:rgba(0,0,0,.72)}header img{height:44px}header .button{display:none}.vip{right:16px;bottom:16px}}
+</style>
+</head>
+<body>
+
+<div class="promo">Black Friday Week: 25&nbsp;% auf Original-Ersatzteile &amp; Zubehör · Code: <b>MEILLER25</b></div>
+
+<header>
+  <div class="wrap">
+    <a href="https://www.meiller.com/de/" aria-label="MEILLER Startseite"><img src="https://www.meiller.com/assets/images/logo/logo-meiller.svg" alt="MEILLER"></a>
+    <nav aria-label="Hauptnavigation">
+      <a href="#deals">Angebote</a>
+      <a href="https://www.meiller.com/de/">Produkte</a>
+      <a href="https://www.meiller.com/de/">Kundendienst</a>
+      <a href="https://www.meiller.com/de/">Kontakt</a>
+    </nav>
+    <a class="button small" href="#deals">Zu den Deals</a>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div class="kicker">Black Friday Week</div>
+      <h1><span>25&nbsp;%</span> auf Original-Ersatzteile &amp; Zubehör</h1>
+      <p class="lead">Dein Einsatz. MEILLER Technik. Rüste deinen Kipper jetzt mit Originalteilen aus – für maximale Verfügbarkeit im Winter.</p>
+      <div class="code-row">
+        <div class="code">
+          <span id="code">MEILLER25</span>
+          <button type="button" id="copy" aria-live="polite">Code kopieren</button>
+        </div>
+        <a class="button" href="#deals">Jetzt sparen →</a>
+      </div>
+      <p class="valid">Nur bis 30.11. – solange der Vorrat reicht</p>
+    </div>
+  </section>
+
+  <section class="deals" id="deals">
+    <div class="wrap">
+      <h2>Die Black Friday Deals</h2>
+      <p class="sub">Original MEILLER Qualität zum Aktionspreis. Code <strong>MEILLER25</strong> im Warenkorb oder bei deinem MEILLER Servicepartner angeben.</p>
+      <div class="grid">
+        <article class="card">
+          <div class="img" style="background-image:url('https://www.meiller.com/media/_processed_/e/3/csm_kundenservice-1410x700_97692ee91a.png')" role="img" aria-label="MEILLER Kundendienst Werkstatt"></div>
+          <div class="badge">−25&nbsp;%</div>
+          <div class="body">
+            <div class="cat">Hydraulik</div>
+            <h3>Hydraulik-Servicekit</h3>
+            <p>Dichtungen, Filter und Hydrauliköl für die Kippzylinder-Wartung – passgenau für MEILLER Kipper.</p>
+            <div class="price"><s>399,00&nbsp;€</s><strong>299,25&nbsp;€</strong><small>zzgl. MwSt.</small></div>
+            <a class="button small" href="#">In den Warenkorb</a>
+          </div>
+        </article>
+        <article class="card">
+          <div class="img" style="background-image:url('https://www.meiller.com/media/Fahrzeugbau/General/images/metanavigation/presse/pressemitteilungen/2026/2026_11_24_Thermokipper/MEILLER_KIPPER_Zweiseitenkipper__Copyright_MEILLER_Kipper2.jpg')" role="img" aria-label="MEILLER Zweiseitenkipper"></div>
+          <div class="badge">−25&nbsp;%</div>
+          <div class="body">
+            <div class="cat">Beleuchtung</div>
+            <h3>LED-Arbeitsscheinwerfer-Set</h3>
+            <p>Zwei robuste LED-Scheinwerfer mit Halterung für sicheres Abkippen bei Dunkelheit und schlechter Sicht.</p>
+            <div class="price"><s>289,00&nbsp;€</s><strong>216,75&nbsp;€</strong><small>zzgl. MwSt.</small></div>
+            <a class="button small" href="#">In den Warenkorb</a>
+          </div>
+        </article>
+        <article class="card">
+          <div class="img" style="background-image:url('https://www.meiller.com/media/Fahrzeugbau/General/images/metanavigation/presse/pressemitteilungen/2026/2026_09_29_GEKA/Copyright_Bilder_MEILLER_KIPPER_TECTRUM_und_TECTRIS.jpg')" role="img" aria-label="MEILLER Kipper TECTRUM und TECTRIS"></div>
+          <div class="badge">−25&nbsp;%</div>
+          <div class="body">
+            <div class="cat">Ladungssicherung</div>
+            <h3>Original MEILLER Abdeckplane &amp; Zurrsystem</h3>
+            <p>Reißfeste Abdeckplane mit Zurrsystem – schützt Ladung und Umwelt und hält jeden Kontrollpunkt aus.</p>
+            <div class="price"><s>749,00&nbsp;€</s><strong>561,75&nbsp;€</strong><small>zzgl. MwSt.</small></div>
+            <a class="button small" href="#">In den Warenkorb</a>
+          </div>
+        </article>
+      </div>
+      <p class="note">Aktionszeitraum Black Friday Week bis 30.11. Preise sind Beispielpreise für diese Kampagne. Nicht mit anderen Aktionen kombinierbar.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© MEILLER Kipper · F. X. MEILLER Fahrzeug- und Maschinenfabrik</span>
+    <span>Black Friday Week · Code MEILLER25 · gültig bis 30.11.</span>
+  </div>
+</footer>
+
+<aside class="vip" id="vip" role="dialog" aria-labelledby="vip-title">
+  <button class="close" type="button" id="vip-close" aria-label="Schließen">×</button>
+  <div class="in">
+    <div class="tag">Black Friday VIP</div>
+    <h4 id="vip-title">Extra 5&nbsp;% Werkstatt-Gutschein</h4>
+    <p>Melde dich zum MEILLER Newsletter an und erhalte zusätzlich 5&nbsp;% auf deinen nächsten Werkstatt-Termin.</p>
+    <form id="vip-form">
+      <label for="vip-email">E-Mail-Adresse</label>
+      <input id="vip-email" type="email" required placeholder="deine@firma.de" autocomplete="email">
+      <button class="button" type="submit">Gutschein sichern</button>
+    </form>
+    <p class="fine">Abmeldung jederzeit möglich.</p>
+  </div>
+</aside>
+
+<script>
+document.getElementById('copy').addEventListener('click', function () {
+  var btn = this;
+  var done = function () { btn.textContent = 'Kopiert ✓'; setTimeout(function () { btn.textContent = 'Code kopieren'; }, 2000); };
+  if (navigator.clipboard) navigator.clipboard.writeText('MEILLER25').then(done, done); else done();
+});
+document.getElementById('vip-close').addEventListener('click', function () { document.getElementById('vip').hidden = true; });
+document.getElementById('vip-form').addEventListener('submit', function (e) {
+  e.preventDefault();
+  this.outerHTML = '<p class="ok">Danke! Dein 5 % Werkstatt-Gutschein ist unterwegs.</p>';
+});
+</script>
+</body>
+</html>

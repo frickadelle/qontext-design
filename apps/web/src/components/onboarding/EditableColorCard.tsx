@@ -131,25 +131,42 @@ export function EditableColorCard({
         )}
       </div>
 
-      <button
-        type="button"
-        title={isEditing ? 'Save color' : 'Edit color'}
-        aria-label={isEditing ? `Save ${color.name}` : `Edit ${color.name}`}
-        onClick={() => {
-          if (isEditing) {
-            commit();
-          } else {
-            onStartEdit();
-          }
-        }}
-        className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
-      >
-        {isEditing ? (
-          <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
-        ) : (
-          <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+      <div className="flex items-center gap-0.5 shrink-0">
+        <button
+          type="button"
+          title={isEditing ? 'Save color' : 'Edit color'}
+          aria-label={isEditing ? `Save ${color.name}` : `Edit ${color.name}`}
+          onClick={() => {
+            if (isEditing) {
+              commit();
+            } else {
+              onStartEdit();
+            }
+          }}
+          className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+        >
+          {isEditing ? (
+            <Check className="w-3.5 h-3.5" strokeWidth={1.5} />
+          ) : (
+            <Pencil className="w-3.5 h-3.5" strokeWidth={1.5} />
+          )}
+        </button>
+
+        {canRemove && onRemove && !isEditing && (
+          <button
+            type="button"
+            title={`Remove ${color.name}`}
+            aria-label={`Remove ${color.name}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemove();
+            }}
+            className="w-6 h-6 shrink-0 rounded-[4px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[#e5484d] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </button>
         )}
-      </button>
+      </div>
 
       {isEditing && (
         <div

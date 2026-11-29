@@ -314,11 +314,6 @@ export function BrandSpecimenRoot({
                 )}
               </div>
             </div>
-            {resolvedLogo && (
-              <div className="text-[11px] text-[var(--muted-foreground)] -mt-2">
-                {resolvedLogo.statusLabel}
-              </div>
-            )}
           </div>
 
           {/* Colors (full-width row below Logos + Typography) */}

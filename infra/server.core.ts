@@ -37,7 +37,39 @@ const brandStore = getBrandStore();
 const assetStore = getGcsAssetStore();
 const EXTRACTOR_URL = (process.env.EXTRACTOR_URL || "").replace(/\/+$/, "");
 const EXTRACT_CACHE_TTL_MS = 30 * 60 * 1000;
-const extractCache = new Map<string, { body: string; expiresAt: number }>();
+const EXTRACT_CACHE_MAX_ENTRIES = 50;
+const EXTRACT_CACHE_MAX_BYTES = 24 * 1024 * 1024;
+const extractCache = new Map<string, { body: string; bytes: number; expiresAt: number }>();
+let extractCacheBytes = 0;
+
+function setExtractCache(key: string, body: string): void {
+  const now = Date.now();
+  for (const [k, v] of extractCache) {
+    if (v.expiresAt <= now) {
+      extractCacheBytes -= v.bytes;
+      extractCache.delete(k);
+    }
+  }
+  const existing = extractCache.get(key);
+  if (existing) {
+    extractCacheBytes -= existing.bytes;
+    extractCache.delete(key);
+  }
+  const bytes = Buffer.byteLength(body, "utf8");
+  if (bytes > EXTRACT_CACHE_MAX_BYTES / 2) return;
+  while (
+    extractCache.size >= EXTRACT_CACHE_MAX_ENTRIES ||
+    extractCacheBytes + bytes > EXTRACT_CACHE_MAX_BYTES
+  ) {
+    const oldestKey = extractCache.keys().next().value;
+    if (oldestKey === undefined) break;
+    const oldest = extractCache.get(oldestKey);
+    if (oldest) extractCacheBytes -= oldest.bytes;
+    extractCache.delete(oldestKey);
+  }
+  extractCache.set(key, { body, bytes, expiresAt: now + EXTRACT_CACHE_TTL_MS });
+  extractCacheBytes += bytes;
+}
 
 async function getCloudRunIdToken(audience: string): Promise<string | null> {
   try {
@@ -96,11 +128,16 @@ const AGENT_KIT_FILES = [
 
 const AGENT_KIT_DIR = resolve(process.cwd(), "packages/agent-kit/src");
 
+const SAFE_ORIGIN_RE = /^https?:\/\/[a-z0-9.-]+(?::\d{1,5})?$/i;
+
 function buildAgentKitInstallScript(origin: string): string {
+  const safeOrigin = SAFE_ORIGIN_RE.test(origin)
+    ? origin
+    : "https://qontext-core-333429242603.europe-west3.run.app";
   const fileList = AGENT_KIT_FILES.join(" ");
   return `#!/usr/bin/env sh
 set -eu
-ORIGIN="${origin}"
+ORIGIN="${safeOrigin}"
 KIT_DIR=".qontext/kit"
 mkdir -p "$KIT_DIR"
 for f in ${fileList}; do
@@ -203,7 +240,7 @@ const server = Bun.serve({
     }
 
     if (url.pathname === "/api/agent-kit/install.sh" && req.method === "GET") {
-      return new Response(buildAgentKitInstallScript(url.origin), {
+      return new Response(buildAgentKitInstallScript(resolvePublicOrigin(req, url)), {
         headers: {
           ...SECURITY_HEADERS,
           "Content-Type": "text/x-shellscript; charset=utf-8",
@@ -844,8 +881,7 @@ const server = Bun.serve({
         });
         const text = await upstream.text();
         if (upstream.ok && cacheKey) {
-          if (extractCache.size >= 50) extractCache.delete(extractCache.keys().next().value ?? "");
-          extractCache.set(cacheKey, { body: text, expiresAt: Date.now() + EXTRACT_CACHE_TTL_MS });
+          setExtractCache(cacheKey, text);
         }
         telemetry.track({
           company_id: companyId,

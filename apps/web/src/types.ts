@@ -4,7 +4,6 @@ export type NavSection =
   | 'sources'
   | 'clients'
   | 'design'
-  | 'assets'
   | 'analytics'
   | 'billing';
 

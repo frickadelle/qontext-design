@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Download } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink } from 'lucide-react';
 import {
+  buildAgentKitInstallCommand,
+  buildClaudeMcpCommand,
+  buildCodexMcpCommand,
+  buildCursorMcpDeeplink,
   buildCursorRulesMdc,
   buildDesignMd,
   buildDtcgTokensJson,
   buildMcpConfigJson,
+  buildMcpEndpointUrl,
   buildTailwindV4Css,
   buildVariablesCss,
 } from '../../lib/brandArtifacts';
@@ -16,13 +21,13 @@ interface SetupInstructionsPanelProps {
   onCopy: (value: string, label: string) => void;
 }
 
-type SetupKind = 'claude' | 'cli' | 'cursor' | 'mcp' | 'files';
+type SetupKind = 'mcp' | 'cli' | 'cursor' | 'mcp-json' | 'files';
 
 const SETUP_TABS: { id: SetupKind; label: string }[] = [
-  { id: 'claude', label: 'Claude Code' },
-  { id: 'cli', label: 'Agent Kit CLI' },
-  { id: 'cursor', label: 'Cursor' },
-  { id: 'mcp', label: 'MCP JSON' },
+  { id: 'mcp', label: 'Hosted MCP' },
+  { id: 'cli', label: 'CLI & Hooks' },
+  { id: 'cursor', label: 'Cursor .mdc' },
+  { id: 'mcp-json', label: 'MCP JSON' },
   { id: 'files', label: 'Files' },
 ];
 
@@ -37,16 +42,17 @@ function downloadFile(filename: string, content: string, mimeType: string) {
 }
 
 export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPanelProps) {
-  const [kind, setKind] = useState<SetupKind>('claude');
+  const [kind, setKind] = useState<SetupKind>('mcp');
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://qontext-core.run.app';
-  const brandSlug =
-    profile.id || profile.master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
 
-  const claudeCmd = `claude mcp add --transport http qontext-design ${origin}/mcp`;
-  const cliCmd = `npx @qontext/agent-kit init --source ${origin}/api/brands/${brandSlug}`;
+  const mcpUrl = useMemo(() => buildMcpEndpointUrl(profile, origin), [profile, origin]);
+  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplink(profile, origin), [profile, origin]);
+  const claudeCmd = useMemo(() => buildClaudeMcpCommand(profile, origin), [profile, origin]);
+  const codexCmd = useMemo(() => buildCodexMcpCommand(profile, origin), [profile, origin]);
+  const cliCmd = useMemo(() => buildAgentKitInstallCommand(profile, origin), [profile, origin]);
   const cursorRules = useMemo(() => buildCursorRulesMdc(profile), [profile]);
   const mcpJson = useMemo(() => buildMcpConfigJson(profile, origin), [profile, origin]);
 
@@ -91,37 +97,108 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
         ))}
       </div>
 
-      {kind === 'claude' && (
-        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-medium text-[var(--foreground)]">Run in your terminal</span>
-            <QButton
-              variant="outline"
-              size="sm"
-              onClick={() => handleCopy('claude', claudeCmd, 'Claude MCP command')}
+      {kind === 'mcp' && (
+        <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span className="text-[13px] font-medium text-[var(--foreground)]">
+                Hosted MCP endpoint (Recommended)
+              </span>
+              <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
+                Zero-install Streamable HTTP MCP scoped to {profile.master.brandName}.
+              </p>
+            </div>
+            <a
+              href={cursorDeeplink}
+              className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-[var(--foreground)] text-[var(--background)] text-[12px] font-medium hover:opacity-90 transition-opacity shrink-0"
             >
-              {copiedId === 'claude' ? (
-                <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
-              )}
-              <span>{copiedId === 'claude' ? 'Copied' : 'Copy'}</span>
-            </QButton>
+              <span>Add to Cursor</span>
+              <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
+            </a>
           </div>
-          <pre className="p-3.5 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
-            {claudeCmd}
-          </pre>
+
+          <div className="space-y-2.5">
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] text-[var(--muted-foreground)]">Universal MCP URL</span>
+                <QButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleCopy('mcp-url', mcpUrl, 'Hosted MCP URL')}
+                >
+                  {copiedId === 'mcp-url' ? (
+                    <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+                  )}
+                  <span>{copiedId === 'mcp-url' ? 'Copied' : 'Copy URL'}</span>
+                </QButton>
+              </div>
+              <pre className="p-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
+                {mcpUrl}
+              </pre>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] text-[var(--muted-foreground)]">Claude Code</span>
+                <QButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleCopy('claude', claudeCmd, 'Claude Code MCP command')}
+                >
+                  {copiedId === 'claude' ? (
+                    <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+                  )}
+                  <span>{copiedId === 'claude' ? 'Copied' : 'Copy'}</span>
+                </QButton>
+              </div>
+              <pre className="p-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
+                {claudeCmd}
+              </pre>
+            </div>
+
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11.5px] text-[var(--muted-foreground)]">Codex CLI</span>
+                <QButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleCopy('codex', codexCmd, 'Codex MCP command')}
+                >
+                  {copiedId === 'codex' ? (
+                    <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+                  )}
+                  <span>{copiedId === 'codex' ? 'Copied' : 'Copy'}</span>
+                </QButton>
+              </div>
+              <pre className="p-3 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--foreground)] overflow-x-auto">
+                {codexCmd}
+              </pre>
+            </div>
+          </div>
         </div>
       )}
 
       {kind === 'cli' && (
         <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[13px] font-medium text-[var(--foreground)]">Run in your project root</span>
+            <div>
+              <span className="text-[13px] font-medium text-[var(--foreground)]">
+                Install repo enforcement hooks
+              </span>
+              <p className="text-[12px] text-[var(--muted-foreground)] mt-0.5">
+                Writes DESIGN.md, AGENTS.md, and local compliance hooks into your repository.
+              </p>
+            </div>
             <QButton
               variant="outline"
               size="sm"
-              onClick={() => handleCopy('cli', cliCmd, 'Agent Kit CLI command')}
+              onClick={() => handleCopy('cli', cliCmd, 'Agent Kit install command')}
             >
               {copiedId === 'cli' ? (
                 <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
@@ -172,21 +249,21 @@ export function SetupInstructionsPanel({ profile, onCopy }: SetupInstructionsPan
         </div>
       )}
 
-      {kind === 'mcp' && (
+      {kind === 'mcp-json' && (
         <div className="rounded-[12px] bg-[var(--card)] border border-[var(--border)] p-5 space-y-3">
           <div className="flex items-center justify-between gap-3">
             <span className="text-[13px] font-medium text-[var(--foreground)]">Add to your MCP config</span>
             <QButton
               variant="outline"
               size="sm"
-              onClick={() => handleCopy('mcp', mcpJson, 'MCP config JSON')}
+              onClick={() => handleCopy('mcp-json', mcpJson, 'MCP config JSON')}
             >
-              {copiedId === 'mcp' ? (
+              {copiedId === 'mcp-json' ? (
                 <Check className="w-3.5 h-3.5 text-[#4cc38a]" strokeWidth={1.5} />
               ) : (
                 <Copy className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               )}
-              <span>{copiedId === 'mcp' ? 'Copied' : 'Copy'}</span>
+              <span>{copiedId === 'mcp-json' ? 'Copied' : 'Copy'}</span>
             </QButton>
           </div>
           <pre className="p-3.5 rounded-[8px] bg-[var(--sidebar)] border border-[var(--border)] font-mono-code text-[12px] text-[var(--prose-body)] overflow-x-auto">

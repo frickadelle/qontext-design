@@ -310,7 +310,8 @@ export function OnboardingIntake({
     typeof window !== 'undefined' && window.location.origin
       ? window.location.origin
       : 'https://qontext-core-333429242603.europe-west3.run.app';
-  const initCommand = `npx @qontext/agent-kit init --source ${origin}/api/brands/${brandSlug}`;
+  const mcpUrl = `${origin}/mcp/${encodeURIComponent(brandSlug)}`;
+  const initCommand = `curl -fsSL ${origin}/api/agent-kit/install.sh | sh -s -- --source ${origin}/api/brands/${encodeURIComponent(brandSlug)}`;
 
   return (
     <div className="flex-1 flex flex-col min-w-0 h-full bg-[var(--background)] overflow-hidden">
@@ -462,6 +463,7 @@ export function OnboardingIntake({
             <LivePreviewReadyCard
               profile={profile}
               domain={domain}
+              mcpUrl={mcpUrl}
               initCommand={initCommand}
               onBack={() => setStep(4)}
               onOpenHub={() => void handleComplete()}

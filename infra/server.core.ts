@@ -17,7 +17,7 @@ import { runFigmaExtraction } from "../services/extractor/src/figmaConnector";
 import { extractBrandFromPdf, pdfExtractionToBrandData } from "../services/extractor/src/pdfExtract";
 import { runInstagramGraphExtraction } from "../services/extractor/src/socialConnector";
 import { parseTokensJsonToBrandData } from "../services/extractor/src/tokensConnector";
-import { handleMcpRequest } from "./mcp/handler";
+import { handleMcpRequest, parseMcpRoute } from "./mcp/handler";
 import {
   getBrandRagService,
   RagValidationError,
@@ -110,8 +110,10 @@ const SECURITY_HEADERS: Record<string, string> = {
 
 const MCP_CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept, Mcp-Session-Id, X-Qontext-Brand, X-Qontext-Client",
+  "Access-Control-Allow-Methods": "POST, DELETE, OPTIONS",
+  "Access-Control-Allow-Headers":
+    "Content-Type, Accept, Authorization, Mcp-Session-Id, Mcp-Protocol-Version, X-Qontext-Brand, X-Qontext-Client",
+  "Access-Control-Expose-Headers": "Mcp-Session-Id",
 };
 
 const AGENT_KIT_FILES = [
@@ -294,30 +296,35 @@ const server = Bun.serve({
       });
     }
 
-    if (url.pathname === "/mcp" && req.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, ...MCP_CORS_HEADERS } });
-    }
+    const mcpRoute = parseMcpRoute(url.pathname);
+    if (mcpRoute.matched) {
+      if (req.method === "OPTIONS" || req.method === "DELETE") {
+        return new Response(null, { status: 204, headers: { ...SECURITY_HEADERS, ...MCP_CORS_HEADERS } });
+      }
 
-    if (url.pathname === "/mcp" && req.method !== "POST") {
-      return Response.json(
-        {
-          jsonrpc: "2.0",
-          id: null,
-          error: { code: -32600, message: "Use POST /mcp with application/json (JSON-RPC 2.0)." },
-        },
-        { status: 405, headers: jsonHeaders({ ...MCP_CORS_HEADERS, Allow: "POST, OPTIONS" }) }
-      );
-    }
+      if (req.method !== "POST") {
+        return Response.json(
+          {
+            jsonrpc: "2.0",
+            id: null,
+            error: {
+              code: -32600,
+              message: "Use POST /mcp or POST /mcp/:brandId with application/json (JSON-RPC 2.0).",
+            },
+          },
+          { status: 405, headers: jsonHeaders({ ...MCP_CORS_HEADERS, Allow: "POST, DELETE, OPTIONS" }) }
+        );
+      }
 
-    if (url.pathname === "/mcp" && req.method === "POST") {
       const startedAt = Date.now();
       try {
         const body = (await req.json()) as Record<string, unknown>;
         const headerBrand = req.headers.get("x-qontext-brand")?.trim() || undefined;
+        const defaultBrandId = mcpRoute.brandId || headerBrand;
         const result = await handleMcpRequest(body, {
           store: brandStore,
           rag,
-          defaultBrandId: headerBrand,
+          defaultBrandId,
           origin: resolvePublicOrigin(req, url),
         });
         if (body.method === "tools/call") {
@@ -331,7 +338,7 @@ const server = Bun.serve({
           const companyId =
             typeof args.brandId === "string" && args.brandId.trim()
               ? args.brandId.trim()
-              : headerBrand || "finn";
+              : defaultBrandId || "finn";
           const agentClient = req.headers.get("x-qontext-client") || "mcp-client";
           const latencyMs = Math.max(1, Date.now() - startedAt);
           const rpcResult = (
@@ -378,7 +385,13 @@ const server = Bun.serve({
             }
           }
         }
-        return Response.json(result, { headers: jsonHeaders(MCP_CORS_HEADERS) });
+        const sessionId =
+          req.headers.get("mcp-session-id")?.trim() ||
+          (body.method === "initialize" && !result.error ? crypto.randomUUID() : undefined);
+        const responseHeaders = sessionId
+          ? { ...MCP_CORS_HEADERS, "Mcp-Session-Id": sessionId }
+          : MCP_CORS_HEADERS;
+        return Response.json(result, { headers: jsonHeaders(responseHeaders) });
       } catch {
         return Response.json(
           { jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } },

@@ -1,10 +1,15 @@
 import { useMemo, useState } from 'react';
-import { Check, Copy, Download, Pencil, X } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Pencil, X } from 'lucide-react';
 import {
+  buildAgentKitInstallCommand,
+  buildClaudeMcpCommand,
+  buildCodexMcpCommand,
+  buildCursorMcpDeeplink,
   buildCursorRulesMdc,
   buildDesignMd,
   buildDtcgTokensJson,
   buildMcpConfigJson,
+  buildMcpEndpointUrl,
   buildTailwindV4Css,
   buildVariablesCss,
 } from '../../lib/brandArtifacts';
@@ -18,7 +23,7 @@ interface BrandArtifactsExplorerProps {
   onPublishFile?: (filename: string, content: string) => void;
 }
 
-type AgentClientId = 'claude' | 'cursor' | 'mcp';
+type AgentClientId = 'mcp' | 'cli' | 'cursor' | 'mcp-json';
 
 interface ExportFileItem {
   id: string;
@@ -47,13 +52,17 @@ export function BrandArtifactsExplorer({
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'https://qontext-core.run.app';
 
-  const [agentClient, setAgentClient] = useState<AgentClientId>('claude');
+  const [agentClient, setAgentClient] = useState<AgentClientId>('mcp');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [customContent, setCustomContent] = useState<Record<string, string>>({});
   const [draftText, setDraftText] = useState('');
 
-  const claudeCmd = `claude mcp add --transport http qontext-design ${origin}/mcp`;
+  const mcpUrl = useMemo(() => buildMcpEndpointUrl(profile, origin), [profile, origin]);
+  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplink(profile, origin), [profile, origin]);
+  const claudeCmd = useMemo(() => buildClaudeMcpCommand(profile, origin), [profile, origin]);
+  const codexCmd = useMemo(() => buildCodexMcpCommand(profile, origin), [profile, origin]);
+  const cliCmd = useMemo(() => buildAgentKitInstallCommand(profile, origin), [profile, origin]);
   const cursorRules = useMemo(() => buildCursorRulesMdc(profile), [profile]);
   const mcpJson = useMemo(() => buildMcpConfigJson(profile, origin), [profile, origin]);
 
@@ -138,15 +147,16 @@ export function BrandArtifactsExplorer({
           </div>
 
           <div
-            className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[8px] p-1 gap-1"
+            className="inline-flex flex-wrap bg-[var(--background)] border border-[var(--border)] rounded-[8px] p-1 gap-1"
             role="tablist"
             aria-label="Coding agent target"
           >
             {(
               [
-                ['claude', 'Claude Code'],
-                ['cursor', 'Cursor'],
-                ['mcp', 'MCP config'],
+                ['mcp', 'Hosted MCP'],
+                ['cli', 'CLI & Hooks'],
+                ['cursor', 'Cursor .mdc'],
+                ['mcp-json', 'MCP JSON'],
               ] as const
             ).map(([id, label]) => {
               const selected = agentClient === id;
@@ -170,23 +180,92 @@ export function BrandArtifactsExplorer({
           </div>
         </div>
 
-        {agentClient === 'claude' && (
+        {agentClient === 'mcp-json' && (
+          <div className="space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
+              <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--foreground)] overflow-x-auto whitespace-nowrap">
+                {mcpUrl}
+              </code>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={cursorDeeplink}
+                  className="inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] bg-[var(--foreground)] text-[var(--background)] text-[12px] font-medium hover:opacity-90 transition-opacity"
+                >
+                  <span>Add to Cursor</span>
+                  <ExternalLink className="w-3.5 h-3.5" strokeWidth={1.5} />
+                </a>
+                <QButton
+                  variant="outline"
+                  size="sm"
+                  onClick={() => triggerCopy('mcp-url', mcpUrl, 'Hosted MCP URL')}
+                >
+                  {copiedId === 'mcp-url' ? (
+                    <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
+                  ) : (
+                    <Copy className="w-4 h-4" strokeWidth={1.5} />
+                  )}
+                  <span>{copiedId === 'mcp-url' ? 'Copied' : 'Copy URL'}</span>
+                </QButton>
+              </div>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
+              <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--ink-secondary)] overflow-x-auto whitespace-nowrap">
+                {claudeCmd}
+              </code>
+              <QButton
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => triggerCopy('claude-cmd', claudeCmd, 'Claude Code MCP command')}
+              >
+                {copiedId === 'claude-cmd' ? (
+                  <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
+                ) : (
+                  <Copy className="w-4 h-4" strokeWidth={1.5} />
+                )}
+                <span>{copiedId === 'claude-cmd' ? 'Copied' : 'Claude Code'}</span>
+              </QButton>
+            </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
+              <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--ink-secondary)] overflow-x-auto whitespace-nowrap">
+                {codexCmd}
+              </code>
+              <QButton
+                variant="outline"
+                size="sm"
+                className="shrink-0"
+                onClick={() => triggerCopy('codex-cmd', codexCmd, 'Codex MCP command')}
+              >
+                {copiedId === 'codex-cmd' ? (
+                  <Check className="w-4 h-4 text-[#4cc38a]" strokeWidth={1.5} />
+                ) : (
+                  <Copy className="w-4 h-4" strokeWidth={1.5} />
+                )}
+                <span>{copiedId === 'codex-cmd' ? 'Copied' : 'Codex'}</span>
+              </QButton>
+            </div>
+          </div>
+        )}
+
+        {agentClient === 'cli' && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-2 pl-3">
             <code className="flex-1 min-w-0 font-mono-code text-[12px] leading-[20px] text-[var(--foreground)] overflow-x-auto whitespace-nowrap">
-              {claudeCmd}
+              {cliCmd}
             </code>
             <QButton
               variant="primary"
               size="sm"
               className="shrink-0"
-              onClick={() => triggerCopy('claude-cmd', claudeCmd, 'Claude Code MCP command')}
+              onClick={() => triggerCopy('cli-cmd', cliCmd, 'Agent Kit install command')}
             >
-              {copiedId === 'claude-cmd' ? (
+              {copiedId === 'cli-cmd' ? (
                 <Check className="w-4 h-4" strokeWidth={1.5} />
               ) : (
                 <Copy className="w-4 h-4" strokeWidth={1.5} />
               )}
-              <span>{copiedId === 'claude-cmd' ? 'Copied' : 'Copy command'}</span>
+              <span>{copiedId === 'cli-cmd' ? 'Copied' : 'Copy command'}</span>
             </QButton>
           </div>
         )}
@@ -226,7 +305,7 @@ export function BrandArtifactsExplorer({
           </div>
         )}
 
-        {agentClient === 'mcp' && (
+        {agentClient === 'mcp-json' && (
           <div className="rounded-[8px] bg-[var(--background)] border border-[var(--border)] p-3 space-y-3">
             <pre className="font-mono-code text-[12px] leading-[18px] text-[var(--ink-secondary)] overflow-x-auto">
               {mcpJson}

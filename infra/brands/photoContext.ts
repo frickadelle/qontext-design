@@ -31,27 +31,35 @@ export interface AnalyzeBrandPhotosOptions {
   assetStore?: GcsAssetStore;
   fetchImpl?: typeof fetch;
   batchSize?: number;
+  /** Concise brand visual guideline hints from ingested notes / markdown files. */
+  guidelineHints?: string[];
+  /** Re-run cluster synthesis when guidelines changed even if photos are already labeled. */
+  forceReduce?: boolean;
 }
 
 const MAP_SYSTEM_INSTRUCTION = [
   "You are a senior brand art director. You get numbered brand photos from one company.",
   'Return ONLY valid JSON: {"photos":[{"index":0,"role":"product|lifestyle|people|environment|texture|ui|other","referenceScore":8,"goldenCandidate":true,"duplicateOrSimilarTo":null,"subject":"...","description":"...","anchorObjects":["..."],"lighting":"...","colorMood":"...","composition":"...","peopleAndPose":"...","setting":"...","useFor":["..."],"caution":"","tags":["..."]}],',
-  '"clusters":[{"id":"editorial-lifestyle","name":"Editorial Lifestyle","summary":"...","audience":"external|content|internal|global","channels":["web","instagram","slides"],"goldenReferenceIds":["img-1"],"productReferenceIds":["img-1"],"styleReferenceIds":["img-2"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
+  '"clusters":[{"id":"editorial-lifestyle","name":"Editorial Lifestyle","summary":"...","audience":"external|content|internal|global","channels":["web","instagram","slides"],"goldenReferenceIds":["img-1"],"productReferenceIds":["img-1"],"styleReferenceIds":["img-2"],"signaturePalette":["#112233","#F5F4F0"],"mediumAndOptics":"35mm natural daylight documentary photography, honest grain","antiSlopDonts":["no studio flash","no CGI glow"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
   '"style":{"summary":"...","lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"generationPrompt":"...","recurringSimilarities":[{"pattern":"...","evidence":"..."}],"anchorSubjects":["..."],"videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}}',
   "- Separate distinct visual worlds into distinct clusters (e.g. editorial lifestyle vs. studio product cutouts vs. B2B) so studio cutouts, UI screenshots, and low-res UGC selfies NEVER pollute lifestyle generation prompts.",
   "- Separate productReferenceIds (exact physical product/vehicle/hardware anchors — generators use max 1 to avoid blended Frankenstein geometry) from styleReferenceIds (2-3 lighting, framing, color-grading, and environment references).",
+  "- Include 3-5 concrete #RRGGBB hex codes in signaturePalette, concise lens/lighting optics in mediumAndOptics, and concrete brand rules in antiSlopDonts.",
   "- Anti-AI-slop rule for nanoBananaPrompt: NEVER use buzzwords like 'epic', 'cinematic', 'dramatic storm', 'lens flare', 'ultra-detailed', 'hyperrealistic', or 'HDR'. Use grounded documentary photography terms (honest natural daylight, focal length, concrete materials, real framing).",
+  "- If brand visual guidelines are provided, strictly enforce every rule and hex color in clusters, signaturePalette, and antiSlopDonts.",
   "- referenceScore: 1-10 suitability as a style reference; goldenCandidate: true only for top 2-4 photos per cluster.",
   "- Use the photo id provided in the prompt for goldenReferenceIds, productReferenceIds, styleReferenceIds, and duplicateOrSimilarTo.",
 ].join("\n");
 
 const REDUCE_SYSTEM_INSTRUCTION = [
   "You are a senior brand art director synthesizing visual clusters across a brand's full labeled photo library.",
-  'Return ONLY valid JSON: {"clusters":[{"id":"...","name":"...","summary":"...","audience":"external|content|internal|global","channels":["web","instagram"],"goldenReferenceIds":["id-1","id-2"],"productReferenceIds":["id-1"],"styleReferenceIds":["id-2"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
+  'Return ONLY valid JSON: {"clusters":[{"id":"...","name":"...","summary":"...","audience":"external|content|internal|global","channels":["web","instagram"],"goldenReferenceIds":["id-1","id-2"],"productReferenceIds":["id-1"],"styleReferenceIds":["id-2"],"signaturePalette":["#112233","#F5F4F0"],"mediumAndOptics":"35mm documentary daylight, tactile natural grain","antiSlopDonts":["no studio flash"],"lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"nanoBananaPrompt":"...","videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}],',
   '"assignments":[{"id":"img-1","clusterId":"editorial-lifestyle","goldenCandidate":true,"excluded":false}],',
   '"style":{"summary":"...","lighting":"...","color":"...","composition":"...","people":"...","settings":"...","mood":"...","avoid":["..."],"generationPrompt":"...","recurringSimilarities":[{"pattern":"...","evidence":"..."}],"anchorSubjects":["..."],"videoDirectives":{"cameraMotion":"...","pacing":"...","transitions":"...","avoid":"..."}}}',
   "- Separate productReferenceIds (exact product/object geometry anchors) from styleReferenceIds (lighting/mood/environment refs). Pick only 2-4 diverse Golden Reference IDs per cluster.",
+  "- Include 3-5 concrete #RRGGBB hex codes in signaturePalette, concise lens/optics in mediumAndOptics, and specific rules in antiSlopDonts.",
   "- Anti-AI-slop rule: NEVER use 'epic', 'cinematic', 'dramatic storm', 'lens flare', 'HDR', or 'hyperrealistic' in nanoBananaPrompt. Enforce grounded natural daylight and concrete photographic specs.",
+  "- If brand visual guidelines are provided, strictly reflect them in signaturePalette, antiSlopDonts, avoid, and nanoBananaPrompt.",
   "- Mark UI screenshots, low-res UGC selfies, and near-duplicates as excluded=true or goldenCandidate=false.",
 ].join("\n");
 
@@ -183,6 +191,17 @@ function parseStyle(raw: unknown): BrandPhotoStyle | undefined {
   return style.summary || style.generationPrompt ? style : undefined;
 }
 
+function parseHexList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const m = item.trim().match(/^#?[0-9a-fA-F]{6}$/);
+    if (m) out.push(`#${item.trim().replace(/^#/, "").toUpperCase()}`);
+  }
+  return Array.from(new Set(out)).slice(0, 6);
+}
+
 function parseClusters(raw: unknown, validIds: Set<string>, excludedIds: Set<string>): BrandPhotoCluster[] {
   if (!Array.isArray(raw)) return [];
   const out: BrandPhotoCluster[] = [];
@@ -200,6 +219,10 @@ function parseClusters(raw: unknown, validIds: Set<string>, excludedIds: Set<str
     const styleRefs = strList(r.styleReferenceIds, 4, 80).filter(
       (gid) => (!validIds.size || validIds.has(gid)) && !excludedIds.has(gid)
     );
+    const signaturePalette = parseHexList(r.signaturePalette);
+    const mediumAndOptics = str(r.mediumAndOptics, 240);
+    const avoid = strList(r.avoid, 8, 120);
+    const antiSlopDonts = strList(r.antiSlopDonts, 8, 120);
     const cluster: BrandPhotoCluster = {
       id,
       name: name || id,
@@ -209,13 +232,16 @@ function parseClusters(raw: unknown, validIds: Set<string>, excludedIds: Set<str
       goldenReferenceIds: golden,
       ...(productRefs.length ? { productReferenceIds: productRefs } : {}),
       ...(styleRefs.length ? { styleReferenceIds: styleRefs } : {}),
+      ...(signaturePalette.length ? { signaturePalette } : {}),
+      ...(mediumAndOptics ? { mediumAndOptics } : {}),
+      ...(antiSlopDonts.length ? { antiSlopDonts } : avoid.length ? { antiSlopDonts: avoid } : {}),
       lighting: str(r.lighting),
       color: str(r.color),
       composition: str(r.composition),
       people: str(r.people),
       settings: str(r.settings),
       mood: str(r.mood),
-      avoid: strList(r.avoid, 8, 120),
+      avoid: avoid.length ? avoid : antiSlopDonts,
       nanoBananaPrompt: str(r.nanoBananaPrompt || r.generationPrompt, 1200),
       ...(parseVideoDirectives(r.videoDirectives) ? { videoDirectives: parseVideoDirectives(r.videoDirectives) } : {}),
     };
@@ -252,17 +278,19 @@ function applyPhotoRow(base: BrandImageAsset, row: Record<string, unknown>): Bra
 
 function synthesizeFallbackClusters(
   labeled: BrandImageAsset[],
-  brandName: string
+  profile: BrandSystemProfile
 ): { clusters: BrandPhotoCluster[]; style?: BrandPhotoStyle } {
+  const brandName = profile.master.brandName;
+  const brandPalette = parseHexList((profile.master.colors ?? []).map((c) => c.hex)).slice(0, 4);
   const usable = labeled.filter((img) => !img.excluded && img.role !== "ui" && (img.referenceScore ?? 6) >= 5);
   if (usable.length === 0) return { clusters: [] };
 
   const byScore = (a: BrandImageAsset, b: BrandImageAsset) =>
     (b.referenceScore ?? 5) - (a.referenceScore ?? 5);
 
-  const lifestyle = usable.filter((i) => i.role === "lifestyle" || i.role === "environment").sort(byScore);
-  const products = usable.filter((i) => i.role === "product").sort(byScore);
-  const people = usable.filter((i) => i.role === "people").sort(byScore);
+  const lifestyle = usable.filter((i) => i.refRole !== "product" && (i.role === "lifestyle" || i.role === "environment")).sort(byScore);
+  const products = usable.filter((i) => i.refRole === "product" || i.role === "product").sort(byScore);
+  const people = usable.filter((i) => i.refRole !== "product" && i.role === "people").sort(byScore);
 
   const clusters: BrandPhotoCluster[] = [];
   if (lifestyle.length > 0) {
@@ -280,6 +308,9 @@ function synthesizeFallbackClusters(
       goldenReferenceIds: styleRefs,
       ...(prodRefs.length ? { productReferenceIds: prodRefs } : {}),
       styleReferenceIds: styleRefs,
+      ...(brandPalette.length ? { signaturePalette: brandPalette } : {}),
+      mediumAndOptics: "35mm–50mm documentary daylight editorial photography, natural depth of field",
+      antiSlopDonts: ["isolated studio cutouts", "low-res UGC selfies", "artificial HDR glow"],
       lighting: lights || "Natural outdoor daylight with soft directional shadows",
       color: colors || "Warm neutral earth tones and natural skin tones",
       composition: "Grounded 35mm–50mm editorial framing with negative space for headlines",
@@ -302,6 +333,9 @@ function synthesizeFallbackClusters(
       goldenReferenceIds: prodRefs,
       productReferenceIds: prodRefs.slice(0, 1),
       styleReferenceIds: prodRefs,
+      ...(brandPalette.length ? { signaturePalette: brandPalette } : {}),
+      mediumAndOptics: "85mm commercial product optics, crisp surface detail, even neutral lighting",
+      antiSlopDonts: ["blended product geometry", "cluttered backgrounds", "exaggerated lens flares"],
       lighting: products[0].lighting || "Even neutral commercial lighting",
       color: products[0].colorMood || "True-to-life product finish on neutral background",
       composition: products[0].composition || "Clean three-quarter or side profile view",
@@ -323,6 +357,9 @@ function synthesizeFallbackClusters(
       channels: ["instagram", "linkedin", "web"],
       goldenReferenceIds: peopleRefs,
       styleReferenceIds: peopleRefs,
+      ...(brandPalette.length ? { signaturePalette: brandPalette } : {}),
+      mediumAndOptics: "50mm portrait optics, shallow natural depth of field, honest skin texture",
+      antiSlopDonts: ["stiff stock poses", "harsh on-camera flash"],
       lighting: people[0].lighting || "Soft natural daylight",
       color: people[0].colorMood || "Warm, natural skin tones",
       composition: people[0].composition || "Medium close-up with natural depth of field",
@@ -352,6 +389,14 @@ function synthesizeFallbackClusters(
   return { clusters, style };
 }
 
+function formatGuidelineBlock(hints: string[]): string {
+  if (hints.length === 0) return "";
+  return `\nBrand visual guidelines (MUST enforce in clusters, signaturePalette, and antiSlopDonts):\n${hints
+    .slice(0, 10)
+    .map((h) => `- ${h.slice(0, 300)}`)
+    .join("\n")}`;
+}
+
 /**
  * Incrementally labels unlabeled raster photos in batches and synthesizes separated
  * visual style clusters + photoStyle. Never throws; routine PUT saves cost zero calls.
@@ -365,14 +410,16 @@ export async function analyzeBrandPhotos(
   if (!gemini || (!gemini.isConfigured() && !overrideKey?.trim())) return profile;
   const images = profile.images ?? [];
   const batchSize = Math.max(1, Math.min(12, opts.batchSize ?? BATCH_SIZE));
+  const guidelineHints = (opts.guidelineHints ?? profile.visualGuidelines ?? []).filter(Boolean);
+  const guidelineBlock = formatGuidelineBlock(guidelineHints);
 
   const unlabeledIndices = images
     .map((img, i) => ({ img, i }))
     .filter(({ img }) => !img.excluded && !isSvgImage(img) && !img.role);
 
-  if (unlabeledIndices.length === 0) return profile;
-
   const alreadyLabeledCount = images.filter((img) => !img.excluded && !isSvgImage(img) && Boolean(img.role)).length;
+  if (unlabeledIndices.length === 0 && !(opts.forceReduce && alreadyLabeledCount > 0)) return profile;
+
   const resolved: { i: number; id: string; inline: { mimeType: string; data: string } }[] = [];
   const maxNew = batchSize * MAX_BATCHES;
   for (const { img, i } of unlabeledIndices) {
@@ -380,7 +427,7 @@ export async function analyzeBrandPhotos(
     const inline = await resolveImageInlineData(img, opts);
     if (inline) resolved.push({ i, id: img.id, inline });
   }
-  if (resolved.length === 0) return profile;
+  if (resolved.length === 0 && !(opts.forceReduce && alreadyLabeledCount > 0)) return profile;
 
   const nextImages = [...images];
   const batches: typeof resolved[] = [];
@@ -400,7 +447,9 @@ export async function analyzeBrandPhotos(
       chunk.map(async (batch) => {
         const manifest = batch.map((slot, idx) => `index ${idx} = id "${slot.id}"`).join(", ");
         const userParts: Record<string, unknown>[] = [
-          { text: `Brand: ${profile.master.brandName}. ${batch.length} photos follow in order (${manifest}).` },
+          {
+            text: `Brand: ${profile.master.brandName}. ${batch.length} photos follow in order (${manifest}).${guidelineBlock}`,
+          },
           ...batch.map(({ inline }) => ({ inlineData: inline })),
         ];
         try {
@@ -440,15 +489,17 @@ export async function analyzeBrandPhotos(
     );
   }
 
-  if (!anyMapSucceeded) return profile;
+  if (!anyMapSucceeded && !(opts.forceReduce && alreadyLabeledCount > 0)) return profile;
 
   // Multi-batch or incremental update: synthesize cohesive clusters across ALL labeled photos in 1 text Reduce call.
-  const needsReduce = batches.length > 1 || alreadyLabeledCount > 0;
+  // When a single first-time Map batch already ran, it received guidelineHints inline so no extra Reduce call is needed.
+  const needsReduce = batches.length > 1 || alreadyLabeledCount > 0 || (Boolean(opts.forceReduce) && batches.length === 0);
   if (needsReduce) {
     const labeled = nextImages.filter((img) => !img.excluded && !isSvgImage(img) && Boolean(img.role));
     const digest = labeled.map((img) => ({
       id: img.id,
       role: img.role,
+      ...(img.refRole ? { curatedRefRole: img.refRole } : {}),
       score: img.referenceScore,
       golden: img.goldenCandidate,
       subject: img.subject,
@@ -465,7 +516,11 @@ export async function analyzeBrandPhotos(
       const { data } = await gemini.generateStructuredJson(
         {
           systemInstruction: REDUCE_SYSTEM_INSTRUCTION,
-          userParts: [{ text: `Brand: ${profile.master.brandName}. Labeled photos (${digest.length}):\n${JSON.stringify(digest)}` }],
+          userParts: [
+            {
+              text: `Brand: ${profile.master.brandName}. Labeled photos (${digest.length}):\n${JSON.stringify(digest)}${guidelineBlock}`,
+            },
+          ],
           temperature: 0.2,
           maxOutputTokens: 8192,
         },
@@ -481,8 +536,8 @@ export async function analyzeBrandPhotos(
         if (!target || manuallyExcluded.has(target.id)) continue;
         const cid = str(row.clusterId, 60);
         if (cid) target.clusterId = cid;
-        if (typeof row.goldenCandidate === "boolean") target.goldenCandidate = row.goldenCandidate;
-        if (row.excluded === true) {
+        if (typeof row.goldenCandidate === "boolean" && !target.refRole) target.goldenCandidate = row.goldenCandidate;
+        if (row.excluded === true && !target.refRole) {
           target.excluded = true;
           target.goldenCandidate = false;
         }
@@ -492,7 +547,7 @@ export async function analyzeBrandPhotos(
     }
 
     if (reducedClusters.length === 0 && latestClusters.length === 0) {
-      const fb = synthesizeFallbackClusters(labeled, profile.master.brandName);
+      const fb = synthesizeFallbackClusters(labeled, profile);
       if (fb.clusters.length > 0) {
         latestClusters = fb.clusters;
         for (const c of fb.clusters) {

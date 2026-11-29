@@ -19,15 +19,18 @@ import type { BrandRagService } from "../rag/service";
 import { getGcsAssetStore, type GcsAssetStore } from "../storage/gcs";
 import { extractZipEntries } from "../storage/zip";
 import { slugifyBrandId } from "./bridge";
-import { analyzeBrandPhotos, isSafePublicImageUrl } from "./photoContext";
+import { analyzeBrandPhotos } from "./photoContext";
 import type { BrandStore } from "./store";
+import { harvestUrlSource } from "./urlHarvester";
 
 export interface BrandSourcesDeps {
   store: BrandStore;
   rag: BrandRagService;
   gemini?: GeminiClient;
   assetStore?: GcsAssetStore;
+  extractorUrl?: string;
   fetchImpl?: typeof fetch;
+  minHarvestBytes?: number;
   onIndexProfile: (profile: BrandSystemProfile, overrideKey?: string) => Promise<void>;
   jsonHeaders: (extra?: Record<string, string>) => Record<string, string>;
   securityHeaders: Record<string, string>;
@@ -68,6 +71,8 @@ function inferMime(name: string, declared: string): string {
   if (ext === "svg") return "image/svg+xml";
   if (ext === "pdf") return "application/pdf";
   if (ext === "zip") return "application/zip";
+  if (ext === "md" || ext === "markdown") return "text/markdown";
+  if (ext === "txt") return "text/plain";
   return clean || "application/octet-stream";
 }
 
@@ -77,11 +82,48 @@ function extForMime(mime: string, fallbackName: string): string {
   if (mime === "image/webp") return "webp";
   if (mime === "image/svg+xml") return "svg";
   if (mime === "application/pdf") return "pdf";
+  if (mime === "text/markdown") return "md";
+  if (mime === "text/plain") return "txt";
   return extOf(fallbackName) || "bin";
 }
 
 function isRasterMime(mime: string): boolean {
   return /^image\/(png|jpe?g|webp|heic|heif)$/i.test(mime);
+}
+
+function isTextNoteMime(mime: string, name: string): boolean {
+  if (mime === "text/markdown" || mime === "text/plain") return true;
+  const ext = extOf(name);
+  return ext === "md" || ext === "markdown" || ext === "txt";
+}
+
+function extractGuidelineHints(rawText: string): string[] {
+  const cleaned = rawText
+    .replace(/\r\n/g, "\n")
+    .split(/\n{2,}/)
+    .flatMap((block) => {
+      const trimmed = block.trim();
+      if (!trimmed) return [];
+      if (trimmed.length <= 360) return [trimmed.replace(/^#+\s*/, "").replace(/\s+/g, " ")];
+      return trimmed
+        .split("\n")
+        .map((line) => line.replace(/^[-*#>\s]+/, "").trim())
+        .filter((line) => line.length >= 6);
+    })
+    .map((s) => s.slice(0, 360).trim())
+    .filter(Boolean);
+  return Array.from(new Set(cleaned)).slice(0, 8);
+}
+
+function cleanHostLabel(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./i, "");
+    const path = parsed.pathname.replace(/\/+$/, "");
+    return path && path !== "/" && path.length <= 28 ? `${host}${path}` : host;
+  } catch {
+    return rawUrl.slice(0, 48);
+  }
 }
 
 function cleanBaseName(name: string): string {
@@ -110,18 +152,24 @@ async function ingestSingleBinary(
     assetStore: GcsAssetStore;
     created: BrandSourceRecord[];
     newImages: BrandImageAsset[];
+    newGuidelines: string[];
   }
-): Promise<void> {
-  if (file.bytes.byteLength === 0 || file.bytes.byteLength > MAX_UPLOAD_BYTES) return;
+): Promise<boolean> {
+  if (file.bytes.byteLength === 0 || file.bytes.byteLength > MAX_UPLOAD_BYTES) return false;
   const mime = inferMime(file.name, file.mimeType);
 
-  // Unpack ZIP archives recursively (one level) into individual images, PDFs, or SVGs.
+  // Unpack ZIP archives recursively (one level) into individual images, PDFs, SVGs, or markdown/text notes.
   if (mime === "application/zip" || mime === "application/x-zip-compressed" || extOf(file.name) === "zip") {
     const entries = extractZipEntries(file.bytes, { maxEntries: MAX_FILES_PER_REQUEST });
     let count = 0;
     for (const entry of entries) {
       const innerMime = inferMime(entry.name, "");
-      if (isRasterMime(innerMime) || innerMime === "application/pdf" || innerMime === "image/svg+xml") {
+      if (
+        isRasterMime(innerMime) ||
+        innerMime === "application/pdf" ||
+        innerMime === "image/svg+xml" ||
+        isTextNoteMime(innerMime, entry.name)
+      ) {
         await ingestSingleBinary({ name: entry.name, mimeType: innerMime, bytes: entry.data }, ctx);
         count++;
       }
@@ -137,14 +185,14 @@ async function ingestSingleBinary(
       extractedImageCount: count,
     });
     ctx.created.push(zipRec);
-    return;
+    return true;
   }
 
   const hash = sha256Hex(file.bytes);
   const existing = ctx.store.findSourceByHash(ctx.brandId, hash);
   if (existing) {
     ctx.created.push({ ...existing, status: "deduped" });
-    return;
+    return false;
   }
 
   const ext = extForMime(mime, file.name);
@@ -176,7 +224,27 @@ async function ingestSingleBinary(
       kind: "editorial",
       alt: cleanBaseName(file.name),
     });
-    return;
+    return true;
+  }
+
+  if (isTextNoteMime(mime, file.name)) {
+    const text = new TextDecoder("utf-8").decode(file.bytes).trim();
+    if (text) ctx.newGuidelines.push(...extractGuidelineHints(text));
+    const rec = await ctx.store.addSource({
+      id: assetId,
+      brandId: ctx.brandId,
+      name: file.name,
+      kind: "note",
+      mimeType: mime,
+      sizeBytes: file.bytes.byteLength,
+      sha256: hash,
+      gcsUri: stored.gcsUri,
+      mediaUrl,
+      note: text.slice(0, 2000),
+      status: "ready",
+    });
+    ctx.created.push(rec);
+    return true;
   }
 
   if (mime === "image/svg+xml") {
@@ -200,7 +268,7 @@ async function ingestSingleBinary(
       status: "ready",
     });
     ctx.created.push(rec);
-    return;
+    return true;
   }
 
   if (mime === "application/pdf") {
@@ -234,7 +302,9 @@ async function ingestSingleBinary(
       extractedImageCount: extractedCount,
     });
     ctx.created.push(rec);
+    return true;
   }
+  return false;
 }
 
 export async function handleBrandSourcesRoute(
@@ -340,53 +410,57 @@ export async function handleBrandSourcesRoute(
     const working = structuredClone(profile);
     const created: BrandSourceRecord[] = [];
     const newImages: BrandImageAsset[] = [];
+    const newGuidelines: string[] = [];
+    const ingestCtx = {
+      brandId,
+      origin: publicOrigin,
+      profile: working,
+      store: deps.store,
+      assetStore,
+      created,
+      newImages,
+      newGuidelines,
+    };
 
     for (const file of files) {
-      await ingestSingleBinary(file, {
-        brandId,
-        origin: publicOrigin,
-        profile: working,
-        store: deps.store,
-        assetStore,
-        created,
-        newImages,
-      });
+      await ingestSingleBinary(file, ingestCtx);
     }
 
-    const fetchFn = deps.fetchImpl ?? fetch;
     for (const rawUrl of urls.slice(0, 30)) {
-      if (!isSafePublicImageUrl(rawUrl)) continue;
-      // Direct raster image URLs are downloaded into GCS immediately.
-      if (/\.(png|jpe?g|webp|heic|heif)(?:\?.*)?$/i.test(rawUrl)) {
-        try {
-          const res = await fetchFn(rawUrl, { signal: AbortSignal.timeout(8000) });
-          const mime = (res.headers.get("Content-Type") || "").split(";")[0].trim().toLowerCase();
-          if (res.ok && isRasterMime(mime)) {
-            const bytes = new Uint8Array(await res.arrayBuffer());
-            const urlName = new URL(rawUrl).pathname.split("/").pop() || "remote.jpg";
-            await ingestSingleBinary(
-              { name: urlName, mimeType: mime, bytes },
-              { brandId, origin: publicOrigin, profile: working, store: deps.store, assetStore, created, newImages }
-            );
-            continue;
-          }
-        } catch {
-          // Fall through to recording URL source.
-        }
+      const harvested = await harvestUrlSource(rawUrl, {
+        fetchImpl: deps.fetchImpl,
+        extractorUrl: deps.extractorUrl,
+        ...(deps.minHarvestBytes !== undefined ? { minBytes: deps.minHarvestBytes } : {}),
+      });
+      if (harvested.kind === "direct-binary" && harvested.files.length === 1) {
+        await ingestSingleBinary(harvested.files[0], ingestCtx);
+        continue;
       }
+      let harvestedCount = 0;
+      for (const hf of harvested.files) {
+        const beforeImg = newImages.length;
+        const added = await ingestSingleBinary(hf, ingestCtx);
+        if (added || newImages.length > beforeImg) harvestedCount += 1;
+      }
+      const failed = harvested.files.length === 0 && Boolean(harvested.error);
       const urlRec = await deps.store.addSource({
         brandId,
-        name: rawUrl,
+        name: cleanHostLabel(rawUrl),
         kind: "url",
         mimeType: "text/uri-list",
         sizeBytes: rawUrl.length,
         sourceUrl: rawUrl,
-        status: "ready",
+        extractedImageCount: harvested.files.length,
+        status: failed ? "failed" : "ready",
+        ...(failed ? { error: harvested.error } : {}),
       });
-      created.push(urlRec);
+      // Keep parent URL summary first so the UI immediately highlights harvest counts or errors.
+      created.unshift(urlRec);
+      void harvestedCount;
     }
 
     if (noteText) {
+      newGuidelines.push(...extractGuidelineHints(noteText));
       const noteRec = await deps.store.addSource({
         brandId,
         name: "Brand context note",
@@ -404,10 +478,20 @@ export async function handleBrandSourcesRoute(
       working.images = [...(working.images ?? []), ...newImages.filter((i) => !existingIds.has(i.id))];
     }
 
+    let guidelinesChanged = false;
+    if (newGuidelines.length > 0) {
+      const existing = working.visualGuidelines ?? [];
+      const merged = Array.from(new Set([...existing, ...newGuidelines])).slice(0, 16);
+      guidelinesChanged = merged.length !== existing.length;
+      working.visualGuidelines = merged;
+    }
+
     const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
     const withPhotos = await analyzeBrandPhotos(working, deps.gemini, overrideKey, {
       assetStore,
       fetchImpl: deps.fetchImpl,
+      guidelineHints: working.visualGuidelines,
+      forceReduce: guidelinesChanged,
     });
     const saved = await deps.store.saveBrand(brandId, withPhotos);
     await deps.onIndexProfile(saved.profile, overrideKey);
@@ -415,8 +499,9 @@ export async function handleBrandSourcesRoute(
     return Response.json(
       {
         brandId,
-        ingested: created.filter((c) => c.status !== "deduped").length,
+        ingested: created.filter((c) => c.status !== "deduped" && c.status !== "failed").length,
         deduped: created.filter((c) => c.status === "deduped").length,
+        failed: created.filter((c) => c.status === "failed").length,
         addedImages: newImages.length,
         sources: created,
         profile: saved.profile,

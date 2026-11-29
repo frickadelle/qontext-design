@@ -484,7 +484,8 @@ function formatLogoLine(
 
 function photoStyleLines(
   style: BrandSystemProfile["photoStyle"],
-  clusters?: BrandSystemProfile["photoClusters"]
+  clusters?: BrandSystemProfile["photoClusters"],
+  guidelines?: BrandSystemProfile["visualGuidelines"]
 ): string[] {
   const lines: string[] = [];
   if (style) {
@@ -502,13 +503,20 @@ function photoStyleLines(
     if (style.avoid.length) lines.push(`- **Avoid:** ${style.avoid.join(" · ")}`);
     if (style.generationPrompt) lines.push(`- **Image generation prompt:** ${style.generationPrompt}`);
   }
+  if (guidelines?.length) {
+    lines.push(``, `### Visual Guidelines (Ingested Notes & Markdown)`);
+    for (const g of guidelines.slice(0, 10)) lines.push(`- ${g}`);
+  }
   if (clusters?.length) {
     lines.push(``, `### Visual Style Clusters`);
     for (const c of clusters) {
       lines.push(`- **${c.name}** (\`${c.id}\`): ${c.summary}`);
+      if (c.signaturePalette?.length) lines.push(`  - Signature Palette: ${c.signaturePalette.join(" · ")}`);
+      if (c.mediumAndOptics) lines.push(`  - Optics & Medium: ${c.mediumAndOptics}`);
       if (c.nanoBananaPrompt) lines.push(`  - Prompt: ${c.nanoBananaPrompt}`);
       if (c.goldenReferenceIds.length) lines.push(`  - Golden References: ${c.goldenReferenceIds.join(", ")}`);
-      if (c.avoid.length) lines.push(`  - Avoid: ${c.avoid.join(" · ")}`);
+      const donts = c.antiSlopDonts?.length ? c.antiSlopDonts : c.avoid;
+      if (donts.length) lines.push(`  - Avoid: ${donts.join(" · ")}`);
     }
   }
   if (lines.length) lines.push(``, `References:`);
@@ -579,17 +587,17 @@ export function serializeProfileToDesignMd(
         ]
       : []),
     ...(logoLines.length ? [``, `## Brand Logo`, ...logoLines] : []),
-    ...(profile.images?.length
+    ...(profile.images?.length || profile.visualGuidelines?.length
       ? [
           ``,
           `## Brand Imagery`,
-          ...photoStyleLines(profile.photoStyle, profile.photoClusters),
-          ...profile.images
+          ...photoStyleLines(profile.photoStyle, profile.photoClusters, profile.visualGuidelines),
+          ...(profile.images ?? [])
             .filter((img) => !img.excluded)
             .slice(0, 8)
             .map(
               (img) =>
-                `- **${img.role ?? img.kind}**${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
+                `- **${img.role ?? img.kind}**${img.refRole ? ` [${img.refRole} ref]` : ""}${img.goldenCandidate ? " ★" : ""}${img.subject ? ` — ${img.subject}` : ""}${img.width && img.height ? ` (${img.width}×${img.height})` : ""}: ${img.url}`
             ),
         ]
       : []),

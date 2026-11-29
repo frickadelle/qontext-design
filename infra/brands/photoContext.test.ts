@@ -256,4 +256,26 @@ describe("photo context", () => {
     expect(out.photoClusters?.[0].productReferenceIds).toEqual(["a2"]);
     expect(out.photoStyle?.generationPrompt).toContain("FINN");
   });
+
+  test("honors explicit refRole overrides and returns guidelines in MCP get_brand_photos", async () => {
+    const store = new BrandStore({ projectId: "", accessToken: "" });
+    const rag = new BrandRagService({ projectId: "", geminiApiKey: "" });
+    const profile = (await store.getBrand("finn")) as BrandSystemProfile;
+    profile.visualGuidelines = ["Always use natural daylight, never studio flash."];
+    profile.images = [
+      { id: "r1", url: "https://x.example/r1.jpg", kind: "editorial", alt: "Product shot", role: "lifestyle", refRole: "product", goldenCandidate: true },
+      { id: "r2", url: "https://x.example/r2.jpg", kind: "editorial", alt: "Style shot", role: "product", refRole: "style", goldenCandidate: true },
+    ];
+    await store.saveBrand("finn", profile);
+    await indexBrandProfileInRag(rag, profile);
+
+    const mcpRes = (await handleMcpRequest(
+      { jsonrpc: "2.0", id: 9, method: "tools/call", params: { name: "get_brand_photos", arguments: { brandId: "finn" } } },
+      { store, rag }
+    )) as { result: { content: { text: string }[] } };
+    const payload = JSON.parse(mcpRes.result.content[0].text);
+    expect(payload.productRefs.map((p: { id: string }) => p.id)).toEqual(["r1"]);
+    expect(payload.styleRefs.map((p: { id: string }) => p.id)).toEqual(["r2"]);
+    expect(payload.guidelines).toEqual(["Always use natural daylight, never studio flash."]);
+  });
 });

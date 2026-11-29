@@ -37,7 +37,7 @@ export const ONBOARDING_TRACKS: OnboardingTrackOption[] = [
  */
 export const SAMPLE_BRAND_PROFILES: Record<OnboardingTrack, BrandSystemProfile> = {
   'existing-brand': {
-    id: 'finn-brand-book-2025',
+    id: 'finn',
     updatedAt: 'Extracted from FINN_Brand_Book_2025.pdf + finn.com',
     track: 'existing-brand',
     sourceSummary: 'FINN_Brand_Book_2025.pdf · finn.com extracted SVG',

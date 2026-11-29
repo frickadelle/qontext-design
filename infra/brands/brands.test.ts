@@ -185,7 +185,7 @@ describe("Unified Brand Bridge, Store & Routes", () => {
     expect(profile.master.intent.voiceRules.join(" ")).not.toMatch(/avoid exclamation/i);
     expect(profile.designMd).toContain("#E3ED55");
     expect(profile.subLayers.map((s) => s.treePath)).toEqual(["/customer-web", "/social", "/internal-tooling"]);
-    expect(profile.designMd).toContain("## Visual & Anti-Slop Guidelines");
+    expect(profile.designMd).toContain("## Visual Craft & Anti-Slop Guidelines");
     expect(profile.designMd).toContain("### Social & Instagram (`/social`)");
   });
 

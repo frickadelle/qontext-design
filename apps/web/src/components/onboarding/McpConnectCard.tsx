@@ -4,7 +4,7 @@ import {
   buildAgentKitInstallCommand,
   buildClaudeMcpCommand,
   buildCodexMcpCommand,
-  buildCursorMcpDeeplink,
+  buildCursorMcpDeeplinkFromUrl,
   buildMcpConfigJson,
   buildMcpEndpointUrl,
 } from '../../lib/brandArtifacts';
@@ -61,7 +61,7 @@ export function McpConnectCard({
     () => mcpUrlOverride || buildMcpEndpointUrl(profile, origin),
     [mcpUrlOverride, profile, origin]
   );
-  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplink(profile, origin), [profile, origin]);
+  const cursorDeeplink = useMemo(() => buildCursorMcpDeeplinkFromUrl(mcpUrl), [mcpUrl]);
   const claudeCmd = useMemo(
     () =>
       mcpUrlOverride

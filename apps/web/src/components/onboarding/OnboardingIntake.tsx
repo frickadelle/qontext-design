@@ -134,6 +134,34 @@ export function OnboardingIntake({
   const [crawlComplete, setCrawlComplete] = useState(false);
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
+  const lastSavedStep5KeyRef = useRef<string | null>(null);
+
+  // Auto-persist the brand profile when entering Step 5 so the displayed
+  // Hosted MCP URL and CLI install command work immediately before clicking "Open brand hub".
+  useEffect(() => {
+    if (step !== 5 || !profile) return;
+    const syncKey = JSON.stringify({
+      id: profile.id,
+      brandName: profile.master.brandName,
+      colors: profile.master.colors,
+      logos: {
+        dark: Boolean(profile.logos?.onDark?.svgMarkup || profile.logos?.onDark?.imageUrl || profile.logos?.onDark?.dataUri),
+        light: Boolean(profile.logos?.onLight?.svgMarkup || profile.logos?.onLight?.imageUrl || profile.logos?.onLight?.dataUri),
+      },
+    });
+    if (lastSavedStep5KeyRef.current === syncKey) return;
+    lastSavedStep5KeyRef.current = syncKey;
+    let active = true;
+    void saveBrandProfile(profile).then((saved) => {
+      if (!active || !saved?.profile) return;
+      if (saved.profile.id && saved.profile.id !== profile.id) {
+        setProfile(saved.profile);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [step, profile]);
 
   useEffect(() => {
     let active = true;

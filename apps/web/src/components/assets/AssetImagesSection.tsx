@@ -12,6 +12,7 @@ import { AssetClusterBanner } from './AssetClusterBanner';
 import { AssetImageCard } from './AssetImageCard';
 
 interface AssetImagesSectionProps {
+  brandId?: string;
   brandName: string;
   images: BrandImageAsset[];
   filteredImages: BrandImageAsset[];
@@ -34,6 +35,7 @@ interface AssetImagesSectionProps {
 }
 
 export function AssetImagesSection({
+  brandId,
   brandName,
   images,
   filteredImages,
@@ -239,6 +241,7 @@ export function AssetImagesSection({
                 {group.images.map((img) => (
                   <AssetImageCard
                     key={img.id}
+                    brandId={brandId}
                     image={img}
                     clusters={clusters}
                     onInspect={(item) => onInspect(item.id)}
@@ -254,6 +257,7 @@ export function AssetImagesSection({
           {filteredImages.map((img) => (
             <AssetImageCard
               key={img.id}
+              brandId={brandId}
               image={img}
               clusters={clusters}
               onInspect={(item) => onInspect(item.id)}

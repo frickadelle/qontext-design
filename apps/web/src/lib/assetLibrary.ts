@@ -76,6 +76,12 @@ export function resolveAssetImageSrc(img: { dataUri?: string; url: string }): st
   return mediaMatch ? mediaMatch[1] : img.url;
 }
 
+/** Builds the brand-scoped image-proxy fallback URL for external http(s) assets blocked by hotlink/CORP policies. */
+export function buildAssetProxyUrl(brandId: string | undefined, src: string): string | null {
+  if (!brandId || !/^https?:\/\//i.test(src)) return null;
+  return `/api/brands/${encodeURIComponent(brandId)}/image-proxy?url=${encodeURIComponent(src)}`;
+}
+
 /** Resolves a safe preview source for a favicon or app icon. */
 export function resolveFaviconSrc(fav: BrandFaviconAsset): string {
   if (fav.svgMarkup && /<svg\b/i.test(fav.svgMarkup)) {

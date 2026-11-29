@@ -1,6 +1,6 @@
 import { Copy, Download } from 'lucide-react';
 import { resolveIconDataUri } from '../../lib/assetLibrary';
-import { ensureStandaloneSvg } from '../../lib/logoAsset';
+import { ensureStandaloneSvg, inferSvgSurface } from '../../lib/logoAsset';
 import type { BrandIconAsset, BrandIconStyleSummary } from '../../types/brandSystem';
 
 interface AssetIconsSectionProps {
@@ -56,6 +56,13 @@ export function AssetIconsSection({ icons, iconStyle, onCopy }: AssetIconsSectio
         {icons.map((icon) => {
           const dataUri = resolveIconDataUri(icon);
           const cleanSvg = ensureStandaloneSvg(icon.svgMarkup);
+          const surface = inferSvgSurface(cleanSvg);
+          const wellBg =
+            surface === 'dark'
+              ? 'bg-[#141417]'
+              : surface === 'light'
+                ? 'bg-[#f4f4f6]'
+                : 'bg-[var(--surface-subtle)]';
           return (
             <div
               key={icon.id}
@@ -66,7 +73,7 @@ export function AssetIconsSection({ icons, iconStyle, onCopy }: AssetIconsSectio
                 onClick={() => onCopy(cleanSvg, `${icon.name} SVG`)}
                 aria-label={`Copy ${icon.name} SVG markup`}
                 title={`Copy ${icon.name} SVG`}
-                className="w-full h-11 rounded-[6px] bg-[var(--surface-subtle)] flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]"
+                className={`w-full h-11 rounded-[6px] ${wellBg} flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)]`}
               >
                 <img
                   src={dataUri}

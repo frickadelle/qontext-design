@@ -69,6 +69,30 @@ export function svgToDataUri(rawMarkup: string): string {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(ensureStandaloneSvg(rawMarkup))}`;
 }
 
+/**
+ * Infers whether an extracted SVG uses predominantly light inks (needs a dark preview well),
+ * predominantly dark inks (needs a light preview well), or is neutral/mixed.
+ */
+export function inferSvgSurface(rawMarkup: string): 'dark' | 'light' | 'neutral' {
+  const withoutDefs = rawMarkup
+    .replace(/<defs\b[\s\S]*?<\/defs>/gi, '')
+    .replace(/<clipPath\b[\s\S]*?<\/clipPath>/gi, '')
+    .replace(/<mask\b[\s\S]*?<\/mask>/gi, '');
+  const pattern = /\b(?:fill|stroke|color)\s*(?:=|:)\s*["']?([^"';>)]+\)?)/gi;
+  const lums: number[] = [];
+  for (const m of withoutDefs.matchAll(pattern)) {
+    const val = (m[1] || '').trim();
+    if (!val || /^(none|transparent|currentcolor|inherit|url\()/i.test(val)) continue;
+    const rgb = parseColor(val);
+    if (rgb) lums.push(relativeLum(rgb));
+  }
+  if (lums.length === 0) return 'neutral';
+  const avg = lums.reduce((a, b) => a + b, 0) / lums.length;
+  if (avg > 0.62) return 'dark';
+  if (avg < 0.28) return 'light';
+  return 'neutral';
+}
+
 export function isMonochromeSvg(rawMarkup: string): boolean {
   if (/<(?:linearGradient|radialGradient)\b/i.test(rawMarkup) || /\bfill\s*[:=]\s*["']?url\(/i.test(rawMarkup)) {
     return false;

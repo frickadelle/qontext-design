@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Copy, ImageOff, Star } from 'lucide-react';
 import {
+  buildAssetProxyUrl,
   getImageCategoryMeta,
   resolveAssetImageSrc,
   resolveImageCategory,
@@ -9,6 +10,7 @@ import { resolvePhotoRefState } from '../../lib/visualContextState';
 import type { BrandImageAsset, BrandPhotoCluster } from '../../types/brandSystem';
 
 interface AssetImageCardProps {
+  brandId?: string;
   image: BrandImageAsset;
   clusters: BrandPhotoCluster[];
   onInspect: (image: BrandImageAsset) => void;
@@ -16,13 +18,18 @@ interface AssetImageCardProps {
 }
 
 export function AssetImageCard({
+  brandId,
   image,
   clusters,
   onInspect,
   onCopy,
 }: AssetImageCardProps) {
+  const [useProxy, setUseProxy] = useState(false);
   const [imgError, setImgError] = useState(false);
   const thumb = resolveAssetImageSrc(image);
+  const proxyThumb = buildAssetProxyUrl(brandId, thumb);
+  const activeSrc = useProxy && proxyThumb ? proxyThumb : thumb;
+  const imgError = loadState === 'failed';
   const category = getImageCategoryMeta(resolveImageCategory(image));
   const refState = resolvePhotoRefState(image, clusters);
   const excluded = refState === 'exclude';
@@ -52,10 +59,17 @@ export function AssetImageCard({
         >
           {!imgError ? (
             <img
-              src={thumb}
+              src={activeSrc}
               alt={title}
               loading="lazy"
-              onError={() => setImgError(true)}
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (!useProxy && proxyThumb) {
+                  setUseProxy(true);
+                } else {
+                  setImgError(true);
+                }
+              }}
               className="size-full object-cover"
             />
           ) : (

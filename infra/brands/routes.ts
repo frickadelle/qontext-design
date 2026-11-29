@@ -171,6 +171,84 @@ export async function handleBrandRoute(
     if (sourceRes) return sourceRes;
   }
 
+  // Brand-scoped image proxy for hotlink/CORP-blocked external assets (no open-proxy SSRF: URL must exist on the brand profile)
+  if (sub === "image-proxy" && !subId && req.method === "GET") {
+    const rawTarget = (url.searchParams.get("url") || "").trim();
+    if (!rawTarget || !/^https?:\/\//i.test(rawTarget)) {
+      return new Response("Invalid image URL", { status: 400, headers: securityHeaders });
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(rawTarget);
+    } catch {
+      return new Response("Invalid image URL", { status: 400, headers: securityHeaders });
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "0.0.0.0" ||
+      host.endsWith(".local") ||
+      host.endsWith(".internal") ||
+      /^169\.254\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host)
+    ) {
+      return new Response("Forbidden host", { status: 403, headers: securityHeaders });
+    }
+    const profile = await store.getBrand(brandId);
+    if (!profile) {
+      return new Response("Brand not found", { status: 404, headers: securityHeaders });
+    }
+    const allowedUrls = new Set<string>();
+    for (const img of profile.images ?? []) if (img.url) allowedUrls.add(img.url);
+    for (const fav of profile.favicons ?? []) if (fav.url) allowedUrls.add(fav.url);
+    for (const slot of [profile.logos?.onLight, profile.logos?.onDark, profile.logos?.mark]) {
+      if (slot?.imageUrl) allowedUrls.add(slot.imageUrl);
+      if (slot?.sourceUrl) allowedUrls.add(slot.sourceUrl);
+    }
+    if (!allowedUrls.has(rawTarget)) {
+      return new Response("URL not associated with brand", { status: 403, headers: securityHeaders });
+    }
+    try {
+      const fetchFn = deps.fetchImpl ?? fetch;
+      const upstream = await fetchFn(rawTarget, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+          Accept: "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+          Referer: `${parsed.origin}/`,
+        },
+        redirect: "follow",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!upstream.ok) {
+        return new Response("Upstream image unavailable", { status: 502, headers: securityHeaders });
+      }
+      const ct = (upstream.headers.get("Content-Type") || "").split(";")[0]?.trim().toLowerCase() || "";
+      if (!ct.startsWith("image/")) {
+        return new Response("Upstream response is not an image", { status: 415, headers: securityHeaders });
+      }
+      const buf = new Uint8Array(await upstream.arrayBuffer());
+      if (buf.byteLength === 0 || buf.byteLength > 10 * 1024 * 1024) {
+        return new Response("Image size out of bounds", { status: 413, headers: securityHeaders });
+      }
+      return new Response(buf, {
+        headers: {
+          ...securityHeaders,
+          ...(ct === "image/svg+xml" ? { "Content-Security-Policy": "sandbox" } : {}),
+          "Content-Type": ct,
+          "Cache-Control": "public, max-age=86400",
+          "Cross-Origin-Resource-Policy": "cross-origin",
+        },
+      });
+    } catch {
+      return new Response("Failed to fetch upstream image", { status: 502, headers: securityHeaders });
+    }
+  }
+
   if (sub === "design.md" && req.method === "GET") {
     const profile = await store.getBrand(brandId);
     if (!profile) {

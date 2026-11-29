@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  buildAssetProxyUrl,
   IMAGE_CATEGORIES,
   resolveAssetImageSrc,
   resolveImageCategory,
@@ -18,6 +19,7 @@ import type { BrandImageAsset, BrandPhotoCluster } from '../../types/brandSystem
 import { QButton } from '../QButton';
 
 interface AssetInspectorModalProps {
+  brandId?: string;
   image: BrandImageAsset | null;
   clusters: BrandPhotoCluster[];
   onClose: () => void;
@@ -33,6 +35,7 @@ const REF_OPTIONS: { value: PhotoRefState; label: string }[] = [
 ];
 
 export function AssetInspectorModal({
+  brandId,
   image,
   clusters,
   onClose,
@@ -41,6 +44,11 @@ export function AssetInspectorModal({
   onSetRefState,
 }: AssetInspectorModalProps) {
   const [stage, setStage] = useState<'dark' | 'light'>('dark');
+  const [useProxy, setUseProxy] = useState(false);
+
+  useEffect(() => {
+    setUseProxy(false);
+  }, [image?.id, image?.url]);
 
   useEffect(() => {
     if (!image) return;
@@ -54,6 +62,8 @@ export function AssetInspectorModal({
   if (!image) return null;
 
   const src = resolveAssetImageSrc(image);
+  const proxySrc = buildAssetProxyUrl(brandId, src);
+  const activeSrc = useProxy && proxySrc ? proxySrc : src;
   const categoryId = resolveImageCategory(image);
   const refState = resolvePhotoRefState(image, clusters);
   const cluster = image.clusterId ? clusters.find((c) => c.id === image.clusterId) : undefined;
@@ -110,8 +120,12 @@ export function AssetInspectorModal({
             }`}
           >
             <img
-              src={src}
+              src={activeSrc}
               alt={title}
+              referrerPolicy="no-referrer"
+              onError={() => {
+                if (!useProxy && proxySrc) setUseProxy(true);
+              }}
               className="max-w-full max-h-full object-contain rounded-[6px]"
             />
           </div>

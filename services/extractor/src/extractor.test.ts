@@ -12,7 +12,13 @@ import {
   withHardTimeout,
 } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
-import { buildRegionalComFallbackUrl, isBlockedOrInterstitialPage, isInterstitialTitle, parseHtmlFallback } from "./httpFallback";
+import {
+  buildRegionalComFallbackUrl,
+  detectBotProtectionInfo,
+  isBlockedOrInterstitialPage,
+  isInterstitialTitle,
+  parseHtmlFallback,
+} from "./httpFallback";
 import {
   canonicalizeExtractedLogos,
   extractJsonLdLogoCandidates,
@@ -1180,5 +1186,43 @@ describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resil
       "https://www.mercedes-benz.com/"
     );
     expect(buildRegionalComFallbackUrl(new URL("https://www.mercedes-benz.com/"))).toBeNull();
+  });
+
+  it("classifies Cloudflare and Akamai bot-protection pages and skips preconnect links in fontStylesheetUrls", () => {
+    const cfPage: RawPageExtraction = {
+      url: "https://www.meiller-umwelttechnik.de/",
+      title: "Just a moment...",
+      description: "",
+      links: [],
+      colors: [],
+      logos: [],
+      typography: [],
+      buttons: [],
+      radii: [],
+      images: [],
+    };
+    const cfInfo = detectBotProtectionInfo([cfPage], "https://www.meiller-umwelttechnik.de/");
+    expect(cfInfo).not.toBeNull();
+    expect(cfInfo?.detected).toBe(true);
+    expect(cfInfo?.provider).toBe("cloudflare");
+    expect(cfInfo?.title).toBe("Just a moment...");
+
+    const akamaiPage: RawPageExtraction = {
+      ...cfPage,
+      url: "https://www.audi.de/",
+      title: "Access Denied",
+    };
+    expect(detectBotProtectionInfo([akamaiPage], "https://www.audi.de/")?.provider).toBe("akamai");
+
+    const parsed = parseHtmlFallback(
+      `<!doctype html><html><head>
+        <link rel="preconnect" href="https://fonts.googleapis.com/">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto%3A400%2C700&#038;ver=2.1">
+      </head><body><h1>MEILLER</h1></body></html>`,
+      new URL("https://www.meiller-umwelttechnik.de/")
+    );
+    expect(parsed.fontStylesheetUrls).toEqual([
+      "https://fonts.googleapis.com/css?family=Roboto%3A400%2C700&ver=2.1",
+    ]);
   });
 });

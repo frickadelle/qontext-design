@@ -79,6 +79,29 @@ export async function saveBrandProfile(
   }
 }
 
+export async function patchBrandProfile(
+  brandId: string,
+  patch: Record<string, unknown>
+): Promise<{ profile: BrandSystemProfile; mode: 'firestore' | 'memory'; appliedFields: string[] } | null> {
+  try {
+    const res = await fetch(`/api/brands/${encodeURIComponent(brandId || 'finn')}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) return null;
+    const saved = (await res.json()) as {
+      profile: BrandSystemProfile;
+      mode: 'firestore' | 'memory';
+      appliedFields: string[];
+    };
+    notifyBrandUpdated(saved.profile.id);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
 export async function patchBrandToneOfVoice(
   brandId: string,
   patch: ToneOfVoicePatch

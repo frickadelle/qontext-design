@@ -147,6 +147,26 @@ export default function OnboardingView({
     };
   }, [workspaceId]);
 
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let active = true;
+    const onBrandUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<{ workspaceId?: string }>).detail;
+      if (savingRef.current) return;
+      if (detail?.workspaceId && detail.workspaceId !== workspaceId) return;
+      void fetchBrandProfile(workspaceId).then((loaded) => {
+        if (active && loaded) {
+          setProfile(loaded);
+        }
+      });
+    };
+    window.addEventListener('qontext:brand-updated', onBrandUpdated);
+    return () => {
+      active = false;
+      window.removeEventListener('qontext:brand-updated', onBrandUpdated);
+    };
+  }, [workspaceId]);
+
   // Poll while background LLM Tone-of-Voice extraction is in progress so Brand Home updates live.
   useEffect(() => {
     if (mode !== 'hub' || !profile.id || profile.master.intent.toneStatus !== 'extracting') return;

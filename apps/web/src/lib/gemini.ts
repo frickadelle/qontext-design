@@ -42,6 +42,8 @@ export function hasEnvGeminiKey(): boolean {
 export interface GeminiChatResult {
   reply: string;
   generatedNode?: Omit<DesignCanvasNode, 'id' | 'x' | 'y'>;
+  brandUpdated?: boolean;
+  updatedFields?: string[];
   model?: string;
   durationMs?: number;
 }

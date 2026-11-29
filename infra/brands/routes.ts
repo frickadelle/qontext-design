@@ -21,6 +21,7 @@ import {
   renderChannelDeliverableMarkdown,
 } from "./deliverables";
 import { analyzeBrandPhotos } from "./photoContext";
+import { applyBrandPatch, type BrandPatchPayload } from "./patch";
 import { runBrandPlayground } from "./playground";
 import { indexBrandProfileInRag } from "./ragIndexer";
 import { handleBrandSourcesRoute, resolvePublicOrigin } from "./sources";
@@ -389,6 +390,34 @@ export async function handleBrandRoute(
       );
     }
     return Response.json(profile, { headers: jsonHeaders() });
+  }
+
+  if (!sub && req.method === "PATCH") {
+    try {
+      const existing = await store.getBrand(brandId);
+      if (!existing) {
+        return Response.json(
+          { error: { code: "not_found", message: `Brand "${brandId}" not found.` } },
+          { status: 404, headers: jsonHeaders() }
+        );
+      }
+      const patch = (await req.json()) as BrandPatchPayload;
+      if (!patch || typeof patch !== "object") {
+        return Response.json(
+          { error: { code: "invalid_patch", message: "Expected a JSON patch object." } },
+          { status: 400, headers: jsonHeaders() }
+        );
+      }
+      const { profile: patched, appliedFields } = applyBrandPatch(existing, patch);
+      const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+      const saved = await saveAndEnrichBrand(brandId, patched, deps, overrideKey);
+      return Response.json({ ...saved, appliedFields }, { headers: jsonHeaders() });
+    } catch {
+      return Response.json(
+        { error: { code: "invalid_json", message: "Invalid JSON payload." } },
+        { status: 400, headers: jsonHeaders() }
+      );
+    }
   }
 
   if (!sub && req.method === "PUT") {

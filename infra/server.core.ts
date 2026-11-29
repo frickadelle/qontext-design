@@ -19,6 +19,7 @@ import { handleAuthAndOAuthRoute } from "./auth/routes";
 import { getAuthStore } from "./auth/store";
 import { getVonageVerifyClient } from "./auth/vonage";
 import { extractedToBrandProfile } from "./brands/bridge";
+import { applyBrandPatch } from "./brands/patch";
 import { mergeDeepCrawlIntoProfile } from "./brands/deepCrawl";
 import { analyzeBrandPhotos } from "./brands/photoContext";
 import { handleBrandRoute, saveAndEnrichBrand } from "./brands/routes";
@@ -882,6 +883,7 @@ const server = Bun.serve({
           workspaceId = body.workspaceId.trim();
         }
         const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+        const activeBrand = await brandStore.getBrand(workspaceId);
         const chatReq: GeminiChatRequest = {
           mode: body.mode === "design" ? "design" : "context",
           prompt: typeof body.prompt === "string" ? body.prompt : "",
@@ -895,6 +897,31 @@ const server = Bun.serve({
             body.activeBoard && typeof body.activeBoard === "object"
               ? (body.activeBoard as GeminiChatRequest["activeBoard"])
               : undefined,
+          brandProfile: activeBrand ?? undefined,
+          onApplyBrandPatch: activeBrand
+            ? async (patch) => {
+                const latest = (await brandStore.getBrand(workspaceId)) ?? activeBrand;
+                const { profile: patched, appliedFields } = applyBrandPatch(latest, patch);
+                if (appliedFields.length > 0) {
+                  await saveAndEnrichBrand(
+                    workspaceId,
+                    patched,
+                    {
+                      store: brandStore,
+                      rag,
+                      gemini,
+                      assetStore,
+                      extractorUrl: EXTRACTOR_URL,
+                      telemetry,
+                      jsonHeaders,
+                      securityHeaders: SECURITY_HEADERS,
+                    },
+                    overrideKey
+                  );
+                }
+                return { appliedFields };
+              }
+            : undefined,
         };
         const result = await gemini.chat(chatReq, overrideKey);
         telemetry.track({

@@ -159,9 +159,23 @@ export function OnboardingIntake({
     let active = true;
     void saveBrandProfile(profile).then((saved) => {
       if (!active || !saved?.profile) return;
-      if (saved.profile.id && saved.profile.id !== profile.id) {
-        setProfile(saved.profile);
-      }
+      setProfile((prev) => {
+        if (!prev) return saved.profile;
+        const nextId =
+          saved.profile.id && saved.profile.id !== prev.id ? saved.profile.id : prev.id;
+        const toneUpdated =
+          prev.master.intent.toneStatus === 'extracting' &&
+          saved.profile.master.intent.toneStatus !== 'extracting';
+        if (nextId === prev.id && !toneUpdated) return prev;
+        return {
+          ...prev,
+          id: nextId,
+          master: {
+            ...prev.master,
+            ...(toneUpdated ? { intent: saved.profile.master.intent } : {}),
+          },
+        };
+      });
     });
     return () => {
       active = false;

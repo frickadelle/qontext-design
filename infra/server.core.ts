@@ -5,9 +5,11 @@
  */
 import { existsSync, statSync } from "node:fs";
 import { join, normalize, resolve, sep } from "node:path";
+import type { ExtractedBrandData } from "../packages/schema/src/index";
 import { ESPRESSO_MODEL, F13ApiError, getF13Client } from "./ai/f13";
 import { GeminiApiError, getGeminiClient, type GeminiChatRequest } from "./ai/gemini";
-import { handleBrandRoute } from "./brands/routes";
+import { extractedToBrandProfile } from "./brands/bridge";
+import { handleBrandRoute, saveAndEnrichBrand } from "./brands/routes";
 import { indexBrandProfileInRag } from "./brands/ragIndexer";
 import { resolvePublicOrigin } from "./brands/sources";
 import { getBrandStore } from "./brands/store";
@@ -178,6 +180,31 @@ function clampInt(value: unknown, fallback: number, min: number, max: number): n
   const num = Number(value);
   if (!Number.isFinite(num)) return fallback;
   return Math.min(max, Math.max(min, Math.trunc(num)));
+}
+
+async function attachSavedProfile(
+  req: Request,
+  extracted: ExtractedBrandData,
+  opts: { brandId?: string; brandName?: string } = {}
+) {
+  const mapped = extractedToBrandProfile(extracted, opts);
+  const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
+  const saved = await saveAndEnrichBrand(
+    mapped.id,
+    mapped,
+    {
+      store: brandStore,
+      rag,
+      gemini,
+      assetStore,
+      extractorUrl: EXTRACTOR_URL || undefined,
+      telemetry,
+      jsonHeaders,
+      securityHeaders: SECURITY_HEADERS,
+    },
+    overrideKey
+  );
+  return { ...extracted, profile: saved.profile, mode: saved.mode };
 }
 
 function jsonHeaders(extra?: Record<string, string>): Record<string, string> {
@@ -724,13 +751,15 @@ const server = Bun.serve({
 
     if (url.pathname === "/api/extract/figma" && req.method === "POST") {
       try {
-        const body = (await req.json()) as { fileUrlOrKey?: string; brandName?: string };
+        const body = (await req.json()) as { fileUrlOrKey?: string; brandName?: string; brandId?: string; save?: boolean };
         const token = req.headers.get("x-figma-token") || process.env.FIGMA_ACCESS_TOKEN || "";
         const data = await runFigmaExtraction(
           { fileUrlOrKey: body.fileUrlOrKey ?? "", brandName: body.brandName },
           token
         );
-        return Response.json(data, { headers: jsonHeaders() });
+        const shouldSave = body.save === true || url.searchParams.get("save") === "1";
+        const payload = shouldSave ? await attachSavedProfile(req, data, { brandId: body.brandId, brandName: body.brandName }) : data;
+        return Response.json(payload, { headers: jsonHeaders() });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Figma extraction failed.";
         const status = /required|invalid/i.test(message) ? 400 : /401|403/i.test(message) ? 401 : 502;
@@ -756,10 +785,12 @@ const server = Bun.serve({
 
     if (url.pathname === "/api/extract/tokens" && req.method === "POST") {
       try {
-        const body = (await req.json()) as { tokens?: Record<string, unknown>; brandName?: string; sourceName?: string };
+        const body = (await req.json()) as { tokens?: Record<string, unknown>; brandName?: string; brandId?: string; sourceName?: string; save?: boolean };
         const tokensObj = body.tokens ?? (body as unknown as Record<string, unknown>);
         const data = parseTokensJsonToBrandData(tokensObj, { brandName: body.brandName, sourceName: body.sourceName });
-        return Response.json(data, { headers: jsonHeaders() });
+        const shouldSave = body.save === true || url.searchParams.get("save") === "1";
+        const payload = shouldSave ? await attachSavedProfile(req, data, { brandId: body.brandId, brandName: body.brandName }) : data;
+        return Response.json(payload, { headers: jsonHeaders() });
       } catch (err) {
         const message = err instanceof Error ? err.message : "Tokens JSON extraction failed.";
         return Response.json({ error: { code: "tokens_extract_failed", message } }, { status: 400, headers: jsonHeaders() });
@@ -771,21 +802,26 @@ const server = Bun.serve({
         const contentType = req.headers.get("content-type") ?? "";
         let pdfBytes: Uint8Array;
         let brandName: string | undefined;
+        let brandId: string | undefined;
         let sourceName: string | undefined;
         let maxPages: number | undefined;
         let maxImages: number | undefined;
+        let shouldSave = url.searchParams.get("save") === "1";
 
         if (contentType.includes("application/pdf")) {
           pdfBytes = new Uint8Array(await req.arrayBuffer());
           brandName = url.searchParams.get("brandName") ?? undefined;
+          brandId = url.searchParams.get("brandId") ?? undefined;
           sourceName = url.searchParams.get("sourceName") ?? undefined;
         } else {
           const body = (await req.json()) as {
             pdfBase64?: string;
             brandName?: string;
+            brandId?: string;
             sourceName?: string;
             maxPages?: number;
             maxImages?: number;
+            save?: boolean;
           };
           const rawB64 = (body?.pdfBase64 ?? "").replace(/^data:application\/pdf;base64,/i, "").trim();
           if (!rawB64) {
@@ -796,9 +832,11 @@ const server = Bun.serve({
           }
           pdfBytes = new Uint8Array(Buffer.from(rawB64, "base64"));
           brandName = body.brandName;
+          brandId = body.brandId;
           sourceName = body.sourceName;
           maxPages = body.maxPages;
           maxImages = body.maxImages;
+          if (body.save === true) shouldSave = true;
         }
 
         if (pdfBytes.byteLength === 0 || pdfBytes.byteLength > 15 * 1024 * 1024) {
@@ -810,7 +848,8 @@ const server = Bun.serve({
 
         const pdfResult = await extractBrandFromPdf(pdfBytes, { brandName, maxPages, maxImages });
         const data = pdfExtractionToBrandData(pdfResult, { sourceName });
-        return Response.json(data, { headers: jsonHeaders() });
+        const payload = shouldSave ? await attachSavedProfile(req, data, { brandId, brandName }) : data;
+        return Response.json(payload, { headers: jsonHeaders() });
       } catch (err) {
         const message = err instanceof Error ? err.message : "PDF extraction failed.";
         return Response.json({ error: { code: "pdf_extract_failed", message } }, { status: 422, headers: jsonHeaders() });
@@ -830,6 +869,9 @@ const server = Bun.serve({
         const rawBody = await req.text();
         let cacheKey = "";
         let forceRefresh = url.searchParams.get("refresh") === "1";
+        let shouldSave = url.searchParams.get("save") === "1";
+        let brandId: string | undefined;
+        let brandName: string | undefined;
         try {
           const parsed = JSON.parse(rawBody) as {
             url?: string;
@@ -838,6 +880,9 @@ const server = Bun.serve({
             auth?: unknown;
             workspaceId?: string;
             companyId?: string;
+            save?: boolean;
+            brandId?: string;
+            brandName?: string;
           };
           if (typeof parsed.companyId === "string" && parsed.companyId.trim()) {
             companyId = parsed.companyId.trim();
@@ -845,6 +890,9 @@ const server = Bun.serve({
             companyId = parsed.workspaceId.trim();
           }
           if (parsed.forceRefresh || parsed.auth) forceRefresh = true;
+          if (parsed.save === true) shouldSave = true;
+          if (typeof parsed.brandId === "string" && parsed.brandId.trim()) brandId = parsed.brandId.trim();
+          if (typeof parsed.brandName === "string" && parsed.brandName.trim()) brandName = parsed.brandName.trim();
           if (!parsed.auth && typeof parsed.url === "string" && parsed.url.trim()) {
             cacheKey = `${parsed.url.trim().toLowerCase().replace(/\/+$/, "")}|${parsed.maxPages ?? 8}`;
           }
@@ -862,6 +910,11 @@ const server = Bun.serve({
               tool_name: "extract_web_cache",
               latency_ms: Math.max(1, Date.now() - startedAt),
             });
+            if (shouldSave) {
+              const extracted = JSON.parse(cached.body) as ExtractedBrandData;
+              const payload = await attachSavedProfile(req, extracted, { brandId, brandName });
+              return Response.json(payload, { headers: jsonHeaders({ "X-Qontext-Cache": "HIT" }) });
+            }
             return new Response(cached.body, {
               status: 200,
               headers: jsonHeaders({ "X-Qontext-Cache": "HIT" }),
@@ -893,6 +946,11 @@ const server = Bun.serve({
           tool_name: "extract_web",
           latency_ms: Math.max(1, Date.now() - startedAt),
         });
+        if (upstream.ok && shouldSave) {
+          const extracted = JSON.parse(text) as ExtractedBrandData;
+          const payload = await attachSavedProfile(req, extracted, { brandId, brandName });
+          return Response.json(payload, { headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }) });
+        }
         return new Response(text, {
           status: upstream.status,
           headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }),

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import {
-  convertExtractedToProfile,
   extractBrandFromFigma,
   extractBrandFromPdf,
   extractBrandFromTokensJson,
@@ -207,17 +206,14 @@ export function OnboardingIntake({
       let alreadyTriedUrlExtract = false;
 
       if (isFigmaUrl(activeRawUrl)) {
-        const rawExtracted = await extractBrandFromFigma(activeRawUrl, figmaToken);
-        if (runIdRef.current !== currentRun) return;
-        resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
+        resultProfile = await extractBrandFromFigma(activeRawUrl, figmaToken, { signal: controller.signal });
       } else if (!normalized && uploads.length === 1 && uploads[0].name.toLowerCase().endsWith('.json') && uploads[0].textContent) {
         const parsedTokens = JSON.parse(uploads[0].textContent) as Record<string, unknown>;
-        const rawExtracted = await extractBrandFromTokensJson(parsedTokens, {
+        resultProfile = await extractBrandFromTokensJson(parsedTokens, {
           brandName: uploads[0].name.replace(/\.json$/i, ''),
           sourceName: uploads[0].name,
+          signal: controller.signal,
         });
-        if (runIdRef.current !== currentRun) return;
-        resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
       } else if (
         !normalized &&
         uploads.length === 1 &&
@@ -225,33 +221,22 @@ export function OnboardingIntake({
         (uploads[0].base64Data || uploads[0].rawFile)
       ) {
         const pdfUpload = uploads[0];
-        const rawExtracted = await extractBrandFromPdf({
+        resultProfile = await extractBrandFromPdf({
           pdfBase64: pdfUpload.base64Data,
           file: pdfUpload.rawFile,
           brandName: pdfUpload.name.replace(/\.pdf$/i, ''),
           sourceName: pdfUpload.name,
           signal: controller.signal,
         });
-        if (runIdRef.current !== currentRun) return;
-        resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
       } else if (normalized && uploads.length === 0 && !intentBrief.trim()) {
         alreadyTriedUrlExtract = true;
-        const rawExtracted = await extractBrandFromUrl(normalized, { signal: controller.signal });
+        const extracted = await extractBrandFromUrl(normalized, { signal: controller.signal });
         if (runIdRef.current !== currentRun) return;
-        if (rawExtracted) {
-          if (Array.isArray(rawExtracted.pagesCrawled)) {
-            crawledPages = rawExtracted.pagesCrawled as Array<{ url?: string; status?: string }>;
-            if (crawledPages.length > 0) {
-              const realStages = buildCrawledStagesFromPages(activeDomain, crawledPages);
-              setStages(realStages);
-              setStageIdx(Math.max(0, realStages.length - 1));
-              setStagePhase('running');
-            }
+        if (extracted) {
+          if (Array.isArray(extracted.pagesCrawled)) {
+            crawledPages = extracted.pagesCrawled;
           }
-          resultProfile = await convertExtractedToProfile(rawExtracted, { signal: controller.signal });
-          if (!resultProfile) {
-            throw new Error(`Extracted ${activeDomain}, but saving the brand profile timed out. Please retry.`);
-          }
+          resultProfile = extracted.profile ?? null;
         }
       }
 

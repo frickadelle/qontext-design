@@ -42,38 +42,47 @@ export function isFigmaUrl(raw: string): boolean {
   return /figma\.com\/(?:file|design|proto)\/[a-zA-Z0-9_-]{8,128}/i.test(raw.trim());
 }
 
+export interface ExtractedProfileResponse {
+  profile?: BrandSystemProfile;
+  pagesCrawled?: Array<{ url?: string; status?: string }>;
+  error?: { message?: string };
+}
+
 export async function extractBrandFromFigma(
   fileUrlOrKey: string,
-  figmaToken: string
-): Promise<Record<string, unknown>> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  figmaToken: string,
+  opts: { signal?: AbortSignal } = {}
+): Promise<BrandSystemProfile | null> {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json', ...authHeaders() };
   if (figmaToken.trim()) headers['x-figma-token'] = figmaToken.trim();
   const res = await fetch('/api/extract/figma', {
     method: 'POST',
     headers,
-    body: JSON.stringify({ fileUrlOrKey: fileUrlOrKey.trim() }),
+    body: JSON.stringify({ fileUrlOrKey: fileUrlOrKey.trim(), save: true }),
+    signal: combineSignals(EXTRACT_TIMEOUT_MS, opts.signal),
   });
-  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & Record<string, unknown>;
+  const body = (await res.json().catch(() => ({}))) as ExtractedProfileResponse;
   if (!res.ok) {
     throw new Error(body.error?.message || `Figma extraction failed (${res.status}).`);
   }
-  return body;
+  return body.profile ?? null;
 }
 
 export async function extractBrandFromTokensJson(
   tokens: Record<string, unknown>,
-  opts: { brandName?: string; sourceName?: string } = {}
-): Promise<Record<string, unknown>> {
+  opts: { brandName?: string; sourceName?: string; signal?: AbortSignal } = {}
+): Promise<BrandSystemProfile | null> {
   const res = await fetch('/api/extract/tokens', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ tokens, brandName: opts.brandName, sourceName: opts.sourceName }),
+    headers: { 'Content-Type': 'application/json', ...authHeaders() },
+    body: JSON.stringify({ tokens, brandName: opts.brandName, sourceName: opts.sourceName, save: true }),
+    signal: combineSignals(EXTRACT_TIMEOUT_MS, opts.signal),
   });
-  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & Record<string, unknown>;
+  const body = (await res.json().catch(() => ({}))) as ExtractedProfileResponse;
   if (!res.ok) {
     throw new Error(body.error?.message || `Tokens JSON extraction failed (${res.status}).`);
   }
-  return body;
+  return body.profile ?? null;
 }
 
 export async function extractBrandFromPdf(input: {
@@ -82,40 +91,39 @@ export async function extractBrandFromPdf(input: {
   brandName?: string;
   sourceName?: string;
   signal?: AbortSignal;
-}): Promise<Record<string, unknown>> {
+}): Promise<BrandSystemProfile | null> {
   let res: Response;
   if (input.file) {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({ save: '1' });
     if (input.brandName) params.set('brandName', input.brandName);
     if (input.sourceName) params.set('sourceName', input.sourceName);
-    const qs = params.toString();
-    res = await fetch(`/api/extract/pdf${qs ? `?${qs}` : ''}`, {
+    res = await fetch(`/api/extract/pdf?${params.toString()}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/pdf' },
+      headers: { 'Content-Type': 'application/pdf', ...authHeaders() },
       body: input.file,
       signal: combineSignals(EXTRACT_TIMEOUT_MS, input.signal),
     });
   } else {
     res = await fetch('/api/extract/pdf', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({
         pdfBase64: input.pdfBase64,
         brandName: input.brandName,
         sourceName: input.sourceName,
+        save: true,
       }),
       signal: combineSignals(EXTRACT_TIMEOUT_MS, input.signal),
     });
   }
-  const body = (await res.json().catch(() => ({}))) as { error?: { message?: string } } & Record<string, unknown>;
+  const body = (await res.json().catch(() => ({}))) as ExtractedProfileResponse;
   if (!res.ok) {
     throw new Error(body.error?.message || `PDF extraction failed (${res.status}).`);
   }
-  return body;
+  return body.profile ?? null;
 }
 
 const EXTRACT_TIMEOUT_MS = 90_000;
-const CONVERT_TIMEOUT_MS = 60_000;
 
 function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortSignal {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
@@ -136,8 +144,8 @@ function combineSignals(timeoutMs: number, externalSignal?: AbortSignal): AbortS
 
 export async function extractBrandFromUrl(
   url: string,
-  opts: { signal?: AbortSignal; timeoutMs?: number } = {}
-): Promise<Record<string, unknown> | null> {
+  opts: { brandName?: string; signal?: AbortSignal; timeoutMs?: number } = {}
+): Promise<ExtractedProfileResponse | null> {
   try {
     const res = await fetch('/api/extract', {
       method: 'POST',
@@ -148,30 +156,13 @@ export async function extractBrandFromUrl(
         includeDesignMd: true,
         includeDtcg: true,
         includeImageDataUris: true,
+        save: true,
+        ...(opts.brandName ? { brandName: opts.brandName } : {}),
       }),
       signal: combineSignals(opts.timeoutMs ?? EXTRACT_TIMEOUT_MS, opts.signal),
     });
     if (!res.ok) return null;
-    return (await res.json()) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-export async function convertExtractedToProfile(
-  extracted: Record<string, unknown>,
-  opts: { brandId?: string; brandName?: string; signal?: AbortSignal } = {}
-): Promise<BrandSystemProfile | null> {
-  try {
-    const res = await fetch('/api/brands/from-extract', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ extracted, brandId: opts.brandId, brandName: opts.brandName }),
-      signal: combineSignals(CONVERT_TIMEOUT_MS, opts.signal),
-    });
-    if (!res.ok) return null;
-    const body = (await res.json()) as { profile?: BrandSystemProfile };
-    return body.profile ?? null;
+    return (await res.json()) as ExtractedProfileResponse;
   } catch {
     return null;
   }

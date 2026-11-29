@@ -39,7 +39,7 @@ function safeDecodeSegment(raw: string): string | null {
   }
 }
 
-function saveAndEnrichBrand(
+export function saveAndEnrichBrand(
   brandId: string,
   profile: BrandSystemProfile,
   deps: BrandRouteDeps,

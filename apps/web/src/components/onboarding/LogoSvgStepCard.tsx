@@ -124,7 +124,7 @@ export function LogoSvgStepCard({
 
         <div
           className={`h-[120px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-5 transition-colors duration-200 ${
-            isLight ? 'bg-[#fafafa]' : 'bg-[#0f0f10]'
+            isLight ? 'bg-[#fafafa]' : 'bg-[#09090b]'
           }`}
         >
           <img

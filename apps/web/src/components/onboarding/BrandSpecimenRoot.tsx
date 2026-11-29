@@ -195,7 +195,7 @@ export function BrandSpecimenRoot({
             <div
               className={`h-[120px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-5 transition-colors select-none ${
                 logoMode === 'dark'
-                  ? 'bg-[var(--sidebar)] text-[var(--foreground)]'
+                  ? 'bg-[#09090b] text-[#ededed]'
                   : 'bg-[#fafafa] text-[#1a1a1a]'
               }`}
             >

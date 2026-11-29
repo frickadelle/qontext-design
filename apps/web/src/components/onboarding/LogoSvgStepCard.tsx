@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Check, Loader2, Upload } from 'lucide-react';
+import { AlertCircle, Check, Loader2, Upload } from 'lucide-react';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { resolveLogoSvgSummary, tintMonochromeSvg } from './onboardingFlowUtils';
@@ -23,13 +23,11 @@ export function LogoSvgStepCard({
   onContinue,
 }: LogoSvgStepCardProps) {
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [surface, setSurface] = useState<'dark' | 'light'>('light');
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   const summary = resolveLogoSvgSummary(profile, domain);
-  const isLight = surface === 'light';
-  const activeSrc = isLight ? summary.lightSrc : summary.darkSrc;
+  const previewIsDark = summary.primarySurface === 'dark';
 
   const handleUploadLogo = async (files: FileList | null) => {
     const file = files?.[0];
@@ -38,7 +36,7 @@ export function LogoSvgStepCard({
 
     if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
       const svg = (await file.text()).trim();
-      if (!svg.includes('<svg')) {
+      if (!/<svg\b/i.test(svg)) {
         setUploadError('File does not contain valid SVG markup.');
         return;
       }
@@ -95,43 +93,50 @@ export function LogoSvgStepCard({
 
       <div className="q-onboarding-card rounded-[12px] p-5 space-y-4">
         <div className="flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[#26bc58] bg-[#26bc58]/10 border border-[#26bc58]/25 px-2 py-0.5 rounded-[6px]">
-            <Check className="w-3 h-3" strokeWidth={2} />
-            <span>{summary.badgeText}</span>
-          </span>
-
-          <div
-            className="inline-flex bg-[var(--background)] border border-[var(--border)] rounded-[6px] p-[2px] gap-[2px]"
-            role="group"
-            aria-label="Logo preview surface"
-          >
-            {(['light', 'dark'] as const).map((mode) => (
-              <button
-                key={mode}
-                type="button"
-                onClick={() => setSurface(mode)}
-                className={`px-2.5 py-1 rounded-[4px] text-[12px] leading-[16px] capitalize transition-colors cursor-pointer ${
-                  surface === mode
-                    ? 'bg-[var(--secondary)] text-[var(--foreground)]'
-                    : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
-                }`}
-              >
-                {mode}
-              </button>
-            ))}
-          </div>
+          {summary.hasExtractedLogo ? (
+            <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[#26bc58] bg-[#26bc58]/10 border border-[#26bc58]/25 px-2 py-0.5 rounded-[6px]">
+              <Check className="w-3 h-3" strokeWidth={2} />
+              <span>{summary.badgeText}</span>
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 font-mono-code text-[11px] text-[#e5a93c] bg-[#e5a93c]/10 border border-[#e5a93c]/25 px-2 py-0.5 rounded-[6px]">
+              <AlertCircle className="w-3 h-3" strokeWidth={2} />
+              <span>{summary.badgeText}</span>
+            </span>
+          )}
         </div>
 
         <div
           className={`h-[120px] rounded-[8px] border border-[var(--border)] flex items-center justify-center p-5 transition-colors duration-200 ${
-            isLight ? 'bg-[#fafafa]' : 'bg-[#09090b]'
+            summary.hasExtractedLogo
+              ? previewIsDark
+                ? 'bg-[#09090b]'
+                : 'bg-[#fafafa]'
+              : 'bg-[var(--sidebar)]'
           }`}
         >
-          <img
-            src={activeSrc}
-            alt={`${profile.master.brandName} logo on ${surface} surface`}
-            className="max-h-14 max-w-[260px] object-contain select-none"
-          />
+          {summary.hasExtractedLogo && summary.primarySrc ? (
+            <img
+              src={summary.primarySrc}
+              alt={`${profile.master.brandName} main logo`}
+              className="max-h-14 max-w-[260px] object-contain select-none"
+            />
+          ) : (
+            <div className="text-center space-y-2">
+              <p className="text-[12.5px] text-[var(--muted-foreground)]">
+                No logo extracted from {domain}
+              </p>
+              <QButton
+                variant="outline"
+                size="sm"
+                disabled={isUploading}
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
+                <span>Upload SVG or PNG</span>
+              </QButton>
+            </div>
+          )}
         </div>
 
         {summary.verificationReason && (
@@ -176,12 +181,12 @@ export function LogoSvgStepCard({
               ) : (
                 <Upload className="w-3.5 h-3.5 text-[var(--muted-foreground)]" strokeWidth={1.5} />
               )}
-              <span>{isUploading ? 'Uploading…' : 'Upload logo'}</span>
+              <span>{isUploading ? 'Uploading…' : summary.hasExtractedLogo ? 'Replace logo' : 'Upload logo'}</span>
             </QButton>
           </div>
 
           <QButton variant="primary" size="sm" onClick={onContinue}>
-            <span>Looks good</span>
+            <span>{summary.hasExtractedLogo ? 'Looks good' : 'Continue anyway'}</span>
           </QButton>
         </div>
       </div>

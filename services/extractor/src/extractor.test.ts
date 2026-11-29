@@ -12,7 +12,13 @@ import {
   withHardTimeout,
 } from "./dembrandtBridge";
 import type { RawPageExtraction } from "./domExtract";
-import { isBlockedOrInterstitialPage, isInterstitialTitle, parseHtmlFallback } from "./httpFallback";
+import {
+  buildRegionalComFallbackUrl,
+  detectBotProtectionInfo,
+  isBlockedOrInterstitialPage,
+  isInterstitialTitle,
+  parseHtmlFallback,
+} from "./httpFallback";
 import {
   canonicalizeExtractedLogos,
   extractJsonLdLogoCandidates,
@@ -1133,5 +1139,90 @@ describe("fast HTTP HTML fallback & bounded dembrandt timeouts (e-commerce resil
     }
     const canon = canonicalizeExtractedLogos(leica);
     expect(canon.colors.find((c) => c.role === "primary")?.hex).toBe("#E20612");
+  });
+
+  it("strips XML/Illustrator preambles in SVGs, catches 3-sample WAF stubs, and derives .com fallback for blocked regional TLDs (Mercedes-Benz regression)", () => {
+    const mbIllustratorSvg =
+      '<?xml version="1.0" encoding="utf-8"?>\n<!-- Generator: Adobe Illustrator 25.4.3 -->\n<svg viewBox="0 0 29.35 28.35"><path fill="#FFFFFF" d="M14.7 0L29 28H0z"/></svg>';
+    const standalone = ensureStandaloneSvg(mbIllustratorSvg);
+    expect(standalone.startsWith("<svg")).toBe(true);
+    expect(standalone).toContain('xmlns="http://www.w3.org/2000/svg"');
+    expect(inferSurfaceFromSvg(standalone)).toBe("dark");
+    expect(deriveRecoloredMonochromeSvg(standalone, "light")).toContain("#1A1A1A");
+
+    // Akamai/WAF stub with 3 raw color samples (body bg #fff, body text #000, h1 #000) -> 2 distinct colors
+    const wafStub: RawPageExtraction = {
+      url: "https://www.mercedes-benz.de/",
+      title: "",
+      description: "",
+      links: [],
+      colors: [
+        { cssColor: "rgb(255, 255, 255)", usage: "background", area: 989_000 },
+        { cssColor: "rgb(0, 0, 0)", usage: "text", area: 500_000 },
+        { cssColor: "rgb(0, 0, 0)", usage: "text", area: 38_000 },
+      ],
+      logos: [],
+      typography: [
+        {
+          role: "display",
+          family: "Times New Roman",
+          weight: "700",
+          size: "32px",
+          lineHeight: "normal",
+          letterSpacing: "normal",
+          sample: "Hello",
+        },
+      ],
+      buttons: [],
+      radii: [],
+      images: [],
+    };
+    expect(isBlockedOrInterstitialPage(wafStub)).toBe(true);
+
+    expect(buildRegionalComFallbackUrl(new URL("https://www.mercedes-benz.de/"))?.toString()).toBe(
+      "https://www.mercedes-benz.com/"
+    );
+    expect(buildRegionalComFallbackUrl(new URL("https://mercedes-benz.de/"))?.toString()).toBe(
+      "https://www.mercedes-benz.com/"
+    );
+    expect(buildRegionalComFallbackUrl(new URL("https://www.mercedes-benz.com/"))).toBeNull();
+  });
+
+  it("classifies Cloudflare and Akamai bot-protection pages and skips preconnect links in fontStylesheetUrls", () => {
+    const cfPage: RawPageExtraction = {
+      url: "https://www.meiller-umwelttechnik.de/",
+      title: "Just a moment...",
+      description: "",
+      links: [],
+      colors: [],
+      logos: [],
+      typography: [],
+      buttons: [],
+      radii: [],
+      images: [],
+    };
+    const cfInfo = detectBotProtectionInfo([cfPage], "https://www.meiller-umwelttechnik.de/");
+    expect(cfInfo).not.toBeNull();
+    expect(cfInfo?.detected).toBe(true);
+    expect(cfInfo?.provider).toBe("cloudflare");
+    expect(cfInfo?.title).toBe("Just a moment...");
+
+    const akamaiPage: RawPageExtraction = {
+      ...cfPage,
+      url: "https://www.audi.de/",
+      title: "Access Denied",
+    };
+    expect(detectBotProtectionInfo([akamaiPage], "https://www.audi.de/")?.provider).toBe("akamai");
+
+    const parsed = parseHtmlFallback(
+      `<!doctype html><html><head>
+        <link rel="preconnect" href="https://fonts.googleapis.com/">
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Roboto%3A400%2C700&#038;ver=2.1">
+      </head><body><h1>MEILLER</h1></body></html>`,
+      new URL("https://www.meiller-umwelttechnik.de/")
+    );
+    expect(parsed.fontStylesheetUrls).toEqual([
+      "https://fonts.googleapis.com/css?family=Roboto%3A400%2C700&ver=2.1",
+    ]);
   });
 });

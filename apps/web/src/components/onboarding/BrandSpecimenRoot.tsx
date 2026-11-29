@@ -8,17 +8,8 @@ import { QButton } from '../QButton';
 import { CornerRadiusShowcase } from './CornerRadiusShowcase';
 import { LazySection } from './LazySection';
 
-const BrandArtifactsExplorer = lazy(() =>
-  import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
-);
-const BrandInActionCard = lazy(() =>
-  import('./BrandInActionCard').then((m) => ({ default: m.BrandInActionCard }))
-);
 const BrandInActionShowcase = lazy(() =>
   import('./BrandInActionShowcase').then((m) => ({ default: m.BrandInActionShowcase }))
-);
-const BrandVoiceSection = lazy(() =>
-  import('./BrandVoiceSection').then((m) => ({ default: m.BrandVoiceSection }))
 );
 const BrandVisualContextSection = lazy(() =>
   import('./BrandVisualContextSection').then((m) => ({ default: m.BrandVisualContextSection }))
@@ -26,16 +17,12 @@ const BrandVisualContextSection = lazy(() =>
 
 interface BrandSpecimenRootProps {
   profile: BrandSystemProfile;
-  variant?: 'legacy' | 'clean';
   logoMode: 'dark' | 'light';
   onChangeLogoMode: (mode: 'dark' | 'light') => void;
   onCopy: (value: string, label: string) => void;
   onUpdateColor: (index: number, hex: string) => void;
   onUpdateTypography?: (role: 'heading' | 'body', family: string) => void;
-  onUpdateVoiceAxis?: (axisId: string, value: number) => void;
-  onAddVoiceRule: (rule: string) => void;
   onResolveQuestion: (question: BrandQuestion, value: string, label: string) => void;
-  onPublishFile?: (filename: string, content: string) => void;
   onUploadLogo?: (surface: 'dark' | 'light', asset: BrandLogoAsset) => void;
   onProfileUpdated?: (next: BrandSystemProfile, message: string) => void;
   onSetImageRefState?: (imageId: string, state: PhotoRefState) => void;
@@ -62,16 +49,12 @@ function downloadLogoAsset(filename: string, svgMarkup?: string, dataUri?: strin
 
 export function BrandSpecimenRoot({
   profile,
-  variant = 'legacy',
   logoMode,
   onChangeLogoMode,
   onCopy,
   onUpdateColor,
   onUpdateTypography,
-  onUpdateVoiceAxis,
-  onAddVoiceRule,
   onResolveQuestion,
-  onPublishFile,
   onUploadLogo,
   onProfileUpdated,
   onSetImageRefState,
@@ -165,7 +148,7 @@ export function BrandSpecimenRoot({
             Base tokens
           </h2>
           <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">
-            Inherited by all folders in {master.brandName}
+            Core visual tokens for {master.brandName}
           </span>
         </div>
 
@@ -527,35 +510,9 @@ export function BrandSpecimenRoot({
         </LazySection>
       )}
 
-      {variant === 'clean' ? (
-        <LazySection minHeight={360}>
-          <BrandInActionShowcase profile={profile} />
-        </LazySection>
-      ) : (
-        <>
-          {/* Actionable coding-agent connect & editable brand files */}
-          <LazySection minHeight={320}>
-            <BrandArtifactsExplorer
-              profile={profile}
-              onCopy={onCopy}
-              onPublishFile={onPublishFile}
-            />
-          </LazySection>
-
-          {/* Voice & Copy Spectrum + Concise Do/Don't Examples */}
-          <LazySection minHeight={260}>
-            <BrandVoiceSection
-              profile={profile}
-              onUpdateVoiceAxis={onUpdateVoiceAxis}
-              onAddVoiceRule={onAddVoiceRule}
-            />
-          </LazySection>
-
-          <LazySection minHeight={260}>
-            <BrandInActionCard profile={profile} />
-          </LazySection>
-        </>
-      )}
+      <LazySection minHeight={360}>
+        <BrandInActionShowcase profile={profile} />
+      </LazySection>
     </div>
   );
 }

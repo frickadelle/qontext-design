@@ -211,6 +211,14 @@ export interface OnboardingQuestion {
   options: { label: string; value: string }[];
 }
 
+export interface BotProtectionInfo {
+  detected: boolean;
+  provider: "cloudflare" | "akamai" | "vercel" | "bot-protection";
+  title?: string;
+  url: string;
+  reason: string;
+}
+
 export interface ExtractedBrandData {
   url: string;
   domain: string;
@@ -252,4 +260,6 @@ export interface ExtractedBrandData {
   cssVariables?: Record<string, string>;
   /** Public HTTPS webfont stylesheet URLs (Google Fonts, Bunny, Fontshare, Typekit) captured on crawl. */
   fontStylesheetUrls?: string[];
+  /** Set when the target website served a bot-protection or WAF challenge page to the cloud crawler. */
+  blockedByBotProtection?: BotProtectionInfo;
 }

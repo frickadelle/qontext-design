@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import {
   BookOpen,
   Check,
@@ -10,30 +10,15 @@ import {
 } from 'lucide-react';
 import { SAMPLE_BRAND_PROFILES } from '../../data/onboardingPresets';
 import { fetchBrandProfile, saveBrandProfile, type BrandSummary } from '../../lib/brandApi';
-import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
-import { renderBrandBookHtml, resolveVoiceSignals } from '../../lib/brandExports';
+import { DEFAULT_FINN_SUMMARY } from '../../lib/brandCatalog';
+import { renderBrandBookHtml } from '../../lib/brandExports';
 import { recolorMonochromeSvg, svgToDataUri } from '../../lib/logoAsset';
-import {
-  refineBrandProfileWithGemini,
-} from '../../lib/onboardingAgent';
-import {
-  flattenTreeNodes,
-  searchBrandRag,
-  serializeBrandToMarkdown,
-} from '../../lib/onboardingRag';
-import type {
-  BrandLogoAsset,
-  BrandQuestion,
-  BrandReadinessGap,
-  BrandSystemProfile,
-  BrandTreeNode,
-} from '../../types/brandSystem';
+import { serializeBrandToMarkdown } from '../../lib/onboardingRag';
+import { applyPhotoRefState, type PhotoRefState } from '../../lib/visualContextState';
+import type { BrandLogoAsset, BrandQuestion, BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
 import { BrandSpecimenRoot } from './BrandSpecimenRoot';
 
-const BrandFolderPanel = lazy(() =>
-  import('./BrandFolderPanel').then((m) => ({ default: m.BrandFolderPanel }))
-);
 const BrandArtifactsExplorer = lazy(() =>
   import('./BrandArtifactsExplorer').then((m) => ({ default: m.BrandArtifactsExplorer }))
 );
@@ -41,12 +26,12 @@ const OnboardingIntake = lazy(() =>
   import('./OnboardingIntake').then((m) => ({ default: m.OnboardingIntake }))
 );
 
-const CLEAN_BRANDBOOK_PATH = '/__v2/brandbook';
-const CLEAN_SETUP_PATH = '/__v2/setup';
+type HubSection = 'brandbook' | 'setup';
 
 interface OnboardingViewProps {
   workspaceId: string;
   brands?: BrandSummary[];
+  brandsLoading?: boolean;
   onSelectWorkspace?: (workspaceId: string) => void;
   onPublishToContext: (fileName: string, markdown: string) => void;
 }
@@ -54,6 +39,7 @@ interface OnboardingViewProps {
 export default function OnboardingView({
   workspaceId,
   brands = [],
+  brandsLoading = false,
   onSelectWorkspace,
   onPublishToContext,
 }: OnboardingViewProps) {
@@ -61,31 +47,34 @@ export default function OnboardingView({
   const [profile, setProfile] = useState<BrandSystemProfile>(
     SAMPLE_BRAND_PROFILES['existing-brand']
   );
-  const [selectedPath, setSelectedPath] = useState<string>('/');
+  const [section, setSection] = useState<HubSection>('brandbook');
   const [logoMode, setLogoMode] = useState<'dark' | 'light'>('dark');
   const [statusText, setStatusText] = useState<string | null>(null);
-  const [openCodeId, setOpenCodeId] = useState<string | null>(null);
-
-  const [isRefining, setIsRefining] = useState(false);
+  const [isLoadingBrand, setIsLoadingBrand] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Load persisted brand profile for the active workspace (falls back cleanly to FINN preset).
+  const visibleBrands = brands.length > 0 ? brands : [DEFAULT_FINN_SUMMARY];
+
   useEffect(() => {
     let active = true;
     setError(null);
+    setIsLoadingBrand(true);
     setStatusText('Loading brand…');
     void fetchBrandProfile(workspaceId).then((loaded) => {
       if (!active) return;
       if (loaded) {
         setProfile(loaded);
         setLogoMode(loaded.logos?.onLight && !loaded.logos?.onDark ? 'light' : 'dark');
-        setSelectedPath('/');
+        setSection('brandbook');
         setMode('hub');
       } else if (workspaceId === 'finn') {
         setProfile(SAMPLE_BRAND_PROFILES['existing-brand']);
         setLogoMode('dark');
-        setSelectedPath('/');
+        setSection('brandbook');
+      } else {
+        setError(`Could not load brand "${workspaceId}".`);
       }
+      setIsLoadingBrand(false);
       setStatusText(null);
     });
     return () => {
@@ -93,32 +82,7 @@ export default function OnboardingView({
     };
   }, [workspaceId]);
 
-  const { master, subLayers } = profile;
-  const flatNodes = useMemo(() => flattenTreeNodes(profile.contextTree), [profile.contextTree]);
-  const selectedNode = flatNodes.find((n) => n.path === selectedPath) ?? flatNodes[0];
-  const isRoot = selectedNode.path === '/';
-
-  const activeSub = useMemo(() => {
-    if (isRoot) return undefined;
-    return subLayers.find(
-      (s) => s.treePath === selectedNode.path || selectedNode.path.startsWith(`${s.treePath}/`)
-    );
-  }, [isRoot, subLayers, selectedNode.path]);
-
-  const scopedAssets = useMemo(
-    () => searchBrandRag(profile, { query: '', treePath: selectedNode.path, category: 'all' }),
-    [profile, selectedNode.path]
-  );
-
-  const activeGap = useMemo(
-    () =>
-      master.gaps.find((g) =>
-        isRoot
-          ? g.targetPath === '/'
-          : g.targetPath === selectedNode.path || selectedNode.path.startsWith(`${g.targetPath}/`)
-      ),
-    [master.gaps, isRoot, selectedNode.path]
-  );
+  const { master } = profile;
 
   const flashStatus = (msg: string) => {
     setStatusText(msg);
@@ -137,15 +101,18 @@ export default function OnboardingView({
     flashStatus(`Copied ${label}`);
   };
 
+  const handleSelectBrand = (brandId: string) => {
+    setError(null);
+    setSection('brandbook');
+    setMode('hub');
+    onSelectWorkspace?.(brandId);
+  };
+
   const handleCompleteImport = (extracted: BrandSystemProfile) => {
     setError(null);
     setProfile(extracted);
-    if (extracted.logos?.onLight && !extracted.logos?.onDark) {
-      setLogoMode('light');
-    } else {
-      setLogoMode('dark');
-    }
-    setSelectedPath('/');
+    setLogoMode(extracted.logos?.onLight && !extracted.logos?.onDark ? 'light' : 'dark');
+    setSection('brandbook');
     setMode('hub');
     if (extracted.id) onSelectWorkspace?.(extracted.id);
     flashStatus(`Imported ${extracted.master.brandName}`);
@@ -159,20 +126,6 @@ export default function OnboardingView({
     });
   };
 
-  const handleRefine = async (instruction: string) => {
-    if (!instruction.trim() || isRefining) return;
-    setError(null);
-    setIsRefining(true);
-    try {
-      const updated = await refineBrandProfileWithGemini(profile, instruction);
-      await persistProfile(updated, 'Updated');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update design system');
-    } finally {
-      setIsRefining(false);
-    }
-  };
-
   const handleUpdateColor = (index: number, hex: string) => {
     const colors = profile.master.colors.map((c, i) => (i === index ? { ...c, hex } : c));
     void persistProfile({ ...profile, master: { ...profile.master, colors } }, `Updated ${hex}`);
@@ -184,27 +137,33 @@ export default function OnboardingView({
       if (nextTypo[0]) {
         nextTypo[0] = { ...nextTypo[0], family };
       } else {
-        nextTypo.push({ role: 'Heading', family, weight: '600', size: '36px', lineHeight: '1.15', sample: profile.master.brandName });
+        nextTypo.push({
+          role: 'Heading',
+          family,
+          weight: '600',
+          size: '36px',
+          lineHeight: '1.15',
+          sample: profile.master.brandName,
+        });
       }
     } else {
       const bodyIdx = nextTypo.findIndex((t) => /body/i.test(t.role));
       if (bodyIdx >= 0) {
         nextTypo[bodyIdx] = { ...nextTypo[bodyIdx], family };
       } else {
-        nextTypo.push({ role: 'Body', family, weight: '400', size: '16px', lineHeight: '1.5', sample: profile.master.tagline });
+        nextTypo.push({
+          role: 'Body',
+          family,
+          weight: '400',
+          size: '16px',
+          lineHeight: '1.5',
+          sample: profile.master.tagline,
+        });
       }
     }
     void persistProfile(
       { ...profile, master: { ...profile.master, typography: nextTypo } },
       `Updated ${role} font to ${family}`
-    );
-  };
-
-  const handleAddVoiceRule = (rule: string) => {
-    const voiceRules = [...profile.master.intent.voiceRules, rule];
-    void persistProfile(
-      { ...profile, master: { ...profile.master, intent: { ...profile.master.intent, voiceRules } } },
-      'Added rule'
     );
   };
 
@@ -217,42 +176,6 @@ export default function OnboardingView({
           ? 'Marked as Style Ref'
           : 'Excluded reference photo';
     void persistProfile(next, label);
-  };
-
-  const handleUpdateVoiceAxis = (axisId: string, value: number) => {
-    setProfile((prev) => {
-      const resolved = resolveVoiceSignals(prev);
-      const axes = resolved.axes.map((axis) =>
-        axis.id === axisId ? { ...axis, value } : axis
-      );
-      const currentPronoun = prev.master.intent.signals?.pronoun ?? resolved.pronoun;
-      const isGerman = /\b(du|sie)\b/i.test(currentPronoun);
-      const nextPronoun =
-        axisId === 'formality' && isGerman
-          ? value >= 3
-            ? 'Du (informal, approachable)'
-            : 'Sie (formal)'
-          : prev.master.intent.signals?.pronoun;
-
-      const next: BrandSystemProfile = {
-        ...prev,
-        master: {
-          ...prev.master,
-          intent: {
-            ...prev.master.intent,
-            signals: {
-              ...prev.master.intent.signals,
-              ...(nextPronoun ? { pronoun: nextPronoun } : {}),
-              axes,
-            },
-          },
-        },
-      };
-      void saveBrandProfile(next).then((saved) => {
-        flashStatus(saved ? 'Updated voice calibration · RAG indexed' : 'Updated voice calibration');
-      });
-      return next;
-    });
   };
 
   const handleUploadLogo = (surface: 'dark' | 'light', asset: BrandLogoAsset) => {
@@ -334,82 +257,71 @@ export default function OnboardingView({
   }
 
   const brandSlug = profile.id || master.brandName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'brand';
-
-  const renderFolderTree = (nodes: BrandTreeNode[]) =>
-    nodes.map((node) => {
-      const active = selectedPath === node.path;
-      const hasGap = master.gaps.some((g) => g.targetPath === node.path && node.path !== '/');
-      const Icon = active ? FolderOpen : Folder;
-      return (
-        <div key={node.id}>
-          <button
-            type="button"
-            onClick={() => setSelectedPath(node.path)}
-            className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center justify-between gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
-              active
-                ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
-            }`}
-          >
-            <span className="flex items-center gap-2 min-w-0">
-              <Icon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
-              <span className="text-[14px] truncate">{node.label}</span>
-            </span>
-            {hasGap && (
-              <span className="w-1.5 h-1.5 rounded-full bg-[#e5a93c] shrink-0" title="Open rule gap" />
-            )}
-          </button>
-          {node.children && node.children.length > 0 && (
-            <div className="ml-3 pl-2 mt-1 space-y-1 border-l border-[var(--border)]">
-              {renderFolderTree(node.children)}
-            </div>
-          )}
-        </div>
-      );
-    });
-
-  const isCleanBrandbook = selectedPath === CLEAN_BRANDBOOK_PATH;
-  const isCleanSetup = selectedPath === CLEAN_SETUP_PATH;
+  const countLabel = brandsLoading && visibleBrands.length <= 1 ? '…' : String(visibleBrands.length);
 
   return (
     <div className="flex-1 flex min-w-0 h-full bg-[var(--background)]">
-      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[var(--surface-subtle)] border-r border-[var(--border)] flex-col p-4 gap-6 select-none">
-        <div className="flex items-baseline justify-between px-2">
-          <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">Folders</span>
-          <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] tabular-nums">
-            {flatNodes.length + 2}
+      <aside className="hidden lg:flex lg:w-[220px] xl:w-[240px] shrink-0 bg-[var(--surface-subtle)] border-r border-[var(--border)] flex-col p-4 gap-5 select-none">
+        <div className="flex items-center justify-between px-2">
+          <span className="flex items-baseline gap-2">
+            <span className="text-[12px] leading-[16px] text-[var(--muted-foreground)]">Brands</span>
+            <span
+              className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)] tabular-nums"
+              title={`${visibleBrands.length} saved brands`}
+            >
+              {countLabel}
+            </span>
           </span>
+          <button
+            type="button"
+            onClick={() => setMode('import')}
+            title="Import brand"
+            aria-label="Import brand"
+            className="w-6 h-6 rounded-[6px] flex items-center justify-center text-[var(--muted-foreground)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)] transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" strokeWidth={1.75} />
+          </button>
         </div>
 
-        <nav className="flex-1 overflow-y-auto space-y-1" aria-label="Brand folders">
-          {renderFolderTree(profile.contextTree)}
+        <nav className="flex-1 min-h-0 overflow-y-auto space-y-1" aria-label="Brands">
+          {visibleBrands.map((brand) => {
+            const active = workspaceId === brand.id && section === 'brandbook';
+            const isSelectedBrand = workspaceId === brand.id;
+            const Icon = isSelectedBrand ? FolderOpen : Folder;
+            return (
+              <button
+                key={brand.id}
+                type="button"
+                onClick={() => handleSelectBrand(brand.id)}
+                title={brand.sourceSummary ? `${brand.brandName} · ${brand.sourceSummary}` : brand.brandName}
+                aria-current={active ? 'page' : undefined}
+                className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
+                  active
+                    ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                    : isSelectedBrand
+                      ? 'text-[var(--foreground)] hover:bg-[var(--secondary)]/60'
+                      : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
+                }`}
+              >
+                <Icon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+                <span className="text-[14px] truncate">{brand.brandName}</span>
+              </button>
+            );
+          })}
 
           <div className="pt-4 mt-4 border-t border-[var(--border)] space-y-1">
-            <div className="px-2 pb-1 text-[11px] font-mono-code text-[var(--muted-foreground)]">
-              Clean v2 (Compare)
-            </div>
-            {[
-              { path: CLEAN_BRANDBOOK_PATH, label: 'Brandbook', icon: BookOpen },
-              { path: CLEAN_SETUP_PATH, label: 'Setup Instructions', icon: Terminal },
-            ].map((item) => {
-              const active = selectedPath === item.path;
-              const ItemIcon = item.icon;
-              return (
-                <button
-                  key={item.path}
-                  type="button"
-                  onClick={() => setSelectedPath(item.path)}
-                  className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
-                    active
-                      ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
-                      : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
-                  }`}
-                >
-                  <ItemIcon className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
-                  <span className="text-[14px] truncate">{item.label}</span>
-                </button>
-              );
-            })}
+            <button
+              type="button"
+              onClick={() => setSection('setup')}
+              className={`w-full h-8 px-2 rounded-[8px] text-left flex items-center gap-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)] ${
+                section === 'setup'
+                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium shadow-[0_1px_2px_rgba(0,0,0,0.04)] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.10)]'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--foreground)] hover:bg-[var(--secondary)]/50'
+              }`}
+            >
+              <Terminal className="w-4 h-4 text-[var(--muted-foreground)] shrink-0" strokeWidth={1.5} />
+              <span className="text-[14px] truncate">Setup Instructions</span>
+            </button>
           </div>
         </nav>
 
@@ -440,42 +352,36 @@ export default function OnboardingView({
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <div className="lg:hidden border-b border-[var(--border)] bg-[var(--surface-subtle)] px-3 py-2 flex items-center gap-2 shrink-0">
-          {brands.length > 1 && onSelectWorkspace && (
-            <select
-              aria-label="Select brand extract"
-              value={workspaceId}
-              onChange={(e) => onSelectWorkspace(e.target.value)}
-              className="h-7 max-w-[150px] px-2 rounded-[6px] bg-[var(--card)] border border-[var(--border)] text-[12px] text-[var(--foreground)] shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--ring)]"
-            >
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.brandName}
-                </option>
-              ))}
-            </select>
-          )}
           <div className="flex-1 flex items-center gap-1 overflow-x-auto min-w-0">
-            {[
-              ...flatNodes.map((n) => ({ id: n.id, path: n.path, label: n.label })),
-              { id: 'v2-brandbook', path: CLEAN_BRANDBOOK_PATH, label: 'Brandbook (v2)' },
-              { id: 'v2-setup', path: CLEAN_SETUP_PATH, label: 'Setup Instructions' },
-            ].map((node) => {
-              const active = selectedPath === node.path;
+            {visibleBrands.map((brand) => {
+              const active = workspaceId === brand.id && section === 'brandbook';
               return (
                 <button
-                  key={node.id}
+                  key={brand.id}
                   type="button"
-                  onClick={() => setSelectedPath(node.path)}
+                  onClick={() => handleSelectBrand(brand.id)}
                   className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     active
                       ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
                       : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
                   }`}
                 >
-                  {node.label}
+                  {brand.brandName}
                 </button>
               );
             })}
+            <span className="w-px h-4 bg-[var(--border)] mx-1 shrink-0" aria-hidden="true" />
+            <button
+              type="button"
+              onClick={() => setSection('setup')}
+              className={`h-7 px-2.5 rounded-[6px] text-[12px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                section === 'setup'
+                  ? 'bg-[var(--secondary)] text-[var(--foreground)] font-medium'
+                  : 'text-[var(--muted-foreground)] hover:text-[var(--foreground)]'
+              }`}
+            >
+              Setup
+            </button>
           </div>
           <QButton variant="outline" size="sm" className="shrink-0" onClick={() => setMode('import')}>
             <Plus className="w-3.5 h-3.5 text-[var(--ink-secondary)]" strokeWidth={1.5} />
@@ -484,27 +390,18 @@ export default function OnboardingView({
         </div>
 
         <div className="flex-1 overflow-y-auto overflow-x-hidden px-4 sm:px-6 lg:px-10 pt-5 sm:pt-8 pb-10 sm:pb-12">
-          <div className="max-w-[1040px] mx-auto">
+          <div
+            className={`max-w-[1040px] mx-auto transition-opacity duration-150 ${
+              isLoadingBrand ? 'opacity-60' : 'opacity-100'
+            }`}
+          >
             <header className="flex flex-wrap items-baseline justify-between gap-4 pb-6 mb-8 border-b border-[var(--border)]">
               <div className="flex items-baseline gap-3 flex-wrap">
                 <h1 className="text-[24px] leading-[28px] font-medium text-[var(--foreground)]">
-                  {isCleanBrandbook
-                    ? `${master.brandName} · Brandbook`
-                    : isCleanSetup
-                      ? 'Setup Instructions'
-                      : isRoot
-                        ? master.brandName
-                        : selectedNode.label}
+                  {section === 'setup' ? 'Setup Instructions' : master.brandName}
                 </h1>
                 <span className="font-mono-code text-[12px] leading-[16px] text-[var(--muted-foreground)]">
-                  {statusText ??
-                    (isCleanBrandbook
-                      ? `/api/brands/${brandSlug}`
-                      : isCleanSetup
-                        ? `${brandSlug} · agent setup`
-                        : isRoot
-                          ? `/api/brands/${brandSlug}`
-                          : selectedNode.path)}
+                  {statusText ?? (section === 'setup' ? `${brandSlug} · agent setup` : `/api/brands/${brandSlug}`)}
                 </span>
               </div>
 
@@ -526,9 +423,10 @@ export default function OnboardingView({
               </div>
             )}
 
-            {isCleanSetup ? (
+            {section === 'setup' ? (
               <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
                 <BrandArtifactsExplorer
+                  key={profile.id}
                   profile={profile}
                   onCopy={copyText}
                   onPublishFile={(filename, content) => {
@@ -537,68 +435,23 @@ export default function OnboardingView({
                   }}
                 />
               </Suspense>
-            ) : isCleanBrandbook ? (
-              <BrandSpecimenRoot
-                profile={profile}
-                variant="clean"
-                logoMode={logoMode}
-                onChangeLogoMode={setLogoMode}
-                onCopy={copyText}
-                onUpdateColor={handleUpdateColor}
-                onUpdateTypography={handleUpdateTypography}
-                onUpdateVoiceAxis={handleUpdateVoiceAxis}
-                onAddVoiceRule={handleAddVoiceRule}
-                onResolveQuestion={handleResolveQuestion}
-                onUploadLogo={handleUploadLogo}
-                onProfileUpdated={(next, msg) => {
-                  setProfile(next);
-                  flashStatus(msg);
-                }}
-                onSetImageRefState={handleSetImageRefState}
-                onPublishFile={(filename, content) => {
-                  onPublishToContext(filename, content);
-                  flashStatus(`Saved /design-system/${filename} to Context`);
-                }}
-              />
-            ) : isRoot ? (
-              <BrandSpecimenRoot
-                profile={profile}
-                logoMode={logoMode}
-                onChangeLogoMode={setLogoMode}
-                onCopy={copyText}
-                onUpdateColor={handleUpdateColor}
-                onUpdateTypography={handleUpdateTypography}
-                onUpdateVoiceAxis={handleUpdateVoiceAxis}
-                onAddVoiceRule={handleAddVoiceRule}
-                onResolveQuestion={handleResolveQuestion}
-                onUploadLogo={handleUploadLogo}
-                onProfileUpdated={(next, msg) => {
-                  setProfile(next);
-                  flashStatus(msg);
-                }}
-                onSetImageRefState={handleSetImageRefState}
-                onPublishFile={(filename, content) => {
-                  onPublishToContext(filename, content);
-                  flashStatus(`Saved /design-system/${filename} to Context`);
-                }}
-              />
             ) : (
-              <Suspense fallback={<div className="h-64 rounded-[12px] bg-[var(--card)] border border-[rgba(237,237,237,0.06)]" />}>
-                <BrandFolderPanel
-                  activeSub={activeSub}
-                  activeGap={activeGap}
-                  scopedAssets={scopedAssets}
-                  openCodeId={openCodeId}
-                  isRefining={isRefining}
-                  onToggleCode={setOpenCodeId}
-                  onCopy={copyText}
-                  onDeriveGap={(gap: BrandReadinessGap) =>
-                    void handleRefine(
-                      `Resolve gap "${gap.title}" at "${gap.targetPath}": ${gap.suggestion}. Add concrete overrides and one asset, then remove this gap.`
-                    )
-                  }
-                />
-              </Suspense>
+              <BrandSpecimenRoot
+                key={profile.id}
+                profile={profile}
+                logoMode={logoMode}
+                onChangeLogoMode={setLogoMode}
+                onCopy={copyText}
+                onUpdateColor={handleUpdateColor}
+                onUpdateTypography={handleUpdateTypography}
+                onResolveQuestion={handleResolveQuestion}
+                onUploadLogo={handleUploadLogo}
+                onProfileUpdated={(next, msg) => {
+                  setProfile(next);
+                  flashStatus(msg);
+                }}
+                onSetImageRefState={handleSetImageRefState}
+              />
             )}
           </div>
         </div>

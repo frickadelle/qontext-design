@@ -210,6 +210,8 @@ export interface BrandImageAsset {
   dataUri?: string;
   /** Cloud Storage URI (`gs://<bucket>/brands/<id>/raw/<sha256>.<ext>`) so Firestore stays under 1 MiB. */
   gcsUri?: string;
+  /** Original crawled URL, kept for provenance after the image is copied into the asset store. */
+  sourceUrl?: string;
   sha256?: string;
   sourceId?: string;
   kind: 'hero' | 'product' | 'background' | 'editorial';

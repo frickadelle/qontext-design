@@ -317,14 +317,27 @@ async function crawlSinglePage(
     // Sweep scroll positions so lazy-loaded images, carousels, and below-the-fold media hydrate before DOM extraction
     await page
       .evaluate(async (isLanding: boolean) => {
-        const docHeight = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0, 1800);
-        const stops = isLanding ? [0.3, 0.65, 0.95] : [0.4, 0.85];
-        for (const frac of stops) {
-          window.scrollTo(0, Math.round(docHeight * frac));
-          await new Promise((resolve) => setTimeout(resolve, isLanding ? 180 : 140));
+        // Step one viewport at a time: IntersectionObserver lazy-loaders only fire for sections
+        // that actually enter the viewport, so coarse jumps skip mid-page media on long pages.
+        const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+        const step = Math.max(400, Math.round(window.innerHeight * 0.85));
+        const maxSteps = isLanding ? 14 : 8;
+        let y = 0;
+        for (let i = 0; i < maxSteps; i++) {
+          const docHeight = Math.max(document.body?.scrollHeight || 0, document.documentElement?.scrollHeight || 0);
+          if (y >= docHeight - window.innerHeight) break;
+          y += step;
+          window.scrollTo(0, y);
+          await sleep(isLanding ? 140 : 110);
         }
+        // Give images that started loading during the sweep a bounded chance to finish.
+        const pending = Array.from(document.images).filter((img) => !img.complete && img.currentSrc);
+        await Promise.race([
+          Promise.all(pending.map((img) => img.decode().catch(() => undefined))),
+          sleep(isLanding ? 1500 : 900),
+        ]);
         window.scrollTo(0, 0);
-        await new Promise((resolve) => setTimeout(resolve, 120));
+        await sleep(120);
       }, archetype === "landing")
       .catch(() => undefined);
 

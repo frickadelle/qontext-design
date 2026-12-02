@@ -22,6 +22,7 @@ import { extractedToBrandProfile } from "./brands/bridge";
 import { applyBrandPatch } from "./brands/patch";
 import { mergeDeepCrawlIntoProfile } from "./brands/deepCrawl";
 import { analyzeBrandPhotos } from "./brands/photoContext";
+import { persistCrawledImages } from "./brands/persistCrawledImages";
 import { handleBrandRoute, saveAndEnrichBrand } from "./brands/routes";
 import { indexBrandProfileInRag } from "./brands/ragIndexer";
 import { resolvePublicOrigin } from "./brands/sources";
@@ -225,7 +226,7 @@ const inFlightDeepCrawlBrands = new Set<string>();
 function scheduleBackgroundDeepCrawl(
   brandId: string,
   targetUrl: string,
-  opts: { brandName?: string; overrideGeminiKey?: string }
+  opts: { brandName?: string; overrideGeminiKey?: string; origin: string }
 ): void {
   if (!EXTRACTOR_URL || !targetUrl || inFlightDeepCrawlBrands.has(brandId)) return;
   inFlightDeepCrawlBrands.add(brandId);
@@ -261,6 +262,7 @@ function scheduleBackgroundDeepCrawl(
       if (!latest) return;
 
       let merged = mergeDeepCrawlIntoProfile(latest, deepProfile);
+      merged = await persistCrawledImages(merged, { assetStore, origin: opts.origin }).catch(() => merged);
       merged = await analyzeBrandPhotos(merged, gemini, opts.overrideGeminiKey, { assetStore }).catch(() => merged);
       const saved = await brandStore.saveBrand(brandId, merged);
       await indexBrandProfileInRag(rag, saved.profile, opts.overrideGeminiKey);
@@ -280,7 +282,11 @@ async function attachSavedProfile(
   extracted: ExtractedBrandData,
   opts: { brandId?: string; brandName?: string; deepCrawlStatus?: "crawling" } = {}
 ) {
-  const baseMapped = extractedToBrandProfile(extracted, opts);
+  const extractedProfile = extractedToBrandProfile(extracted, opts);
+  const baseMapped = await persistCrawledImages(extractedProfile, {
+    assetStore,
+    origin: resolvePublicOrigin(req, new URL(req.url)),
+  }).catch(() => extractedProfile);
   const mapped = opts.deepCrawlStatus ? { ...baseMapped, deepCrawlStatus: opts.deepCrawlStatus } : baseMapped;
   const overrideKey = req.headers.get("x-gemini-api-key") || undefined;
   const saved = await saveAndEnrichBrand(
@@ -1380,6 +1386,7 @@ const server = Bun.serve({
             scheduleBackgroundDeepCrawl(payload.profile.id, targetUrl, {
               brandName,
               overrideGeminiKey: overrideGeminiKey || undefined,
+              origin: resolvePublicOrigin(req, new URL(req.url)),
             });
           }
           return Response.json(payload, { headers: jsonHeaders({ "X-Qontext-Cache": "MISS" }) });

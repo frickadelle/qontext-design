@@ -24,6 +24,7 @@ import { BotProtectionRecoveryCard } from './BotProtectionRecoveryCard';
 import { ColorPaletteStepCard } from './ColorPaletteStepCard';
 import { LivePreviewReadyCard } from './LivePreviewReadyCard';
 import { LogoSvgStepCard } from './LogoSvgStepCard';
+import type { LogoCandidate } from './logoCandidates';
 import {
   CrawlProgressCard,
   type OnboardingDumpFile,
@@ -139,6 +140,7 @@ export function OnboardingIntake({
   const [crawlComplete, setCrawlComplete] = useState(false);
 
   const [profile, setProfile] = useState<BrandSystemProfile | null>(null);
+  const [logoCandidates, setLogoCandidates] = useState<LogoCandidate[]>([]);
   const lastSavedStep5KeyRef = useRef<string | null>(null);
 
   // Auto-persist the brand profile when entering Step 5 so the displayed
@@ -346,6 +348,7 @@ export function OnboardingIntake({
     setError(null);
     setBlockedInfo(null);
     setProfile(null);
+    setLogoCandidates([]);
     setStages(
       rawFiles.length > 0 && !normalized
         ? [
@@ -410,6 +413,7 @@ export function OnboardingIntake({
             crawledPages = extracted.pagesCrawled;
           }
           resultProfile = extracted.profile ?? null;
+          setLogoCandidates((extracted.logos?.all ?? []) as LogoCandidate[]);
         }
       }
 
@@ -679,6 +683,7 @@ export function OnboardingIntake({
             <LogoSvgStepCard
               profile={profile}
               domain={domain}
+              logoCandidates={logoCandidates}
               onUpdateLogos={(nextLogos) => {
                 setProfile({
                   ...profile,

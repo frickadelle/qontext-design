@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { Loader2, Upload } from 'lucide-react';
+import { Loader2, RotateCcw, Upload } from 'lucide-react';
 import type { BrandSystemProfile } from '../../types/brandSystem';
 import { QButton } from '../QButton';
+import { isSameLogo, nextLogoCandidate, type LogoCandidate } from './logoCandidates';
 import { resolveLogoSvgSummary, tintMonochromeSvg } from './onboardingFlowUtils';
 
 const ACCEPTED_RASTER_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
@@ -10,6 +11,8 @@ const MAX_LOGO_BYTES = 5 * 1024 * 1024;
 interface LogoSvgStepCardProps {
   profile: BrandSystemProfile;
   domain: string;
+  /** All logo candidates the extractor found on the site (`logos.all`), for "Not the right logo". */
+  logoCandidates?: LogoCandidate[];
   onUpdateLogos: (logos: BrandSystemProfile['logos']) => void;
   onBack: () => void;
   onContinue: () => void;
@@ -18,6 +21,7 @@ interface LogoSvgStepCardProps {
 export function LogoSvgStepCard({
   profile,
   domain,
+  logoCandidates = [],
   onUpdateLogos,
   onBack,
   onContinue,
@@ -26,13 +30,60 @@ export function LogoSvgStepCard({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
+  const [rejectedIds, setRejectedIds] = useState<ReadonlySet<string>>(() => new Set());
+  const [shownId, setShownId] = useState<string | undefined>(
+    () => logoCandidates.find((c) => isSameLogo(c, profile.logos?.onLight) || isSameLogo(c, profile.logos?.onDark))?.id
+  );
+  const [history, setHistory] = useState<
+    Array<{ logos: BrandSystemProfile['logos']; shownId?: string; rejectedIds: ReadonlySet<string> }>
+  >([]);
+
   const summary = resolveLogoSvgSummary(profile, domain);
+  // Every on-page candidate was rejected: only upload is left.
+  const exhausted = history.length > 0 && shownId === undefined;
+
+  // Swap in the next on-page candidate; when none is left, clear the logo so the upload prompt shows.
+  const handleWrongLogo = () => {
+    const rejected = new Set(rejectedIds);
+    if (shownId) rejected.add(shownId);
+    const next = nextLogoCandidate(logoCandidates, rejected, profile.logos?.onLight ?? profile.logos?.onDark);
+    setHistory((h) => [...h, { logos: profile.logos, shownId, rejectedIds }]);
+    setRejectedIds(rejected);
+    setShownId(next?.id);
+    if (!next) {
+      // Also drop the mark, otherwise the summary falls back to it and still shows a "logo".
+      onUpdateLogos({ onLight: undefined, onDark: undefined, mark: undefined, verification: undefined });
+    } else if (next.svgMarkup) {
+      onUpdateLogos({
+        onDark: { surface: 'dark', svgMarkup: tintMonochromeSvg(next.svgMarkup, '#ededed'), sourceUrl: next.sourceUrl },
+        onLight: { surface: 'light', svgMarkup: tintMonochromeSvg(next.svgMarkup, '#1a1a1a'), sourceUrl: next.sourceUrl },
+        verification: undefined,
+      });
+    } else {
+      const raster = { imageUrl: next.imageUrl, dataUri: next.dataUri, sourceUrl: next.sourceUrl };
+      onUpdateLogos({
+        onDark: { surface: 'dark', ...raster },
+        onLight: { surface: 'light', ...raster },
+        verification: undefined,
+      });
+    }
+  };
+
+  const handleUndo = () => {
+    const prev = history[history.length - 1];
+    if (!prev) return;
+    setHistory((h) => h.slice(0, -1));
+    setRejectedIds(prev.rejectedIds);
+    setShownId(prev.shownId);
+    onUpdateLogos(prev.logos);
+  };
   const previewIsDark = summary.primarySurface === 'dark';
 
   const handleUploadLogo = async (files: FileList | null) => {
     const file = files?.[0];
     if (!file) return;
     setUploadError(null);
+    setHistory([]);
 
     if (file.type === 'image/svg+xml' || file.name.toLowerCase().endsWith('.svg')) {
       const svg = (await file.text()).trim();
@@ -125,6 +176,24 @@ export function LogoSvgStepCard({
           )}
         </div>
 
+        {history.length > 0 && (
+          <div className="flex items-center justify-between text-[12px] text-[var(--muted-foreground)]">
+            <span>
+              {exhausted
+                ? `No other logo found on ${domain}. Upload yours instead.`
+                : `Showing another logo from ${domain}`}
+            </span>
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-[var(--foreground)]"
+            >
+              <RotateCcw className="w-3 h-3" strokeWidth={1.5} />
+              Undo
+            </button>
+          </div>
+        )}
+
         {uploadError && (
           <div className="text-[12px] text-[#e5484d] border border-[#e5484d]/30 rounded-[8px] px-3 py-2">
             {uploadError}
@@ -160,6 +229,11 @@ export function LogoSvgStepCard({
               )}
               <span>{isUploading ? 'Uploading…' : summary.hasExtractedLogo ? 'Replace logo' : 'Upload logo'}</span>
             </QButton>
+            {summary.hasExtractedLogo && !exhausted && logoCandidates.length > 0 && (
+              <QButton variant="outline" size="sm" disabled={isUploading} onClick={handleWrongLogo}>
+                <span>Not the right logo</span>
+              </QButton>
+            )}
           </div>
 
           <QButton variant="primary" size="sm" onClick={onContinue}>

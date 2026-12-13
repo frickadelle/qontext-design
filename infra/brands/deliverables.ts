@@ -9,6 +9,8 @@
 import type { BrandChannelVoice, BrandSystemProfile } from "../../apps/web/src/types/brandSystem";
 import type { RagAudience, RagChannel } from "../rag/taxonomy";
 import { renderBrandTokensCss } from "./tokensCss";
+import { buildLogoUrls } from "../mcp/fetchers";
+import { isSafePublicImageUrl } from "./photoContext";
 
 export const DELIVERABLE_CHANNELS = [
   "slides",
@@ -145,6 +147,18 @@ function defaultChannelVoice(channel: DeliverableChannel, profile: BrandSystemPr
   }
 }
 
+// These are candidates. The sender still needs to verify public access and usage rights.
+function emailImage(url?: string): url is string {
+  if (!url || !isSafePublicImageUrl(url)) return false;
+  const { protocol, hostname, username, password, pathname } = new URL(url);
+  return protocol === "https:" && hostname.includes(".") && !username && !password &&
+    !/\.svgz?$/i.test(pathname) && !/[\s<>"]/.test(url);
+}
+
+function imageRow(url: string, alt: string, width: number) {
+  return `      <tr><td style="padding-bottom:20px"><img src="${Bun.escapeHTML(url)}" alt="${Bun.escapeHTML(alt)}" width="${width}" style="display:block;max-width:100%;height:auto"></td></tr>`;
+}
+
 export function buildBrandChannelDeliverable(
   profile: BrandSystemProfile,
   channel: DeliverableChannel,
@@ -153,11 +167,11 @@ export function buildBrandChannelDeliverable(
   const base = (origin || "").replace(/\/+$/, "");
   const slug = encodeURIComponent(profile.id);
   const tokensCssUrl = `${base}/api/brands/${slug}/tokens.css`;
-  const logoUrls = {
-    ...(profile.logos?.onDark ? { onDark: profile.logos.onDark.imageUrl || `${base}/api/brands/${slug}/logos/dark.svg` } : {}),
-    ...(profile.logos?.onLight ? { onLight: profile.logos.onLight.imageUrl || `${base}/api/brands/${slug}/logos/light.svg` } : {}),
-    ...(profile.logos?.mark ? { mark: profile.logos.mark.imageUrl || `${base}/api/brands/${slug}/logos/mark.svg` } : {}),
-  };
+  const logoUrls = buildLogoUrls(profile, origin);
+  const logo = channel === "email" && emailImage(logoUrls.onLight) ? logoUrls.onLight : undefined;
+  const hero = channel === "email" ? profile.images?.find(
+    (img) => !img.excluded && img.kind === "hero" && emailImage(img.url)
+  ) : undefined;
 
   const primary = pickColor(profile, /primary|accent|action/i, profile.master.colors[0]?.hex ?? "#111114");
   const secondary = pickColor(profile, /secondary/i, profile.master.colors[1]?.hex ?? "#27272A");
@@ -220,15 +234,19 @@ export function buildBrandChannelDeliverable(
         "Follow the Apple/Linear 1-1-1 launch email structure: Logo -> 1 short headline (<= 8 words) -> 1 focal hero image -> 1 concise paragraph (<= 55 words) -> 1 primary CTA -> minimal 2-line footer.",
         "NEVER build a mini-website inside an email: no multi-column photo grids, no spec tables, no secondary feature cards, no long copy.",
         "Inline all hex colors and font stacks (email clients strip CSS custom properties); keep container width <= 600px with generous breathing room.",
-        "Keep subject line <= 5 words (<= 40 chars) and use an HTTPS/PNG header logo.",
+        "Keep subject line <= 5 words (<= 40 chars). Verify image rights and public access before sending. Never invent URLs.",
+        ...(!logo ? ["Missing header logo. Request an approved HTTPS raster logo for light backgrounds."] : []),
+        ...(!hero ? ["Missing hero. Request an approved HTTPS photo or omit the image."] : []),
       ],
       starter: {
         kind: "html",
         code: [
-          `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${surface};padding:32px 16px;font-family:${emailFallback};">`,
+          `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${surface};padding:32px 16px;font-family:${Bun.escapeHTML(emailFallback).replaceAll("&quot;", "'")};">`,
           `  <tr><td align="center">`,
-          `    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;background:${background};border-radius:${radius}px;padding:32px;color:${foreground};">`,
-          `      <tr><td><a href="#" style="display:inline-block;background:${primary};color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:${radius}px;font-weight:500;">${voice.ctaVerbs[0] ?? "Get started"}</a></td></tr>`,
+          `    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background:${background};border-radius:${radius}px;padding:32px;color:${foreground};">`,
+          ...(logo ? [imageRow(logo, profile.master.brandName, 120)] : []),
+          ...(hero ? [imageRow(hero.url, hero.alt || "", 536)] : []),
+          `      <tr><td><a href="#" style="display:inline-block;background:${primary};color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:${radius}px;font-weight:500;">${Bun.escapeHTML(voice.ctaVerbs[0] ?? "Get started")}</a></td></tr>`,
           `    </table>`,
           `  </td></tr>`,
           `</table>`,

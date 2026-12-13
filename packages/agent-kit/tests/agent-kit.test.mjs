@@ -87,6 +87,12 @@ describe('brief', () => {
 });
 
 describe('check', () => {
+  test('rejects unfinished media URLs while allowing real hosts, prose and relative paths', () => {
+    const html = '<img src="https://REPLACE-ME/logo.png">\n<img src="//TODO/hero.jpg">';
+    const result = checkText(html, profile);
+    expect(result.violations.map(v => v.kind)).toEqual(['asset', 'asset']);
+    expect(checkText('<p>REPLACE-ME</p><img src="/logo.png"><img src="https://todo.example/hero.jpg">', profile).ok).toBe(true);
+  });
   test('normalizes hex', () => {
     expect(normalizeHex('#fff')).toBe('#FFFFFF');
     expect(normalizeHex('#0072ea80')).toBe('#0072EA');

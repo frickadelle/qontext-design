@@ -194,12 +194,20 @@ function metaLeakViolations(line, lineNo) {
   return out;
 }
 
+function assetViolations(line, lineNo) {
+  const unfinished = /(?:^|\s)src\s*=\s*["']?((?:https?:)?\/\/(?:replace[-_]?me|todo|placeholder)(?=[/?#"'\s>]|$)[^"'\s>]*)/gi;
+  return Array.from(line.matchAll(unfinished), ([, value]) => ({
+    line: lineNo, kind: 'asset', value, fix: 'use a verified asset URL or omit the image',
+  }));
+}
+
 export function checkText(content, profile, treePath = '/') {
   const palette = allowedColors(profile, treePath);
   const families = [...new Set(profile.master.typography.map((t) => fontKey(t.family)))];
   const voiceRules = profile.master.intent?.voiceRules ?? [];
   const signals = profile.master.intent?.signals;
   const all = content.split('\n').flatMap((line, i) => [
+    ...assetViolations(line, i + 1),
     ...colorViolations(line, i + 1, palette),
     ...fontViolations(line, i + 1, families),
     ...voiceViolations(line, i + 1, voiceRules, signals),

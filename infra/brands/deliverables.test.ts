@@ -126,6 +126,35 @@ describe("Tavily brand & social voice research", () => {
 });
 
 describe("7-channel deliverables, HTTP routes, MCP resources & prompts", () => {
+  test("email passes the same logo and non-excluded hero to HTML and Markdown", () => {
+    const profile = structuredClone(SAMPLE_BRAND_PROFILES["existing-brand"]);
+    profile.logos = { onLight: { surface: "light", imageUrl: "https://cdn.example/logo.png" } };
+    const hero = { id: "h", kind: "hero" as const, url: "https://cdn.example/car.jpg?a=1&b=2", alt: 'Car "A"' };
+    profile.images = [{ ...hero, id: "x", url: "https://cdn.example/skip.jpg", excluded: true }, hero];
+    const kit = buildBrandChannelDeliverable(profile, "email");
+    const html = kit.starter.code;
+    expect(html.match(/<img /g)).toHaveLength(2);
+    expect(html).toContain('src="https://cdn.example/logo.png"');
+    expect(html).toContain('src="https://cdn.example/car.jpg?a=1&amp;b=2"');
+    expect(html).not.toContain("skip.jpg");
+    expect(html).toContain('alt="Car &quot;A&quot;"');
+    expect(renderChannelDeliverableMarkdown(kit)).toContain(html);
+  });
+
+  test("email names missing media instead of embedding private or incompatible references", () => {
+    const profile = structuredClone(SAMPLE_BRAND_PROFILES["existing-brand"]);
+    profile.logos = { onLight: { surface: "light", svgMarkup: "<svg/>" } };
+    profile.images = ["https://localhost/a.jpg", "https://REPLACE-ME/b.jpg", "data:image/png;base64,abc",
+      "https://user:pass@cdn.example/c.jpg", "http://cdn.example/d.jpg",
+      "https://192.168.1.1/e.jpg", "https://cdn.example/f.SVG?size=2"].map((url, i) => ({
+      id: String(i), kind: "hero", alt: "", url,
+    }));
+    const kit = buildBrandChannelDeliverable(profile, "email", "https://brand.example");
+    expect(kit.starter.code).not.toContain("<img");
+    expect(kit.layout.rules.join(" ")).toContain("Missing header logo");
+    expect(kit.layout.rules.join(" ")).toContain("Missing hero");
+  });
+
   test("builds structured and markdown deliverables for all 7 taxonomy channels", () => {
     const profile = structuredClone(SAMPLE_BRAND_PROFILES["existing-brand"]);
     for (const ch of DELIVERABLE_CHANNELS) {
